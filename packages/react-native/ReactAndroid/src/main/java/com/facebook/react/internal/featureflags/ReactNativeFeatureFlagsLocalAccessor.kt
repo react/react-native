@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<01c242483fe3461f9dcc6298b8e3f94f>>
+ * @generated SignedSource<<20f4e17ddd53387debfe0196712268c5>>
  */
 
 /**
@@ -75,6 +75,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
   private var enableNativeCSSParsingCache: Boolean? = null
+  private var enableNativePointerHoverOnIOSCache: Boolean? = null
   private var enablePercentHeightAgainstDefiniteOwnerInStrictModeCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
   private var enablePreparedTextAccessibilityCharacterLocationsCache: Boolean? = null
@@ -640,6 +641,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableNativeCSSParsing()
       accessedFeatureFlags.add("enableNativeCSSParsing")
       enableNativeCSSParsingCache = cached
+    }
+    return cached
+  }
+
+  override fun enableNativePointerHoverOnIOS(): Boolean {
+    var cached = enableNativePointerHoverOnIOSCache
+    if (cached == null) {
+      cached = currentProvider.enableNativePointerHoverOnIOS()
+      accessedFeatureFlags.add("enableNativePointerHoverOnIOS")
+      enableNativePointerHoverOnIOSCache = cached
     }
     return cached
   }

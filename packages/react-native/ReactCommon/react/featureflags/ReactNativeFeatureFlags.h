@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<791a22d42070107081c962d1801bd7cd>>
+ * @generated SignedSource<<da0bca7a31bfd771e8e6e7db8a09e689>>
  */
 
 /**
@@ -295,6 +295,11 @@ class ReactNativeFeatureFlags {
    * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
    */
   RN_EXPORT static bool enableNativeCSSParsing();
+
+  /**
+   * Derive mouse and pen hover enter and leave events on the main thread in iOS Fabric when W3C pointer events are enabled.
+   */
+  RN_EXPORT static bool enableNativePointerHoverOnIOS();
 
   /**
    * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.

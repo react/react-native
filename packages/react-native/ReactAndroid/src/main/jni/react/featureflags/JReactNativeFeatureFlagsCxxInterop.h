@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<dfc006264e8587e0b3d1fb5d501fd3b0>>
+ * @generated SignedSource<<41e579c91109be5633f3dd5604feb0ad>>
  */
 
 /**
@@ -181,6 +181,9 @@ class JReactNativeFeatureFlagsCxxInterop
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
 
   static bool enableNativeCSSParsing(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
+
+  static bool enableNativePointerHoverOnIOS(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop>);
 
   static bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(

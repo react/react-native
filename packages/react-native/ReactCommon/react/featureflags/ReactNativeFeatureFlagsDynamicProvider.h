@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e3a2932bb7ae6c1cc89c90a4e18f79a1>>
+ * @generated SignedSource<<82e5836eea889c5ceed18ff34330b7a1>>
  */
 
 /**
@@ -504,6 +504,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableNativeCSSParsing();
+  }
+
+  bool enableNativePointerHoverOnIOS() override {
+    auto value = values_["enableNativePointerHoverOnIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableNativePointerHoverOnIOS();
   }
 
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
