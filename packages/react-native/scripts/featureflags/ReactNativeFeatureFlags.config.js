@@ -362,6 +362,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSParagraphViewFlattening: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-23',
+        description:
+          'Draws plain iOS Fabric paragraphs directly on the paragraph view without allocating a separate child text view.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableIOSTextBaselineOffsetPerLine: {
       defaultValue: false,
       metadata: {

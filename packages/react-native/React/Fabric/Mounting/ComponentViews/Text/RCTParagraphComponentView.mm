@@ -217,6 +217,15 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   _accessibilityProvider = nil;
 }
 
+- (BOOL)_needsDedicatedTextViewWithFrame:(CGRect)textViewFrame
+{
+  const auto &props = static_cast<const ParagraphProps &>(*_props);
+  return !ReactNativeFeatureFlags::enableIOSParagraphViewFlattening() ||
+      !CGRectEqualToRect(textViewFrame, self.bounds) || _layoutMetrics.borderWidth != EdgeInsets{} ||
+      props.backgroundColor || props.outlineWidth != 0 || !props.backgroundImage.empty() || !props.boxShadow.empty() ||
+      !props.filter.empty() || _hasAttachments;
+}
+
 - (void)_updateTextViewFrame
 {
   CGRect textViewFrame = self.bounds;
@@ -244,28 +253,20 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
     }
   }
 
-  const auto &props = static_cast<const ParagraphProps &>(*_props);
-  const BOOL needsTextView = !CGRectEqualToRect(textViewFrame, self.bounds) ||
-      _layoutMetrics.borderWidth != EdgeInsets{} || props.backgroundColor || props.outlineWidth != 0 ||
-      !props.backgroundImage.empty() || !props.boxShadow.empty() || !props.filter.empty() || _hasAttachments;
-
-  const BOOL drawingSurfaceChanged = needsTextView != (self.contentView != nil);
-  if (drawingSurfaceChanged) {
+  BOOL createdTextView = NO;
+  if (!self.contentView && [self _needsDedicatedTextViewWithFrame:textViewFrame]) {
     [_highlightLayer removeFromSuperlayer];
     _highlightLayer = nil;
-    if (needsTextView) {
-      self.layer.contents = nil;
-      RCTParagraphTextView *textView = [RCTParagraphTextView new];
-      textView.paragraph = self;
-      textView.backgroundColor = UIColor.clearColor;
-      self.contentView = textView;
-    } else {
-      self.contentView = nil;
-    }
+    self.layer.contents = nil;
+    RCTParagraphTextView *textView = [RCTParagraphTextView new];
+    textView.paragraph = self;
+    textView.backgroundColor = UIColor.clearColor;
+    self.contentView = textView;
+    createdTextView = YES;
   }
 
   self.contentView.frame = textViewFrame;
-  if (drawingSurfaceChanged || !CGRectEqualToRect(_textLayoutFrame, drawingFrame)) {
+  if (createdTextView || !CGRectEqualToRect(_textLayoutFrame, drawingFrame)) {
     [(self.contentView ?: self) setNeedsDisplay];
   }
   _textLayoutFrame = drawingFrame;
