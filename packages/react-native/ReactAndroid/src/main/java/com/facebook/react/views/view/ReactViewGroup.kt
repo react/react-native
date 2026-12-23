@@ -20,6 +20,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -64,6 +65,7 @@ import com.facebook.react.uimanager.ReactClippingViewGroup
 import com.facebook.react.uimanager.ReactClippingViewGroupHelper.calculateClippingRect
 import com.facebook.react.uimanager.ReactOverflowViewWithInset
 import com.facebook.react.uimanager.ReactPointerEventsView
+import com.facebook.react.uimanager.TouchTargetHelper
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
@@ -179,6 +181,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
   private var focusOnAttach = false
   // Receives the HOVER_EXIT that pairs with the last accessibility HOVER_ENTER.
   private var accessibilityHoverSource: View? = null
+  // The child whose hitSlop area, outside its bounds, is under a touch exploration pointer.
+  private var hitSlopHoverTarget: View? = null
 
   internal var nativeBackgroundMap: ReadableMap? = null
   internal var nativeForegroundMap: ReadableMap? = null
@@ -222,6 +226,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     backfaceVisible = true
     childrenRemovedWhileTransitioning = null
     accessibilityHoverSource = null
+    hitSlopHoverTarget = null
     nativeBackgroundMap = null
     nativeForegroundMap = null
   }
@@ -410,6 +415,120 @@ public open class ReactViewGroup public constructor(context: Context?) :
       }
     }
     return false
+  }
+
+  /**
+   * Lets touch exploration (TalkBack) find a child through its hitSlop, like a tap does.
+   *
+   * [ViewGroup.dispatchHoverEvent] only hovers children whose bounds contain the pointer, so a
+   * finger in a child's hitSlop area would hover this view instead. While that happens, this view
+   * leaves the normal hover dispatch and hovers the child at the nearest point of its bounds, so
+   * the child sends its own accessibility hover events. Mouse, stylus and other hover sources are
+   * left alone.
+   */
+  override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+    if (!isTouchExplorationHover(event)) {
+      return super.dispatchHoverEvent(event)
+    }
+    val action = event.actionMasked
+    val target =
+        if (action == MotionEvent.ACTION_HOVER_EXIT) null
+        else findHitSlopHoverTarget(event.x, event.y)
+    val previous = hitSlopHoverTarget
+    if (target == null && previous == null) {
+      return super.dispatchHoverEvent(event)
+    }
+    if (previous != null && previous !== target) {
+      hitSlopHoverTarget = null
+      dispatchHoverEventToChild(previous, event, MotionEvent.ACTION_HOVER_EXIT)
+    }
+    if (target == null) {
+      // Back over this view or a child's bounds: restart the normal hover dispatch.
+      if (action != MotionEvent.ACTION_HOVER_EXIT) {
+        dispatchHoverEventToSuper(event, MotionEvent.ACTION_HOVER_ENTER)
+      }
+      return true
+    }
+    if (previous == null) {
+      // End the normal hover dispatch, so this view and its children send their hover exits.
+      dispatchHoverEventToSuper(event, MotionEvent.ACTION_HOVER_EXIT)
+    }
+    hitSlopHoverTarget = target
+    dispatchHoverEventToChild(
+        target,
+        event,
+        if (previous === target) MotionEvent.ACTION_HOVER_MOVE else MotionEvent.ACTION_HOVER_ENTER,
+    )
+    return true
+  }
+
+  // Touch exploration turns finger movement on the touchscreen into hover events.
+  private fun isTouchExplorationHover(event: MotionEvent): Boolean =
+      event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) &&
+          event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+
+  /**
+   * Returns the child whose hitSlop area contains the point, if the point is outside its bounds.
+   * Children are checked front to back, like [TouchTargetHelper]: if the first child that takes the
+   * point takes it inside its bounds, the normal hover dispatch already handles it.
+   */
+  private fun findHitSlopHoverTarget(x: Float, y: Float): View? {
+    if (!canChildrenBeTouchTarget(pointerEvents)) {
+      return null
+    }
+    for (i in childCount - 1 downTo 0) {
+      val child = getChildAt(i)
+      if (
+          child.visibility != VISIBLE ||
+              (child as? ReactPointerEventsView)?.pointerEvents == PointerEvents.NONE
+      ) {
+        continue
+      }
+      val point = floatArrayOf(x + scrollX - child.left, y + scrollY - child.top)
+      if (!child.matrix.isIdentity) {
+        val inverse = Matrix()
+        child.matrix.invert(inverse)
+        inverse.mapPoints(point)
+      }
+      val inBounds =
+          point[0] >= 0 && point[1] >= 0 && point[0] < child.width && point[1] < child.height
+      if (inBounds) {
+        return null
+      }
+      if (
+          (child as? ReactHitSlopView)?.hitSlopRect != null &&
+              TouchTargetHelper.isTouchPointInView(point[0], point[1], child)
+      ) {
+        return child
+      }
+    }
+    return null
+  }
+
+  private fun dispatchHoverEventToSuper(event: MotionEvent, action: Int) {
+    val copy = MotionEvent.obtain(event)
+    copy.action = action
+    super.dispatchHoverEvent(copy)
+    copy.recycle()
+  }
+
+  // Sends the event to [child] at the point of its bounds nearest to the pointer.
+  private fun dispatchHoverEventToChild(child: View, event: MotionEvent, action: Int) {
+    val copy = MotionEvent.obtain(event)
+    copy.action = action
+    val point = floatArrayOf(event.x + scrollX - child.left, event.y + scrollY - child.top)
+    if (!child.matrix.isIdentity) {
+      val inverse = Matrix()
+      child.matrix.invert(inverse)
+      inverse.mapPoints(point)
+    }
+    copy.setLocation(
+        point[0].coerceIn(0f, max(child.width - 1, 0).toFloat()),
+        point[1].coerceIn(0f, max(child.height - 1, 0).toFloat()),
+    )
+    // dispatchHoverEvent is protected; dispatchGenericMotionEvent hands hover events to it.
+    child.dispatchGenericMotionEvent(copy)
+    copy.recycle()
   }
 
   override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
@@ -817,6 +936,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
   override fun onViewRemoved(child: View) {
     assertOnUiThread()
     checkViewClippingTag(child, true)
+    if (child === hitSlopHoverTarget) {
+      hitSlopHoverTarget = null
+    }
 
     // The parent might not be null in case the child is transitioning.
     if (child.parent != null) {

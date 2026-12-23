@@ -12,6 +12,7 @@ import android.content.Context
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -579,6 +580,112 @@ class ReactViewGroupTest {
     )
   }
 
+  @Test
+  fun `touch exploration in a child's hitSlop area hovers the child`() {
+    val (parent, child) = parentWithHitSlopChild()
+
+    assertThat(
+            parent.dispatchGenericMotionEvent(
+                fingerHoverEvent(MotionEvent.ACTION_HOVER_ENTER, 40f, 75f)
+            )
+        )
+        .isTrue()
+
+    assertThat(child.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+    assertThat(parent.sentAccessibilityEvents).isEmpty()
+  }
+
+  @Test
+  fun `touch exploration leaving a child's hitSlop area hovers the parent again`() {
+    val (parent, child) = parentWithHitSlopChild()
+
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_ENTER, 40f, 75f))
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_MOVE, 10f, 10f))
+
+    assertThat(child.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `touch exploration moving from the parent into a child's hitSlop area moves the hover`() {
+    val (parent, child) = parentWithHitSlopChild()
+
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_ENTER, 10f, 10f))
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_MOVE, 40f, 75f))
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_MOVE, 35f, 75f))
+
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+    assertThat(child.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `touch exploration hover exit in a child's hitSlop area exits the child`() {
+    val (parent, child) = parentWithHitSlopChild()
+
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_ENTER, 40f, 75f))
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_EXIT, 40f, 75f))
+
+    assertThat(child.sentAccessibilityEvents)
+        .containsExactly(
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
+        )
+    assertThat(parent.sentAccessibilityEvents).isEmpty()
+  }
+
+  @Test
+  fun `mouse hover in a child's hitSlop area stays on the parent`() {
+    val (parent, child) = parentWithHitSlopChild()
+
+    parent.dispatchGenericMotionEvent(
+        MotionEvent.obtain(0, 0, MotionEvent.ACTION_HOVER_ENTER, 40f, 75f, 0).apply {
+          source = InputDevice.SOURCE_MOUSE
+        }
+    )
+
+    assertThat(child.sentAccessibilityEvents).isEmpty()
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `touch exploration outside a child without hitSlop stays on the parent`() {
+    val (parent, child) = parentWithHitSlopChild()
+    child.hitSlopRect = null
+
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_ENTER, 40f, 75f))
+
+    assertThat(child.sentAccessibilityEvents).isEmpty()
+    assertThat(parent.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
+  @Test
+  fun `touch exploration over a front sibling is not taken by a hitSlop behind it`() {
+    val (parent, child) = parentWithHitSlopChild()
+    val front =
+        AccessibilityEventRecordingViewGroup(parent.context).apply { contentDescription = "Front" }
+    parent.addView(front)
+    front.layout(20, 60, 45, 90)
+
+    parent.dispatchGenericMotionEvent(fingerHoverEvent(MotionEvent.ACTION_HOVER_ENTER, 40f, 75f))
+
+    assertThat(child.sentAccessibilityEvents).isEmpty()
+    assertThat(front.sentAccessibilityEvents)
+        .containsExactly(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)
+  }
+
   private fun enablePointerEvents() {
     @Suppress("DEPRECATION")
     com.facebook.react.config.ReactFeatureFlags.dispatchPointerEvents = true
@@ -598,6 +705,54 @@ class ReactViewGroupTest {
       MotionEvent.obtain(0, 0, action, position, position, 0).apply {
         source = InputDevice.SOURCE_MOUSE
       }
+
+  // A 200x200 parent with a 50x50 child at (50, 50) whose hitSlop adds 20 on every side.
+  private fun parentWithHitSlopChild():
+      Pair<AccessibilityEventRecordingViewGroup, AccessibilityEventRecordingViewGroup> {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val parent =
+        AccessibilityEventRecordingViewGroup(activity).apply { contentDescription = "Card" }
+    val child =
+        AccessibilityEventRecordingViewGroup(activity).apply {
+          contentDescription = "Button"
+          hitSlopRect = Rect(20, 20, 20, 20)
+        }
+    parent.addView(child)
+    activity.setContentView(parent)
+    parent.layout(0, 0, 200, 200)
+    child.layout(50, 50, 100, 100)
+    return parent to child
+  }
+
+  // Touch exploration sends finger movement on the touchscreen as hover events.
+  private fun fingerHoverEvent(action: Int, x: Float, y: Float): MotionEvent {
+    val properties =
+        MotionEvent.PointerProperties().apply {
+          id = 0
+          toolType = MotionEvent.TOOL_TYPE_FINGER
+        }
+    val coords =
+        MotionEvent.PointerCoords().apply {
+          this.x = x
+          this.y = y
+        }
+    return MotionEvent.obtain(
+        0,
+        0,
+        action,
+        1,
+        arrayOf(properties),
+        arrayOf(coords),
+        0,
+        0,
+        1f,
+        1f,
+        0,
+        0,
+        InputDevice.SOURCE_TOUCHSCREEN,
+        0,
+    )
+  }
 }
 
 private class AccessibilityEventRecordingViewGroup(context: Context) : ReactViewGroup(context) {
