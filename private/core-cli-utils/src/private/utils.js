@@ -41,6 +41,7 @@ const toPascalCase = label =>
  * ) => import('./types').PathCheckResult}
  */
 function isOnPath(dep, description) {
+  /** @type {[string, Array<string>]} */
   const cmd = isWindows ? ['where', [dep]] : ['command', ['-v', dep]];
   try {
     return {

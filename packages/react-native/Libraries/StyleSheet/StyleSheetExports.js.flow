@@ -94,7 +94,6 @@ declare export const setStyleAttributePreprocessor: <T>(
 /**
  * An identity function for creating style sheets.
  */
-// $FlowFixMe[unsupported-variance-annotation]
-declare export const create: <out S extends ____Styles_Internal>(
+declare export const create: <S extends ____Styles_Internal>(
   obj: S & ____Styles_Internal,
 ) => Readonly<S>;

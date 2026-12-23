@@ -589,7 +589,7 @@ function useTextPressability({
 
   // Return the highlight state and NativeText event handlers
   return useMemo(
-    () => [isHighlighted, eventHandlersForText],
+    () => [isHighlighted, eventHandlersForText] as const,
     [isHighlighted, eventHandlersForText],
   );
 }
