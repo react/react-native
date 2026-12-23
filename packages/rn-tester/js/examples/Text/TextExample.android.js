@@ -985,10 +985,10 @@ function TextAlignExample(props: {}): React.Node {
         right
       </RNTesterText>
       <RNTesterText style={{textAlign: 'justify'}}>
-        justify (works when api level >= 26 otherwise fallbacks to "left"): this
-        text component{"'"}s contents are laid out with "textAlign: justify" and
-        as you can see all of the lines except the last one span the available
-        width of the parent container.
+        justify (works when api level &gt;= 26 otherwise fallbacks to "left"):
+        this text component{"'"}s contents are laid out with "textAlign:
+        justify" and as you can see all of the lines except the last one span
+        the available width of the parent container.
       </RNTesterText>
     </View>
   );
