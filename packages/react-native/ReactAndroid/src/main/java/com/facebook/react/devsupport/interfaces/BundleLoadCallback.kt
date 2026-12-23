@@ -12,3 +12,7 @@ public fun interface BundleLoadCallback {
 
   public fun onError(cause: Exception): Unit = Unit
 }
+
+internal interface BundleLoadCallbackWithSourceUrl : BundleLoadCallback {
+  fun onSuccess(sourceUrl: String)
+}

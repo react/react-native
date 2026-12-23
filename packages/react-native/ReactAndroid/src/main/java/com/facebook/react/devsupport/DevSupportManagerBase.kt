@@ -55,6 +55,7 @@ import com.facebook.react.devsupport.inspector.DevSupportHttpClient
 import com.facebook.react.devsupport.inspector.TracingState
 import com.facebook.react.devsupport.inspector.TracingStateProvider
 import com.facebook.react.devsupport.interfaces.BundleLoadCallback
+import com.facebook.react.devsupport.interfaces.BundleLoadCallbackWithSourceUrl
 import com.facebook.react.devsupport.interfaces.DebuggerFrontendPanelName
 import com.facebook.react.devsupport.interfaces.DevBundleDownloadListener
 import com.facebook.react.devsupport.interfaces.DevLoadingViewManager
@@ -800,7 +801,11 @@ public abstract class DevSupportManagerBase(
             hideDevLoadingView()
             devBundleDownloadListener?.onSuccess()
             ReactMarker.logMarker(ReactMarkerConstants.DOWNLOAD_END, bundleInfo.toJSONString())
-            callback.onSuccess()
+            if (callback is BundleLoadCallbackWithSourceUrl) {
+              callback.onSuccess(bundleInfo.contentLocation ?: bundleURL)
+            } else {
+              callback.onSuccess()
+            }
           }
 
           override fun onProgress(status: String?, done: Int?, total: Int?, percent: Int?) {
