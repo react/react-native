@@ -167,8 +167,9 @@ static BOOL RCTLayersAreSublayersOf(NSArray<CALayer *> *layers, CALayer *superla
 @implementation RCTViewComponentView {
   UIColor *_backgroundColor;
   CALayer *_backgroundColorLayer;
-  __weak CALayer *_borderLayer;
-  CALayer *_outlineLayer;
+  // Shape layers, so that they can stroke dashed and dotted contours; see RCTAddContourEffectToLayer.
+  __weak CAShapeLayer *_borderLayer;
+  CAShapeLayer *_outlineLayer;
   NSMutableArray<CALayer *> *_boxShadowLayers;
   CALayer *_filterLayer;
   NSMutableArray<CALayer *> *_backgroundImageLayers;
@@ -1166,14 +1167,53 @@ RCTCreateOutlineCornerRadiiFromBorderRadii(const BorderRadii &borderRadii, CGFlo
       borderRadii.bottomRight.vertical != 0 ? borderRadii.bottomRight.vertical + outlineWidth + outlineOffset : 0};
 }
 
-// To be used for CSS properties like `border` and `outline`.
-static void RCTAddContourEffectToLayer(
-    CALayer *layer,
+// A dashed or dotted contour of one width and one color is a single stroked path, the one
+// RCTGetBorderImage strokes, so a shape layer can draw it without a view-sized image.
+static BOOL RCTSetDashedContourPathOnLayer(
+    CAShapeLayer *layer,
     const RCTCornerRadii &cornerRadii,
     const RCTBorderColors &contourColors,
     const UIEdgeInsets &contourInsets,
     const RCTBorderStyle &contourStyle)
 {
+  if ((contourStyle != RCTBorderStyleDashed && contourStyle != RCTBorderStyleDotted) ||
+      !RCTBorderColorsAreEqual(contourColors) || !RCTBorderInsetsAreEqual(contourInsets) || contourInsets.top <= 0) {
+    return NO;
+  }
+
+  const CGFloat lineWidth = contourInsets.top;
+  // Stroked along the middle of the contour, so it reaches the edge of the layer. A layer narrower
+  // than the contour (an empty view, an outline with a large negative offset) keeps the image.
+  const CGRect pathRect = CGRectInset(layer.bounds, lineWidth / 2.0, lineWidth / 2.0);
+  if (CGRectIsNull(pathRect) || CGRectIsEmpty(pathRect)) {
+    return NO;
+  }
+  const CGFloat dashLength = (contourStyle == RCTBorderStyleDashed ? 3 : 1) * lineWidth;
+  CGPathRef path = RCTPathCreateWithRoundedRect(pathRect, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), NULL, NO);
+  layer.contents = nil;
+  layer.path = path;
+  CGPathRelease(path);
+  layer.fillColor = nil;
+  layer.strokeColor = contourColors.top.CGColor;
+  layer.lineWidth = lineWidth;
+  layer.lineDashPattern = @[ @(dashLength), @(dashLength) ];
+  return YES;
+}
+
+// To be used for CSS properties like `border` and `outline`.
+static void RCTAddContourEffectToLayer(
+    CAShapeLayer *layer,
+    const RCTCornerRadii &cornerRadii,
+    const RCTBorderColors &contourColors,
+    const UIEdgeInsets &contourInsets,
+    const RCTBorderStyle &contourStyle)
+{
+  if (RCTSetDashedContourPathOnLayer(layer, cornerRadii, contourColors, contourInsets, contourStyle)) {
+    [layer removeAllAnimations];
+    return;
+  }
+  layer.path = nil;
+
   UIImage *image = RCTGetBorderImage(
       contourStyle, layer.bounds.size, cornerRadii, contourInsets, contourColors, [UIColor clearColor], NO);
 
@@ -1518,7 +1558,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
   } else {
     if (!_borderLayer) {
-      CALayer *borderLayer = [CALayer new];
+      CAShapeLayer *borderLayer = [CAShapeLayer new];
       borderLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 1;
       borderLayer.frame = layer.bounds;
       borderLayer.magnificationFilter = kCAFilterNearest;
@@ -1532,6 +1572,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
     if (useBorderLayerBorder) {
       _borderLayer.contents = nil;
+      _borderLayer.path = nil;
       // Rounded to the pixel grid, like the border image.
       _borderLayer.borderWidth = RCTRoundPixelValue((CGFloat)borderMetrics.borderWidths.left);
       _borderLayer.borderColor = RCTUIColorFromSharedColor(borderMetrics.borderColors.left).CGColor;
@@ -1575,7 +1616,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     _outlineLayer = nil;
     if (_props->outlineWidth != 0) {
       if (!_outlineLayer) {
-        CALayer *outlineLayer = [CALayer new];
+        CAShapeLayer *outlineLayer = [CAShapeLayer new];
         outlineLayer.magnificationFilter = kCAFilterNearest;
         outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
 
@@ -1585,9 +1626,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       _outlineLayer.frame = CGRectInset(
           layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-      // Core Animation can only draw solid contours with one radius, so dotted and dashed outlines and
-      // uneven corners have to be drawn with Core Graphics, the same way such borders are. So does a
-      // rounded outline off the pixel grid, since the image snaps its edges to pixels.
+      // Core Animation borders can only draw solid contours with one radius, so dotted and dashed
+      // outlines and uneven corners go through RCTAddContourEffectToLayer, the same way such borders
+      // do. So does a rounded outline off the pixel grid, since the image snaps its edges to pixels.
       const Float borderRadius = borderMetrics.borderRadii.topLeft.horizontal;
       if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
           (borderRadius == 0 ||
@@ -1799,17 +1840,18 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   }
 
   // box shadow
-  // A border drawn as an image (RCTAddContourEffectToLayer) has circular corners whatever the
-  // border curve. A ring touching it has to be circular too: a continuous inset ring leaves a gap
-  // where the background shows, and a continuous outset ring covers part of the border.
-  const bool hasBorderImage = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
+  // A border drawn by RCTAddContourEffectToLayer, as an image or a dashed path, has circular
+  // corners whatever the border curve. A ring touching it has to be circular too: a continuous
+  // inset ring leaves a gap where the background shows, and a continuous outset ring covers part
+  // of the border.
+  const bool hasCircularCornerBorder = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
       !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
   const RCTBoxShadowLayerInputs boxShadowInputs{
       .boxShadow = _props->boxShadow,
       .borderRadii = borderMetrics.borderRadii,
       .borderWidths = borderMetrics.borderWidths,
       .borderCurves = borderMetrics.borderCurves,
-      .circularCorners = hasBorderImage,
+      .circularCorners = hasCircularCornerBorder,
       .size = RCTSizeFromCGSize(self.layer.bounds.size),
   };
   if (canKeepLayers && !_props->boxShadow.empty() && _boxShadowLayers.count == _props->boxShadow.size() &&
@@ -1827,8 +1869,9 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       if (!_boxShadowLayers) {
         _boxShadowLayers = [NSMutableArray new];
       }
-      const CALayerCornerCurve shadowCornerCurve =
-          hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+      const CALayerCornerCurve shadowCornerCurve = hasCircularCornerBorder
+          ? kCACornerCurveCircular
+          : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
       for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
         CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
             *it,
