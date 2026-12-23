@@ -14,8 +14,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.util.DisplayMetrics
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.LengthPercentage
+import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.Spacing
 import com.facebook.react.uimanager.style.BorderInsets
+import com.facebook.react.uimanager.style.BorderRadiusProp
+import com.facebook.react.uimanager.style.BorderRadiusStyle
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
 import org.assertj.core.api.Assertions.assertThat
@@ -23,9 +27,11 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -88,12 +94,54 @@ class BorderDrawableTest {
     assertThat(drawBorderPaint(drawable).style).isEqualTo(Paint.Style.FILL)
   }
 
-  private fun createDrawable(): BorderDrawable {
+  @Test
+  fun evenRoundedBorderIsNotClippedWhenItsStrokeStaysInsideTheOuterEdge() {
+    val solid = createDrawable(borderRadius = 16f)
+    // Dashes and dots stay inside the stroke too.
+    val dashed = createDrawable(borderRadius = 16f).apply { borderStyle = BorderStyle.DASHED }
+    val dotted = createDrawable(borderRadius = 16f).apply { borderStyle = BorderStyle.DOTTED }
+    for (drawable in listOf(solid, dashed, dotted)) {
+      val canvas = mock<Canvas>()
+      drawable.draw(canvas)
+      verify(canvas).drawRoundRect(any(), any(), any(), any())
+      verify(canvas, never()).clipPath(any<Path>())
+    }
+  }
+
+  @Test
+  fun roundedBorderIsClippedWhenItsStrokeCouldCrossTheOuterEdge() {
+    // A radius of half the 8px width gives the stroke a radius of 0, so it needs the clip to round
+    // its outer corners.
+    val halfWidthRadius = createDrawable(borderRadius = 4f)
+    // Uneven colors are filled, not stroked.
+    val unevenColors =
+        createDrawable(borderRadius = 16f).apply { setBorderColor(LogicalEdge.LEFT, Color.BLUE) }
+    // A percentage radius on a non-square View gives elliptical corners, whose stroke can cross the
+    // outer ellipse.
+    val ellipticalCorners =
+        createDrawable(borderRadius = 50f, borderRadiusType = LengthPercentageType.PERCENT)
+    for (drawable in listOf(halfWidthRadius, unevenColors, ellipticalCorners)) {
+      val canvas = mock<Canvas>()
+      drawable.draw(canvas)
+      verify(canvas).clipPath(any<Path>())
+    }
+  }
+
+  private fun createDrawable(
+      borderRadius: Float? = null,
+      borderRadiusType: LengthPercentageType = LengthPercentageType.POINT,
+  ): BorderDrawable {
     val borderInsets = BorderInsets().apply { setBorderWidth(LogicalEdge.ALL, 8f) }
+    val borderRadiusStyle =
+        borderRadius?.let {
+          BorderRadiusStyle().apply {
+            set(BorderRadiusProp.BORDER_RADIUS, LengthPercentage(it, borderRadiusType))
+          }
+        }
     return BorderDrawable(
             context = RuntimeEnvironment.getApplication(),
             borderWidth = Spacing(0f),
-            borderRadius = null,
+            borderRadius = borderRadiusStyle,
             borderInsets = borderInsets,
             borderStyle = null,
         )
