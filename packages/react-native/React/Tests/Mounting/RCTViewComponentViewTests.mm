@@ -716,6 +716,99 @@ static RCTViewComponentView *makeDynamicBorderViewInWindow(UIWindow *window)
   lightWindow.windowScene = nil;
 }
 
+#pragma mark - background color layer
+
+// A rounded border on a View that doesn't clip is drawn as an image, with the background in a sublayer.
+static RCTViewComponentView *makeRoundedBorderView(SharedColor backgroundColor, bool unevenCorners = false)
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  props->borderColors.all = blackColor();
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  if (unevenCorners) {
+    props->borderRadii.topLeft = ValueUnit{20, UnitType::Point};
+  }
+  props->backgroundColor = backgroundColor;
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  layout.borderWidth = {2, 2, 2, 2};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  return view;
+}
+
+- (void)testBorderedViewWithoutBackgroundHasNoBackgroundColorLayer
+{
+  for (RCTViewComponentView *view in @[
+         makeRoundedBorderView({}),
+         makeRoundedBorderView(clearColor()),
+         makeRoundedBorderView({}, /* unevenCorners */ true),
+       ]) {
+    XCTAssertNil([view valueForKey:@"_backgroundColorLayer"]);
+    XCTAssertNil((__bridge id)view.layer.backgroundColor);
+  }
+}
+
+- (void)testBackgroundColorLayerFollowsTheBackgroundColor
+{
+  RCTViewComponentView *view = makeRoundedBorderView(whiteColor(), /* unevenCorners */ true);
+  CALayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNotNil(backgroundColorLayer);
+  XCTAssertNotNil(backgroundColorLayer.mask);
+
+  auto oldProps = view.props;
+  auto props = std::make_shared<ViewProps>(static_cast<const ViewProps &>(*oldProps));
+  props->backgroundColor = clearColor();
+  [view updateProps:props oldProps:oldProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertNil([view valueForKey:@"_backgroundColorLayer"]);
+  XCTAssertNil(backgroundColorLayer.superlayer);
+
+  auto opaqueProps = std::make_shared<ViewProps>(*props);
+  opaqueProps->backgroundColor = whiteColor();
+  [view updateProps:opaqueProps oldProps:props];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNotNil(backgroundColorLayer);
+  XCTAssertEqual(backgroundColorLayer.superlayer, view.layer);
+}
+
+- (void)testDynamicBackgroundTransparentInOneAppearanceGetsALayerInTheOther
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  props->borderColors.all = blackColor();
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  props->backgroundColor = SharedColor(Color(
+      DynamicColor{.lightColor = static_cast<int32_t>(0x00000000), .darkColor = static_cast<int32_t>(0xFF00FF00)}));
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  layout.borderWidth = {2, 2, 2, 2};
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+  XCTAssertNil([view valueForKey:@"_backgroundColorLayer"]);
+
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [window layoutIfNeeded];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+  // UIKit doesn't deliver the trait change to a view in an offscreen test window, so call it directly.
+  [view traitCollectionDidChange:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight]];
+  CALayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNotNil(backgroundColorLayer);
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(backgroundColorLayer.backgroundColor, green.CGColor));
+  window.windowScene = nil;
+}
+
 #pragma mark - box shadow paint order
 
 - (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
