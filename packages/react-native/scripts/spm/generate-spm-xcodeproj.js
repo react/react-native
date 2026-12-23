@@ -905,12 +905,13 @@ if [ "$STALE" -eq 1 ]; then
   WITH_ENVIRONMENT="$RN_DIR/scripts/xcode/with-environment.sh"
 
   if [ -f "$WITH_ENVIRONMENT" ]; then
-    # with-environment.sh references PODS_ROOT and $1, which may be unset.
-    # Temporarily disable nounset to avoid failures when sourcing.
-    export PODS_ROOT="\${PODS_ROOT:-$SRCROOT}"
-    set +u
+    # with-environment.sh and any .xcode.env it sources may reference unset
+    # vars ($1, etc.) or exit non-zero. Relax errexit and nounset while
+    # sourcing, matching the preamble above.
+    set +eu
     . "$WITH_ENVIRONMENT"
-    set -u
+    set -eu
+    NODE_BINARY="\${NODE_BINARY:-}"
   fi
 
   cd "$SRCROOT"

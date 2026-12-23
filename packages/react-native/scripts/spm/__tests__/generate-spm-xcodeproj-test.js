@@ -593,6 +593,144 @@ rm -f "$DIR/.spm-plugin-mismatch"
       fs.rmSync(dir, {recursive: true, force: true});
     }
   });
+
+  describe('sourcing with-environment.sh with only SRCROOT set', () => {
+    const REAL_WITH_ENVIRONMENT = path.resolve(
+      __dirname,
+      '../../xcode/with-environment.sh',
+    );
+
+    let root;
+    let srcRoot;
+    let rnDir;
+    let pathBinDir;
+    let projectNode;
+    let parentNode;
+    let syncLog;
+
+    function writeFakeNode(binDir, label, resolvedRnDir = '') {
+      fs.mkdirSync(binDir, {recursive: true});
+      const nodePath = path.join(binDir, 'node');
+      fs.writeFileSync(
+        nodePath,
+        `#!/bin/bash
+if [ "$1" = "--print" ]; then
+  if [ -n "${resolvedRnDir}" ]; then
+    echo "${resolvedRnDir}"
+    exit 0
+  fi
+  exit 1
+fi
+printf '%s|PODS_ROOT=%s|FROM_ENV=%s\\n' "${label}" "\${PODS_ROOT:-<unset>}" "\${FROM_SRCROOT_ENV:-}" >> "$SYNC_LOG"
+`,
+        {mode: 0o755},
+      );
+      return nodePath;
+    }
+
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-sync-with-env-'));
+      srcRoot = path.join(root, 'ios');
+      rnDir = path.join(root, 'react-native');
+      fs.mkdirSync(path.join(srcRoot, 'build', 'generated', 'autolinking'), {
+        recursive: true,
+      });
+      fs.mkdirSync(path.join(rnDir, 'scripts', 'xcode'), {recursive: true});
+      fs.writeFileSync(path.join(srcRoot, 'package.json'), '{}\n');
+      fs.writeFileSync(path.join(rnDir, 'scripts', 'setup-apple-spm.js'), '');
+      fs.copyFileSync(
+        REAL_WITH_ENVIRONMENT,
+        path.join(rnDir, 'scripts', 'xcode', 'with-environment.sh'),
+      );
+
+      pathBinDir = path.join(root, 'path-bin');
+      writeFakeNode(pathBinDir, 'path-node');
+      projectNode = writeFakeNode(
+        path.join(root, 'project-bin'),
+        'project-node',
+        rnDir,
+      );
+      parentNode = writeFakeNode(
+        path.join(root, 'parent-bin'),
+        'parent-node',
+        rnDir,
+      );
+      syncLog = path.join(root, 'sync.log');
+      fs.writeFileSync(syncLog, '');
+
+      // Trap file one level above SRCROOT — the old `export PODS_ROOT=$SRCROOT`
+      // caused with-environment.sh to source $SRCROOT/../.xcode.env instead of
+      // $SRCROOT/.xcode.env.
+      fs.writeFileSync(
+        path.join(root, '.xcode.env'),
+        `export NODE_BINARY="${parentNode}"\nexport FROM_SRCROOT_ENV="parent"\n`,
+      );
+    });
+
+    afterEach(() => {
+      fs.rmSync(root, {recursive: true, force: true});
+    });
+
+    function runSync(phaseScript) {
+      return spawnSync('/bin/bash', ['-c', phaseScript], {
+        encoding: 'utf8',
+        env: {
+          PATH: `${pathBinDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+          SRCROOT: srcRoot,
+          SYNC_LOG: syncLog,
+        },
+      });
+    }
+
+    it('sources $SRCROOT/.xcode.env and preserves its NODE_BINARY without exporting PODS_ROOT', () => {
+      fs.writeFileSync(
+        path.join(srcRoot, '.xcode.env'),
+        `export NODE_BINARY="${projectNode}"\nexport FROM_SRCROOT_ENV="from-srcroot"\n`,
+      );
+
+      const result = runSync(buildSyncAutolinkingScript(rnDir));
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`Node found at: ${projectNode}`);
+      expect(fs.readFileSync(syncLog, 'utf8').trim()).toBe(
+        'project-node|PODS_ROOT=<unset>|FROM_ENV=from-srcroot',
+      );
+    });
+
+    it('does not abort when a command inside $SRCROOT/.xcode.env returns non-zero', () => {
+      fs.writeFileSync(
+        path.join(srcRoot, '.xcode.env'),
+        `export NODE_BINARY="${projectNode}"\nexport FROM_SRCROOT_ENV="from-failing-env"\nfalse\n`,
+      );
+
+      const result = runSync(buildSyncAutolinkingScript(rnDir));
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`Node found at: ${projectNode}`);
+      expect(fs.readFileSync(syncLog, 'utf8').trim()).toBe(
+        'project-node|PODS_ROOT=<unset>|FROM_ENV=from-failing-env',
+      );
+    });
+
+    it('applies $SRCROOT/.xcode.env.local overrides when sourced via with-environment.sh', () => {
+      fs.writeFileSync(
+        path.join(srcRoot, '.xcode.env'),
+        `export NODE_BINARY="${parentNode}"\nexport FROM_SRCROOT_ENV="from-base"\n`,
+      );
+      fs.writeFileSync(
+        path.join(srcRoot, '.xcode.env.local'),
+        `export NODE_BINARY="${projectNode}"\nexport FROM_SRCROOT_ENV="from-local"\n`,
+      );
+
+      const result = runSync(buildSyncAutolinkingScript(rnDir));
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`Node found at: ${projectNode}`);
+      expect(fs.readFileSync(syncLog, 'utf8').trim()).toBe(
+        'project-node|PODS_ROOT=<unset>|FROM_ENV=from-local',
+      );
+    });
+  });
 });
 
 describe('configuration-driven framework settings', () => {
