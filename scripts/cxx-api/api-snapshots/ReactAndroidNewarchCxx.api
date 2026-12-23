@@ -1626,6 +1626,16 @@ class facebook::react::JReadableMapBuffer : public jni::HybridClass<facebook::re
   public std::vector<uint8_t> data() const;
 }
 
+class facebook::react::JReadableMapBuffer::ScopedMapBuffer {
+  public JMapBuffer::javaobject get() const noexcept;
+  public ScopedMapBuffer(const facebook::react::JReadableMapBuffer::ScopedMapBuffer&) = delete;
+  public ScopedMapBuffer(facebook::react::JReadableMapBuffer::ScopedMapBuffer&&) = delete;
+  public ScopedMapBuffer(facebook::react::MapBuffer& map);
+  public facebook::react::JReadableMapBuffer::ScopedMapBuffer& operator=(const facebook::react::JReadableMapBuffer::ScopedMapBuffer&) = delete;
+  public facebook::react::JReadableMapBuffer::ScopedMapBuffer& operator=(facebook::react::JReadableMapBuffer::ScopedMapBuffer&&) = delete;
+  public ~ScopedMapBuffer() noexcept;
+}
+
 class facebook::react::JRuntimeExecutor : public jni::HybridClass<facebook::react::JRuntimeExecutor> {
   public facebook::react::RuntimeExecutor get();
   public static constexpr auto kJavaDescriptor;
@@ -3346,6 +3356,10 @@ struct facebook::react::JJavaTimerManager : public facebook::jni::JavaClass<face
   public static constexpr auto kJavaDescriptor;
   public void createTimer(uint32_t timerID, double duration, bool repeat);
   public void deleteTimer(uint32_t timerID);
+}
+
+struct facebook::react::JMapBuffer : public facebook::jni::JavaClass<facebook::react::JMapBuffer> {
+  public static constexpr auto kJavaDescriptor;
 }
 
 struct facebook::react::JMountItem : public facebook::jni::JavaClass<facebook::react::JMountItem> {
