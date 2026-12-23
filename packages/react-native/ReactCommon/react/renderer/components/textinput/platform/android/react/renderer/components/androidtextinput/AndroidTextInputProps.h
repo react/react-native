@@ -18,6 +18,7 @@
 #include <react/renderer/components/textinput/basePrimitives.h>
 #include <cstdint>
 #include <unordered_map>
+#include <vector>
 
 namespace facebook::react {
 
@@ -138,6 +139,7 @@ class AndroidTextInputProps final : public BaseTextInputProps {
   bool includeFontPadding{false};
   std::string fontWeight{};
   std::string fontFamily{};
+  std::optional<std::vector<std::string>> fontVariant{};
 
   // Named so it doesn't hide BaseViewProps::events.
   AndroidTextInputEvents textInputEvents{};
