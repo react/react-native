@@ -890,6 +890,37 @@ static RCTViewComponentView *makeRoundedBorderView(SharedColor backgroundColor, 
   XCTAssertLessThan(shadowLayers.firstObject.zPosition, child.layer.zPosition);
 }
 
+- (void)testInsetBoxShadowOnAPillIsClippedWithoutAMask
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+
+  // The usual pill: a radius far past half the height, scaled down to fit when the border metrics are resolved, with a
+  // border so the shadow sits on the padding box.
+  auto props = std::make_shared<ViewProps>();
+  props->borderRadii.all = ValueUnit(9999, UnitType::Point);
+  props->boxShadow = {
+      BoxShadow{.offsetY = 2, .blurRadius = 6, .color = colorFromRGBA(0, 0, 0, 102), .inset = true},
+  };
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  LayoutMetrics layout;
+  layout.frame.size = {123, 37};
+  layout.borderWidth = EdgeInsets{2, 2, 2, 2};
+
+  [view updateProps:props oldProps:nullptr];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(shadowLayers.count, 1u);
+  CALayer *shadowLayer = shadowLayers.firstObject;
+  XCTAssertNil(shadowLayer.mask);
+  XCTAssertTrue(shadowLayer.masksToBounds);
+  // The padding box: the 18.5 pill radius less the 2 pt border.
+  XCTAssertEqualWithAccuracy(shadowLayer.cornerRadius, 16.5, 0.001);
+  XCTAssertTrue(CGRectEqualToRect(shadowLayer.frame, CGRectMake(2, 2, 119, 33)));
+  XCTAssertTrue(CGRectEqualToRect(shadowLayer.bounds, CGRectMake(2, 2, 119, 33)));
+}
+
 #pragma mark - image view masks
 
 static void updateClippingView(RCTViewComponentView *view, float borderWidth)
