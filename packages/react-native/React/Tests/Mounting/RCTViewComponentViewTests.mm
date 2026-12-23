@@ -890,4 +890,60 @@ static RCTViewComponentView *makeRoundedBorderView(SharedColor backgroundColor, 
   XCTAssertLessThan(shadowLayers.firstObject.zPosition, child.layer.zPosition);
 }
 
+#pragma mark - image view masks
+
+static void updateClippingView(RCTViewComponentView *view, float borderWidth)
+{
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  props->borderRadii.all = ValueUnit(20, UnitType::Point);
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(borderWidth));
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  layout.borderWidth = EdgeInsets{borderWidth, borderWidth, borderWidth, borderWidth};
+
+  [view updateProps:props oldProps:nullptr];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+}
+
+- (void)testImageViewCoveringBorderlessContainerIsNotMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  // Autoresizing leaves rounding errors like these.
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(0.000002, 0, 99.999996, 100.000004)];
+  [view addSubview:imageView];
+
+  updateClippingView(view, 0);
+
+  XCTAssertTrue(view.clipsToBounds);
+  XCTAssertEqual(view.layer.cornerRadius, 20);
+  XCTAssertNil(imageView.layer.mask);
+}
+
+- (void)testImageViewMaskFollowsBorder
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  [view addSubview:imageView];
+
+  updateClippingView(view, 4);
+  XCTAssertNotNil(imageView.layer.mask);
+
+  updateClippingView(view, 0);
+  XCTAssertNil(imageView.layer.mask);
+}
+
+- (void)testInsetImageViewIsMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(10, 10, 80, 80)];
+  [view addSubview:imageView];
+
+  updateClippingView(view, 0);
+
+  // The container doesn't round the corners of an image inset by padding.
+  XCTAssertNotNil(imageView.layer.mask);
+}
+
 @end
