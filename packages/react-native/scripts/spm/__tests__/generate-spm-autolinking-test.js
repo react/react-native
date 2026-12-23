@@ -726,10 +726,7 @@ describe('linkHeaderTree', () => {
     fs.mkdirSync(simulatorHeaders, {recursive: true});
     fs.mkdirSync(nestedHeaders, {recursive: true});
     fs.writeFileSync(path.join(deviceHeaders, 'Vendor.h'), '// device\n');
-    fs.writeFileSync(
-      path.join(simulatorHeaders, 'Vendor.h'),
-      '// simulator\n',
-    );
+    fs.writeFileSync(path.join(simulatorHeaders, 'Vendor.h'), '// simulator\n');
     fs.writeFileSync(path.join(nestedHeaders, 'Nested.h'), '// nested\n');
 
     linkHeaderTree(src, dest);
@@ -861,6 +858,52 @@ describe('collectSpmSources', () => {
     ]);
   });
 
+  it('skips vendored .xcframework bundles at any depth (case-insensitive)', () => {
+    const dir = makeTmp();
+    fs.writeFileSync(path.join(dir, 'Real.h'), '');
+    fs.writeFileSync(path.join(dir, 'Real.mm'), '');
+    fs.mkdirSync(path.join(dir, 'xcframework_helpers'));
+    fs.writeFileSync(path.join(dir, 'xcframework_helpers', 'Helper.h'), '');
+
+    const deviceHeaders = path.join(
+      dir,
+      'Vendor.xcframework',
+      'ios-arm64',
+      'Vendor.framework',
+      'Headers',
+    );
+    const simulatorHeaders = path.join(
+      dir,
+      'Vendor.xcframework',
+      'ios-arm64_x86_64-simulator',
+      'Vendor.framework',
+      'Headers',
+    );
+    const nestedHeaders = path.join(
+      dir,
+      'Frameworks',
+      'Nested.XCFramework',
+      'ios-arm64',
+      'Headers',
+    );
+    fs.mkdirSync(deviceHeaders, {recursive: true});
+    fs.mkdirSync(simulatorHeaders, {recursive: true});
+    fs.mkdirSync(nestedHeaders, {recursive: true});
+    fs.writeFileSync(path.join(deviceHeaders, 'Vendor.h'), '');
+    fs.writeFileSync(
+      path.join(dir, 'Vendor.xcframework', 'ios-arm64', 'VendorImpl.m'),
+      '',
+    );
+    fs.writeFileSync(path.join(simulatorHeaders, 'Vendor.h'), '');
+    fs.writeFileSync(path.join(nestedHeaders, 'Nested.h'), '');
+
+    expect(collectSpmSources(dir)).toEqual([
+      'Real.h',
+      'Real.mm',
+      'xcframework_helpers/Helper.h',
+    ]);
+  });
+
   it('returns an empty list when sourcePath does not exist', () => {
     expect(collectSpmSources('/no/such/dir/spm-test')).toEqual([]);
   });
@@ -932,6 +975,28 @@ describe('expandSpmSourceGlobs', () => {
     expect(expandSpmSourceGlobs(dir, ['*.h', '*.mm', '*.{h,mm}'])).toEqual([
       'A.h',
       'A.mm',
+    ]);
+  });
+
+  it('still visits .xcframework bundles when a glob targets them (scaffolder compatibility)', () => {
+    const dir = makeTmp();
+    const xcfwHeaders = path.join(
+      dir,
+      'Vendor.xcframework',
+      'ios-arm64',
+      'Headers',
+    );
+    fs.mkdirSync(xcfwHeaders, {recursive: true});
+    fs.mkdirSync(path.join(dir, 'ios'), {recursive: true});
+    fs.writeFileSync(path.join(xcfwHeaders, 'Vendor.h'), '');
+    fs.writeFileSync(path.join(dir, 'ios', 'Real.h'), '');
+
+    expect(expandSpmSourceGlobs(dir, ['Vendor.xcframework/**/*.h'])).toEqual([
+      'Vendor.xcframework/ios-arm64/Headers/Vendor.h',
+    ]);
+    expect(expandSpmSourceGlobs(dir, ['**/*.h'])).toEqual([
+      'Vendor.xcframework/ios-arm64/Headers/Vendor.h',
+      'ios/Real.h',
     ]);
   });
 
@@ -1703,6 +1768,61 @@ describe('main() — swiftpmConfig.modules names', () => {
         'utf8',
       ),
     ).toContain('"MyNativeModule"');
+  });
+
+  it('replaces a stale include symlink when a module only has headers inside .xcframework', () => {
+    const app = buildApp({
+      modules: [{name: 'MyVendorModule', path: 'ios/MyVendorModule'}],
+    });
+    const modDir = path.join(app.appRoot, 'ios', 'MyVendorModule');
+    const sliceHeaders = path.join(
+      modDir,
+      'Vendor.xcframework',
+      'ios-arm64',
+      'Vendor.framework',
+      'Headers',
+    );
+    fs.mkdirSync(sliceHeaders, {recursive: true});
+    fs.writeFileSync(path.join(sliceHeaders, 'Vendor.h'), '// slice header\n');
+
+    // Simulate an earlier run that staged the .xcframework header into
+    // headers/MyVendorModule and pointed packages/MyVendorModule/include at it.
+    const autolinkDir = path.join(
+      app.appRoot,
+      'build',
+      'generated',
+      'autolinking',
+    );
+    const staleHeadersDir = path.join(autolinkDir, 'headers', 'MyVendorModule');
+    const staleSliceDir = path.join(
+      staleHeadersDir,
+      'Vendor.xcframework',
+      'ios-arm64',
+    );
+    const wrapperDir = path.join(autolinkDir, 'packages', 'MyVendorModule');
+    fs.mkdirSync(staleSliceDir, {recursive: true});
+    fs.writeFileSync(path.join(staleSliceDir, 'Vendor.h'), '// stale\n');
+    fs.mkdirSync(wrapperDir, {recursive: true});
+    const includePath = path.join(wrapperDir, 'include');
+    fs.symlinkSync(staleHeadersDir, includePath);
+
+    expect(() => run(app)).not.toThrow();
+    expect(fs.existsSync(staleHeadersDir)).toBe(false);
+
+    const includeStat = fs.lstatSync(includePath);
+    expect(includeStat.isSymbolicLink()).toBe(false);
+    expect(includeStat.isDirectory()).toBe(true);
+    expect(fs.readdirSync(includePath)).toEqual([]);
+
+    const synthManifest = fs.readFileSync(
+      path.join(wrapperDir, 'Package.swift'),
+      'utf8',
+    );
+    expect(synthManifest).toContain('"root/Module.mm"');
+    expect(synthManifest).not.toContain('Vendor.xcframework');
+
+    // A follow-up sync stays idempotent when include/ is already a real dir.
+    expect(() => run(app)).not.toThrow();
   });
 
   it('rejects a module named after a reserved React Native name', () => {

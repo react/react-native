@@ -432,6 +432,11 @@ const SKIP_DIRS_DEFAULT = new Set([
   'node_modules',
 ]);
 
+/** @type {(name: string) => boolean} */
+function isXcframeworkDir(name) {
+  return name.toLowerCase().endsWith('.xcframework');
+}
+
 // Name of the dir-symlink inside each wrapper that points at the dep's real
 // source dir. With target.path = "." (the wrapper), SPM resolves source paths
 // like "<WRAPPER_ROOT_NAME>/Foo.mm" by following this link.
@@ -758,13 +763,13 @@ function linkHeaderTree(srcDir, destDir, skipDirNames = new Set()) {
     for (const entry of entries) {
       const {name} = entry;
       if (entry.isDirectory()) {
-        // Skip vendored .xcframework bundles: SwiftPM's .binaryTarget already
-        // selects and exposes headers from the active SDK slice, whereas
-        // descending here would stage headers from every slice at once.
+        // Skip vendored .xcframework bundles: descending would stage the headers
+        // of every slice at once. A library that declares the bundle as a
+        // .binaryTarget gets the active slice's headers from SwiftPM.
         if (
           SKIP_DIRS_DEFAULT.has(name) ||
           skipDirNames.has(name) ||
-          name.toLowerCase().endsWith('.xcframework')
+          isXcframeworkDir(name)
         ) {
           continue;
         }
@@ -946,7 +951,11 @@ function ensureSymlink(linkPath, target) {
 /** @type {(sourcePath: string) => Array<string>} */
 function collectSpmSources(sourcePath) {
   return walkSourceFiles(sourcePath)
-    .filter(p => ALL_SOURCE_EXTENSIONS.has(path.extname(p)))
+    .filter(
+      p =>
+        ALL_SOURCE_EXTENSIONS.has(path.extname(p)) &&
+        !p.split('/').slice(0, -1).some(isXcframeworkDir),
+    )
     .sort();
 }
 
@@ -1913,6 +1922,16 @@ function main(argv) {
     } else {
       // Header-less package (rare): keep an empty dir so SPM's
       // publicHeadersPath: "include" requirement is still satisfied.
+      // A previous run may have left a symlink to the now-removed header tree.
+      let isSymlink = false;
+      try {
+        isSymlink = fs.lstatSync(includePath).isSymbolicLink();
+      } catch {
+        // includePath does not exist – fine
+      }
+      if (isSymlink) {
+        fs.unlinkSync(includePath);
+      }
       fs.mkdirSync(includePath, {recursive: true});
     }
 
