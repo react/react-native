@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a782f866af72d0d314ce2c539695eef4>>
+ * @generated SignedSource<<b1738335d473c6fb19b13796fb2453ee>>
  */
 
 /**
@@ -97,6 +97,8 @@ class NativeReactNativeFeatureFlags
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
 
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
+
+  bool enableIOSParagraphViewFlattening(jsi::Runtime& runtime);
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
 

@@ -8,6 +8,8 @@
 #import <React/RCTComponentViewFactory.h>
 #import <React/RCTParagraphComponentView.h>
 #import <XCTest/XCTest.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
+#import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/root/RootShadowNode.h>
 #import <react/renderer/components/text/ParagraphShadowNode.h>
 #import <react/renderer/components/text/RawTextShadowNode.h>
@@ -23,19 +25,52 @@ using facebook::react::ParagraphProps;
 using facebook::react::ParagraphShadowNode;
 using facebook::react::RawTextProps;
 using facebook::react::RawTextShadowNode;
+using facebook::react::ReactNativeFeatureFlags;
+using facebook::react::ReactNativeFeatureFlagsDefaults;
 using facebook::react::RootProps;
 using facebook::react::RootShadowNode;
 using facebook::react::SelectableParagraphShadowNode;
 using facebook::react::TextProps;
 using facebook::react::TextShadowNode;
 
+namespace {
+
+class ParagraphViewFlatteningFeatureFlags final : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableIOSParagraphViewFlattening() override
+  {
+    return true;
+  }
+};
+
+class ScopedParagraphViewFlatteningFeatureFlags final {
+ public:
+  explicit ScopedParagraphViewFlatteningFeatureFlags(bool enabled)
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    if (enabled) {
+      ReactNativeFeatureFlags::override(std::make_unique<ParagraphViewFlatteningFeatureFlags>());
+    }
+  }
+
+  ~ScopedParagraphViewFlatteningFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+} // namespace
+
 @interface RCTSelectableParagraphComponentViewTests : XCTestCase
 @end
 
 @implementation RCTSelectableParagraphComponentViewTests
 
-- (void)checkParagraphWithName:(const std::string &)name selectable:(BOOL)selectable
+- (void)checkParagraphWithName:(const std::string &)name
+                    selectable:(BOOL)selectable
+             flatteningEnabled:(BOOL)flatteningEnabled
 {
+  ScopedParagraphViewFlatteningFeatureFlags scopedFlags(flatteningEnabled);
   auto factory = [RCTComponentViewFactory currentComponentViewFactory];
   auto registry = [factory createComponentDescriptorRegistryWithParameters:{.eventDispatcher = {},
                                                                             .contextContainer = nullptr,
@@ -84,7 +119,11 @@ using facebook::react::TextShadowNode;
   [view finalizeUpdates:RNComponentViewUpdateMaskAll];
   auto paragraphView = (RCTParagraphComponentView *)view;
 
-  XCTAssertNil(paragraphView.contentView);
+  if (flatteningEnabled) {
+    XCTAssertNil(paragraphView.contentView);
+  } else {
+    XCTAssertNotNil(paragraphView.contentView);
+  }
   XCTAssertEqualObjects(paragraphView.attributedText.string, @"Selectable paragraph link");
   XCTAssertGreaterThan(paragraphView.bounds.size.height, 0);
   XCTAssertEqualObjects(paragraphView.accessibilityLabel, @"Selectable paragraph link");
@@ -96,10 +135,11 @@ using facebook::react::TextShadowNode;
   XCTAssertEqual(
       [paragraphView touchEventEmitterAtPoint:CGPointMake(1000, 1000)].get(), paragraph->getEventEmitter().get());
 
-  [paragraphView.layer displayIfNeeded];
-  XCTAssertNotNil(paragraphView.layer.contents);
+  UIView *initialSurface = paragraphView.contentView ?: paragraphView;
+  [initialSurface.layer displayIfNeeded];
+  XCTAssertNotNil(initialSurface.layer.contents);
 
-  // A props-only change can move text between the paragraph and an inner view.
+  // A props-only change can promote a plain paragraph to an inner text view.
   auto decoratedProps = std::make_shared<ParagraphProps>(*paragraphProps);
   decoratedProps->backgroundColor = facebook::react::whiteColor();
   [view updateProps:decoratedProps oldProps:paragraphProps];
@@ -125,9 +165,10 @@ using facebook::react::TextShadowNode;
 
   [view updateProps:paragraphProps oldProps:decoratedProps];
   [view finalizeUpdates:RNComponentViewUpdateMaskProps];
-  XCTAssertNil(paragraphView.contentView);
-  [paragraphView.layer displayIfNeeded];
-  XCTAssertNotNil(paragraphView.layer.contents);
+  // Once promoted to a dedicated text view, keep reusing it to avoid surface churn.
+  XCTAssertEqual(paragraphView.contentView, drawingView);
+  [drawingView.layer displayIfNeeded];
+  XCTAssertNotNil(drawingView.layer.contents);
   XCTAssertEqualObjects(paragraphView.accessibilityLabel, @"Selectable paragraph link");
 
   auto nonSelectableProps = std::make_shared<ParagraphProps>(*paragraphProps);
@@ -137,21 +178,24 @@ using facebook::react::TextShadowNode;
   [view prepareForRecycle];
   XCTAssertNil(paragraphView.attributedText);
   XCTAssertEqual(paragraphView.accessibilityElements.count, 0);
-  XCTAssertTrue(paragraphView.layer.needsDisplay);
+  UIView *recycledSurface = paragraphView.contentView ?: paragraphView;
+  XCTAssertTrue(recycledSurface.layer.needsDisplay);
   [view updateState:nullptr oldState:nullptr];
   [view finalizeUpdates:RNComponentViewUpdateMaskState];
-  [paragraphView.layer displayIfNeeded];
+  [recycledSurface.layer displayIfNeeded];
   XCTAssertNil(paragraphView.attributedText);
 }
 
 - (void)testOrdinaryParagraphPreservesText
 {
-  [self checkParagraphWithName:"RCTText" selectable:NO];
+  [self checkParagraphWithName:"RCTText" selectable:NO flatteningEnabled:NO];
+  [self checkParagraphWithName:"RCTText" selectable:NO flatteningEnabled:YES];
 }
 
 - (void)testSelectableParagraphPreservesTextAndSelection
 {
-  [self checkParagraphWithName:"RCTSelectableText" selectable:YES];
+  [self checkParagraphWithName:"RCTSelectableText" selectable:YES flatteningEnabled:NO];
+  [self checkParagraphWithName:"RCTSelectableText" selectable:YES flatteningEnabled:YES];
 }
 
 @end
