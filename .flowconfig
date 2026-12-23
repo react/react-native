@@ -43,7 +43,6 @@ flow-typed/
 packages/react-native/flow/
 
 [options]
-experimental.tslib_syntax=true
 experimental.strict_property_initialization=true
 builtin_lib=core-only
 
