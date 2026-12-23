@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<149a5e97105a90be98685f1776f25637>>
+ * @generated SignedSource<<7f5cd767e394ccf7847b458b68c35f71>>
  */
 
 /**
@@ -22,6 +22,7 @@ package com.facebook.react.internal.featureflags
 internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAccessor {
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
+  private var deferModalDialogShowAndroidCache: Boolean? = null
   private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
@@ -145,6 +146,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.cdpInteractionMetricsEnabled()
       cdpInteractionMetricsEnabledCache = cached
+    }
+    return cached
+  }
+
+  override fun deferModalDialogShowAndroid(): Boolean {
+    var cached = deferModalDialogShowAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.deferModalDialogShowAndroid()
+      deferModalDialogShowAndroidCache = cached
     }
     return cached
   }

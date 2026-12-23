@@ -45,6 +45,7 @@ import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.annotations.VisibleForTesting
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.config.ReactFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.JSPointerDispatcher
 import com.facebook.react.uimanager.JSTouchDispatcher
 import com.facebook.react.uimanager.PixelUtil.pxToDp
@@ -492,11 +493,29 @@ public class ReactModalHostView(context: ThemedReactContext) :
       )
     }
     if (activityCanShow) {
-      newDialog.show()
-      updateSystemAppearance()
-      window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-      (context as ThemedReactContext).onExtraWindowCreate(window)
+      if (ReactNativeFeatureFlags.deferModalDialogShowAndroid()) {
+        val activity = checkNotNull(currentActivity)
+        UiThreadUtil.runOnUiThread {
+          if (dialog === newDialog && !activity.isFinishing && !activity.isDestroyed) {
+            showDialog()
+            if (contentSized && hasContentSizedBounds()) {
+              resizeContentSizedDialog()
+            }
+          }
+        }
+      } else {
+        showDialog()
+      }
     }
+  }
+
+  private fun showDialog() {
+    val currentDialog = checkNotNull(dialog)
+    val window = requireNotNull(currentDialog.window)
+    currentDialog.show()
+    updateSystemAppearance()
+    window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    (context as ThemedReactContext).onExtraWindowCreate(window)
   }
 
   private val contentView: View

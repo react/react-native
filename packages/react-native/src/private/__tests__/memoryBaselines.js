@@ -20,8 +20,8 @@ export default {
     opt: 25,
   },
   environmentSetupDelta: {
-    dev: 111,
-    opt: 75,
+    dev: 114,
+    opt: 79,
   },
   basicSurfaceRenderDelta: {
     dev: 356,

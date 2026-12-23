@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1cd34ae9043fb5dfb675eac775492586>>
+ * @generated SignedSource<<1e398194c0dc0aedb926f513acabef7c>>
  */
 
 /**
@@ -50,6 +50,11 @@ class ReactNativeFeatureFlags {
    * Enable emitting of InteractionEntry live metrics to the debugger. Requires `enableBridgelessArchitecture`.
    */
   RN_EXPORT static bool cdpInteractionMetricsEnabled();
+
+  /**
+   * Show the Android Modal dialog window after the mount frame instead of inside it, so adding the window and its first layout do not extend that frame.
+   */
+  RN_EXPORT static bool deferModalDialogShowAndroid();
 
   /**
    * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.

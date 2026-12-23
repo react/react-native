@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<29ea461a3eea5b8d5c10033f766d6842>>
+ * @generated SignedSource<<9e241f2519326ce3f15bad056410a7c0>>
  * @flow strict
  * @noformat
  */
@@ -27,6 +27,7 @@ export interface Spec extends TurboModule {
   readonly commonTestFlag?: () => boolean;
   readonly commonTestFlagWithoutNativeImplementation?: () => boolean;
   readonly cdpInteractionMetricsEnabled?: () => boolean;
+  readonly deferModalDialogShowAndroid?: () => boolean;
   readonly deferPreparedLayoutReactTagsToMountAndroid?: () => boolean;
   readonly deferTextInputTruncationIOS?: () => boolean;
   readonly disableEarlyViewCommandExecution?: () => boolean;
