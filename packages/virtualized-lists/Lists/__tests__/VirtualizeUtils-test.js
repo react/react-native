@@ -118,7 +118,7 @@ describe('elementsThatOverlapOffsets', function () {
         {getCellMetricsApprox: ii => frames[ii]},
         1,
       ),
-    ).toEqual([undefined, 1]);
+    ).toEqual([undefined, 1] as [undefined, number]);
   });
 });
 
