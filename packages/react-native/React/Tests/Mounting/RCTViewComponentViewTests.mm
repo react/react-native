@@ -1067,6 +1067,130 @@ static void assertSameLayers(NSArray *before, NSArray *after, BOOL same)
   window.windowScene = nil;
 }
 
+#pragma mark - background image layers
+
+static CALayer *firstBackgroundImageLayer(void (^configure)(ViewProps &props, LayoutMetrics &layout))
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  props->backgroundImage = {LinearGradient{
+      .direction = 180.0f, .colorStops = {ColorStop{.color = whiteColor()}, ColorStop{.color = blackColor()}}}};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  configure(*props, layout);
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  return [[view valueForKey:@"_backgroundImageLayers"] firstObject];
+}
+
+// A gradient that covers the View is only wrapped in the container that clips it, without repeat layers.
+static CAGradientLayer *gradientInClippingContainer(CALayer *layer)
+{
+  if (layer.sublayers.count != 1 || ![layer.sublayers.firstObject isKindOfClass:[CAGradientLayer class]]) {
+    return nil;
+  }
+  return (CAGradientLayer *)layer.sublayers.firstObject;
+}
+
+- (void)testGradientCoveringTheViewIsOnlyClippedByItsContainer
+{
+  CALayer *layer = firstBackgroundImageLayer(^(ViewProps &, LayoutMetrics &){
+  });
+  XCTAssertTrue(CGRectEqualToRect(layer.frame, CGRectMake(0, 0, 100, 60)));
+  XCTAssertEqual(layer.cornerRadius, 8);
+  XCTAssertTrue(layer.masksToBounds);
+  CAGradientLayer *gradient = gradientInClippingContainer(layer);
+  XCTAssertNotNil(gradient);
+  XCTAssertTrue(CGRectEqualToRect(gradient.frame, CGRectMake(0, 0, 100, 60)));
+}
+
+- (void)testGradientCoveringTheViewSkipsRepeatLayersWhateverTheRepeatAndCenteredPosition
+{
+  NSArray<CALayer *> *layers = @[
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundRepeat repeat;
+      repeat.x = BackgroundRepeatStyle::Space;
+      repeat.y = BackgroundRepeatStyle::NoRepeat;
+      props.backgroundRepeat = {repeat};
+    }),
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundPosition position;
+      position.left = ValueUnit{50, UnitType::Percent};
+      position.top = std::nullopt;
+      position.bottom = ValueUnit{0, UnitType::Point};
+      props.backgroundPosition = {position};
+    }),
+  ];
+  for (CALayer *layer in layers) {
+    XCTAssertNotNil(gradientInClippingContainer(layer));
+  }
+}
+
+- (void)testStackedGradientsCoveringTheViewAreSeparateLayersInOrder
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundImage = {
+      LinearGradient{
+          .direction = 90.0f, .colorStops = {ColorStop{.color = whiteColor()}, ColorStop{.color = clearColor()}}},
+      LinearGradient{
+          .direction = 180.0f, .colorStops = {ColorStop{.color = blackColor()}, ColorStop{.color = whiteColor()}}}};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  NSArray<CALayer *> *layers = [view valueForKey:@"_backgroundImageLayers"];
+  XCTAssertEqual(layers.count, 2u);
+  // CSS paints the first background image on top: the last one is added first, below it.
+  CAGradientLayer *bottom = gradientInClippingContainer(layers.firstObject);
+  CAGradientLayer *top = gradientInClippingContainer(layers.lastObject);
+  XCTAssertNotNil(bottom);
+  XCTAssertNotNil(top);
+  CGFloat bottomRed = -1;
+  CGFloat topRed = -1;
+  [[UIColor colorWithCGColor:(__bridge CGColorRef)bottom.colors.firstObject] getRed:&bottomRed
+                                                                              green:nil
+                                                                               blue:nil
+                                                                              alpha:nil];
+  [[UIColor colorWithCGColor:(__bridge CGColorRef)top.colors.firstObject] getRed:&topRed green:nil blue:nil alpha:nil];
+  XCTAssertEqualWithAccuracy(bottomRed, 0, 0.01);
+  XCTAssertEqualWithAccuracy(topRed, 1, 0.01);
+  XCTAssertLessThan(
+      [view.layer.sublayers indexOfObject:layers.firstObject], [view.layer.sublayers indexOfObject:layers.lastObject]);
+}
+
+- (void)testGradientThatDoesNotCoverTheViewKeepsItsPositioningLayers
+{
+  NSArray<CALayer *> *layers = @[
+    // A border makes the positioning area (padding box) smaller than the painting area (border box).
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &layout) {
+      props.yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(4));
+      props.borderColors.all = blackColor();
+      layout.borderWidth = {4, 4, 4, 4};
+    }),
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundSizeLengthPercentage size;
+      size.x = ValueUnit{50, UnitType::Percent};
+      size.y = ValueUnit{50, UnitType::Percent};
+      props.backgroundSize = {size};
+    }),
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundPosition position;
+      position.left = ValueUnit{10, UnitType::Point};
+      props.backgroundPosition = {position};
+    }),
+  ];
+  for (CALayer *layer in layers) {
+    // The default background-repeat puts the gradient in repeat layers.
+    XCTAssertNil(gradientInClippingContainer(layer));
+    XCTAssertTrue([layer.sublayers.firstObject isKindOfClass:[CAReplicatorLayer class]]);
+  }
+}
+
 #pragma mark - box shadow paint order
 
 - (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
