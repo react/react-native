@@ -545,7 +545,8 @@ validate_framework() {
 copy_and_sign() {
   source="$1"
   name="$2"
-  /usr/bin/rsync -a --delete "$source/" "$destination/$name/"
+  # Only the compiler needs these, and it reads them from the source framework.
+  /usr/bin/rsync -a --delete --delete-excluded --exclude Headers --exclude PrivateHeaders --exclude Modules "$source/" "$destination/$name/"
   if [ "\${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
     identity="\${EXPANDED_CODE_SIGN_IDENTITY:--}"
     if [ "$identity" = "-" ]; then
