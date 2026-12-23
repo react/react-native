@@ -180,8 +180,7 @@ export default {
    * Creates a StyleSheet style reference from the given object. The values in
    * the object are frozen in development to prevent mutation.
    */
-  // $FlowFixMe[unsupported-variance-annotation]
-  create<out S extends ____Styles_Internal>(obj: S): Readonly<S> {
+  create<S extends ____Styles_Internal>(obj: S): Readonly<S> {
     // TODO: This should return S as the return type. But first,
     // we need to codemod all the callsites that are typing this
     // return value as a number (even though it was opaque).
