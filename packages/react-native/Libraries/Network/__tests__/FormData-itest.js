@@ -66,12 +66,44 @@ describe('FormData', function () {
       name: '测试photo.jpg',
       headers: {
         'content-disposition':
-          'form-data; name="photo"; filename="%E6%B5%8B%E8%AF%95photo.jpg"',
+          'form-data; name="photo"; filename="测试photo.jpg"',
         'content-type': 'image/jpeg',
       },
       fieldName: 'photo',
     };
     expect(formData.getParts()[0]).toEqual(expectedPart);
+  });
+
+  it('should only escape quotes and line breaks in the file name', function () {
+    formData.append('file', {
+      uri: 'arbitrary/path',
+      name: 'IMG 1,2 (copy) 100%&+#.jpg',
+    });
+    formData.append('file', {
+      uri: 'arbitrary/path',
+      name: 'a"b\r\nc.txt',
+    });
+
+    expect(formData.getParts()).toEqual([
+      {
+        uri: 'arbitrary/path',
+        name: 'IMG 1,2 (copy) 100%&+#.jpg',
+        headers: {
+          'content-disposition':
+            'form-data; name="file"; filename="IMG 1,2 (copy) 100%&+#.jpg"',
+        },
+        fieldName: 'file',
+      },
+      {
+        uri: 'arbitrary/path',
+        name: 'a"b\r\nc.txt',
+        headers: {
+          'content-disposition':
+            'form-data; name="file"; filename="a%22b%0D%0Ac.txt"',
+        },
+        fieldName: 'file',
+      },
+    ]);
   });
 
   it('should return non blob array', function () {
