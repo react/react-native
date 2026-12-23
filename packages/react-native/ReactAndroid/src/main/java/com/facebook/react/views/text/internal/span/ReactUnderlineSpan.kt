@@ -9,6 +9,7 @@ package com.facebook.react.views.text.internal.span
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
 import android.text.Layout
 import com.facebook.react.views.text.TextDecorationStyle
 import com.facebook.react.views.text.drawSpannedDecoration
@@ -28,8 +29,18 @@ internal class ReactUnderlineSpan(
 ) : CanvasEffectSpan(), ReactSpan {
 
   override fun onDraw(start: Int, end: Int, canvas: Canvas, layout: Layout) {
-    drawSpannedDecoration(start, end, canvas, layout, color, style) { _, baseline, thickness ->
-      baseline + thickness + 1f
+    drawSpannedDecoration(start, end, canvas, layout, color, style) { paint, baseline, thickness ->
+      // Place the line where the platform UnderlineSpan did: the font's underline position
+      // (stroke centred on y), or Skia's default textSize / 9 offset before API 29.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        baseline + paint.underlinePosition + thickness / 2f
+      } else {
+        baseline + paint.textSize / UNDERLINE_OFFSET_DIVISOR
+      }
     }
+  }
+
+  private companion object {
+    const val UNDERLINE_OFFSET_DIVISOR = 9f
   }
 }
