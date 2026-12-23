@@ -108,6 +108,62 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 }
 #endif
 
+// What the outline, box shadow and background image layers were last built from. When none of it
+// changes, invalidateLayer keeps those layers instead of building them again, e.g. when only the
+// border color changes.
+namespace {
+struct RCTOutlineLayerInputs {
+  Float width;
+  Float offset;
+  OutlineStyle style;
+  SharedColor color;
+  BorderRadii borderRadii;
+  facebook::react::Size size;
+  bool operator==(const RCTOutlineLayerInputs &other) const = default;
+};
+
+struct RCTBoxShadowLayerInputs {
+  std::vector<BoxShadow> boxShadow;
+  BorderRadii borderRadii;
+  BorderWidths borderWidths;
+  BorderCurves borderCurves;
+  bool circularCorners;
+  facebook::react::Size size;
+  bool operator==(const RCTBoxShadowLayerInputs &other) const = default;
+};
+
+struct RCTBackgroundImageLayerInputs {
+  std::vector<BackgroundImage> backgroundImage;
+  std::vector<BackgroundSize> backgroundSize;
+  std::vector<BackgroundPosition> backgroundPosition;
+  std::vector<BackgroundRepeat> backgroundRepeat;
+  BorderRadii borderRadii;
+  BorderCurves borderCurves;
+  facebook::react::Rect paddingFrame;
+  facebook::react::Size size;
+  bool operator==(const RCTBackgroundImageLayerInputs &other) const = default;
+};
+
+// Allocated only for views that have an outline, box shadow or background image.
+struct RCTLayerInputs {
+  std::optional<RCTOutlineLayerInputs> outline;
+  std::optional<RCTBoxShadowLayerInputs> boxShadow;
+  std::optional<RCTBackgroundImageLayerInputs> backgroundImage;
+  // Layers drawn with dynamic colors have to be built again when the color appearance changes.
+  UITraitCollection *traitCollection;
+};
+} // namespace
+
+static BOOL RCTLayersAreSublayersOf(NSArray<CALayer *> *layers, CALayer *superlayer)
+{
+  for (CALayer *sublayer in layers) {
+    if (sublayer.superlayer != superlayer) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 @implementation RCTViewComponentView {
   UIColor *_backgroundColor;
   CALayer *_backgroundColorLayer;
@@ -129,6 +185,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
+  std::unique_ptr<RCTLayerInputs> _layerInputs;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -985,6 +1042,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
     [_boxShadowLayers removeAllObjects];
     _boxShadowLayers = nil;
   }
+  _layerInputs.reset();
 
   // Clean up other visual layers
   [_backgroundColorLayer removeFromSuperlayer];
@@ -1323,6 +1381,24 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   }
 
   const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+  const bool hasLayersToKeep =
+      _props->outlineWidth != 0 || !_props->boxShadow.empty() || !_props->backgroundImage.empty();
+  BOOL canKeepLayers = NO;
+  if (hasLayersToKeep) {
+    if (_layerInputs) {
+      // A trait change that doesn't change any layer color (such as the private vibrancy trait on
+      // iOS 26+ when the View joins a window) doesn't need new layers.
+      canKeepLayers = _layerInputs->traitCollection != nil &&
+          (![self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:_layerInputs->traitCollection] ||
+           ![self layerColorsDifferBetweenTraitCollection:_layerInputs->traitCollection
+                                       andTraitCollection:self.traitCollection]);
+    } else {
+      _layerInputs = std::make_unique<RCTLayerInputs>();
+    }
+    _layerInputs->traitCollection = self.traitCollection;
+  } else {
+    _layerInputs.reset();
+  }
 
   // Stage 1. Shadow Path
   BOOL const layerHasShadow = layer.shadowOpacity > 0 && CGColorGetAlpha(layer.shadowColor) > 0;
@@ -1416,7 +1492,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       if (!_backgroundColorLayer) {
         _backgroundColorLayer = [CALayer layer];
         _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
-        [layer addSublayer:_backgroundColorLayer];
+        CALayer *keptBackgroundImageLayer = _backgroundImageLayers.firstObject;
+        if (keptBackgroundImageLayer.superlayer == layer) {
+          // Background image layers kept from an earlier pass share its zPosition, so it goes below them.
+          [layer insertSublayer:_backgroundColorLayer below:keptBackgroundImageLayer];
+        } else {
+          [layer addSublayer:_backgroundColorLayer];
+        }
       }
       [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
       _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
@@ -1474,47 +1556,63 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   }
 
   // outline
-  [_outlineLayer removeFromSuperlayer];
-  _outlineLayer = nil;
-  if (_props->outlineWidth != 0) {
-    if (!_outlineLayer) {
-      CALayer *outlineLayer = [CALayer new];
-      outlineLayer.magnificationFilter = kCAFilterNearest;
-      outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
-
-      [layer addSublayer:outlineLayer];
-      _outlineLayer = outlineLayer;
+  const RCTOutlineLayerInputs outlineInputs{
+      .width = _props->outlineWidth,
+      .offset = _props->outlineOffset,
+      .style = _props->outlineStyle,
+      .color = _props->outlineColor,
+      .borderRadii = borderMetrics.borderRadii,
+      .size = RCTSizeFromCGSize(layer.bounds.size),
+  };
+  if (canKeepLayers && _props->outlineWidth != 0 && _outlineLayer.superlayer == layer &&
+      _layerInputs->outline == outlineInputs) {
+    // The outline layer is up to date.
+  } else {
+    if (_layerInputs) {
+      _layerInputs->outline = outlineInputs;
     }
-    _outlineLayer.frame = CGRectInset(
-        layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
+    [_outlineLayer removeFromSuperlayer];
+    _outlineLayer = nil;
+    if (_props->outlineWidth != 0) {
+      if (!_outlineLayer) {
+        CALayer *outlineLayer = [CALayer new];
+        outlineLayer.magnificationFilter = kCAFilterNearest;
+        outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
 
-    // Core Animation can only draw solid contours with one radius, so dotted and dashed outlines and
-    // uneven corners have to be drawn with Core Graphics, the same way such borders are. So does a
-    // rounded outline off the pixel grid, since the image snaps its edges to pixels.
-    const Float borderRadius = borderMetrics.borderRadii.topLeft.horizontal;
-    if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
-        (borderRadius == 0 ||
-         (RCTRoundPixelValue(_props->outlineWidth) == _props->outlineWidth &&
-          RCTRoundPixelValue(_props->outlineOffset) == _props->outlineOffset))) {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
-      _outlineLayer.borderWidth = _props->outlineWidth;
-      _outlineLayer.borderColor = outlineColor.CGColor;
-      // The outer radius of the outline image (RCTCreateOutlineCornerRadiiFromBorderRadii), with its
-      // circular corners.
-      _outlineLayer.cornerRadius =
-          borderRadius == 0 ? 0 : MAX(0, borderRadius + _props->outlineWidth + _props->outlineOffset);
-      _outlineLayer.cornerCurve = kCACornerCurveCircular;
-      [_outlineLayer removeAllAnimations];
-    } else {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+        [layer addSublayer:outlineLayer];
+        _outlineLayer = outlineLayer;
+      }
+      _outlineLayer.frame = CGRectInset(
+          layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-      RCTAddContourEffectToLayer(
-          _outlineLayer,
-          RCTCreateOutlineCornerRadiiFromBorderRadii(
-              borderMetrics.borderRadii, _props->outlineWidth, _props->outlineOffset),
-          RCTBorderColors{outlineColor, outlineColor, outlineColor, outlineColor},
-          UIEdgeInsets{_props->outlineWidth, _props->outlineWidth, _props->outlineWidth, _props->outlineWidth},
-          RCTBorderStyleFromOutlineStyle(_props->outlineStyle));
+      // Core Animation can only draw solid contours with one radius, so dotted and dashed outlines and
+      // uneven corners have to be drawn with Core Graphics, the same way such borders are. So does a
+      // rounded outline off the pixel grid, since the image snaps its edges to pixels.
+      const Float borderRadius = borderMetrics.borderRadii.topLeft.horizontal;
+      if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
+          (borderRadius == 0 ||
+           (RCTRoundPixelValue(_props->outlineWidth) == _props->outlineWidth &&
+            RCTRoundPixelValue(_props->outlineOffset) == _props->outlineOffset))) {
+        UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+        _outlineLayer.borderWidth = _props->outlineWidth;
+        _outlineLayer.borderColor = outlineColor.CGColor;
+        // The outer radius of the outline image (RCTCreateOutlineCornerRadiiFromBorderRadii), with its
+        // circular corners.
+        _outlineLayer.cornerRadius =
+            borderRadius == 0 ? 0 : MAX(0, borderRadius + _props->outlineWidth + _props->outlineOffset);
+        _outlineLayer.cornerCurve = kCACornerCurveCircular;
+        [_outlineLayer removeAllAnimations];
+      } else {
+        UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+
+        RCTAddContourEffectToLayer(
+            _outlineLayer,
+            RCTCreateOutlineCornerRadiiFromBorderRadii(
+                borderMetrics.borderRadii, _props->outlineWidth, _props->outlineOffset),
+            RCTBorderColors{outlineColor, outlineColor, outlineColor, outlineColor},
+            UIEdgeInsets{_props->outlineWidth, _props->outlineWidth, _props->outlineWidth, _props->outlineWidth},
+            RCTBorderStyleFromOutlineStyle(_props->outlineStyle));
+      }
     }
   }
 
@@ -1594,118 +1692,157 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   }
 
   // background image
-  [self clearExistingBackgroundImageLayers];
-  if (!_props->backgroundImage.empty()) {
-    const auto borderMetricsBI = _props->resolveBorderMetrics(_layoutMetrics);
+  const RCTBackgroundImageLayerInputs backgroundImageInputs{
+      .backgroundImage = _props->backgroundImage,
+      .backgroundSize = _props->backgroundSize,
+      .backgroundPosition = _props->backgroundPosition,
+      .backgroundRepeat = _props->backgroundRepeat,
+      .borderRadii = borderMetrics.borderRadii,
+      .borderCurves = borderMetrics.borderCurves,
+      .paddingFrame = _layoutMetrics.getPaddingFrame(),
+      .size = RCTSizeFromCGSize(self.layer.bounds.size),
+  };
+  // A url image may finish loading later, so layers for url images are always built again.
+  const bool hasURLBackgroundImage = std::ranges::any_of(_props->backgroundImage, [](const auto &backgroundImage) {
+    return std::holds_alternative<URLBackgroundImage>(backgroundImage);
+  });
+  if (canKeepLayers && !hasURLBackgroundImage && !_props->backgroundImage.empty() && _backgroundImageLayers.count > 0 &&
+      RCTLayersAreSublayersOf(_backgroundImageLayers, layer) &&
+      _layerInputs->backgroundImage == backgroundImageInputs) {
+    // The background image layers are up to date.
+  } else {
+    if (_layerInputs) {
+      _layerInputs->backgroundImage = backgroundImageInputs;
+    }
+    [self clearExistingBackgroundImageLayers];
+    if (!_props->backgroundImage.empty()) {
+      const auto borderMetricsBI = _props->resolveBorderMetrics(_layoutMetrics);
 
-    // background-origin: padding-box
-    CGRect backgroundPositioningArea = RCTCGRectFromRect(_layoutMetrics.getPaddingFrame());
-    // background-clip: border-box
-    CGRect backgroundPaintingArea = self.layer.bounds;
+      // background-origin: padding-box
+      CGRect backgroundPositioningArea = RCTCGRectFromRect(_layoutMetrics.getPaddingFrame());
+      // background-clip: border-box
+      CGRect backgroundPaintingArea = self.layer.bounds;
 
-    size_t imageIndex = _props->backgroundImage.size() - 1;
-    // iterate in reverse to match CSS specification
-    for (const auto &backgroundImage : std::ranges::reverse_view(_props->backgroundImage)) {
-      BackgroundSize backgroundSize = BackgroundSizeLengthPercentage{};
-      if (!_props->backgroundSize.empty()) {
-        backgroundSize = _props->backgroundSize[imageIndex % _props->backgroundSize.size()];
-      }
-
-      BackgroundPosition backgroundPosition;
-      if (!_props->backgroundPosition.empty()) {
-        backgroundPosition = _props->backgroundPosition[imageIndex % _props->backgroundPosition.size()];
-      }
-
-      BackgroundRepeat backgroundRepeat;
-      if (!_props->backgroundRepeat.empty()) {
-        backgroundRepeat = _props->backgroundRepeat[imageIndex % _props->backgroundRepeat.size()];
-      }
-
-      CGSize itemIntrinsicSize = backgroundPositioningArea.size;
-      BOOL itemHasIntrinsicRatio = NO;
-      UIImage *urlImage = nil;
-      if (const auto *urlBackgroundImage = std::get_if<URLBackgroundImage>(&backgroundImage)) {
-        urlImage = [_backgroundImageURLLoader imageForURI:urlBackgroundImage->uri];
-        // Bundled assets send their natural size in layout units. A plain url
-        // has none, so use the size of the decoded image.
-        if (urlBackgroundImage->intrinsicWidth > 0 && urlBackgroundImage->intrinsicHeight > 0) {
-          itemIntrinsicSize = CGSizeMake(urlBackgroundImage->intrinsicWidth, urlBackgroundImage->intrinsicHeight);
-          itemHasIntrinsicRatio = YES;
-        } else if (urlImage != nil) {
-          itemIntrinsicSize = urlImage.size;
-          itemHasIntrinsicRatio = YES;
+      size_t imageIndex = _props->backgroundImage.size() - 1;
+      // iterate in reverse to match CSS specification
+      for (const auto &backgroundImage : std::ranges::reverse_view(_props->backgroundImage)) {
+        BackgroundSize backgroundSize = BackgroundSizeLengthPercentage{};
+        if (!_props->backgroundSize.empty()) {
+          backgroundSize = _props->backgroundSize[imageIndex % _props->backgroundSize.size()];
         }
+
+        BackgroundPosition backgroundPosition;
+        if (!_props->backgroundPosition.empty()) {
+          backgroundPosition = _props->backgroundPosition[imageIndex % _props->backgroundPosition.size()];
+        }
+
+        BackgroundRepeat backgroundRepeat;
+        if (!_props->backgroundRepeat.empty()) {
+          backgroundRepeat = _props->backgroundRepeat[imageIndex % _props->backgroundRepeat.size()];
+        }
+
+        CGSize itemIntrinsicSize = backgroundPositioningArea.size;
+        BOOL itemHasIntrinsicRatio = NO;
+        UIImage *urlImage = nil;
+        if (const auto *urlBackgroundImage = std::get_if<URLBackgroundImage>(&backgroundImage)) {
+          urlImage = [_backgroundImageURLLoader imageForURI:urlBackgroundImage->uri];
+          // Bundled assets send their natural size in layout units. A plain url
+          // has none, so use the size of the decoded image.
+          if (urlBackgroundImage->intrinsicWidth > 0 && urlBackgroundImage->intrinsicHeight > 0) {
+            itemIntrinsicSize = CGSizeMake(urlBackgroundImage->intrinsicWidth, urlBackgroundImage->intrinsicHeight);
+            itemHasIntrinsicRatio = YES;
+          } else if (urlImage != nil) {
+            itemIntrinsicSize = urlImage.size;
+            itemHasIntrinsicRatio = YES;
+          }
+        }
+
+        CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
+                                                                         itemIntrinsicSize:itemIntrinsicSize
+                                                                     itemHasIntrinsicRatio:itemHasIntrinsicRatio
+                                                                            backgroundSize:backgroundSize
+                                                                          backgroundRepeat:backgroundRepeat];
+
+        CALayer *itemLayer = nil;
+
+        if (std::holds_alternative<ConicGradient>(backgroundImage)) {
+          const auto &conicGradient = std::get<ConicGradient>(backgroundImage);
+          itemLayer = [RCTConicGradient gradientLayerWithSize:backgroundImageSize gradient:conicGradient];
+        } else if (std::holds_alternative<LinearGradient>(backgroundImage)) {
+          const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
+          itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
+        } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
+          const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
+          itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
+        } else if (urlImage != nil) {
+          itemLayer = [RCTBackgroundImageUtils createURLImageLayerWithImage:urlImage size:backgroundImageSize];
+        }
+
+        if (itemLayer != nil) {
+          CALayer *backgroundImageLayer =
+              [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
+                                                             paintingArea:backgroundPaintingArea
+                                                                 itemSize:backgroundImageSize
+                                                       backgroundPosition:backgroundPosition
+                                                         backgroundRepeat:backgroundRepeat
+                                                                itemLayer:itemLayer];
+          [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
+          backgroundImageLayer.masksToBounds = YES;
+          backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
+          [layer addSublayer:backgroundImageLayer];
+          [_backgroundImageLayers addObject:backgroundImageLayer];
+        }
+
+        imageIndex--;
       }
-
-      CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
-                                                                       itemIntrinsicSize:itemIntrinsicSize
-                                                                   itemHasIntrinsicRatio:itemHasIntrinsicRatio
-                                                                          backgroundSize:backgroundSize
-                                                                        backgroundRepeat:backgroundRepeat];
-
-      CALayer *itemLayer = nil;
-
-      if (std::holds_alternative<ConicGradient>(backgroundImage)) {
-        const auto &conicGradient = std::get<ConicGradient>(backgroundImage);
-        itemLayer = [RCTConicGradient gradientLayerWithSize:backgroundImageSize gradient:conicGradient];
-      } else if (std::holds_alternative<LinearGradient>(backgroundImage)) {
-        const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
-        itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
-      } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
-        const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
-        itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
-      } else if (urlImage != nil) {
-        itemLayer = [RCTBackgroundImageUtils createURLImageLayerWithImage:urlImage size:backgroundImageSize];
-      }
-
-      if (itemLayer != nil) {
-        CALayer *backgroundImageLayer =
-            [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
-                                                           paintingArea:backgroundPaintingArea
-                                                               itemSize:backgroundImageSize
-                                                     backgroundPosition:backgroundPosition
-                                                       backgroundRepeat:backgroundRepeat
-                                                              itemLayer:itemLayer];
-        [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
-        backgroundImageLayer.masksToBounds = YES;
-        backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
-        [layer addSublayer:backgroundImageLayer];
-        [_backgroundImageLayers addObject:backgroundImageLayer];
-      }
-
-      imageIndex--;
     }
   }
 
   // box shadow
-  for (CALayer *boxShadowLayer in _boxShadowLayers) {
-    [boxShadowLayer removeFromSuperlayer];
-  }
-  [_boxShadowLayers removeAllObjects];
-  if (!_props->boxShadow.empty()) {
-    if (!_boxShadowLayers) {
-      _boxShadowLayers = [NSMutableArray new];
+  // A border drawn as an image (RCTAddContourEffectToLayer) has circular corners whatever the
+  // border curve. A ring touching it has to be circular too: a continuous inset ring leaves a gap
+  // where the background shows, and a continuous outset ring covers part of the border.
+  const bool hasBorderImage = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
+      !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
+  const RCTBoxShadowLayerInputs boxShadowInputs{
+      .boxShadow = _props->boxShadow,
+      .borderRadii = borderMetrics.borderRadii,
+      .borderWidths = borderMetrics.borderWidths,
+      .borderCurves = borderMetrics.borderCurves,
+      .circularCorners = hasBorderImage,
+      .size = RCTSizeFromCGSize(self.layer.bounds.size),
+  };
+  if (canKeepLayers && !_props->boxShadow.empty() && _boxShadowLayers.count == _props->boxShadow.size() &&
+      RCTLayersAreSublayersOf(_boxShadowLayers, layer) && _layerInputs->boxShadow == boxShadowInputs) {
+    // The box shadow layers are up to date.
+  } else {
+    if (_layerInputs) {
+      _layerInputs->boxShadow = boxShadowInputs;
     }
-    // A border drawn as an image (RCTAddContourEffectToLayer) has circular corners whatever the
-    // border curve. A ring touching it has to be circular too: a continuous inset ring leaves a gap
-    // where the background shows, and a continuous outset ring covers part of the border.
-    const bool hasBorderImage = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
-        !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
-    const CALayerCornerCurve shadowCornerCurve =
-        hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
-    for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
-      CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
-          *it,
-          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-          self.layer.bounds.size,
-          shadowCornerCurve);
-      // Below the border and the children, as CSS paints box shadows
-      // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
-      // background, unlike CSS, but are masked to outside the border box.
-      shadowLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 0.5;
-      [layer addSublayer:shadowLayer];
-      [_boxShadowLayers addObject:shadowLayer];
+    for (CALayer *boxShadowLayer in _boxShadowLayers) {
+      [boxShadowLayer removeFromSuperlayer];
+    }
+    [_boxShadowLayers removeAllObjects];
+    if (!_props->boxShadow.empty()) {
+      if (!_boxShadowLayers) {
+        _boxShadowLayers = [NSMutableArray new];
+      }
+      const CALayerCornerCurve shadowCornerCurve =
+          hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+      for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
+        CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
+            *it,
+            RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+            RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+            self.layer.bounds.size,
+            shadowCornerCurve);
+        // Below the border and the children, as CSS paints box shadows
+        // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
+        // background, unlike CSS, but are masked to outside the border box.
+        shadowLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 0.5;
+        [layer addSublayer:shadowLayer];
+        [_boxShadowLayers addObject:shadowLayer];
+      }
     }
   }
 
