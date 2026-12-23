@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<28f550aa3438823514f33c20a94eacc5>>
+ * @generated SignedSource<<e55d367b5324a26b9d53196c3e34200c>>
  */
 
 /**
@@ -70,6 +70,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableAliasedTextRoleInheritance() override {
+    return false;
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
     return false;
   }
 

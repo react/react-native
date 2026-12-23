@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<75a8680fc0eb9b5ce7f409e7848ab16d>>
+ * @generated SignedSource<<3e1e978babd9f1776a4e8bbb4854a39a>>
  */
 
 /**
@@ -95,6 +95,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAliasedTextRoleInheritance(): Boolean = accessor.enableAliasedTextRoleInheritance()
+
+  /**
+   * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+   */
+  @JvmStatic
+  public fun enableAnimatedTransformsInLayoutQueries(): Boolean = accessor.enableAnimatedTransformsInLayoutQueries()
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.

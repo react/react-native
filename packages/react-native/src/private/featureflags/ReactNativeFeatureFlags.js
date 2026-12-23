@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5ab03cb25e8a26940d48f8b1cdd8d80f>>
+ * @generated SignedSource<<00e0d64aec78af73ba881e8ad18f7a10>>
  * @flow strict
  * @noformat
  */
@@ -61,6 +61,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
+  enableAnimatedTransformsInLayoutQueries: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
@@ -284,6 +285,10 @@ export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = create
  * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
  */
 export const enableAliasedTextRoleInheritance: Getter<boolean> = createNativeFlagGetter('enableAliasedTextRoleInheritance', false);
+/**
+ * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+ */
+export const enableAnimatedTransformsInLayoutQueries: Getter<boolean> = createNativeFlagGetter('enableAnimatedTransformsInLayoutQueries', false);
 /**
  * Runs multi-source image disk-cache checks asynchronously on Android.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f84ad14192fbe3cd6ca4da5f4d33954a>>
+ * @generated SignedSource<<0b496c1d7d4c32f493924588ccd40ad7>>
  */
 
 /**
@@ -102,6 +102,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableAliasedTextRoleInheritance() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAliasedTextRoleInheritance");
+    return method(javaProvider_);
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAnimatedTransformsInLayoutQueries");
     return method(javaProvider_);
   }
 
@@ -752,6 +758,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance(
   return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableAsyncDiskCacheCheckInMultiSourceImageAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
@@ -1306,6 +1317,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableAliasedTextRoleInheritance",
         JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance),
+      makeNativeMethod(
+        "enableAnimatedTransformsInLayoutQueries",
+        JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries),
       makeNativeMethod(
         "enableAsyncDiskCacheCheckInMultiSourceImageAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableAsyncDiskCacheCheckInMultiSourceImageAndroid),

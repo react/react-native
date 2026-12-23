@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e3a2932bb7ae6c1cc89c90a4e18f79a1>>
+ * @generated SignedSource<<8d70ccde77a92ecfd5a7a8ff05af37c5>>
  */
 
 /**
@@ -144,6 +144,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableAliasedTextRoleInheritance();
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
+    auto value = values_["enableAnimatedTransformsInLayoutQueries"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableAnimatedTransformsInLayoutQueries();
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
