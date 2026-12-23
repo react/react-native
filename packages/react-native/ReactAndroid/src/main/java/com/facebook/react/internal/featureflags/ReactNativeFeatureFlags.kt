@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c5e74d509de2356d6546db0d8924cd1d>>
+ * @generated SignedSource<<3e1e978babd9f1776a4e8bbb4854a39a>>
  */
 
 /**
@@ -95,6 +95,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableAliasedTextRoleInheritance(): Boolean = accessor.enableAliasedTextRoleInheritance()
+
+  /**
+   * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+   */
+  @JvmStatic
+  public fun enableAnimatedTransformsInLayoutQueries(): Boolean = accessor.enableAnimatedTransformsInLayoutQueries()
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.
@@ -215,6 +221,18 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIOSViewClipToPaddingBox(): Boolean = accessor.enableIOSViewClipToPaddingBox()
+
+  /**
+   * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+   */
+  @JvmStatic
+  public fun enableIOSViewNativeUniformBorder(): Boolean = accessor.enableIOSViewNativeUniformBorder()
+
+  /**
+   * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+   */
+  @JvmStatic
+  public fun enableIdleTimerStopAndroid(): Boolean = accessor.enableIdleTimerStopAndroid()
 
   /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout

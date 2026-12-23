@@ -642,7 +642,8 @@ function podspecSourceFiles(root, model) {
  * (the Xcode build phase keys off it to fail the build).
  */
 class MissingManifestError extends Error {
-  /*:: missingManifests: Array<{name: string, npmName: string, hasPodspec: boolean, mixed?: boolean}>; */
+  /** @type {Array<{name: string, npmName: string, hasPodspec: boolean, mixed?: boolean}>} */
+  missingManifests;
   constructor(
     /**
      * @type {Array<{

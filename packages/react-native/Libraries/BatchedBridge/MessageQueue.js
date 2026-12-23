@@ -50,8 +50,11 @@ class MessageQueue {
   _eventLoopStartTime: number;
   _reactNativeMicrotasksCallback: ?() => void;
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _debugInfo: {[key: number]: [number, number], ...};
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _remoteModuleTable: {[key: number]: string, ...};
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _remoteMethodTable: {[key: number]: ReadonlyArray<string>, ...};
 
   __spy: ?(data: SpyData) => void;

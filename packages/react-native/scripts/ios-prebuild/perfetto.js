@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -17,7 +18,8 @@ const perfettoLog = createLogger('Perfetto');
 
 // The Perfetto SDK version React Native's Perfetto integration builds against.
 const PERFETTO_VERSION = 'v46.0';
-const SDK_FILES /*: ReadonlyArray<{name: string, sha256: string}> */ = [
+/** @type {ReadonlyArray<{name: string, sha256: string}>} */
+const SDK_FILES = [
   {
     name: 'perfetto.h',
     sha256: 'f27d9f53e6ae6a9562d7002f3ee82e03060f10a3383b63adc07cba936854895c',
@@ -28,15 +30,18 @@ const SDK_FILES /*: ReadonlyArray<{name: string, sha256: string}> */ = [
   },
 ];
 
-function isPerfettoEnabled() /*: boolean */ {
+/** @type {() => boolean} */
+function isPerfettoEnabled() {
   return process.env.RCT_ENABLE_PERFETTO === '1';
 }
 
-function sha256(contents /*: Buffer */) /*: string */ {
+/** @type {(contents: Buffer) => string} */
+function sha256(contents) {
   return crypto.createHash('sha256').update(contents).digest('hex');
 }
 
-function isSdkDownloaded(sdkPath /*: string */) /*: boolean */ {
+/** @type {(sdkPath: string) => boolean} */
+function isSdkDownloaded(sdkPath) {
   return SDK_FILES.every(({name, sha256: expected}) => {
     const file = path.join(sdkPath, name);
     return fs.existsSync(file) && sha256(fs.readFileSync(file)) === expected;
@@ -46,10 +51,10 @@ function isSdkDownloaded(sdkPath /*: string */) /*: boolean */ {
 /**
  * Downloads the Perfetto SDK amalgamation into `.build/artifacts/perfetto/sdk`,
  * where Package.swift compiles it into React when RCT_ENABLE_PERFETTO=1.
+ *
+ * @type {(buildFolder: string) => Promise<string>}
  */
-async function preparePerfettoArtifactsAsync(
-  buildFolder /*: string */,
-) /*: Promise<string> */ {
+async function preparePerfettoArtifactsAsync(buildFolder) {
   const sdkPath = path.join(buildFolder, 'artifacts', 'perfetto', 'sdk');
   if (isSdkDownloaded(sdkPath)) {
     perfettoLog(`Perfetto SDK ${PERFETTO_VERSION} already downloaded`);

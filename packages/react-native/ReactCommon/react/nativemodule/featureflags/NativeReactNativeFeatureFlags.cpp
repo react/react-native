@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ce77818ec1880b9fb2dc56cec1f6dcd0>>
+ * @generated SignedSource<<92af03c0bc41e2b84d8f902f091f56de>>
  */
 
 /**
@@ -97,6 +97,11 @@ bool NativeReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid(
 bool NativeReactNativeFeatureFlags::enableAliasedTextRoleInheritance(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
+}
+
+bool NativeReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries();
 }
 
 bool NativeReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid(
@@ -197,6 +202,16 @@ bool NativeReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications(
 bool NativeReactNativeFeatureFlags::enableIOSViewClipToPaddingBox(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+}
+
+bool NativeReactNativeFeatureFlags::enableIOSViewNativeUniformBorder(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
+}
+
+bool NativeReactNativeFeatureFlags::enableIdleTimerStopAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIdleTimerStopAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::enableImagePrefetchingAndroid(

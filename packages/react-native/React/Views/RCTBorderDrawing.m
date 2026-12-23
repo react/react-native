@@ -213,13 +213,15 @@ RCTMakeUIGraphicsImageRenderer(CGSize size, UIColor *backgroundColor, BOOL hasCo
   return renderer;
 }
 
+// Colors are resolved before they get here, so the key is the colors that are drawn.
 static id RCTSolidBorderImageCacheColor(UIColor *color)
 {
-  if (color == nil) {
-    return [NSNull null];
-  }
-  // A dynamic color resolves differently per trait collection, so an image drawn with it can't be reused.
-  return [color resolvedColorWithTraitCollection:[UITraitCollection currentTraitCollection]] == color ? color : nil;
+  return color ?: [NSNull null];
+}
+
+static UIColor *RCTResolvedBorderColor(UIColor *color, UITraitCollection *traitCollection)
+{
+  return color != nil ? [color resolvedColorWithTraitCollection:traitCollection] : nil;
 }
 
 // Key of the solid border image cache. It hashes the radii and widths itself: NSArray hashes by count
@@ -306,9 +308,6 @@ static RCTSolidBorderImageCacheKey *RCTSolidBorderImageCacheKeyFor(
   id bottom = RCTSolidBorderImageCacheColor(borderColors.bottom);
   id right = RCTSolidBorderImageCacheColor(borderColors.right);
   id background = RCTSolidBorderImageCacheColor(backgroundColor);
-  if (top == nil || left == nil || bottom == nil || right == nil || background == nil) {
-    return nil;
-  }
   return [[RCTSolidBorderImageCacheKey alloc] initWithCornerRadii:cornerRadii
                                                      borderInsets:borderInsets
                                                            colors:@[ top, left, bottom, right, background ]
@@ -338,6 +337,18 @@ static UIImage *RCTGetSolidBorderImage(
     UIColor *backgroundColor,
     BOOL drawToEdge)
 {
+  // Resolve dynamic colors (PlatformColor, DynamicColorIOS) once, with the current traits, so the image is
+  // drawn with the same colors it is cached under. Views with the same dynamic border share an image per
+  // appearance instead of each drawing its own.
+  UITraitCollection *const traitCollection = [UITraitCollection currentTraitCollection];
+  borderColors = (RCTBorderColors){
+      .top = RCTResolvedBorderColor(borderColors.top, traitCollection),
+      .left = RCTResolvedBorderColor(borderColors.left, traitCollection),
+      .bottom = RCTResolvedBorderColor(borderColors.bottom, traitCollection),
+      .right = RCTResolvedBorderColor(borderColors.right, traitCollection),
+  };
+  backgroundColor = RCTResolvedBorderColor(backgroundColor, traitCollection);
+
   const BOOL hasCornerRadii = RCTCornerRadiiAreAboveThreshold(cornerRadii);
   const RCTCornerInsets cornerInsets = RCTGetCornerInsets(cornerRadii, borderInsets);
   // Keyed by the widths as passed in, since the corner insets above are computed from them before rounding.

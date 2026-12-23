@@ -1508,7 +1508,7 @@ class EnabledExample extends React.Component<
   state: {isEnabled: boolean} = {
     isEnabled: false,
   };
-  _subscription: EventSubscription;
+  _subscription: EventSubscription | undefined;
   componentDidMount(): null | Promise<unknown> {
     this._subscription = AccessibilityInfo.addEventListener(
       this.props.eventListener,

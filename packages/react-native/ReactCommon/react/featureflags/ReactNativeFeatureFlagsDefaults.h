@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8eff2892c1dfffb34be6937d9b26be2b>>
+ * @generated SignedSource<<e55d367b5324a26b9d53196c3e34200c>>
  */
 
 /**
@@ -70,6 +70,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableAliasedTextRoleInheritance() override {
+    return false;
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
     return false;
   }
 
@@ -150,6 +154,14 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIOSViewClipToPaddingBox() override {
+    return false;
+  }
+
+  bool enableIOSViewNativeUniformBorder() override {
+    return false;
+  }
+
+  bool enableIdleTimerStopAndroid() override {
     return false;
   }
 

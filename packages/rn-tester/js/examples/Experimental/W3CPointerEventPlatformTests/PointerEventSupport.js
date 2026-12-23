@@ -82,19 +82,33 @@ export function check_PointerEvent(
     },
   };
 
-  [
-    ['readonly', 'long', 'pointerId'],
-    ['readonly', 'float', 'width'],
-    ['readonly', 'float', 'height'],
-    ['readonly', 'float', 'pressure'],
-    ['readonly', 'long', 'tiltX'],
-    ['readonly', 'long', 'tiltY'],
-    ['readonly', 'string', 'pointerType'],
-    ['readonly', 'boolean', 'isPrimary'],
-    ['readonly', 'long', 'detail', 0],
-    ['readonly', 'object', 'fromElement', null],
-    ['readonly', 'object', 'toElement', null],
-  ].forEach(attr => {
+  (
+    [
+      ['readonly', 'long', 'pointerId'],
+      ['readonly', 'float', 'width'],
+      ['readonly', 'float', 'height'],
+      ['readonly', 'float', 'pressure'],
+      ['readonly', 'long', 'tiltX'],
+      ['readonly', 'long', 'tiltY'],
+      ['readonly', 'string', 'pointerType'],
+      ['readonly', 'boolean', 'isPrimary'],
+      ['readonly', 'long', 'detail', 0],
+      ['readonly', 'object', 'fromElement', null],
+      ['readonly', 'object', 'toElement', null],
+    ] as [
+      Array<string>,
+      Array<string>,
+      Array<string>,
+      Array<string>,
+      Array<string>,
+      Array<string>,
+      Array<string>,
+      Array<string>,
+      [string, string, string, number],
+      [string, string, string, null],
+      [string, string, string, null],
+    ]
+  ).forEach(attr => {
     // const readonly = attr[0];
     const type = attr[1];
     const name = attr[2];

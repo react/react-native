@@ -369,7 +369,7 @@ describe('AbortController', () => {
       let thrown;
       try {
         // $FlowExpectedError[incompatible-type]
-        AbortSignal.any([valid.signal, {}]);
+        AbortSignal.any([valid.signal, {}] as [AbortSignal, {}]);
       } catch (error) {
         thrown = error;
       }
@@ -389,7 +389,7 @@ describe('AbortController', () => {
       let thrown;
       try {
         // $FlowExpectedError[incompatible-type]
-        AbortSignal.any([aborted.signal, {}]);
+        AbortSignal.any([aborted.signal, {}] as [AbortSignal, {}]);
       } catch (error) {
         thrown = error;
       }

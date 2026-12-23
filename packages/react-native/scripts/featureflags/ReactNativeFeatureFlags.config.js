@@ -170,6 +170,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableAnimatedTransformsInLayoutQueries: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-23',
+        description:
+          'When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableAsyncDiskCacheCheckInMultiSourceImageAndroid: {
       defaultValue: true,
       metadata: {
@@ -378,6 +389,28 @@ const definitions: FeatureFlagDefinitions = {
       metadata: {
         dateAdded: '2024-08-30',
         description: 'iOS Views will clip to their padding box vs border box',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIOSViewNativeUniformBorder: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-21',
+        description:
+          'iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIdleTimerStopAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-18',
+        description:
+          'On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

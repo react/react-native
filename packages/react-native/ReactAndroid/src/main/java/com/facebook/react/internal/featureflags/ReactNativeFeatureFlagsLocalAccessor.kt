@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0eeae51f4ffb9386c347382f9f3d6b20>>
+ * @generated SignedSource<<612c404a7aa5c32b392ba9f2012c88f4>>
  */
 
 /**
@@ -35,6 +35,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
+  private var enableAnimatedTransformsInLayoutQueriesCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
@@ -55,6 +56,8 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
   private var enableIOSTextStorageWithoutNotificationsCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
+  private var enableIOSViewNativeUniformBorderCache: Boolean? = null
+  private var enableIdleTimerStopAndroidCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
   private var enableImagePrepareForDisplayIOSCache: Boolean? = null
   private var enableImageTransparentTintColorCache: Boolean? = null
@@ -238,6 +241,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableAliasedTextRoleInheritance()
       accessedFeatureFlags.add("enableAliasedTextRoleInheritance")
       enableAliasedTextRoleInheritanceCache = cached
+    }
+    return cached
+  }
+
+  override fun enableAnimatedTransformsInLayoutQueries(): Boolean {
+    var cached = enableAnimatedTransformsInLayoutQueriesCache
+    if (cached == null) {
+      cached = currentProvider.enableAnimatedTransformsInLayoutQueries()
+      accessedFeatureFlags.add("enableAnimatedTransformsInLayoutQueries")
+      enableAnimatedTransformsInLayoutQueriesCache = cached
     }
     return cached
   }
@@ -438,6 +451,26 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSViewClipToPaddingBox()
       accessedFeatureFlags.add("enableIOSViewClipToPaddingBox")
       enableIOSViewClipToPaddingBoxCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIOSViewNativeUniformBorder(): Boolean {
+    var cached = enableIOSViewNativeUniformBorderCache
+    if (cached == null) {
+      cached = currentProvider.enableIOSViewNativeUniformBorder()
+      accessedFeatureFlags.add("enableIOSViewNativeUniformBorder")
+      enableIOSViewNativeUniformBorderCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIdleTimerStopAndroid(): Boolean {
+    var cached = enableIdleTimerStopAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableIdleTimerStopAndroid()
+      accessedFeatureFlags.add("enableIdleTimerStopAndroid")
+      enableIdleTimerStopAndroidCache = cached
     }
     return cached
   }

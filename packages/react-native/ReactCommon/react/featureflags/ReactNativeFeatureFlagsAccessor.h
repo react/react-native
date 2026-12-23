@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a43d7bceef5ec82e5f55492a41c25465>>
+ * @generated SignedSource<<0f3151923b4aa7dfaffd9a8e051ef913>>
  */
 
 /**
@@ -45,6 +45,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableAccessibilityOrder();
   bool enableAccumulatedUpdatesInRawPropsAndroid();
   bool enableAliasedTextRoleInheritance();
+  bool enableAnimatedTransformsInLayoutQueries();
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
   bool enableBridgelessArchitecture();
   bool enableCppPropsIteratorSetter();
@@ -65,6 +66,8 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableIOSTextBaselineOffsetPerLine();
   bool enableIOSTextStorageWithoutNotifications();
   bool enableIOSViewClipToPaddingBox();
+  bool enableIOSViewNativeUniformBorder();
+  bool enableIdleTimerStopAndroid();
   bool enableImagePrefetchingAndroid();
   bool enableImagePrepareForDisplayIOS();
   bool enableImageTransparentTintColor();
@@ -152,7 +155,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 107> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 110> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -165,6 +168,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableAccessibilityOrder_;
   std::atomic<std::optional<bool>> enableAccumulatedUpdatesInRawPropsAndroid_;
   std::atomic<std::optional<bool>> enableAliasedTextRoleInheritance_;
+  std::atomic<std::optional<bool>> enableAnimatedTransformsInLayoutQueries_;
   std::atomic<std::optional<bool>> enableAsyncDiskCacheCheckInMultiSourceImageAndroid_;
   std::atomic<std::optional<bool>> enableBridgelessArchitecture_;
   std::atomic<std::optional<bool>> enableCppPropsIteratorSetter_;
@@ -185,6 +189,8 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableIOSTextBaselineOffsetPerLine_;
   std::atomic<std::optional<bool>> enableIOSTextStorageWithoutNotifications_;
   std::atomic<std::optional<bool>> enableIOSViewClipToPaddingBox_;
+  std::atomic<std::optional<bool>> enableIOSViewNativeUniformBorder_;
+  std::atomic<std::optional<bool>> enableIdleTimerStopAndroid_;
   std::atomic<std::optional<bool>> enableImagePrefetchingAndroid_;
   std::atomic<std::optional<bool>> enableImagePrepareForDisplayIOS_;
   std::atomic<std::optional<bool>> enableImageTransparentTintColor_;

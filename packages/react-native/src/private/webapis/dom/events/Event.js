@@ -58,9 +58,13 @@ export default class Event {
   static readonly AT_TARGET: 2;
   static readonly BUBBLING_PHASE: 3;
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly NONE: 0;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly CAPTURING_PHASE: 1;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly AT_TARGET: 2;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   readonly BUBBLING_PHASE: 3;
 
   _bubbles: boolean;

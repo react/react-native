@@ -30,24 +30,25 @@ const nullthrows = require('nullthrows');
 const GITHUB_OWNER = 'react';
 const GITHUB_REPO = 'react-native';
 
-/*::
-import type {DotSlashProvider, DotSlashHttpProvider, DotSlashArtifactInfo} from './utils/dotslash-utils';
-import type {IOctokit} from './utils/octokit-utils';
-
-type GitHubReleaseAsset = {id: string, ...};
-type ReleaseAssetMap = ReadonlyMap<string, GitHubReleaseAsset>;
-
-type ReleaseInfo = Readonly<{
-  releaseId: string,
-  releaseTag: string,
-  existingAssetsByName: ReleaseAssetMap,
-}>;
-
-type ExecutionOptions = Readonly<{
-  force: boolean,
-  dryRun: boolean,
-}>;
-*/
+/** @typedef {import('./utils/dotslash-utils').DotSlashProvider} DotSlashProvider */
+/** @typedef {import('./utils/dotslash-utils').DotSlashHttpProvider} DotSlashHttpProvider */
+/** @typedef {import('./utils/dotslash-utils').DotSlashArtifactInfo} DotSlashArtifactInfo */
+/** @typedef {import('./utils/octokit-utils').IOctokit} IOctokit */
+/** @typedef {{id: string, ...}} GitHubReleaseAsset */
+/** @typedef {ReadonlyMap<string, GitHubReleaseAsset>} ReleaseAssetMap */
+/**
+ * @typedef {Readonly<{
+ *   releaseId: string,
+ *   releaseTag: string,
+ *   existingAssetsByName: ReleaseAssetMap,
+ * }>} ReleaseInfo
+ */
+/**
+ * @typedef {Readonly<{
+ *   force: boolean,
+ *   dryRun: boolean,
+ * }>} ExecutionOptions
+ */
 
 async function main() {
   const {
@@ -55,13 +56,14 @@ async function main() {
     values: {help, token, releaseId, force, dryRun},
   } = parseArgs({
     allowPositionals: true,
+    /** @type {{[key: string]: util$ParseArgsOption}} */
     options: {
       token: {type: 'string'},
       releaseId: {type: 'string'},
       force: {type: 'boolean', default: false},
       dryRun: {type: 'boolean', default: false},
       help: {type: 'boolean'},
-    } /*:: as {[key: string]: util$ParseArgsOption} */,
+    },
   });
 
   if (help) {
@@ -142,13 +144,10 @@ async function uploadReleaseAssetsForDotSlashFiles({
 /**
  * List all release assets for a particular GitHub release ID, and return them
  * as a map keyed by asset names.
+ *
+ * @type {(args: {releaseId: string}, octokit: IOctokit) => Promise<ReleaseAssetMap>}
  */
-async function getReleaseAssetMap(
-  {releaseId} /*: {
-  releaseId: string,
-} */,
-  octokit /*: IOctokit */,
-) /*: Promise<ReleaseAssetMap> */ {
+async function getReleaseAssetMap({releaseId}, octokit) {
   const existingAssets = await octokit.repos.listReleaseAssets({
     owner: GITHUB_OWNER,
     repo: GITHUB_REPO,
@@ -161,13 +160,20 @@ async function getReleaseAssetMap(
  * Given a first-party DotSlash file path in the repo, reupload the referenced
  * binaries from the upstream provider (typically: Meta CDN) to the draft
  * release (hosted on GitHub).
+ *
+ * @type {(
+ *   filename: string,
+ *   releaseInfo: ReleaseInfo,
+ *   executionOptions: ExecutionOptions,
+ *   octokit: IOctokit,
+ * ) => Promise<void>}
  */
 async function uploadReleaseAssetsForDotSlashFile(
-  filename /*: string */,
-  releaseInfo /*: ReleaseInfo */,
-  executionOptions /*: ExecutionOptions */,
-  octokit /*: IOctokit */,
-) /*: Promise<void> */ {
+  filename,
+  releaseInfo,
+  executionOptions,
+  octokit,
+) {
   const fullPath = path.resolve(REPO_ROOT, filename);
   console.log(`Uploading assets for ${filename}...`);
   await processDotSlashFileInPlace(
@@ -194,6 +200,18 @@ async function uploadReleaseAssetsForDotSlashFile(
  * release asset URL ( = where the binary will be hosted after the release),
  * then downloads the asset from the upstream URL and uploads it to GitHub
  * at the desired URL.
+ *
+ * @type {(
+ *   args: {
+ *     providers: ReadonlyArray<DotSlashProvider>,
+ *     suggestedFilename: string,
+ *     artifactInfo: DotSlashArtifactInfo,
+ *     dotslashFilename: string,
+ *   },
+ *   releaseInfo: ReleaseInfo,
+ *   executionOptions: ExecutionOptions,
+ *   octokit: IOctokit,
+ * ) => Promise<void>}
  */
 async function fetchUpstreamAssetAndUploadToRelease(
   {
@@ -202,15 +220,10 @@ async function fetchUpstreamAssetAndUploadToRelease(
     suggestedFilename,
     artifactInfo,
     dotslashFilename,
-  } /*: {
-  providers: ReadonlyArray<DotSlashProvider>,
-  suggestedFilename: string,
-  artifactInfo: DotSlashArtifactInfo,
-  dotslashFilename: string,
-} */,
-  releaseInfo /*: ReleaseInfo */,
-  executionOptions /*: ExecutionOptions */,
-  octokit /*: IOctokit */,
+  },
+  releaseInfo,
+  executionOptions,
+  octokit,
 ) {
   const targetReleaseAssetInfo = providers
     .map(provider => parseReleaseAssetInfo(provider, releaseInfo.releaseTag))
@@ -221,7 +234,8 @@ async function fetchUpstreamAssetAndUploadToRelease(
     );
     return;
   }
-  const upstreamProvider /*: ?DotSlashHttpProvider */ = providers
+  /** @type {DotSlashHttpProvider | null | void} */
+  const upstreamProvider = providers
     .filter(isHttpProvider)
     .find(provider => !parseReleaseAssetInfo(provider, releaseInfo.releaseTag));
   if (upstreamProvider == null) {
@@ -274,16 +288,13 @@ async function fetchUpstreamAssetAndUploadToRelease(
  * Checks whether the given DotSlash artifact provider refers to an asset URL
  * that is part of the current release. Returns the asset name as well as the
  * full URL if that is the case. Returns null otherwise.
+ *
+ * @type {(
+ *   provider: DotSlashProvider,
+ *   releaseTag: string,
+ * ) => {name: string, url: string} | null}
  */
-function parseReleaseAssetInfo(
-  provider /*: DotSlashProvider */,
-  releaseTag /*: string */,
-) /*:
-  ?{
-    name: string,
-    url: string,
-  }
-*/ {
+function parseReleaseAssetInfo(provider, releaseTag) {
   const releaseAssetPrefix = `https://github.com/facebook/react-native/releases/download/${encodeURIComponent(releaseTag)}/`;
 
   if (isHttpProvider(provider) && provider.url.startsWith(releaseAssetPrefix)) {
@@ -298,16 +309,18 @@ function parseReleaseAssetInfo(
 /**
  * Deletes the specified release asset if it exists, unless we are in dry run
  * mode (in which case this is a noop).
+ *
+ * @type {(
+ *   args: {name: string, existingAsset: GitHubReleaseAsset | null | void},
+ *   executionOptions: ExecutionOptions,
+ *   octokit: IOctokit,
+ * ) => Promise<void>}
  */
 async function maybeDeleteExistingReleaseAsset(
-  {name, existingAsset} /*: {
-  name: string,
-  existingAsset: ?GitHubReleaseAsset,
-}
-*/,
-  {dryRun} /*: ExecutionOptions */,
-  octokit /*: IOctokit */,
-) /*: Promise<void> */ {
+  {name, existingAsset},
+  {dryRun},
+  octokit,
+) {
   if (!existingAsset) {
     return;
   }
@@ -326,17 +339,14 @@ async function maybeDeleteExistingReleaseAsset(
 /**
  * Given a description of a DotSlash artifact, downloads it and verifies its
  * size and hash (similarly to how DotSlash itself would do it after release).
+ *
+ * @type {(args: {
+ *   name: string,
+ *   url: string,
+ *   artifactInfo: DotSlashArtifactInfo,
+ * }) => Promise<{data: Buffer, contentType: string}>}
  */
-async function fetchAndValidateUpstreamAsset(
-  {name, url, artifactInfo} /*: {
-  name: string,
-  url: string,
-  artifactInfo: DotSlashArtifactInfo,
-} */,
-) /*: Promise<{
-  data: Buffer,
-  contentType: string,
-}> */ {
+async function fetchAndValidateUpstreamAsset({name, url, artifactInfo}) {
   console.log(`[${name}] Downloading from ${url}...`);
   // NOTE: Using curl because we have seen issues with fetch() on GHA
   // and the Meta CDN. ¯\_(ツ)_/¯

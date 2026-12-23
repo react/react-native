@@ -73,7 +73,13 @@ describe('processColorArray', () => {
         .spyOn(console, 'error')
         .mockImplementation(() => {});
 
-      const colors = ['red', '???', null, undefined, false];
+      const colors: [string, string, null, undefined, boolean] = [
+        'red',
+        '???',
+        null,
+        undefined,
+        false,
+      ];
       // $FlowExpectedError[incompatible-type]
       const colorFromStringArray = processColorArray(colors);
       const expectedIntArray = [

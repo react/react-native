@@ -304,7 +304,7 @@ function getCommandAndArgsWithFDB(
   command: string,
   args: Array<string>,
   useFDB: boolean,
-) {
+): [string, Array<string>] {
   if (useFDB) {
     return ['fdb', [command].concat(args)];
   } else {

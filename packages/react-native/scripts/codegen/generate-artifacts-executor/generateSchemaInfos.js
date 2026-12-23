@@ -78,6 +78,8 @@ function extractSupportedApplePlatforms(dependency, dependencyPath) {
     .join('');
 
   // Generate a map of supported platforms { [platform]: true/false }
+  /** @type {{[key: string]: boolean}} */
+  const initialPlatformsMap = {};
   const supportedPlatformsMap = APPLE_PLATFORMS.reduce(
     (acc, platform) => ({
       ...acc,
@@ -85,7 +87,7 @@ function extractSupportedApplePlatforms(dependency, dependencyPath) {
         getCocoaPodsPlatformKey(platform),
       ),
     }),
-    {} /*:: as {[key: string]: boolean} */,
+    initialPlatformsMap,
   );
 
   const supportedPlatformsList = Object.keys(supportedPlatformsMap).filter(

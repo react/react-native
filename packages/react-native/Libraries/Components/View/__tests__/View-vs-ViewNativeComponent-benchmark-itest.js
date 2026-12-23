@@ -31,7 +31,7 @@ Noop.displayName = 'Noop';
 Fantom.unstable_benchmark
   .suite('View vs. ViewNativeComponent', {minIterations: NUMBER_OF_ITERATIONS})
   .test.each(
-    [Noop, ViewNativeComponent, View],
+    [Noop, ViewNativeComponent, View] as const,
     Component =>
       `render ${NUMBER_OF_VIEWS} views (${Component.displayName ?? Component.name ?? 'ViewNativeComponent'})`,
     () => {

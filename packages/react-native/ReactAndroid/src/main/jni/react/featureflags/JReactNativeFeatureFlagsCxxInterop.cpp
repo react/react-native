@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<65071da870174ef49794093b7bbc4058>>
+ * @generated SignedSource<<0b496c1d7d4c32f493924588ccd40ad7>>
  */
 
 /**
@@ -102,6 +102,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableAliasedTextRoleInheritance() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAliasedTextRoleInheritance");
+    return method(javaProvider_);
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAnimatedTransformsInLayoutQueries");
     return method(javaProvider_);
   }
 
@@ -222,6 +228,18 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableIOSViewClipToPaddingBox() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableIOSViewClipToPaddingBox");
+    return method(javaProvider_);
+  }
+
+  bool enableIOSViewNativeUniformBorder() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableIOSViewNativeUniformBorder");
+    return method(javaProvider_);
+  }
+
+  bool enableIdleTimerStopAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableIdleTimerStopAndroid");
     return method(javaProvider_);
   }
 
@@ -740,6 +758,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance(
   return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableAsyncDiskCacheCheckInMultiSourceImageAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid();
@@ -838,6 +861,16 @@ bool JReactNativeFeatureFlagsCxxInterop::enableIOSTextStorageWithoutNotification
 bool JReactNativeFeatureFlagsCxxInterop::enableIOSViewClipToPaddingBox(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+}
+
+bool JReactNativeFeatureFlagsCxxInterop::enableIOSViewNativeUniformBorder(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
+}
+
+bool JReactNativeFeatureFlagsCxxInterop::enableIdleTimerStopAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableIdleTimerStopAndroid();
 }
 
 bool JReactNativeFeatureFlagsCxxInterop::enableImagePrefetchingAndroid(
@@ -1285,6 +1318,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
         "enableAliasedTextRoleInheritance",
         JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance),
       makeNativeMethod(
+        "enableAnimatedTransformsInLayoutQueries",
+        JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries),
+      makeNativeMethod(
         "enableAsyncDiskCacheCheckInMultiSourceImageAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableAsyncDiskCacheCheckInMultiSourceImageAndroid),
       makeNativeMethod(
@@ -1344,6 +1380,12 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableIOSViewClipToPaddingBox",
         JReactNativeFeatureFlagsCxxInterop::enableIOSViewClipToPaddingBox),
+      makeNativeMethod(
+        "enableIOSViewNativeUniformBorder",
+        JReactNativeFeatureFlagsCxxInterop::enableIOSViewNativeUniformBorder),
+      makeNativeMethod(
+        "enableIdleTimerStopAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableIdleTimerStopAndroid),
       makeNativeMethod(
         "enableImagePrefetchingAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableImagePrefetchingAndroid),

@@ -180,17 +180,22 @@ class XMLHttpRequest extends EventTarget {
   upload: XMLHttpRequestEventTarget = new XMLHttpRequestEventTarget();
 
   _requestId: ?number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _subscriptions: Array<EventSubscription>;
 
   _aborted: boolean = false;
   _cachedResponse: Response;
   _hasError: boolean = false;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _headers: {[key: string]: string};
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _lowerCaseResponseHeaders: {[key: string]: string};
   _method: ?string = null;
   _perfKey: ?string = null;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _responseType: ResponseType;
   _response: string = '';
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _sent: boolean;
   _url: ?string = null;
   _timedOut: boolean = false;

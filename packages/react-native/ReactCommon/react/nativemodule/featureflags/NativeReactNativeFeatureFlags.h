@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f4a86d86770ae70d1fedd56e716a226d>>
+ * @generated SignedSource<<a56c0a7590add662ffb8629e2f808e35>>
  */
 
 /**
@@ -60,6 +60,8 @@ class NativeReactNativeFeatureFlags
 
   bool enableAliasedTextRoleInheritance(jsi::Runtime& runtime);
 
+  bool enableAnimatedTransformsInLayoutQueries(jsi::Runtime& runtime);
+
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid(jsi::Runtime& runtime);
 
   bool enableBridgelessArchitecture(jsi::Runtime& runtime);
@@ -99,6 +101,10 @@ class NativeReactNativeFeatureFlags
   bool enableIOSTextStorageWithoutNotifications(jsi::Runtime& runtime);
 
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
+
+  bool enableIOSViewNativeUniformBorder(jsi::Runtime& runtime);
+
+  bool enableIdleTimerStopAndroid(jsi::Runtime& runtime);
 
   bool enableImagePrefetchingAndroid(jsi::Runtime& runtime);
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<34d9e55b48baa1e7da9edbef6bc8e496>>
+ * @generated SignedSource<<cf28c45d6e34275b231f85ec133842b4>>
  */
 
 /**
@@ -45,6 +45,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableAliasedTextRoleInheritance(): Boolean
 
+  @DoNotStrip public fun enableAnimatedTransformsInLayoutQueries(): Boolean
+
   @DoNotStrip public fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean
 
   @DoNotStrip public fun enableBridgelessArchitecture(): Boolean
@@ -84,6 +86,10 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableIOSTextStorageWithoutNotifications(): Boolean
 
   @DoNotStrip public fun enableIOSViewClipToPaddingBox(): Boolean
+
+  @DoNotStrip public fun enableIOSViewNativeUniformBorder(): Boolean
+
+  @DoNotStrip public fun enableIdleTimerStopAndroid(): Boolean
 
   @DoNotStrip public fun enableImagePrefetchingAndroid(): Boolean
 

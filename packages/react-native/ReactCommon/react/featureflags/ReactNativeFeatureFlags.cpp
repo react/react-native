@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<99daa3e58251e370c978db047cdcf190>>
+ * @generated SignedSource<<f181ed7c8e9308dfb5b5bc544754b05d>>
  */
 
 /**
@@ -68,6 +68,10 @@ bool ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid() {
 
 bool ReactNativeFeatureFlags::enableAliasedTextRoleInheritance() {
   return getAccessor().enableAliasedTextRoleInheritance();
+}
+
+bool ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries() {
+  return getAccessor().enableAnimatedTransformsInLayoutQueries();
 }
 
 bool ReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid() {
@@ -148,6 +152,14 @@ bool ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications() {
 
 bool ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox() {
   return getAccessor().enableIOSViewClipToPaddingBox();
+}
+
+bool ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder() {
+  return getAccessor().enableIOSViewNativeUniformBorder();
+}
+
+bool ReactNativeFeatureFlags::enableIdleTimerStopAndroid() {
+  return getAccessor().enableIdleTimerStopAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableImagePrefetchingAndroid() {

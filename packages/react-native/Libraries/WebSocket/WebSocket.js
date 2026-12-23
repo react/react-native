@@ -87,10 +87,11 @@ class WebSocket extends EventTarget {
 
   _socketId: number;
   _eventEmitter: NativeEventEmitter<WebSocketEventDefinitions>;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _subscriptions: Array<EventSubscription>;
   _binaryType: ?BinaryType;
 
-  bufferedAmount: number;
+  bufferedAmount: number | undefined;
   extension: ?string;
   protocol: ?string;
   readyState: number = CONNECTING;

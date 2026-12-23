@@ -222,12 +222,19 @@ describe('<View>', () => {
           expect(viewBounds.y).toBe(10);
         });
 
-        [
-          [undefined, {x: -5, y: 0, width: 20, height: 10}],
-          ['50% 50%', {x: -5, y: 0, width: 20, height: 10}],
-          ['top left', {x: 0, y: 0, width: 20, height: 10}],
-          ['right bottom', {x: -10, y: 0, width: 20, height: 10}],
-        ].forEach(([transformOrigin, expectedBounds]) => {
+        (
+          [
+            [undefined, {x: -5, y: 0, width: 20, height: 10}],
+            ['50% 50%', {x: -5, y: 0, width: 20, height: 10}],
+            ['top left', {x: 0, y: 0, width: 20, height: 10}],
+            ['right bottom', {x: -10, y: 0, width: 20, height: 10}],
+          ] as Array<
+            [
+              undefined | string,
+              {height: number, width: number, x: number, y: number},
+            ],
+          >
+        ).forEach(([transformOrigin, expectedBounds]) => {
           it(`applies transformOrigin correctly for ${String(transformOrigin)}`, () => {
             const root = Fantom.createRoot();
 

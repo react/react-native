@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict
  * @format
  */
@@ -15,59 +16,62 @@ const {globSync} = require('tinyglobby');
 
 const WORKSPACES_CONFIG = '{packages,private}/*';
 
-/*::
-export type PackageJson = {
-  name: string,
-  version: string,
-  dependencies?: Record<string, string>,
-  devDependencies?: Record<string, string>,
-  files?: ReadonlyArray<string>,
-  license?: string,
-  main?: string,
-  peerDependencies?: Record<string, string>,
-  private?: boolean,
-  repository?: {type?: string, url?: string, directory?: string, ...},
-  ...
-};
-
-type PackagesFilter = Readonly<{
-  // Include the main react-native package
-  includeReactNative: boolean,
-
-  // Include packages marked with `private: true`
-  includePrivate?: boolean,
-
-  // Force include the rn-tester package. Special case of a private package
-  // that we version and depend on in fbsource.
-  forceIncludeRNTester?: boolean,
-}>;
-
-export type PackageInfo = {
-  // The name of the package
-  name: string,
-
-  // The absolute path to the package
-  path: string,
-
-  // The package version
-  version: string,
-
-  // The parsed package.json contents
-  packageJson: PackageJson,
-};
-
-export type ProjectInfo = {
-  [packageName: string]: PackageInfo,
-};
-*/
+/**
+ * @typedef {{
+ *   name: string,
+ *   version: string,
+ *   dependencies?: Record<string, string>,
+ *   devDependencies?: Record<string, string>,
+ *   files?: ReadonlyArray<string>,
+ *   license?: string,
+ *   main?: string,
+ *   peerDependencies?: Record<string, string>,
+ *   private?: boolean,
+ *   repository?: {type?: string, url?: string, directory?: string, ...},
+ *   ...
+ * }} PackageJson
+ */
+/**
+ * @typedef {Readonly<{
+ *   // Include the main react-native package
+ *   includeReactNative: boolean,
+ *
+ *   // Include packages marked with `private: true`
+ *   includePrivate?: boolean,
+ *
+ *   // Force include the rn-tester package. Special case of a private package
+ *   // that we version and depend on in fbsource.
+ *   forceIncludeRNTester?: boolean,
+ * }>} PackagesFilter
+ */
+/**
+ * @typedef {{
+ *   // The name of the package
+ *   name: string,
+ *
+ *   // The absolute path to the package
+ *   path: string,
+ *
+ *   // The package version
+ *   version: string,
+ *
+ *   // The parsed package.json contents
+ *   packageJson: PackageJson,
+ * }} PackageInfo
+ */
+/**
+ * @typedef {{
+ *   [packageName: string]: PackageInfo,
+ * }} ProjectInfo
+ */
 
 /**
  * Locates monorepo packages and returns a mapping of package names to their
  * metadata. Considers Yarn workspaces under `packages/` and `private/`.
+ *
+ * @type {(filter: PackagesFilter) => Promise<ProjectInfo>}
  */
-async function getPackages(
-  filter /*: PackagesFilter */,
-) /*: Promise<ProjectInfo> */ {
+async function getPackages(filter) {
   const {
     includeReactNative,
     includePrivate = false,
@@ -95,8 +99,10 @@ async function getPackages(
 
 /**
  * Get the parsed package metadata for the workspace root.
+ *
+ * @type {() => Promise<PackageInfo>}
  */
-async function getWorkspaceRoot() /*: Promise<PackageInfo> */ {
+async function getWorkspaceRoot() {
   const [, packageInfo] = await parsePackageInfo(
     path.join(REPO_ROOT, 'package.json'),
   );
@@ -106,21 +112,21 @@ async function getWorkspaceRoot() /*: Promise<PackageInfo> */ {
 
 /**
  * Get the parsed package metadata for the main react-native package.
+ *
+ * @type {() => Promise<PackageInfo>}
  */
-async function getReactNativePackage() /*: Promise<PackageInfo> */ {
+async function getReactNativePackage() {
   const [, packageInfo] = await parsePackageInfo(
     path.join(REACT_NATIVE_PACKAGE_DIR, 'package.json'),
   );
   return packageInfo;
 }
 
-async function parsePackageInfo(
-  packageJsonPath /*: string */,
-) /*: Promise<[string, PackageInfo]> */ {
+/** @type {(packageJsonPath: string) => Promise<[string, PackageInfo]>} */
+async function parsePackageInfo(packageJsonPath) {
   const packagePath = path.dirname(packageJsonPath);
-  const packageJson /*: PackageJson */ = JSON.parse(
-    await fs.readFile(packageJsonPath, 'utf-8'),
-  );
+  /** @type {PackageJson} */
+  const packageJson = JSON.parse(await fs.readFile(packageJsonPath, 'utf-8'));
 
   return [
     packageJson.name,
@@ -135,22 +141,26 @@ async function parsePackageInfo(
 
 /**
  * Update a given package with the package versions.
+ *
+ * @type {(packageInfo: PackageInfo, newPackageVersions: Readonly<{[key: string]: string}>) => Promise<void>}
  */
 async function updatePackageJson(
-  {path: packagePath, packageJson} /*: PackageInfo */,
-  newPackageVersions /*: Readonly<{[key: string]: string}> */,
-) /*: Promise<void> */ {
+  {path: packagePath, packageJson},
+  newPackageVersions,
+) {
   const packageName = packageJson.name;
 
   if (packageName in newPackageVersions) {
     packageJson.version = newPackageVersions[packageName];
   }
 
-  for (const dependencyField of [
+  /** @type {ReadonlyArray<'dependencies' | 'devDependencies' | 'peerDependencies'>} */
+  const dependencyFields = [
     'dependencies',
     'devDependencies',
     'peerDependencies',
-  ] /*:: as const */) {
+  ];
+  for (const dependencyField of dependencyFields) {
     const deps = packageJson[dependencyField];
 
     if (deps == null) {
@@ -173,11 +183,10 @@ async function updatePackageJson(
 
 /**
  * Write a `package.json` file to disk.
+ *
+ * @type {(packageJsonPath: string, packageJson: PackageJson) => Promise<void>}
  */
-async function writePackageJson(
-  packageJsonPath /*: string */,
-  packageJson /*: PackageJson */,
-) /*: Promise<void> */ {
+async function writePackageJson(packageJsonPath, packageJson) {
   return fs.writeFile(
     packageJsonPath,
     JSON.stringify(packageJson, null, 2) + '\n',

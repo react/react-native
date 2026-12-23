@@ -213,9 +213,98 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 {
   [super traitCollectionDidChange:previousTraitCollection];
 
-  if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+  // `previousTraitCollection` is nullable, and resolving a system color against nil throws.
+  if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection] &&
+      (previousTraitCollection == nil ||
+       [self layerColorsDifferBetweenTraitCollection:previousTraitCollection
+                                  andTraitCollection:self.traitCollection])) {
     [self invalidateLayer];
   }
+}
+
+static BOOL RCTUIColorDiffers(UIColor *color, UITraitCollection *previous, UITraitCollection *current)
+{
+  // A static color resolves to itself under any traits, so it never differs.
+  return color != nil &&
+      ![[color resolvedColorWithTraitCollection:previous] isEqual:[color resolvedColorWithTraitCollection:current]];
+}
+
+static BOOL RCTSharedColorDiffers(const SharedColor &color, UITraitCollection *previous, UITraitCollection *current)
+{
+  return color && RCTUIColorDiffers(RCTUIColorFromSharedColor(color), previous, current);
+}
+
+static BOOL
+RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection *previous, UITraitCollection *current)
+{
+  for (const auto &colorStop : colorStops) {
+    if (RCTSharedColorDiffers(colorStop.color, previous, current)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+// Whether any color drawn by `invalidateLayer` resolves differently under the
+// two trait collections. On iOS 26+, a new view gets a trait change when it
+// first joins the window that leaves every public trait alone (a private
+// vibrancy trait). Redrawing the layer for it only matters when a color it
+// uses actually changes.
+- (BOOL)layerColorsDifferBetweenTraitCollection:(UITraitCollection *)previous
+                             andTraitCollection:(UITraitCollection *)current
+{
+  if (RCTUIColorDiffers(_backgroundColor, previous, current)) {
+    return YES;
+  }
+
+  const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+  const auto &borderColors = borderMetrics.borderColors;
+  if (RCTSharedColorDiffers(borderColors.left, previous, current) ||
+      RCTSharedColorDiffers(borderColors.top, previous, current) ||
+      RCTSharedColorDiffers(borderColors.right, previous, current) ||
+      RCTSharedColorDiffers(borderColors.bottom, previous, current)) {
+    return YES;
+  }
+
+  if (RCTSharedColorDiffers(_props->shadowColor, previous, current)) {
+    return YES;
+  }
+
+  if (_props->outlineWidth != 0 && RCTSharedColorDiffers(_props->outlineColor, previous, current)) {
+    return YES;
+  }
+
+  for (const auto &boxShadow : _props->boxShadow) {
+    if (RCTSharedColorDiffers(boxShadow.color, previous, current)) {
+      return YES;
+    }
+  }
+
+  for (const auto &primitive : _props->filter) {
+    if (const auto *dropShadowParams = std::get_if<DropShadowParams>(&primitive.parameters)) {
+      if (RCTSharedColorDiffers(dropShadowParams->color, previous, current)) {
+        return YES;
+      }
+    }
+  }
+
+  for (const auto &backgroundImage : _props->backgroundImage) {
+    if (const auto *linearGradient = std::get_if<LinearGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(linearGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    } else if (const auto *radialGradient = std::get_if<RadialGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(radialGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    } else if (const auto *conicGradient = std::get_if<ConicGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(conicGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    }
+  }
+
+  return NO;
 }
 
 #pragma mark - RCTComponentViewProtocol
@@ -1231,6 +1320,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   layer.shadowPath = nil;
 }
 
+// Keep `layerColorsDifferBetweenTraitCollection:andTraitCollection:` in sync with the colors used here.
 - (void)invalidateLayer
 {
   // Mounting can run outside UIKit callbacks, where the current traits may
@@ -1305,10 +1395,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [self setHoverStyle:hoverStyle];
   }
 #endif
-  const bool useCoreAnimationBorderRendering =
-      borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
+  // A border Core Animation can draw: one width, one color, solid, equal circular corners.
+  const bool isSimpleBorder = borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
       borderMetrics.borderStyles.isUniform() && borderMetrics.borderStyles.left == BorderStyle::Solid &&
-      areBorderRadiiCircular(borderMetrics.borderRadii) &&
+      areBorderRadiiCircular(borderMetrics.borderRadii);
+  const bool useCoreAnimationBorderRendering =
+      isSimpleBorder &&
       (
           // iOS draws borders in front of the content whereas CSS draws them behind
           // the content. For this reason, only use iOS border drawing when clipping
@@ -1316,6 +1408,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           borderMetrics.borderWidths.left == 0 || self.currentContainerView.clipsToBounds ||
           (colorComponentsFromColor(borderMetrics.borderColors.left).alpha == 0 &&
            (*borderMetrics.borderColors.left).getUIColor() != nullptr));
+  // Otherwise a simple border is drawn by `_borderLayer` itself, which sits behind the
+  // children. Only borders Core Animation can't draw need a border image.
+  const bool useBorderLayerBorder =
+      isSimpleBorder && !useCoreAnimationBorderRendering && ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
 
   // background color
   UIColor *backgroundColor = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
@@ -1331,14 +1427,20 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.backgroundColor = backgroundColor.CGColor;
   } else {
     layer.backgroundColor = nil;
-    if (!_backgroundColorLayer) {
-      _backgroundColorLayer = [CALayer layer];
-      _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
-      [layer addSublayer:_backgroundColorLayer];
+    if (backgroundColor == nil || CGColorGetAlpha(backgroundColor.CGColor) == 0) {
+      // Nothing to paint, so no layer (and no mask for uneven corners) is needed.
+      [_backgroundColorLayer removeFromSuperlayer];
+      _backgroundColorLayer = nil;
+    } else {
+      if (!_backgroundColorLayer) {
+        _backgroundColorLayer = [CALayer layer];
+        _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
+        [layer addSublayer:_backgroundColorLayer];
+      }
+      [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
+      _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
+      [_backgroundColorLayer removeAllAnimations];
     }
-    [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
-    _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
-    [_backgroundColorLayer removeAllAnimations];
   }
 
   // borders
@@ -1365,14 +1467,29 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderColor = nil;
     layer.cornerRadius = 0;
 
-    RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
+    if (useBorderLayerBorder) {
+      _borderLayer.contents = nil;
+      // Rounded to the pixel grid, like the border image.
+      _borderLayer.borderWidth = RCTRoundPixelValue((CGFloat)borderMetrics.borderWidths.left);
+      _borderLayer.borderColor = RCTUIColorFromSharedColor(borderMetrics.borderColors.left).CGColor;
+      _borderLayer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
+      _borderLayer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+      // `_borderLayer` isn't a view's layer, so these changes would animate implicitly.
+      [_borderLayer removeAllAnimations];
+    } else {
+      _borderLayer.borderWidth = 0;
+      _borderLayer.borderColor = nil;
+      _borderLayer.cornerRadius = 0;
 
-    RCTAddContourEffectToLayer(
-        _borderLayer,
-        RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-        borderColors,
-        RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-        RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+      RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
+
+      RCTAddContourEffectToLayer(
+          _borderLayer,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          borderColors,
+          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+          RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+    }
   }
 
   // outline
@@ -1590,7 +1707,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     // A border drawn as an image (RCTAddContourEffectToLayer) has circular corners whatever the
     // border curve. A ring touching it has to be circular too: a continuous inset ring leaves a gap
     // where the background shows, and a continuous outset ring covers part of the border.
-    const bool hasBorderImage = !useCoreAnimationBorderRendering &&
+    const bool hasBorderImage = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
         !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
     const CALayerCornerCurve shadowCornerCurve =
         hasBorderImage ? kCACornerCurveCircular : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);

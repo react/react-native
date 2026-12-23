@@ -8,10 +8,6 @@
  * @format
  */
 
-/*::
-export type * from './index.flow';
-*/
-
 if (!Boolean(process.env.BUILD_EXCLUDE_BABEL_REGISTER)) {
   require('../../../../scripts/shared/babelRegister').registerForMonorepo();
 }

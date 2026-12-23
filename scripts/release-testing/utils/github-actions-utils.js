@@ -16,54 +16,65 @@ const fetch = require('node-fetch');
 const {execSync: exec} = require('node:child_process');
 const {styleText} = require('node:util');
 
-/*::
-type CIHeaders = {
-  Authorization: string,
-  Accept: string,
-  'X-GitHub-Api-Version': string
-}
-
-type WorkflowRun = {
-  id: number,
-  name: string,
-  run_number: number,
-  status: "queued" | "in_progress" | "completed",
-  workflow_id: number,
-  url: string,
-  created_at: string,
-  conclusion: "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed_out" | "action_required" | null,
-  head_commit: {
-    author: {
-      name: string,
-    },
-    message: string,
-    ...
-  };
-  triggering_actor: {
-    login: string,
-    ...
-  };
-  run_started_at: string,
-};
-
-
-type Artifact = {
-  id: number,
-  name: string,
-  url: string,
-  archive_download_url: string,
-}
-
-type WorkflowRuns = {
-  total_count: number,
-  workflow_runs: Array<WorkflowRun>,
-}
-
-type Artifacts = {
-  total_count: number,
-  artifacts: Array<Artifact>,
-}
-*/
+/**
+ * @typedef {{
+ *   Authorization: string,
+ *   Accept: string,
+ *   'X-GitHub-Api-Version': string,
+ * }} CIHeaders
+ */
+/**
+ * @typedef {{
+ *   id: number,
+ *   name: string,
+ *   run_number: number,
+ *   status: 'queued' | 'in_progress' | 'completed',
+ *   workflow_id: number,
+ *   url: string,
+ *   created_at: string,
+ *   conclusion:
+ *     | 'success'
+ *     | 'failure'
+ *     | 'neutral'
+ *     | 'cancelled'
+ *     | 'skipped'
+ *     | 'timed_out'
+ *     | 'action_required'
+ *     | null,
+ *   head_commit: {
+ *     author: {
+ *       name: string,
+ *     },
+ *     message: string,
+ *     ...
+ *   },
+ *   triggering_actor: {
+ *     login: string,
+ *     ...
+ *   },
+ *   run_started_at: string,
+ * }} WorkflowRun
+ */
+/**
+ * @typedef {{
+ *   id: number,
+ *   name: string,
+ *   url: string,
+ *   archive_download_url: string,
+ * }} Artifact
+ */
+/**
+ * @typedef {{
+ *   total_count: number,
+ *   workflow_runs: Array<WorkflowRun>,
+ * }} WorkflowRuns
+ */
+/**
+ * @typedef {{
+ *   total_count: number,
+ *   artifacts: Array<Artifact>,
+ * }} Artifacts
+ */
 
 let token;
 let ciHeaders;
@@ -74,7 +85,8 @@ let baseTemporaryPath;
 const reactNativeRepo = 'https://api.github.com/repos/facebook/react-native/';
 const reactNativeActionsURL = `${reactNativeRepo}actions/runs`;
 
-async function _getActionRunsOnBranch() /*: Promise<WorkflowRuns> */ {
+/** @type {() => Promise<WorkflowRuns>} */
+async function _getActionRunsOnBranch() {
   const url = `${reactNativeActionsURL}?branch=${branch}&per_page=100`;
   const options = {
     method: 'GET',
@@ -88,13 +100,13 @@ async function _getActionRunsOnBranch() /*: Promise<WorkflowRuns> */ {
     throw new Error(JSON.stringify(await response.json()));
   }
 
-  const body = await response
-    .json /*::<WorkflowRuns>*/
-    ();
+  /** @type {WorkflowRuns} */
+  const body = await response.json();
   return body;
 }
 
-async function _getArtifacts(run_id /*: number */) /*: Promise<Artifacts> */ {
+/** @type {(run_id: number) => Promise<Artifacts>} */
+async function _getArtifacts(run_id) {
   const url = `${reactNativeActionsURL}/${run_id}/artifacts?per_page=100`;
   const options = {
     method: 'GET',
@@ -108,9 +120,8 @@ async function _getArtifacts(run_id /*: number */) /*: Promise<Artifacts> */ {
     throw new Error(JSON.stringify(await response.json()));
   }
 
-  const body = await response
-    .json /*::<Artifacts>*/
-    ();
+  /** @type {Artifacts} */
+  const body = await response.json();
   return body;
 }
 

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<5357c5a2e2121b32cb33634ed4e0be25>>
+ * @generated SignedSource<<00e0d64aec78af73ba881e8ad18f7a10>>
  * @flow strict
  * @noformat
  */
@@ -61,6 +61,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
+  enableAnimatedTransformsInLayoutQueries: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
   enableCppPropsIteratorSetter: Getter<boolean>,
@@ -81,6 +82,8 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
+  enableIOSViewNativeUniformBorder: Getter<boolean>,
+  enableIdleTimerStopAndroid: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
   enableImageTransparentTintColor: Getter<boolean>,
@@ -283,6 +286,10 @@ export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = create
  */
 export const enableAliasedTextRoleInheritance: Getter<boolean> = createNativeFlagGetter('enableAliasedTextRoleInheritance', false);
 /**
+ * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+ */
+export const enableAnimatedTransformsInLayoutQueries: Getter<boolean> = createNativeFlagGetter('enableAnimatedTransformsInLayoutQueries', false);
+/**
  * Runs multi-source image disk-cache checks asynchronously on Android.
  */
 export const enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean> = createNativeFlagGetter('enableAsyncDiskCacheCheckInMultiSourceImageAndroid', true);
@@ -362,6 +369,14 @@ export const enableIOSTextStorageWithoutNotifications: Getter<boolean> = createN
  * iOS Views will clip to their padding box vs border box
  */
 export const enableIOSViewClipToPaddingBox: Getter<boolean> = createNativeFlagGetter('enableIOSViewClipToPaddingBox', false);
+/**
+ * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+ */
+export const enableIOSViewNativeUniformBorder: Getter<boolean> = createNativeFlagGetter('enableIOSViewNativeUniformBorder', false);
+/**
+ * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+ */
+export const enableIdleTimerStopAndroid: Getter<boolean> = createNativeFlagGetter('enableIdleTimerStopAndroid', false);
 /**
  * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
  */
