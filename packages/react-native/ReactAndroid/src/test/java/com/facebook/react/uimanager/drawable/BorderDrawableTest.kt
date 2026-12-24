@@ -135,6 +135,28 @@ class BorderDrawableTest {
     }
   }
 
+  @Test
+  fun drawableAlphaScalesTheBorderColorAlpha() {
+    val drawable = createDrawable()
+    val halfTransparentRed = Color.argb(128, 255, 0, 0)
+
+    for ((color, alpha, expected) in
+        listOf(
+            Triple(Color.RED, 255, 255),
+            Triple(Color.RED, 254, 254),
+            Triple(Color.RED, 128, 128),
+            Triple(Color.RED, 1, 0),
+            Triple(Color.RED, 0, 0),
+            Triple(halfTransparentRed, 128, 64),
+        )) {
+      drawable.setBorderColor(LogicalEdge.ALL, color)
+      drawable.alpha = alpha
+      val paintColor = drawBorderPaint(drawable).color
+      assertThat(Color.alpha(paintColor)).isEqualTo(expected)
+      assertThat(Color.red(paintColor)).isEqualTo(255)
+    }
+  }
+
   private fun createDrawable(
       borderRadius: Float? = null,
       borderRadiusType: LengthPercentageType = LengthPercentageType.POINT,
