@@ -40,6 +40,7 @@ import com.facebook.react.views.text.internal.span.CanvasEffectSpan
 import com.facebook.react.views.text.internal.span.ReactFragmentIndexSpan
 import com.facebook.react.views.text.internal.span.ReactLinkSpan
 import com.facebook.react.views.text.internal.span.TouchableSpan
+import com.facebook.react.views.view.ClipChildrenWhenPaintFits
 import kotlin.collections.ArrayList
 import kotlin.math.roundToInt
 
@@ -50,7 +51,8 @@ import kotlin.math.roundToInt
  * measurements, and avoid duplicate work.
  */
 @DoNotStrip
-internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), ReactCompoundView {
+internal class PreparedLayoutTextView(context: Context) :
+    ViewGroup(context), ReactCompoundView, ClipChildrenWhenPaintFits.ReportsPaintOutsideOwnBounds {
 
   // Whether the text has a ClickableSpan. Only touch handling needs it, so it is found on first use
   // rather than on every text update; null until then.
@@ -86,6 +88,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
 
         field = effectiveValue
         invalidate()
+        updateTextPaintsOutsideBounds()
       }
     }
 
@@ -94,8 +97,45 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
       if (field != value) {
         field = value
         invalidate()
+        updateTextPaintsOutsideBounds()
       }
     }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    super.onSizeChanged(w, h, oldw, oldh)
+    updateTextPaintsOutsideBounds()
+  }
+
+  /**
+   * The layout is drawn without a clip while [overflow] is visible, so text that does not fit the
+   * view, like text in a View with a smaller fixed height, paints outside it.
+   */
+  override fun updatePaintsOutsideOwnBounds() {
+    updateTextPaintsOutsideBounds()
+  }
+
+  private fun updateTextPaintsOutsideBounds() {
+    // Only needed while a parent counts this view; see ClipChildrenWhenPaintFits.
+    if (!ClipChildrenWhenPaintFits.isCounted(this)) {
+      return
+    }
+    val layout = preparedLayout?.layout
+    var paintsOutside = false
+    if (layout != null && overflow == Overflow.VISIBLE) {
+      val top = paddingTop + (preparedLayout?.verticalOffset ?: 0f)
+      // Allow a pixel for the rounding of the view's frame.
+      paintsOutside = top < -1 || top + layout.height > height + 1
+      for (line in 0..<layout.lineCount) {
+        if (paintsOutside) {
+          break
+        }
+        paintsOutside =
+            paddingLeft + layout.getLineLeft(line) < -1 ||
+                paddingLeft + layout.getLineRight(line) > width + 1
+      }
+    }
+    ClipChildrenWhenPaintFits.setPaintsOutsideOwnBounds(this, paintsOutside)
+  }
 
   @ColorInt var selectionColor: Int? = null
 

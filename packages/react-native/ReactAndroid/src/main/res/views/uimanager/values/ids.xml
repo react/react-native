@@ -98,4 +98,13 @@
 
   <!-- tag marks that BaseViewManager installed the no-op touch listener -->
   <item type="id" name="noop_touch_listener"/>
+
+  <!-- tags for ClipChildrenWhenPaintFits -->
+  <item type="id" name="paints_within_bounds"/>
+  <item type="id" name="paints_outside_own_bounds"/>
+  <item type="id" name="counted_as_painting_outside_bounds"/>
+  <item type="id" name="children_painting_outside_bounds_count"/>
+  <item type="id" name="clip_children_update_pending"/>
+  <item type="id" name="native_transform_applied"/>
+  <item type="id" name="contains_native_transform"/>
 </resources>

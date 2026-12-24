@@ -172,7 +172,7 @@ inline int getIntBufferSizeForType(CppMountItem::Type mountItemType) {
     case CppMountItem::Type::UpdateLayout:
       return 8; // tag, parentTag, x, y, w, h, DisplayType, LayoutDirection
     case CppMountItem::Type::UpdateOverflowInset:
-      return 5; // tag, left, top, right, bottom
+      return 6; // tag, left, top, right, bottom, paintsWithinBounds
     case CppMountItem::Undefined:
     case CppMountItem::Multiple:
       return -1;
@@ -559,12 +559,13 @@ inline void writeUpdateOverflowInsetMountItem(
       round(scale(overflowInset.bottom, pointScaleFactor));
 
   buffer.writeIntArray(
-      std::array<int, 5>{
+      std::array<int, 6>{
           mountItem.newChildShadowView.tag,
           overflowInsetLeft,
           overflowInsetTop,
           overflowInsetRight,
-          overflowInsetBottom});
+          overflowInsetBottom,
+          layoutMetrics.paintsWithinBounds ? 1 : 0});
 }
 
 } // namespace
@@ -755,8 +756,11 @@ void FabricMountingManager::executeMount(
                       CppMountItem::UpdatePaddingMountItem(newChildShadowView));
             }
 
-            if (oldChildShadowView.layoutMetrics !=
-                newChildShadowView.layoutMetrics) {
+            // `paintsWithinBounds` is sent with the overflow inset below.
+            auto oldLayoutMetrics = oldChildShadowView.layoutMetrics;
+            oldLayoutMetrics.paintsWithinBounds =
+                newChildShadowView.layoutMetrics.paintsWithinBounds;
+            if (oldLayoutMetrics != newChildShadowView.layoutMetrics) {
               (maintainMutationOrder ? cppCommonMountItems
                                      : cppUpdateLayoutMountItems)
                   .push_back(
@@ -770,6 +774,8 @@ void FabricMountingManager::executeMount(
             // pack too much data there.
             if (oldChildShadowView.layoutMetrics.overflowInset !=
                     newChildShadowView.layoutMetrics.overflowInset ||
+                oldChildShadowView.layoutMetrics.paintsWithinBounds !=
+                    newChildShadowView.layoutMetrics.paintsWithinBounds ||
                 (pointScaleChanged &&
                  newChildShadowView.layoutMetrics.overflowInset !=
                      EdgeInsets::ZERO)) {
@@ -883,7 +889,8 @@ void FabricMountingManager::executeMount(
             // change, and we separate this part from layout mount items to not
             // pack too much data there.
             if (newChildShadowView.layoutMetrics.overflowInset !=
-                EdgeInsets::ZERO) {
+                    EdgeInsets::ZERO ||
+                newChildShadowView.layoutMetrics.paintsWithinBounds) {
               (maintainMutationOrder ? cppCommonMountItems
                                      : cppUpdateOverflowInsetMountItems)
                   .push_back(
