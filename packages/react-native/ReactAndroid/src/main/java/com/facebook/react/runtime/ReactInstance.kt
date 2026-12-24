@@ -10,6 +10,7 @@ package com.facebook.react.runtime
 import android.annotation.SuppressLint
 import android.content.res.AssetManager
 import android.view.View
+import androidx.annotation.VisibleForTesting
 import com.facebook.common.logging.FLog
 import com.facebook.fbreact.specs.NativeExceptionsManagerSpec
 import com.facebook.infer.annotation.ThreadConfined
@@ -76,6 +77,7 @@ import com.facebook.systrace.SystraceMessage
 import java.util.ArrayList
 import java.util.HashMap
 import java.util.HashSet
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.collections.Collection
 
 /**
@@ -337,19 +339,13 @@ internal class ReactInstance(
   }
 
   fun <T : NativeModule> hasNativeModule(nativeModuleInterface: Class<T>): Boolean {
-    val annotation = nativeModuleInterface.getAnnotation(ReactModule::class.java)
-    if (annotation != null) {
-      return turboModuleManager.hasModule(annotation.name)
-    }
-    return false
+    val name = getModuleName(nativeModuleInterface) ?: return false
+    return turboModuleManager.hasModule(name)
   }
 
   fun <T : NativeModule> getNativeModule(nativeModuleInterface: Class<T>): T? {
-    val annotation = nativeModuleInterface.getAnnotation(ReactModule::class.java)
-    if (annotation != null) {
-      return getNativeModule<T>(annotation.name)
-    }
-    return null
+    val name = getModuleName(nativeModuleInterface) ?: return null
+    return getNativeModule<T>(name)
   }
 
   @SuppressLint("KotlinGenericsCast")
@@ -579,6 +575,22 @@ internal class ReactInstance(
 
   companion object {
     private val TAG: String = ReactInstance::class.java.simpleName
+
+    // `Class.getAnnotation` decodes the annotation on every call, which took about 120 µs on a
+    // low-end phone, so the name found for each class is kept. The mapping from a class to its
+    // name never changes, so it is shared by all instances.
+    private val moduleNamesByClass = ConcurrentHashMap<Class<*>, String>()
+
+    // Kept for a class without `@ReactModule`.
+    private const val NO_MODULE_NAME = ""
+
+    @VisibleForTesting
+    internal fun getModuleName(nativeModuleInterface: Class<*>): String? =
+        moduleNamesByClass
+            .getOrPut(nativeModuleInterface) {
+              nativeModuleInterface.getAnnotation(ReactModule::class.java)?.name ?: NO_MODULE_NAME
+            }
+            .takeUnless { it == NO_MODULE_NAME }
 
     init {
       SoLoader.loadLibrary("rninstance")
