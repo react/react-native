@@ -232,8 +232,9 @@ internal object UIManagerModuleConstantsHelper {
             // Drop "on" prefix.
             oldKey.substring(2)
           } else {
-            // Capitalize first letter.
-            oldKey.substring(0, 1).uppercase(Locale.getDefault()) + oldKey.substring(1)
+            // Capitalize first letter. Locale.ROOT, so that "interaction" becomes
+            // "topInteraction" and not "topİnteraction" on a device set to Turkish.
+            oldKey.substring(0, 1).uppercase(Locale.ROOT) + oldKey.substring(1)
           }
       val newKey = "top$baseKey"
       events.put(newKey, value)
