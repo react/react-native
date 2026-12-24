@@ -941,7 +941,12 @@ public open class ReactTextInputManager public constructor() :
       }
     }
 
-    editText.setOnEditorActionListener { _: TextView?, actionId: Int, _: KeyEvent? ->
+    editText.setOnEditorActionListener { _: TextView?, actionId: Int, event: KeyEvent? ->
+      // When the listener handles a hardware Enter key down, TextView calls it again on key up.
+      if (event?.action == KeyEvent.ACTION_UP) {
+        return@setOnEditorActionListener true
+      }
+
       if ((actionId and EditorInfo.IME_MASK_ACTION) != 0 || actionId == EditorInfo.IME_NULL) {
         val isMultiline = editText.isMultiline
 
