@@ -17,7 +17,6 @@ import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactNoCrashSoftException
 import com.facebook.react.bridge.ReactSoftExceptionLogger
-import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.module.annotations.ReactModule
@@ -30,7 +29,7 @@ import com.facebook.react.views.view.isEdgeToEdgeFeatureFlagOn
 internal class DeviceInfoModule(reactContext: ReactApplicationContext) :
     NativeDeviceInfoSpec(reactContext), LifecycleEventListener {
   private var fontScale: Float = reactContext.resources.configuration.fontScale
-  private var previousDisplayMetrics: ReadableMap? = null
+  @Volatile private var previousDimensions: DimensionsValues? = null
 
   init {
     initDisplayMetricsIfNotInitialized(reactContext)
@@ -78,39 +77,61 @@ internal class DeviceInfoModule(reactContext: ReactApplicationContext) :
     return windowDisplayMetrics
   }
 
-  @VisibleForTesting
-  internal fun getDisplayMetricsWritableMap(): WritableMap =
-      WritableNativeMap().apply {
-        putMap(
-            "windowPhysicalPixels",
-            getPhysicalPixelsWritableMap(getWindowDisplayMetrics()),
-        )
-        putMap(
-            "screenPhysicalPixels",
-            getPhysicalPixelsWritableMap(getScreenDisplayMetrics()),
-        )
-      }
+  /** The values sent to JS as `Dimensions`, so they can be compared without building the maps. */
+  private data class DimensionsValues(
+      val window: PhysicalPixels,
+      val screen: PhysicalPixels,
+  )
 
-  private fun getPhysicalPixelsWritableMap(
-      displayMetrics: DisplayMetrics,
-  ): WritableMap =
+  private data class PhysicalPixels(
+      val width: Int,
+      val height: Int,
+      val scale: Float,
+      val fontScale: Float,
+      val densityDpi: Int,
+  ) {
+    constructor(
+        displayMetrics: DisplayMetrics,
+        fontScale: Float,
+    ) : this(
+        displayMetrics.widthPixels,
+        displayMetrics.heightPixels,
+        displayMetrics.density,
+        fontScale,
+        displayMetrics.densityDpi,
+    )
+
+    fun toWritableMap(): WritableMap =
+        WritableNativeMap().apply {
+          putInt("width", width)
+          putInt("height", height)
+          putDouble("scale", scale.toDouble())
+          putDouble("fontScale", fontScale.toDouble())
+          putDouble("densityDpi", densityDpi.toDouble())
+        }
+  }
+
+  private fun getDimensionsValues(): DimensionsValues =
+      DimensionsValues(
+          window = PhysicalPixels(getWindowDisplayMetrics(), fontScale),
+          screen = PhysicalPixels(getScreenDisplayMetrics(), fontScale),
+      )
+
+  private fun DimensionsValues.toWritableMap(): WritableMap =
       WritableNativeMap().apply {
-        putInt("width", displayMetrics.widthPixels)
-        putInt("height", displayMetrics.heightPixels)
-        putDouble("scale", displayMetrics.density.toDouble())
-        putDouble("fontScale", fontScale.toDouble())
-        putDouble("densityDpi", displayMetrics.densityDpi.toDouble())
+        putMap("windowPhysicalPixels", window.toWritableMap())
+        putMap("screenPhysicalPixels", screen.toWritableMap())
       }
 
   @Suppress("REDUNDANT_VISIBILITY_MODIFIER")
   public override fun getTypedExportedConstants(): Map<String, Any> {
-    val displayMetrics = getDisplayMetricsWritableMap()
+    val dimensions = getDimensionsValues()
 
     // Cache the initial dimensions for later comparison in emitUpdateDimensionsEvent
-    previousDisplayMetrics = displayMetrics.copy()
+    previousDimensions = dimensions
 
     return mapOf(
-        "Dimensions" to displayMetrics.toHashMap(),
+        "Dimensions" to dimensions.toWritableMap().toHashMap(),
         "isEdgeToEdge" to isEdgeToEdgeFeatureFlagOn,
     )
   }
@@ -137,13 +158,14 @@ internal class DeviceInfoModule(reactContext: ReactApplicationContext) :
   fun emitUpdateDimensionsEvent() {
     reactApplicationContext.let { context ->
       if (context.hasActiveReactInstance()) {
-        // Don't emit an event to JS if the dimensions haven't changed
-        val displayMetrics = getDisplayMetricsWritableMap()
-        if (previousDisplayMetrics == null) {
-          previousDisplayMetrics = displayMetrics.copy()
-        } else if (displayMetrics != previousDisplayMetrics) {
-          previousDisplayMetrics = displayMetrics.copy()
-          context.emitDeviceEvent("didUpdateDimensions", displayMetrics)
+        // Don't emit an event to JS if the dimensions haven't changed. This runs on every global
+        // layout, e.g. on each keystroke in a TextInput, so the values are compared before any
+        // map is built.
+        val dimensions = getDimensionsValues()
+        val previous = previousDimensions
+        previousDimensions = dimensions
+        if (previous != null && dimensions != previous) {
+          context.emitDeviceEvent("didUpdateDimensions", dimensions.toWritableMap())
         }
       } else {
         ReactSoftExceptionLogger.logSoftException(
