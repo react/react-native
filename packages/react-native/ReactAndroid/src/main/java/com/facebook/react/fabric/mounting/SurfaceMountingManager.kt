@@ -53,6 +53,7 @@ import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.uimanager.events.EventCategoryDef
+import com.facebook.react.views.view.ClipChildrenWhenPaintFits
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.systrace.Systrace
 import java.util.ArrayDeque
@@ -653,6 +654,9 @@ internal constructor(
 
   public fun updatePropsSynchronously(reactTag: Int, props: ReadableMap) {
     updateProps(reactTag, props, true)
+    if (ClipChildrenWhenPaintFits.isEnabled() && props.hasKey(PROP_TRANSFORM)) {
+      getNullableViewState(reactTag)?.view?.let { ClipChildrenWhenPaintFits.onNativeTransform(it) }
+    }
   }
 
   /**
@@ -698,6 +702,9 @@ internal constructor(
         override.transform.copyFrom(transform)
         override.hasTransform = true
       }
+    }
+    if (transform != null && ClipChildrenWhenPaintFits.isEnabled()) {
+      ClipChildrenWhenPaintFits.onNativeTransform(view)
     }
     AnimatedPropsApplier.apply(viewManager, view, hasOpacity, opacity, transform)
     return true
@@ -1025,6 +1032,15 @@ internal constructor(
   }
 
   @UiThread
+  internal fun updatePaintsWithinBounds(reactTag: Int, paintsWithinBounds: Boolean) {
+    if (isStopped || !ClipChildrenWhenPaintFits.isEnabled()) {
+      return
+    }
+    val view = getNullableViewState(reactTag)?.takeUnless { it.isRoot }?.view ?: return
+    ClipChildrenWhenPaintFits.setPaintsWithinBounds(view, paintsWithinBounds)
+  }
+
+  @UiThread
   public fun updateState(reactTag: Int, stateWrapper: StateWrapper?) {
     UiThreadUtil.assertOnUiThread()
     if (isStopped) {
@@ -1146,7 +1162,11 @@ internal constructor(
     // For non-root views we notify viewmanager with [ViewManager#onDropInstance]
     val viewManager = viewState.viewManager
     if (!viewState.isRoot && viewManager != null) {
-      viewManager.onDropViewInstance(checkNotNull(viewState.view))
+      val view = checkNotNull(viewState.view)
+      if (ClipChildrenWhenPaintFits.isEnabled()) {
+        ClipChildrenWhenPaintFits.onViewDropped(view)
+      }
+      viewManager.onDropViewInstance(view)
     }
   }
 

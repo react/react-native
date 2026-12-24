@@ -102,6 +102,7 @@ import com.facebook.react.views.text.ReactTextViewManagerCallback;
 import com.facebook.react.views.text.ReactTypefaceUtils;
 import com.facebook.react.views.text.TextEffectRegistry;
 import com.facebook.react.views.text.TextLayoutManager;
+import com.facebook.react.views.view.ClipChildrenWhenPaintFits;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -1633,6 +1634,9 @@ public class FabricUIManager
   // Called from Binding.cpp
   @AnyThread
   public void onAnimationStarted() {
+    if (ClipChildrenWhenPaintFits.isEnabled()) {
+      UiThreadUtil.runOnUiThread(ClipChildrenWhenPaintFits::onLayoutAnimationStarted);
+    }
     if (ReactNativeFeatureFlags.disableIdleMountItemFrameCallbackRearmAndroid()) {
       // A C++ animation session may begin while the DISPATCH_UI frame callback is disarmed at
       // idle and no mount items are pending yet; re-arm it for the first tick.
@@ -1642,7 +1646,11 @@ public class FabricUIManager
 
   // Called from Binding.cpp
   @AnyThread
-  public void onAllAnimationsComplete() {}
+  public void onAllAnimationsComplete() {
+    if (ClipChildrenWhenPaintFits.isEnabled()) {
+      UiThreadUtil.runOnUiThread(ClipChildrenWhenPaintFits::onAllLayoutAnimationsComplete);
+    }
+  }
 
   @Override
   public Map<String, Long> getPerformanceCounters() {
