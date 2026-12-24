@@ -334,8 +334,11 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
     _presentingViewController = nil;
     // To animate dismissal of view controller, snapshot of
     // view hierarchy needs to be added to the UIViewController.
-    UIView *snapshot = [modalVC.view snapshotViewAfterScreenUpdates:NO];
+    // Only a modal removed while it should still be presented needs it, since its content is
+    // unmounted before the dismissal finishes. A modal hidden through `visible` keeps its content.
+    UIView *snapshot = nil;
     if (_shouldPresent) {
+      snapshot = [modalVC.view snapshotViewAfterScreenUpdates:NO];
       [modalVC.view addSubview:snapshot];
     }
 
