@@ -120,7 +120,15 @@ class BorderDrawableTest {
     // outer ellipse.
     val ellipticalCorners =
         createDrawable(borderRadius = 50f, borderRadiusType = LengthPercentageType.PERCENT)
-    for (drawable in listOf(halfWidthRadius, unevenColors, ellipticalCorners)) {
+    // One tighter corner: the stroke radius is no longer the same everywhere.
+    val unevenRadii =
+        createDrawable(borderRadius = 16f).apply {
+          setBorderRadius(
+              BorderRadiusProp.BORDER_TOP_RIGHT_RADIUS,
+              LengthPercentage(2f, LengthPercentageType.POINT),
+          )
+        }
+    for (drawable in listOf(halfWidthRadius, unevenColors, ellipticalCorners, unevenRadii)) {
       val canvas = mock<Canvas>()
       drawable.draw(canvas)
       verify(canvas).clipPath(any<Path>())
