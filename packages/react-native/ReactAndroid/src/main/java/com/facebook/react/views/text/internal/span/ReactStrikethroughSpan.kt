@@ -40,4 +40,7 @@ internal class ReactStrikethroughSpan(
       baseline + (fm.ascent + fm.descent) / 2f + 1f
     }
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is ReactStrikethroughSpan && other.color == color && other.style == style
 }

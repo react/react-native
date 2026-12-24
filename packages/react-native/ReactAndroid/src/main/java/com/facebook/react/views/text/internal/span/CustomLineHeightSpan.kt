@@ -162,6 +162,13 @@ internal class CustomLineHeightSpan(
           override fun initialValue(): FontMetricsInt = FontMetricsInt()
         }
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is CustomLineHeightSpan &&
+          other.height.compareTo(height) == 0 &&
+          // Heights of inline views can change without the span changing.
+          inlineViews == null &&
+          other.inlineViews == null
 }
 
 /**
