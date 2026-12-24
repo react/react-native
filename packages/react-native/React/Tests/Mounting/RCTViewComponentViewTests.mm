@@ -1172,6 +1172,26 @@ static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = co
   XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
 }
 
+- (void)testViewCollapsedToZeroSizeDropsTheBoxShadow
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
+  LayoutMetrics collapsed;
+  LayoutMetrics expanded;
+  expanded.frame.size = {100, 100};
+  [view updateLayoutMetrics:expanded oldLayoutMetrics:EmptyLayoutMetrics];
+  [view updateLayoutMetrics:collapsed oldLayoutMetrics:expanded];
+  [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+
+  XCTAssertTrue(view.layer.shadowPath == nil);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
+
+  [view updateLayoutMetrics:expanded oldLayoutMetrics:collapsed];
+  [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+
+  XCTAssertTrue(view.layer.shadowPath != nil);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 1.0, 0.001);
+}
+
 - (void)testViewRecycledWhileHiddenWithAFilterDropsTheBoxShadow
 {
   RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});

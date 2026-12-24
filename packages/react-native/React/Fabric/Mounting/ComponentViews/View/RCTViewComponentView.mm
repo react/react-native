@@ -1393,6 +1393,8 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 {
   CALayer *layer = self.effectiveContentView.layer;
 
+  [self removeBoxShadowFromLayer:layer];
+
   if (CGSizeEqualToSize(layer.bounds.size, CGSizeZero)) {
     return;
   }
@@ -1416,8 +1418,6 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   } else {
     _layerInputs.reset();
   }
-
-  [self removeBoxShadowFromLayer:layer];
 
   // Stage 1. Shadow Path
   BOOL const layerHasShadow = layer.shadowOpacity > 0 && CGColorGetAlpha(layer.shadowColor) > 0;
