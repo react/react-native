@@ -7,23 +7,30 @@
 
 package com.facebook.react.views.switchview
 
+import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.DisplayMetrics
 import android.view.ContextThemeWrapper
+import android.view.View
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.drawable.CompositeBackgroundDrawable
 import com.facebook.react.uimanager.style.BoxShadow
+import com.facebook.yoga.YogaMeasureMode
+import com.facebook.yoga.YogaMeasureOutput
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mockConstruction
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
@@ -119,6 +126,90 @@ class ReactSwitchManagerTest {
     val pressed = intArrayOf(android.R.attr.state_pressed)
     assertThat(rippleEffectColor().getColorForState(pressed, 0)).isEqualTo(Color.WHITE)
   }
+
+  @Test
+  fun measureMatchesAFreshlyMeasuredSwitch() {
+    val context = themedContext()
+    val fresh = ReactSwitch(context).apply { showText = false }
+    val spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+    fresh.measure(spec, spec)
+
+    val size = measure(context)
+
+    assertThat(YogaMeasureOutput.getWidth(size))
+        .isEqualTo(PixelUtil.toDIPFromPixel(fresh.measuredWidth.toFloat()))
+    assertThat(YogaMeasureOutput.getHeight(size))
+        .isEqualTo(PixelUtil.toDIPFromPixel(fresh.measuredHeight.toFloat()))
+  }
+
+  @Test
+  fun measureBuildsOneSwitchPerConfiguration() {
+    val context = themedContext()
+    val denser = denserContext(context)
+
+    mockConstruction(ReactSwitch::class.java).use { constructed ->
+      measure(context)
+      measure(context, width = 10f, widthMode = YogaMeasureMode.EXACTLY)
+      measure(context)
+      assertThat(constructed.constructed()).hasSize(1)
+
+      measure(denser)
+      assertThat(constructed.constructed()).hasSize(2)
+    }
+  }
+
+  @Test
+  fun measureReturnsTheSameSizeWhateverTheConstraints() {
+    val context = themedContext()
+
+    val first = measure(context, width = 10f, widthMode = YogaMeasureMode.EXACTLY)
+    val second = measure(context, width = 500f, widthMode = YogaMeasureMode.AT_MOST)
+
+    assertThat(second).isEqualTo(first)
+  }
+
+  @Test
+  fun measureMeasuresAgainWhenTheConfigurationChanges() {
+    val context = themedContext()
+    val denser = denserContext(context)
+
+    val size = measure(context)
+    val denserSize = measure(denser)
+
+    assertThat(YogaMeasureOutput.getWidth(denserSize))
+        .isGreaterThan(YogaMeasureOutput.getWidth(size))
+  }
+
+  private fun denserContext(context: Context): Context =
+      ContextThemeWrapper(
+          context.createConfigurationContext(
+              Configuration(context.resources.configuration).apply { densityDpi *= 2 }
+          ),
+          androidx.appcompat.R.style.Theme_AppCompat,
+      )
+
+  private fun themedContext(): Context =
+      ContextThemeWrapper(
+          RuntimeEnvironment.getApplication(),
+          androidx.appcompat.R.style.Theme_AppCompat,
+      )
+
+  private fun measure(
+      context: Context,
+      width: Float = 0f,
+      widthMode: YogaMeasureMode = YogaMeasureMode.UNDEFINED,
+  ): Long =
+      manager.measure(
+          context,
+          null,
+          null,
+          null,
+          width,
+          widthMode,
+          0f,
+          YogaMeasureMode.UNDEFINED,
+          null,
+      )
 
   private fun ripple(): RippleDrawable {
     val background = view.background

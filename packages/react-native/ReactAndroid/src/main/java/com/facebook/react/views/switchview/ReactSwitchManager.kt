@@ -10,6 +10,7 @@
 package com.facebook.react.views.switchview
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.View
 import android.widget.CompoundButton
 import androidx.annotation.ColorInt
@@ -116,14 +117,33 @@ internal class ReactSwitchManager :
       heightMode: YogaMeasureMode,
       attachmentsPositions: FloatArray?,
   ): Long {
-    val view = ReactSwitch(context).apply { showText = false }
-    val measureSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-    view.measure(measureSpec, measureSpec)
+    // A switch has the same size whatever its props and constraints, so it is measured once per
+    // configuration: building one to measure inflates its thumb and track drawables, which costs a
+    // few hundred microseconds on mid-range devices, and Yoga measures each switch several times
+    // per layout. Like the progress bar's cache, this assumes every context passed here uses the
+    // same switch theme.
+    val configuration = context.resources.configuration
+    val size =
+        measuredSize?.takeIf { it.configuration == configuration }
+            ?: run {
+              // Copied before measuring, so a configuration change during the measure cannot store
+              // the old size under the new key.
+              val key = Configuration(configuration)
+              val view = ReactSwitch(context).apply { showText = false }
+              val measureSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+              view.measure(measureSpec, measureSpec)
+              MeasuredSize(key, view.measuredWidth, view.measuredHeight).also { measuredSize = it }
+            }
     return YogaMeasureOutput.make(
-        PixelUtil.toDIPFromPixel(view.measuredWidth.toFloat()),
-        PixelUtil.toDIPFromPixel(view.measuredHeight.toFloat()),
+        PixelUtil.toDIPFromPixel(size.width.toFloat()),
+        PixelUtil.toDIPFromPixel(size.height.toFloat()),
     )
   }
+
+  private class MeasuredSize(val configuration: Configuration, val width: Int, val height: Int)
+
+  // Kept per manager instance. Measuring happens off the UI thread; a race at worst measures twice.
+  @Volatile private var measuredSize: MeasuredSize? = null
 
   private fun setValueInternal(view: ReactSwitch, value: Boolean) {
     // Temporarily remove the listener to avoid triggering JS events
