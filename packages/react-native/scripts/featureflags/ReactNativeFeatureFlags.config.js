@@ -1043,6 +1043,18 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    skipIdenticalTextInputStateUpdatesAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-24',
+        description:
+          'When a state update gives an Android TextInput the text and styles it already shows (as for a controlled input after each keystroke), do not replace its text. This avoids a full re-layout and a second frame per keystroke.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
+    },
     skipNativePropsForViewManagerWithDelegateAndroid: {
       defaultValue: false,
       metadata: {

@@ -30,4 +30,7 @@ internal class CustomLetterSpacingSpan(val spacing: Float) : MetricAffectingSpan
       paint.letterSpacing = spacing
     }
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is CustomLetterSpacingSpan && other.spacing.compareTo(spacing) == 0
 }

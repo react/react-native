@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<825e78a447047b7779c02d03fd179ff6>>
+ * @generated SignedSource<<59f5aa629b282511370e88920c32327c>>
  */
 
 /**
@@ -591,6 +591,12 @@ class ReactNativeFeatureFlagsJavaProvider
     return method(javaProvider_);
   }
 
+  bool skipIdenticalTextInputStateUpdatesAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("skipIdenticalTextInputStateUpdatesAndroid");
+    return method(javaProvider_);
+  }
+
   bool skipNativePropsForViewManagerWithDelegateAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("skipNativePropsForViewManagerWithDelegateAndroid");
@@ -1169,6 +1175,11 @@ bool JReactNativeFeatureFlagsCxxInterop::skipActivityIdentityAssertionOnHostPaus
   return ReactNativeFeatureFlags::skipActivityIdentityAssertionOnHostPause();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::skipIdenticalTextInputStateUpdatesAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::skipIdenticalTextInputStateUpdatesAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::skipNativePropsForViewManagerWithDelegateAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::skipNativePropsForViewManagerWithDelegateAndroid();
@@ -1571,6 +1582,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "skipActivityIdentityAssertionOnHostPause",
         JReactNativeFeatureFlagsCxxInterop::skipActivityIdentityAssertionOnHostPause),
+      makeNativeMethod(
+        "skipIdenticalTextInputStateUpdatesAndroid",
+        JReactNativeFeatureFlagsCxxInterop::skipIdenticalTextInputStateUpdatesAndroid),
       makeNativeMethod(
         "skipNativePropsForViewManagerWithDelegateAndroid",
         JReactNativeFeatureFlagsCxxInterop::skipNativePropsForViewManagerWithDelegateAndroid),

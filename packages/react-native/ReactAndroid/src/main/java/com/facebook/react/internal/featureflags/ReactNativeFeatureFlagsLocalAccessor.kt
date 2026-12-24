@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe48ce9adcd4762a4be791af67d86007>>
+ * @generated SignedSource<<f487ac5593e08bbf4bb5e776d42de5c0>>
  */
 
 /**
@@ -116,6 +116,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var shouldPressibilityUseW3CPointerEventsForHoverCache: Boolean? = null
   private var shouldTriggerResponderTransferOnScrollAndroidCache: Boolean? = null
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
+  private var skipIdenticalTextInputStateUpdatesAndroidCache: Boolean? = null
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
   private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
@@ -1052,6 +1053,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.skipActivityIdentityAssertionOnHostPause()
       accessedFeatureFlags.add("skipActivityIdentityAssertionOnHostPause")
       skipActivityIdentityAssertionOnHostPauseCache = cached
+    }
+    return cached
+  }
+
+  override fun skipIdenticalTextInputStateUpdatesAndroid(): Boolean {
+    var cached = skipIdenticalTextInputStateUpdatesAndroidCache
+    if (cached == null) {
+      cached = currentProvider.skipIdenticalTextInputStateUpdatesAndroid()
+      accessedFeatureFlags.add("skipIdenticalTextInputStateUpdatesAndroid")
+      skipIdenticalTextInputStateUpdatesAndroidCache = cached
     }
     return cached
   }

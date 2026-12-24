@@ -30,4 +30,7 @@ internal class ReactOpacitySpan(val opacity: Float) :
           )
     }
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is ReactOpacitySpan && other.opacity.compareTo(opacity) == 0
 }
