@@ -7,15 +7,31 @@
 
 #include "AnimationTestsBase.h"
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/animated/drivers/AnimationDriverUtils.h>
 #include <react/renderer/core/ReactRootViewTagGenerator.h>
 
 namespace facebook::react {
 
+namespace {
+class SynchronousMountOverrideDisabled
+    : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool overrideBySynchronousMountPropsAtMountingAndroid() override {
+    return false;
+  }
+};
+} // namespace
+
 // Pins the getManagedProps / hasManagedProps seam re-merged by
 // AnimatedMountingOverrideDelegate to prevent the useNativeDriver mount flash.
 class ManagedPropsMountingOverrideTests : public AnimationTestsBase {
  protected:
+  void TearDown() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+
   struct OpacityGraph {
     Tag opacityTag;
     Tag styleTag;
@@ -189,6 +205,26 @@ TEST_F(
   nodesManager_->disconnectAnimatedNodeFromView(g.propsTag, g.viewTag);
   EXPECT_FALSE(nodesManager_->hasManagedProps());
   EXPECT_TRUE(nodesManager_->getManagedProps(g.viewTag).isNull());
+}
+
+TEST_F(
+    ManagedPropsMountingOverrideTests,
+    disconnectKeepsPendingRestoreWithoutManagedProps) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(
+      std::make_unique<SynchronousMountOverrideDisabled>());
+  initNodesManager();
+
+  auto g = buildOpacityGraph(/*initialOpacity=*/0.5f);
+  nodesManager_->connectAnimatedNodeToView(g.propsTag, g.viewTag);
+  nodesManager_->restoreDefaultValues(g.propsTag);
+  nodesManager_->disconnectAnimatedNodeFromView(g.propsTag, g.viewTag);
+  nodesManager_->commitProps();
+
+  EXPECT_FALSE(nodesManager_->hasManagedProps());
+  EXPECT_TRUE(nodesManager_->getManagedProps(g.viewTag).isNull());
+  EXPECT_EQ(directUpdateCount, 1);
+  EXPECT_TRUE(lastCommittedPropsDirect.empty());
 }
 
 TEST_F(ManagedPropsMountingOverrideTests, getManagedPropsIsolatedPerView) {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<29ea461a3eea5b8d5c10033f766d6842>>
+ * @generated SignedSource<<6cec64c1d101bdb464e96111740d616d>>
  * @flow strict
  * @noformat
  */
@@ -91,6 +91,7 @@ export interface Spec extends TurboModule {
   readonly enableViewRecyclingForText?: () => boolean;
   readonly enableViewRecyclingForView?: () => boolean;
   readonly enableVirtualViewContainerStateExperimental?: () => boolean;
+  readonly fabricCommitOnlyAnimatedProps?: () => boolean;
   readonly fixBorderlessRippleAndroid?: () => boolean;
   readonly fixMappingOfEventPrioritiesBetweenFabricAndReact?: () => boolean;
   readonly fixMultilineContentJumpAndroid?: () => boolean;

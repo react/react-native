@@ -10,6 +10,7 @@
 #include <react/renderer/graphics/TransformUtils.h>
 #include <cmath>
 #include <stdexcept>
+#include <unordered_set>
 #include "AnimatedPropsRegistry.h"
 #include "AnimatedPropsSerializer.h"
 
@@ -1212,6 +1213,23 @@ void packPropsForClone(
 } // namespace
 
 namespace animationbackend {
+
+folly::dynamic synchronousMountOverrideProps(const folly::dynamic& props) {
+  folly::dynamic result = folly::dynamic::object();
+  if (!props.isObject()) {
+    return result;
+  }
+  static const std::unordered_set<std::string> overrideProps{
+      "opacity",
+      "transform",
+  };
+  for (const auto& prop : props.items()) {
+    if (overrideProps.contains(prop.first.asString())) {
+      result[prop.first] = prop.second;
+    }
+  }
+  return result;
+}
 
 folly::dynamic packAnimatedProps(const AnimatedProps& animatedProps) {
   auto dyn = animatedProps.rawProps ? animatedProps.rawProps->toDynamic()

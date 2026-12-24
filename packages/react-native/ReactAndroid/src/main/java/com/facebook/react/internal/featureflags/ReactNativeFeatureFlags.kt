@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3e1e978babd9f1776a4e8bbb4854a39a>>
+ * @generated SignedSource<<b13466c3ab88c73e75e943ea10881ed3>>
  */
 
 /**
@@ -425,6 +425,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableVirtualViewContainerStateExperimental(): Boolean = accessor.enableVirtualViewContainerStateExperimental()
+
+  /**
+   * Route animated props that a mounted view cannot apply without a shadow tree commit (currently `color`, which text components derive from component state) exclusively through the Fabric commit path, instead of also writing them with direct manipulation.
+   */
+  @JvmStatic
+  public fun fabricCommitOnlyAnimatedProps(): Boolean = accessor.fabricCommitOnlyAnimatedProps()
 
   /**
    * Prevents a borderless ripple feedback underlay from projecting the entire view background on Android, which could hide the background and ripple.

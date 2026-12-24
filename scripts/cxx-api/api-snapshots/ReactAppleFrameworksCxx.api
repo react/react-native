@@ -5100,7 +5100,7 @@ class facebook::react::NativeAnimatedNodesManager : public std::enable_shared_fr
   public void resolvePlatformColor(facebook::react::SurfaceId surfaceId, const facebook::react::RawValue& value, facebook::react::SharedColor& result) const;
   public void restoreDefaultValues(facebook::react::Tag tag) noexcept;
   public void scheduleOnUI(facebook::react::UiTask&& task);
-  public void schedulePropsCommit(facebook::react::Tag viewTag, const folly::dynamic& props, bool layoutStyleUpdated, bool forceFabricCommit, facebook::react::ShadowNodeFamily::Weak shadowNodeFamily = {}) noexcept;
+  public void schedulePropsCommit(facebook::react::Tag viewTag, const folly::dynamic& props, bool layoutStyleUpdated, bool forceFabricCommit, const facebook::react::ShadowNodeFamily::Weak& shadowNodeFamily = {}) noexcept;
   public void setAnimatedNodeOffset(facebook::react::Tag tag, double offset);
   public void setAnimatedNodeValue(facebook::react::Tag tag, double value);
   public void startAnimatingNode(int animationId, facebook::react::Tag animatedNodeTag, folly::dynamic config, std::optional<facebook::react::AnimationEndCallback> endCallback) noexcept;
@@ -7871,6 +7871,7 @@ struct facebook::react::AnimationKeyFrame {
 }
 
 struct facebook::react::AnimationMutation {
+  public bool commitOnly;
   public bool hasLayoutUpdates;
   public facebook::react::AnimatedProps props;
   public facebook::react::Tag tag;

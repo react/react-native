@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b46d1f25b195b9e6d24490a6281cba5e>>
+ * @generated SignedSource<<9b939910af9fca8a0cefce9c0f0ca147>>
  */
 
 /**
@@ -93,6 +93,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableViewRecyclingForText() = 0;
   virtual bool enableViewRecyclingForView() = 0;
   virtual bool enableVirtualViewContainerStateExperimental() = 0;
+  virtual bool fabricCommitOnlyAnimatedProps() = 0;
   virtual bool fixBorderlessRippleAndroid() = 0;
   virtual bool fixMappingOfEventPrioritiesBetweenFabricAndReact() = 0;
   virtual bool fixMultilineContentJumpAndroid() = 0;
