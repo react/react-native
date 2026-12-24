@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.util.DisplayMetrics
 import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.LengthPercentage
@@ -33,6 +34,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
@@ -135,11 +137,30 @@ class BorderDrawableTest {
     }
   }
 
+  @Test
+  fun rectangularBorderStrokesStayInsideTheBounds() {
+    for (width in listOf(1f, 2f, 3f)) {
+      val drawable = createDrawable(borderWidth = width)
+
+      // The stroke of each side is centered half its width inside the bounds, so it covers
+      // [0, width] from the edge instead of reaching outside the bounds.
+      val half = width / 2f
+      assertThat(drawSideStrokes(drawable))
+          .containsExactly(
+              RectF(half, 0f, half, 120f),
+              RectF(0f, half, 240f, half),
+              RectF(240f - half, 0f, 240f - half, 120f),
+              RectF(0f, 120f - half, 240f, 120f - half),
+          )
+    }
+  }
+
   private fun createDrawable(
       borderRadius: Float? = null,
       borderRadiusType: LengthPercentageType = LengthPercentageType.POINT,
+      borderWidth: Float = 8f,
   ): BorderDrawable {
-    val borderInsets = BorderInsets().apply { setBorderWidth(LogicalEdge.ALL, 8f) }
+    val borderInsets = BorderInsets().apply { setBorderWidth(LogicalEdge.ALL, borderWidth) }
     val borderRadiusStyle =
         borderRadius?.let {
           BorderRadiusStyle().apply {
@@ -155,9 +176,22 @@ class BorderDrawableTest {
         )
         .apply {
           setBounds(0, 0, 240, 120)
-          setBorderWidth(Spacing.ALL, 8f)
+          setBorderWidth(Spacing.ALL, borderWidth)
           setBorderColor(LogicalEdge.ALL, Color.RED)
         }
+  }
+
+  /** The bounds of each stroked path, read when it is drawn, as the drawable reuses the path. */
+  private fun drawSideStrokes(drawable: BorderDrawable): List<RectF> {
+    val strokes = mutableListOf<RectF>()
+    val canvas = mock<Canvas>()
+    whenever(canvas.drawPath(any(), any())).thenAnswer { invocation ->
+      val path = invocation.getArgument<Path>(0)
+      strokes.add(RectF().also { path.computeBounds(it, true) })
+      null
+    }
+    drawable.draw(canvas)
+    return strokes
   }
 
   private fun drawBorderPaint(drawable: BorderDrawable): Paint = drawBorder(drawable).second

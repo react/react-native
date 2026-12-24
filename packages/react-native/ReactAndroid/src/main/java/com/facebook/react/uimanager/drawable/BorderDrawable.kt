@@ -275,8 +275,8 @@ internal class BorderDrawable(
             val width = borderWidth.left.roundToInt()
             updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            path.moveTo((left + width / 2).toFloat(), top.toFloat())
-            path.lineTo((left + width / 2).toFloat(), bottom.toFloat())
+            path.moveTo(left + width / 2f, top.toFloat())
+            path.lineTo(left + width / 2f, bottom.toFloat())
             canvas.drawPath(path, borderPaint)
           }
           if (borderTop > 0) {
@@ -284,8 +284,8 @@ internal class BorderDrawable(
             val width = borderWidth.top.roundToInt()
             updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            path.moveTo(left.toFloat(), (top + width / 2).toFloat())
-            path.lineTo(right.toFloat(), (top + width / 2).toFloat())
+            path.moveTo(left.toFloat(), top + width / 2f)
+            path.lineTo(right.toFloat(), top + width / 2f)
             canvas.drawPath(path, borderPaint)
           }
           if (borderRight > 0) {
@@ -293,8 +293,8 @@ internal class BorderDrawable(
             val width = borderWidth.right.roundToInt()
             updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            path.moveTo((right - width / 2).toFloat(), top.toFloat())
-            path.lineTo((right - width / 2).toFloat(), bottom.toFloat())
+            path.moveTo(right - width / 2f, top.toFloat())
+            path.lineTo(right - width / 2f, bottom.toFloat())
             canvas.drawPath(path, borderPaint)
           }
           if (borderBottom > 0) {
@@ -302,8 +302,8 @@ internal class BorderDrawable(
             val width = borderWidth.bottom.roundToInt()
             updatePathEffect(width.toFloat())
             borderPaint.strokeWidth = width.toFloat()
-            path.moveTo(left.toFloat(), (bottom - width / 2).toFloat())
-            path.lineTo(right.toFloat(), (bottom - width / 2).toFloat())
+            path.moveTo(left.toFloat(), bottom - width / 2f)
+            path.lineTo(right.toFloat(), bottom - width / 2f)
             canvas.drawPath(path, borderPaint)
           }
         }
