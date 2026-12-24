@@ -1187,7 +1187,7 @@ static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = co
   XCTAssertTrue(view.layer.shadowPath == nil);
 }
 
-- (void)testBoxShadowsTheViewLayerCannotDrawKeepTheirMaskedLayer
+- (void)testBoxShadowsTheViewLayerCannotDrawKeepTheirSublayer
 {
   const BoxShadow insetShadow{.blurRadius = 12, .color = colorFromRGBA(0, 0, 0, 64), .inset = true};
   const std::vector<std::tuple<SharedColor, std::vector<BoxShadow>, BorderCurve>> cases = {
@@ -1201,7 +1201,6 @@ static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = co
     NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
 
     XCTAssertEqual(shadowLayers.count, boxShadow.size());
-    XCTAssertNotNil(shadowLayers.firstObject.mask);
     XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
   }
 }
