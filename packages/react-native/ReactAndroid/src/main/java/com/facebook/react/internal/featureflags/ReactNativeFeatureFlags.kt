@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<3e1e978babd9f1776a4e8bbb4854a39a>>
+ * @generated SignedSource<<3be9d9ff373dd2b6a22230b439b9d76a>>
  */
 
 /**
@@ -41,6 +41,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun cdpInteractionMetricsEnabled(): Boolean = accessor.cdpInteractionMetricsEnabled()
+
+  /**
+   * Show the Android Modal dialog window after the mount frame instead of inside it, so adding the window and its first layout do not extend that frame.
+   */
+  @JvmStatic
+  public fun deferModalDialogShowAndroid(): Boolean = accessor.deferModalDialogShowAndroid()
 
   /**
    * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.

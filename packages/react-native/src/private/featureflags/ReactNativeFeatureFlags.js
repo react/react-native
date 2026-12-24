@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<00e0d64aec78af73ba881e8ad18f7a10>>
+ * @generated SignedSource<<6655d8d2060699a5ecedebc670b3e104>>
  * @flow strict
  * @noformat
  */
@@ -52,6 +52,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   commonTestFlag: Getter<boolean>,
   commonTestFlagWithoutNativeImplementation: Getter<boolean>,
   cdpInteractionMetricsEnabled: Getter<boolean>,
+  deferModalDialogShowAndroid: Getter<boolean>,
   deferPreparedLayoutReactTagsToMountAndroid: Getter<boolean>,
   deferTextInputTruncationIOS: Getter<boolean>,
   disableEarlyViewCommandExecution: Getter<boolean>,
@@ -249,6 +250,10 @@ export const commonTestFlagWithoutNativeImplementation: Getter<boolean> = create
  * Enable emitting of InteractionEntry live metrics to the debugger. Requires `enableBridgelessArchitecture`.
  */
 export const cdpInteractionMetricsEnabled: Getter<boolean> = createNativeFlagGetter('cdpInteractionMetricsEnabled', false);
+/**
+ * Show the Android Modal dialog window after the mount frame instead of inside it, so adding the window and its first layout do not extend that frame.
+ */
+export const deferModalDialogShowAndroid: Getter<boolean> = createNativeFlagGetter('deferModalDialogShowAndroid', false);
 /**
  * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0f3151923b4aa7dfaffd9a8e051ef913>>
+ * @generated SignedSource<<132807550ce5a0476644d27154f6e735>>
  */
 
 /**
@@ -36,6 +36,7 @@ class ReactNativeFeatureFlagsAccessor {
 
   bool commonTestFlag();
   bool cdpInteractionMetricsEnabled();
+  bool deferModalDialogShowAndroid();
   bool deferPreparedLayoutReactTagsToMountAndroid();
   bool deferTextInputTruncationIOS();
   bool disableEarlyViewCommandExecution();
@@ -155,10 +156,11 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 110> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 111> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
+  std::atomic<std::optional<bool>> deferModalDialogShowAndroid_;
   std::atomic<std::optional<bool>> deferPreparedLayoutReactTagsToMountAndroid_;
   std::atomic<std::optional<bool>> deferTextInputTruncationIOS_;
   std::atomic<std::optional<bool>> disableEarlyViewCommandExecution_;
