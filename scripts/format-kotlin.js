@@ -28,6 +28,7 @@ const IGNORE = [
   '**/hermes-engine/**',
   '**/internal/featureflags/**',
   '**/node_modules/**',
+  '**/sdks/hermes/**',
   '**/systeminfo/ReactNativeVersion.kt',
 ];
 

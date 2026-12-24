@@ -26,6 +26,7 @@ const IGNORE = [
   '**/build/**',
   '**/com/facebook/yoga/**',
   '**/node_modules/**',
+  '**/sdks/hermes/**',
 ];
 
 function isGenerated(file) {
