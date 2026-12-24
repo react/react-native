@@ -66,6 +66,7 @@ class BorderDrawableTest {
     assertThat(secondPaint.pathEffect).isSameAs(dashedPathEffect)
 
     borderInsets.setBorderWidth(LogicalEdge.ALL, 12f)
+    drawable.borderInsets = borderInsets
 
     assertThat(drawBorderPaint(drawable).pathEffect)
         .isInstanceOf(DashPathEffect::class.java)
