@@ -4,6 +4,7 @@
 # LICENSE file in the root directory of this source tree.
 
 require 'digest'
+require_relative '../../scripts/cocoapods/utils.rb'
 
 HERMES_GITHUB_URL = "https://github.com/facebook/hermes.git"
 ENV_BUILD_FROM_SOURCE = "RCT_BUILD_HERMES_FROM_SOURCE"
@@ -141,7 +142,7 @@ def podspec_source_build_from_local_source_dir(react_native_path)
         if !success
             abort "Failed to create a tarball with the contents of \"#{source_dir_path}\""
         end
-        return {:http => "file://#{tarball_path}"}
+        return {:http => ReactNativePodsUtils.local_file_uri(tarball_path)}
     else
         abort <<-EOS
         [Hermes] REACT_NATIVE_OVERRIDE_HERMES_DIR is set, but points to a non-existing directory: \"#{source_dir_path}\"
@@ -154,7 +155,7 @@ def podspec_source_local_prebuilt_tarball()
     tarball_path = ENV['HERMES_ENGINE_TARBALL_PATH']
     if File.exist?(tarball_path)
         hermes_log("Using pre-built binary from local path defined by HERMES_ENGINE_TARBALL_PATH envvar: #{tarball_path}")
-        return {:http => "file://#{tarball_path}"}
+        return {:http => ReactNativePodsUtils.local_file_uri(tarball_path)}
     end
     abort <<-EOS
     [Hermes] HERMES_ENGINE_TARBALL_PATH is set, but points to a non-existing file: \"#{tarball_path}\"
