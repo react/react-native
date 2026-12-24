@@ -133,6 +133,23 @@ RCTGetOutsetBoxShadowLayer(const facebook::react::BoxShadow &shadow, RCTCornerRa
   return shadowLayer;
 }
 
+// Rounding from clamping oversized radii (borderRadius: 9999 on a pill) can leave the radius a hair above half the
+// side.
+static const CGFloat kRoundedBoundsRadiusTolerance = 0.01;
+
+// A layer's rounded bounds can stand in for the inset shadow's mask when the mask is a rounded rect Core Animation
+// draws the same way: one circular radius on every corner, on a padding box that is not empty. The radius must also be
+// at most half the shorter side, since past that RCTPathCreateWithRoundedRect and Core Animation shrink it
+// differently. Views never get there (their radii are scaled to fit the box), but direct callers can.
+static BOOL canClipToRoundedBounds(CGRect paddingRect, RCTCornerInsets cornerInsets)
+{
+  const CGSize radius = cornerInsets.topLeft;
+  return paddingRect.size.width > 0 && paddingRect.size.height > 0 && radius.width == radius.height &&
+      CGSizeEqualToSize(cornerInsets.topRight, radius) && CGSizeEqualToSize(cornerInsets.bottomLeft, radius) &&
+      CGSizeEqualToSize(cornerInsets.bottomRight, radius) &&
+      2 * radius.width <= fmin(paddingRect.size.width, paddingRect.size.height) + kRoundedBoundsRadiusTolerance;
+}
+
 static CALayer *RCTGetInsetBoxShadowLayer(
     const facebook::react::BoxShadow &shadow,
     RCTCornerRadii cornerRadii,
@@ -152,7 +169,6 @@ static CALayer *RCTGetInsetBoxShadowLayer(
   CGPathRef shadowPath =
       RCTPathCreateWithRoundedRect(CGRectInset(shadowRect, -shadow.blurRadius, -shadow.blurRadius), {}, nil, NO);
 
-  CGPathRef layerPath = RCTPathCreateWithRoundedRect(shadowRect, RCTGetCornerInsets(cornerRadii, edgeInsets), nil, NO);
   CGPathAddPath(path, NULL, shadowPath);
 
   CGRect clearRegionRect = CGRectOffset(shadowRect, shadow.offsetX, shadow.offsetY);
@@ -167,14 +183,30 @@ static CALayer *RCTGetInsetBoxShadowLayer(
       YES);
   CGPathAddPath(path, NULL, clearRegionPath);
 
-  shadowLayer.shadowPath = path;
+  const RCTCornerInsets paddingCornerInsets = RCTGetCornerInsets(cornerRadii, edgeInsets);
+  if (canClipToRoundedBounds(shadowRect, paddingCornerInsets)) {
+    // Clipping the layer to its own rounded bounds cuts the shadow to the same shape as the mask below, but Core
+    // Animation draws it in place: a mask costs an offscreen render pass per shadow on every frame.
+    // Giving the bounds the padding box's origin keeps the layer in the View's coordinates, so the path stays as is.
+    shadowLayer.frame = shadowRect;
+    shadowLayer.bounds = shadowRect;
+    shadowLayer.shadowPath = path;
+    shadowLayer.cornerRadius =
+        fmin(paddingCornerInsets.topLeft.width, fmin(shadowRect.size.width, shadowRect.size.height) / 2);
+    // The mask path has circular arcs. Set the curve explicitly rather than relying on the layer's default.
+    shadowLayer.cornerCurve = kCACornerCurveCircular;
+    shadowLayer.masksToBounds = YES;
+  } else {
+    shadowLayer.shadowPath = path;
 
-  CAShapeLayer *mask = [CAShapeLayer new];
-  mask.path = layerPath;
-  shadowLayer.mask = mask;
+    CGPathRef layerPath = RCTPathCreateWithRoundedRect(shadowRect, paddingCornerInsets, nil, NO);
+    CAShapeLayer *mask = [CAShapeLayer new];
+    mask.path = layerPath;
+    shadowLayer.mask = mask;
+    CGPathRelease(layerPath);
+  }
 
   CGPathRelease(path);
-  CGPathRelease(layerPath);
   CGPathRelease(shadowPath);
   CGPathRelease(clearRegionPath);
 

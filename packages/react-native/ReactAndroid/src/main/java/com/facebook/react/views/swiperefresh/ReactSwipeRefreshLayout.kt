@@ -89,6 +89,17 @@ public open class ReactSwipeRefreshLayout(reactContext: ReactContext) :
   override fun shouldDelayChildPressedState(): Boolean =
       hasChildPressedStateDelay ?: super.shouldDelayChildPressedState()
 
+  /**
+   * [SwipeRefreshLayout] draws its progress circle last using a circle index it caches in
+   * `onMeasure`. React Native can remove children without measuring this view again, which leaves
+   * that index past the last child and makes [ViewGroup.dispatchDraw] throw. Use the default order
+   * for any position the cached index would map out of bounds.
+   */
+  override fun getChildDrawingOrder(childCount: Int, drawingPosition: Int): Int {
+    val index = super.getChildDrawingOrder(childCount, drawingPosition)
+    return if (index < childCount) index else drawingPosition
+  }
+
   public override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
     if (shouldInterceptTouchEvent(ev) && super.onInterceptTouchEvent(ev)) {
       NativeGestureUtil.notifyNativeGestureStarted(this, ev)

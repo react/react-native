@@ -868,6 +868,205 @@ static RCTViewComponentView *makeRoundedBorderView(SharedColor backgroundColor, 
   window.windowScene = nil;
 }
 
+#pragma mark - keeping layers whose inputs didn't change
+
+static std::shared_ptr<ViewProps> makeDecoratedViewProps(SharedColor borderColor)
+{
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  props->borderColors.all = borderColor;
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  props->outlineWidth = 2;
+  props->outlineColor = blackColor();
+  props->boxShadow = {BoxShadow{.offsetY = 2, .blurRadius = 4, .color = redInLightGreenInDark()}};
+  props->backgroundImage = {LinearGradient{
+      .direction = 180.0f, .colorStops = {ColorStop{.color = whiteColor()}, ColorStop{.color = blackColor()}}}};
+  return props;
+}
+
+static LayoutMetrics makeDecoratedLayout(Float width)
+{
+  LayoutMetrics layout;
+  layout.frame.size = {width, 60};
+  layout.borderWidth = {2, 2, 2, 2};
+  return layout;
+}
+
+static NSArray *decorationLayersOf(RCTViewComponentView *view)
+{
+  NSMutableArray *layers = [NSMutableArray new];
+  [layers addObject:[view valueForKey:@"_outlineLayer"]];
+  [layers addObjectsFromArray:[view valueForKey:@"_boxShadowLayers"]];
+  [layers addObjectsFromArray:[view valueForKey:@"_backgroundImageLayers"]];
+  return layers;
+}
+
+static void assertSameLayers(NSArray *before, NSArray *after, BOOL same)
+{
+  XCTAssertEqual(before.count, 3u);
+  XCTAssertEqual(after.count, 3u);
+  for (NSUInteger i = 0; i < MIN(before.count, after.count); i++) {
+    if (same) {
+      XCTAssertEqual(before[i], after[i]);
+    } else {
+      XCTAssertNotEqual(before[i], after[i]);
+    }
+  }
+}
+
+- (RCTViewComponentView *)mountDecoratedViewInWindow:(UIWindow *)window
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:makeDecoratedViewProps(blackColor()) oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:makeDecoratedLayout(100) oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+  return view;
+}
+
+- (void)testBorderColorChangeKeepsOutlineBoxShadowAndBackgroundImageLayers
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  RCTViewComponentView *view = [self mountDecoratedViewInWindow:window];
+  NSArray *before = decorationLayersOf(view);
+
+  auto oldProps = view.props;
+  [view updateProps:makeDecoratedViewProps(whiteColor()) oldProps:oldProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  assertSameLayers(before, decorationLayersOf(view), YES);
+  window.windowScene = nil;
+}
+
+- (void)testSizeChangeRebuildsOutlineBoxShadowAndBackgroundImageLayers
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  RCTViewComponentView *view = [self mountDecoratedViewInWindow:window];
+  NSArray *before = decorationLayersOf(view);
+
+  [view updateLayoutMetrics:makeDecoratedLayout(150) oldLayoutMetrics:makeDecoratedLayout(100)];
+  [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+
+  assertSameLayers(before, decorationLayersOf(view), NO);
+  CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  XCTAssertEqual(outlineLayer.frame.size.width, 150 + 2 * 2);
+  window.windowScene = nil;
+}
+
+- (void)testColorAppearanceChangeRebuildsLayersWithDynamicColors
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  RCTViewComponentView *view = [self mountDecoratedViewInWindow:window];
+  NSArray *before = decorationLayersOf(view);
+
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [window layoutIfNeeded];
+  [view traitCollectionDidChange:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight]];
+
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertNotEqual(before[1], shadowLayers.firstObject);
+  UIColor *green = [UIColor colorWithRed:0 green:1 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(shadowLayers.firstObject.shadowColor, green.CGColor));
+  window.windowScene = nil;
+}
+
+- (void)testBackgroundColorLayerCreatedLaterStaysBelowKeptBackgroundImage
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+
+  // A transparent border is drawn by the view's own layer, so there is no background color layer yet.
+  auto props = makeDecoratedViewProps(clearColor());
+  props->backgroundColor = whiteColor();
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:makeDecoratedLayout(100) oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+  XCTAssertNil([view valueForKey:@"_backgroundColorLayer"]);
+  CALayer *gradientLayer = [[view valueForKey:@"_backgroundImageLayers"] firstObject];
+
+  // An opaque border switches to the border image, which needs a background color layer.
+  auto opaqueBorderProps = makeDecoratedViewProps(blackColor());
+  opaqueBorderProps->backgroundColor = whiteColor();
+  [view updateProps:opaqueBorderProps oldProps:props];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  CALayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNotNil(backgroundColorLayer);
+  XCTAssertEqual([[view valueForKey:@"_backgroundImageLayers"] firstObject], gradientLayer);
+  XCTAssertLessThan(
+      [view.layer.sublayers indexOfObject:backgroundColorLayer], [view.layer.sublayers indexOfObject:gradientLayer]);
+  window.windowScene = nil;
+}
+
+- (void)testChildrenKeepTheirOrderWhenTheBackgroundColorLayerIsCreatedLater
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+
+  auto props = makeDecoratedViewProps(clearColor());
+  props->backgroundColor = whiteColor();
+  RCTViewComponentView *first = [RCTViewComponentView new];
+  RCTViewComponentView *second = [RCTViewComponentView new];
+  RCTViewComponentView *third = [RCTViewComponentView new];
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:makeDecoratedLayout(100) oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+    [view mountChildComponentView:first index:0];
+    [view mountChildComponentView:second index:1];
+  }];
+
+  // An opaque border creates the background color layer after the children were mounted.
+  auto opaqueBorderProps = makeDecoratedViewProps(blackColor());
+  opaqueBorderProps->backgroundColor = whiteColor();
+  [view updateProps:opaqueBorderProps oldProps:props];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertNotNil([view valueForKey:@"_backgroundColorLayer"]);
+
+  [view mountChildComponentView:third index:2];
+  NSArray *expected = @[ first, second, third ];
+  XCTAssertEqualObjects(view.subviews, expected);
+  window.windowScene = nil;
+}
+
+- (void)testTraitChangeThatChangesNoLayerColorKeepsTheLayers
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  [window addSubview:view];
+  auto props = makeDecoratedViewProps(blackColor());
+  // Static colors only, so a light to dark change resolves every layer color the same way.
+  props->boxShadow = {BoxShadow{.offsetY = 2, .blurRadius = 4, .color = blackColor()}};
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+    [view updateLayoutMetrics:makeDecoratedLayout(100) oldLayoutMetrics:EmptyLayoutMetrics];
+    [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  }];
+  NSArray *before = decorationLayersOf(view);
+
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [window layoutIfNeeded];
+  XCTAssertEqual(view.traitCollection.userInterfaceStyle, UIUserInterfaceStyleDark);
+
+  // The first update after the trait change keeps the layers.
+  auto updated = std::make_shared<ViewProps>(*props);
+  updated->borderColors.all = whiteColor();
+  [view.traitCollection performAsCurrentTraitCollection:^{
+    [view updateProps:updated oldProps:props];
+    [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  }];
+  assertSameLayers(before, decorationLayersOf(view), YES);
+  window.windowScene = nil;
+}
+
 #pragma mark - box shadow paint order
 
 - (void)testInsetBoxShadowIsBelowChildrenWithoutBorderLayer
@@ -934,6 +1133,23 @@ static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = co
   XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
 }
 
+- (void)testBoxShadowMovesToTheViewLayerWhenTheBackgroundBecomesOpaque
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 128), {kOutsetShadow});
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(shadowLayers.count, 1u);
+
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundColor = colorFromRGBA(255, 255, 255, 255);
+  props->boxShadow = {kOutsetShadow};
+  props->borderRadii.all = ValueUnit{16, UnitType::Point};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  XCTAssertEqual(shadowLayers.count, 0u);
+  XCTAssertTrue(view.layer.shadowPath != nil);
+}
+
 - (void)testLegacyShadowWithoutColorIsDrawnAfterTheBoxShadowIsRemoved
 {
   RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
@@ -988,6 +1204,37 @@ static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = co
     XCTAssertNotNil(shadowLayers.firstObject.mask);
     XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
   }
+}
+
+- (void)testInsetBoxShadowOnAPillIsClippedWithoutAMask
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+
+  // The usual pill: a radius far past half the height, scaled down to fit when the border metrics are resolved, with a
+  // border so the shadow sits on the padding box.
+  auto props = std::make_shared<ViewProps>();
+  props->borderRadii.all = ValueUnit(9999, UnitType::Point);
+  props->boxShadow = {
+      BoxShadow{.offsetY = 2, .blurRadius = 6, .color = colorFromRGBA(0, 0, 0, 102), .inset = true},
+  };
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2));
+  LayoutMetrics layout;
+  layout.frame.size = {123, 37};
+  layout.borderWidth = EdgeInsets{2, 2, 2, 2};
+
+  [view updateProps:props oldProps:nullptr];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(shadowLayers.count, 1u);
+  CALayer *shadowLayer = shadowLayers.firstObject;
+  XCTAssertNil(shadowLayer.mask);
+  XCTAssertTrue(shadowLayer.masksToBounds);
+  // The padding box: the 18.5 pill radius less the 2 pt border.
+  XCTAssertEqualWithAccuracy(shadowLayer.cornerRadius, 16.5, 0.001);
+  XCTAssertTrue(CGRectEqualToRect(shadowLayer.frame, CGRectMake(2, 2, 119, 33)));
+  XCTAssertTrue(CGRectEqualToRect(shadowLayer.bounds, CGRectMake(2, 2, 119, 33)));
 }
 
 #pragma mark - image view masks

@@ -334,4 +334,67 @@ class JavaTimerManagerTest {
     verify(reactChoreographer, never())
         .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
   }
+
+  @Test
+  fun `headless task timers restart polling while the host is paused`() {
+    val timerManager =
+        newTimerManager(keepTimersRunningWhileHostPaused = false, enableIdleTimerStop = true)
+    timerManager.onHeadlessJsTaskStart(taskId = 1)
+    val frameCallback = postedTimerCallback()
+    clearInvocations(reactChoreographer)
+
+    // Empty queue: polling stops even though a task is running.
+    frameCallback.doFrame(nanoTime())
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+
+    // A second task doesn't restart polling itself; its first timer does.
+    timerManager.onHeadlessJsTaskStart(taskId = 2)
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(reactChoreographer)
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
+  }
+
+  @Test
+  fun `with keepTimersRunningWhileHostPausedAndroid, an empty queue restarts polling while the host is paused, until the app is backgrounded`() {
+    val timerManager =
+        newTimerManager(
+            keepTimersRunningWhileHostPaused = true,
+            reactApplicationContext =
+                mock { on { applicationContext } doReturn RuntimeEnvironment.getApplication() },
+            enableIdleTimerStop = true,
+        )
+    val activity = Robolectric.buildActivity(Activity::class.java).create().start().resume()
+    timerManager.onHostPause()
+    val frameCallback = postedTimerCallback()
+    frameCallback.doFrame(nanoTime())
+    clearInvocations(reactChoreographer)
+
+    // Host paused, but an activity of the app is resumed: the first timer restarts polling.
+    timerManager.createTimer(timerId = 1, delay = 0, repeat = false)
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(reactChoreographer)
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
+
+    // No activity resumed: a new timer waits until one resumes.
+    activity.pause()
+    clearInvocations(reactChoreographer, timerExecutor)
+    timerManager.createTimer(timerId = 2, delay = 0, repeat = false)
+    shadowOf(Looper.getMainLooper()).idle()
+    verify(reactChoreographer, never())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), any())
+
+    activity.resume()
+    verify(reactChoreographer)
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), eq(frameCallback))
+    frameCallback.doFrame(Long.MAX_VALUE)
+    verify(timerExecutor).callTimers(any())
+  }
 }
