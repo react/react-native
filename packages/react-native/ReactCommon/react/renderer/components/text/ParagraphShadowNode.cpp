@@ -43,6 +43,7 @@ const char ParagraphComponentName[] = "Paragraph";
   traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
   traits.set(ShadowNodeTraits::Trait::MeasurableYogaNode);
   traits.set(ShadowNodeTraits::Trait::BaselineYogaNode);
+  traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
 
 #ifdef ANDROID
   // Unsetting `FormsStackingContext` trait is essential on Android where we
@@ -413,6 +414,33 @@ Float ParagraphShadowNode::baseline(
   }
 }
 
+/*static*/ bool ParagraphShadowNode::mayContentPaintOutsideFrame(
+    const Content& content) {
+  // Inline views are positioned by the text layout, and glyphs can reach past
+  // the line box with an explicit line height, a text shadow or an italic
+  // overhang.
+  if (!content.attachments.empty()) {
+    return true;
+  }
+  auto mayPaintOutside = [](const TextAttributes& textAttributes) {
+    return !std::isnan(textAttributes.lineHeight) ||
+        textAttributes.textShadowColor ||
+        textAttributes.textShadowOffset.has_value() ||
+        !std::isnan(textAttributes.textShadowRadius) ||
+        (textAttributes.fontStyle.has_value() &&
+         *textAttributes.fontStyle != FontStyle::Normal);
+  };
+  if (mayPaintOutside(content.attributedString.getBaseTextAttributes())) {
+    return true;
+  }
+  for (const auto& fragment : content.attributedString.getFragments()) {
+    if (mayPaintOutside(fragment.textAttributes)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void ParagraphShadowNode::layout(LayoutContext layoutContext) {
   ensureUnsealed();
 
@@ -466,6 +494,18 @@ void ParagraphShadowNode::layout(LayoutContext layoutContext) {
     }
   } else {
     updateStateIfNeeded(content);
+  }
+
+  if (ReactNativeFeatureFlags::enableClipChildrenWhenPaintFitsAndroid()) {
+    // Text that clips its content cannot paint outside its frame.
+    // With a prepared layout, text that does not fit its frame (in a smaller
+    // fixed size) is found by the host view, which knows the size of the laid
+    // out text. Without one, the host view cannot tell.
+    mayPaintOutsideOwnFrame_ =
+        getConcreteProps().yogaStyle.overflow() == yoga::Overflow::Visible &&
+        (!ReactNativeFeatureFlags::enablePreparedTextLayout() ||
+         mayContentPaintOutsideFrame(content));
+    updatePaintsWithinBounds();
   }
 
   TextLayoutContext textLayoutContext{

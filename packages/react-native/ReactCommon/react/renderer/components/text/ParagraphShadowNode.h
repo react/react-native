@@ -81,6 +81,11 @@ class ParagraphShadowNode
   };
 
  protected:
+  bool mayPaintOutsideOwnFrame() const override
+  {
+    return mayPaintOutsideOwnFrame_;
+  }
+
   bool shouldNewRevisionDirtyMeasurement(const ShadowNode &sourceShadowNode, const ShadowNodeFragment &fragment)
       const override;
 
@@ -138,6 +143,14 @@ class ParagraphShadowNode
    * Cached content of the subtree started from the node.
    */
   mutable std::optional<Content> content_{};
+
+  /*
+   * Whether the text may paint outside the paragraph's frame, from the last
+   * layout. See `mayContentPaintOutsideFrame`.
+   */
+  bool mayPaintOutsideOwnFrame_{false};
+
+  static bool mayContentPaintOutsideFrame(const Content &content);
 
   /*
    * Intermediate layout results generated during measurement, that may be

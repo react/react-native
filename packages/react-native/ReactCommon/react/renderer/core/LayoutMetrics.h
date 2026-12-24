@@ -47,6 +47,11 @@ struct LayoutMetrics {
   // Negative values indicate that children are clipped inside the node
   // (like when using `overflow: clip` on Web).
   EdgeInsets overflowInset{};
+  // Whether the node, its descendants and its own effects (shadows, outlines,
+  // ...) all paint inside the node's frame, so a host platform can clip the
+  // node to its bounds without changing what is drawn. Only computed when
+  // `enableClipChildrenWhenPaintFitsAndroid` is on; `false` means unknown.
+  bool paintsWithinBounds{false};
 
   // Origin: the outer border of the node.
   // Size: includes content only.
@@ -123,7 +128,8 @@ struct hash<facebook::react::LayoutMetrics> {
         layoutMetrics.layoutDirection,
         layoutMetrics.pointScaleFactor,
         layoutMetrics.fontSizeMultiplier,
-        layoutMetrics.overflowInset);
+        layoutMetrics.overflowInset,
+        layoutMetrics.paintsWithinBounds);
   }
 };
 

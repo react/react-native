@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f5bc17acbc423a770ffcff24f5069454>>
+ * @generated SignedSource<<f0fd4200d65acfc5cdf6cbb1758eff80>>
  */
 
 /**
@@ -113,6 +113,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableBridgelessArchitecture(): Boolean = accessor.enableBridgelessArchitecture()
+
+  /**
+   * On Android, clip the children of a View when each of them paints inside its own bounds, so that a change to one of them repaints only its area instead of the whole surface.
+   */
+  @JvmStatic
+  public fun enableClipChildrenWhenPaintFitsAndroid(): Boolean = accessor.enableClipChildrenWhenPaintFitsAndroid()
 
   /**
    * Enable prop iterator setter-style construction of Props in C++ (this flag is not used in Java).

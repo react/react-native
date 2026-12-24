@@ -38,6 +38,7 @@ class AndroidTextInputShadowNode final : public ConcreteViewShadowNode<
     traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
     traits.set(ShadowNodeTraits::Trait::MeasurableYogaNode);
     traits.set(ShadowNodeTraits::Trait::BaselineYogaNode);
+    traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
     return traits;
   }
 

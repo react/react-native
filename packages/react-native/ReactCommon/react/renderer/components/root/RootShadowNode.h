@@ -38,6 +38,7 @@ class RootShadowNode final : public ConcreteViewShadowNode<RootComponentName, Ro
   {
     auto traits = ConcreteViewShadowNode::BaseTraits();
     traits.set(ShadowNodeTraits::Trait::RootNodeKind);
+    traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
     return traits;
   }
 
