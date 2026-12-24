@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<355c3aedf4bf117d8d5dc486a783b07f>>
+ * @generated SignedSource<<ea4ca01ae0f2f28539f824bc05e2dd65>>
  */
 
 /**
@@ -85,6 +85,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
+  private var enableTextInputStyleOnlyUpdatesAndroidCache: Boolean? = null
   private var enableTimerSleepAndroidCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
@@ -744,6 +745,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableSwiftUIBasedFilters()
       accessedFeatureFlags.add("enableSwiftUIBasedFilters")
       enableSwiftUIBasedFiltersCache = cached
+    }
+    return cached
+  }
+
+  override fun enableTextInputStyleOnlyUpdatesAndroid(): Boolean {
+    var cached = enableTextInputStyleOnlyUpdatesAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableTextInputStyleOnlyUpdatesAndroid()
+      accessedFeatureFlags.add("enableTextInputStyleOnlyUpdatesAndroid")
+      enableTextInputStyleOnlyUpdatesAndroidCache = cached
     }
     return cached
   }

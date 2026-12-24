@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<0f97819a5be883fc2cf03b7fde1549c7>>
  */
 
 /**
@@ -402,6 +402,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableSwiftUIBasedFilters() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableSwiftUIBasedFilters");
+    return method(javaProvider_);
+  }
+
+  bool enableTextInputStyleOnlyUpdatesAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableTextInputStyleOnlyUpdatesAndroid");
     return method(javaProvider_);
   }
 
@@ -1026,6 +1032,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableSwiftUIBasedFilters(
   return ReactNativeFeatureFlags::enableSwiftUIBasedFilters();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableTextInputStyleOnlyUpdatesAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableTextInputStyleOnlyUpdatesAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableTimerSleepAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableTimerSleepAndroid();
@@ -1500,6 +1511,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableSwiftUIBasedFilters",
         JReactNativeFeatureFlagsCxxInterop::enableSwiftUIBasedFilters),
+      makeNativeMethod(
+        "enableTextInputStyleOnlyUpdatesAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableTextInputStyleOnlyUpdatesAndroid),
       makeNativeMethod(
         "enableTimerSleepAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableTimerSleepAndroid),

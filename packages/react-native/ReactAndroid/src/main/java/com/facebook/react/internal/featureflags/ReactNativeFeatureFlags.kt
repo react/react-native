@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<e46a8dd168be8168ca733841e9d48bec>>
  */
 
 /**
@@ -395,6 +395,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableSwiftUIBasedFilters(): Boolean = accessor.enableSwiftUIBasedFilters()
+
+  /**
+   * When the text of a TextInput update matches the native text and only appearance spans (color, background, decorations) differ, swap the spans in place instead of replacing the text on Android.
+   */
+  @JvmStatic
+  public fun enableTextInputStyleOnlyUpdatesAndroid(): Boolean = accessor.enableTextInputStyleOnlyUpdatesAndroid()
 
   /**
    * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.
