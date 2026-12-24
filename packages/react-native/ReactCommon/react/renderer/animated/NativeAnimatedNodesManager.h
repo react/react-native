@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace facebook::react {
@@ -169,7 +170,7 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
       const folly::dynamic &props,
       bool layoutStyleUpdated,
       bool forceFabricCommit,
-      ShadowNodeFamily::Weak shadowNodeFamily = {}) noexcept;
+      const ShadowNodeFamily::Weak &shadowNodeFamily = {}) noexcept;
 
   /**
    * Commits all pending animated property updates to their respective views.
@@ -284,8 +285,11 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
 
   std::unordered_map<Tag, folly::dynamic> updateViewProps_{};
   std::unordered_map<Tag, folly::dynamic> updateViewPropsDirect_{};
+  std::unordered_set<Tag> commitOnlyViewTags_{};
   std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsForBackend_{};
   std::unordered_map<Tag, std::pair<ShadowNodeFamily::Weak, folly::dynamic>> updateViewPropsDirectForBackend_{};
+  std::unordered_set<Tag> layoutViewTagsForBackend_{};
+  std::unordered_set<Tag> commitOnlyViewTagsForBackend_{};
   std::unordered_set<Tag> shouldRequestAsyncFlush_{};
   /*
    * Sometimes a view is not longer connected to a PropsAnimatedNode, but

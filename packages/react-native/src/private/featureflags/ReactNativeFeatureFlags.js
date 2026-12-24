@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<00e0d64aec78af73ba881e8ad18f7a10>>
+ * @generated SignedSource<<d54885c79e0cc6b83437190aeab9f4d5>>
  * @flow strict
  * @noformat
  */
@@ -116,6 +116,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableViewRecyclingForText: Getter<boolean>,
   enableViewRecyclingForView: Getter<boolean>,
   enableVirtualViewContainerStateExperimental: Getter<boolean>,
+  fabricCommitOnlyAnimatedProps: Getter<boolean>,
   fixBorderlessRippleAndroid: Getter<boolean>,
   fixMappingOfEventPrioritiesBetweenFabricAndReact: Getter<boolean>,
   fixMultilineContentJumpAndroid: Getter<boolean>,
@@ -505,6 +506,10 @@ export const enableViewRecyclingForView: Getter<boolean> = createNativeFlagGette
  * Enables the experimental version of `VirtualViewContainerState`.
  */
 export const enableVirtualViewContainerStateExperimental: Getter<boolean> = createNativeFlagGetter('enableVirtualViewContainerStateExperimental', false);
+/**
+ * Route animated props that a mounted view cannot apply without a shadow tree commit (currently `color`, which text components derive from component state) exclusively through the Fabric commit path, instead of also writing them with direct manipulation.
+ */
+export const fabricCommitOnlyAnimatedProps: Getter<boolean> = createNativeFlagGetter('fabricCommitOnlyAnimatedProps', false);
 /**
  * Prevents a borderless ripple feedback underlay from projecting the entire view background on Android, which could hide the background and ripple.
  */

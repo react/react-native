@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<149a5e97105a90be98685f1776f25637>>
+ * @generated SignedSource<<19fcba4149f13aaa8745162d80928912>>
  */
 
 /**
@@ -86,6 +86,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableViewRecyclingForTextCache: Boolean? = null
   private var enableViewRecyclingForViewCache: Boolean? = null
   private var enableVirtualViewContainerStateExperimentalCache: Boolean? = null
+  private var fabricCommitOnlyAnimatedPropsCache: Boolean? = null
   private var fixBorderlessRippleAndroidCache: Boolean? = null
   private var fixMappingOfEventPrioritiesBetweenFabricAndReactCache: Boolean? = null
   private var fixMultilineContentJumpAndroidCache: Boolean? = null
@@ -721,6 +722,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableVirtualViewContainerStateExperimental()
       enableVirtualViewContainerStateExperimentalCache = cached
+    }
+    return cached
+  }
+
+  override fun fabricCommitOnlyAnimatedProps(): Boolean {
+    var cached = fabricCommitOnlyAnimatedPropsCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.fabricCommitOnlyAnimatedProps()
+      fabricCommitOnlyAnimatedPropsCache = cached
     }
     return cached
   }

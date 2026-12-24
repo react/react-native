@@ -6,6 +6,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimationBackend.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
@@ -25,6 +27,13 @@
 namespace facebook::react {
 
 namespace {
+
+class FabricCommitBranchingEnabled : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableFabricCommitBranching() override {
+    return true;
+  }
+};
 
 class TestAnimationChoreographer : public AnimationChoreographer {
  public:
@@ -96,6 +105,7 @@ class AnimationBackendTest : public ::testing::Test {
   std::shared_ptr<AnimationBackend> backend;
 
   void SetUp() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
     uiManager->setDelegate(&delegate);
     backend = std::make_shared<AnimationBackend>(
         std::make_shared<TestAnimationChoreographer>(), uiManager);
@@ -104,6 +114,7 @@ class AnimationBackendTest : public ::testing::Test {
   void TearDown() override {
     backend.reset();
     uiManager->setDelegate(nullptr);
+    ReactNativeFeatureFlags::dangerouslyReset();
   }
 };
 
@@ -142,6 +153,87 @@ TEST_F(AnimationBackendTest, textOnlyMutationIsNotWrittenDirectly) {
   });
 
   EXPECT_TRUE(delegate.synchronousUpdates.empty());
+}
+
+TEST_F(AnimationBackendTest, commitOnlyMutationIsNotWrittenDirectly) {
+  backend->pushAnimationMutations([this](AnimationTimestamp /*timestamp*/) {
+    AnimatedPropsBuilder propsBuilder;
+    folly::dynamic props = folly::dynamic::object("color", 0xff0000);
+    propsBuilder.storeDynamic(props);
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = node->getTag(),
+            .family = node->getFamilyShared(),
+            .props = propsBuilder.get(),
+            .commitOnly = true});
+    return mutations;
+  });
+
+  EXPECT_TRUE(delegate.synchronousUpdates.empty());
+}
+
+TEST_F(
+    AnimationBackendTest,
+    commitOnlyMutationKeepsTheWholeViewBatchOffTheDirectPath) {
+  backend->pushAnimationMutations([this](AnimationTimestamp /*timestamp*/) {
+    AnimatedPropsBuilder directPropsBuilder;
+    folly::dynamic directProps =
+        folly::dynamic::object("backgroundColor", 0x00ff00);
+    directPropsBuilder.storeDynamic(directProps);
+    AnimatedPropsBuilder commitOnlyPropsBuilder;
+    folly::dynamic commitOnlyProps = folly::dynamic::object("color", 0xff0000);
+    commitOnlyPropsBuilder.storeDynamic(commitOnlyProps);
+
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = node->getTag(),
+            .family = node->getFamilyShared(),
+            .props = directPropsBuilder.get()});
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = node->getTag(),
+            .family = node->getFamilyShared(),
+            .props = commitOnlyPropsBuilder.get(),
+            .commitOnly = true});
+    return mutations;
+  });
+
+  EXPECT_TRUE(delegate.synchronousUpdates.empty());
+}
+
+TEST_F(
+    AnimationBackendTest,
+    commitOnlyMutationPacksOverridePropsBeforeCommitConsumesRawProps) {
+  ReactNativeFeatureFlags::override(
+      std::make_unique<FabricCommitBranchingEnabled>());
+  backend->pushAnimationMutations([this](AnimationTimestamp /*timestamp*/) {
+    AnimatedPropsBuilder directPropsBuilder;
+    directPropsBuilder.setOpacity(0.8);
+    AnimatedPropsBuilder commitOnlyPropsBuilder;
+    folly::dynamic commitOnlyProps = folly::dynamic::object("color", 0xff0000);
+    commitOnlyPropsBuilder.storeDynamic(commitOnlyProps);
+
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = node->getTag(),
+            .family = node->getFamilyShared(),
+            .props = directPropsBuilder.get()});
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = node->getTag(),
+            .family = node->getFamilyShared(),
+            .props = commitOnlyPropsBuilder.get(),
+            .commitOnly = true});
+    return mutations;
+  });
+
+  ASSERT_EQ(delegate.synchronousUpdates.size(), 1u);
+  const auto& directProps = delegate.synchronousUpdates.at(node->getTag());
+  EXPECT_EQ(directProps.size(), 1u);
+  EXPECT_NEAR(directProps["opacity"].asDouble(), 0.8, 1e-6);
 }
 
 TEST_F(

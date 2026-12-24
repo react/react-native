@@ -17,6 +17,7 @@
 #include <react/renderer/animated/drivers/DecayAnimationDriver.h>
 #include <react/renderer/animated/drivers/FrameAnimationDriver.h>
 #include <react/renderer/animated/drivers/SpringAnimationDriver.h>
+#include <react/renderer/animated/internal/NativeAnimatedAllowlist.h>
 #include <react/renderer/animated/nodes/AdditionAnimatedNode.h>
 #include <react/renderer/animated/nodes/AnimatedNode.h>
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
@@ -33,6 +34,7 @@
 #include <react/renderer/animated/nodes/TrackingAnimatedNode.h>
 #include <react/renderer/animated/nodes/TransformAnimatedNode.h>
 #include <react/renderer/animated/nodes/ValueAnimatedNode.h>
+#include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
 #include <react/renderer/core/EventEmitter.h>
 
 namespace facebook::react {
@@ -50,6 +52,24 @@ struct NodesQueueItem {
   AnimatedNode* node;
   bool connectedToFinishedAnimation;
 };
+
+// Whether this batch of animated props carries any prop the mounted view
+// cannot apply without a commit (see `getCommitOnlyProps()`). Such a batch
+// goes to the Fabric commit path *only*: writing it through direct
+// manipulation as well would paint nothing, and on Android would record a
+// synchronous-mount override that every later commit has to merge back in.
+bool isCommitOnlyBatch(const folly::dynamic& props) noexcept {
+  if (!props.isObject()) {
+    return false;
+  }
+  const auto& commitOnlyProps = getCommitOnlyProps();
+  for (const auto& prop : props.items()) {
+    if (commitOnlyProps.contains(prop.first.asString())) {
+      return true;
+    }
+  }
+  return false;
+}
 
 // Whether `type` is backed by a `ValueAnimatedNode` subclass, i.e. whether the
 // node holds a number that can be observed. Kept exhaustive (no `default`) so
@@ -297,6 +317,14 @@ void NativeAnimatedNodesManager::disconnectAnimatedNodeFromView(
     }
     updatedNodeTags_.insert(node->tag());
 
+    if (commitOnlyViewTags_.erase(viewTag) != 0) {
+      updateViewProps_.erase(viewTag);
+    }
+    if (commitOnlyViewTagsForBackend_.erase(viewTag) != 0) {
+      updateViewPropsForBackend_.erase(viewTag);
+      layoutViewTagsForBackend_.erase(viewTag);
+      shouldRequestAsyncFlush_.erase(viewTag);
+    }
     onManagedPropsRemoved(viewTag);
   } else {
     LOG(WARNING)
@@ -981,16 +1009,84 @@ void NativeAnimatedNodesManager::schedulePropsCommit(
     const folly::dynamic& props,
     bool layoutStyleUpdated,
     bool forceFabricCommit,
-    ShadowNodeFamily::Weak shadowNodeFamily) noexcept {
+    const ShadowNodeFamily::Weak& shadowNodeFamily) noexcept {
+  const auto commitOnlyEnabled =
+      ReactNativeFeatureFlags::fabricCommitOnlyAnimatedProps();
+  const auto commitOnly = commitOnlyEnabled && isCommitOnlyBatch(props);
+
   if (useSharedAnimatedBackend_) {
+    if (!commitOnlyEnabled) {
+      auto& updates = layoutStyleUpdated ? updateViewPropsForBackend_
+                                         : updateViewPropsDirectForBackend_;
+      auto& current = updates[viewTag];
+      current.first = shadowNodeFamily;
+      mergeObjects(current.second, props);
+      if (forceFabricCommit) {
+        shouldRequestAsyncFlush_.insert(viewTag);
+      }
+      return;
+    }
+
+    auto family = shadowNodeFamily.lock();
+    if (!family) {
+      return;
+    }
+    bool useFabric = layoutStyleUpdated || commitOnly;
+    auto fabric = updateViewPropsForBackend_.find(viewTag);
+    if (fabric != updateViewPropsForBackend_.end() &&
+        fabric->second.first.lock() != family) {
+      updateViewPropsForBackend_.erase(fabric);
+      layoutViewTagsForBackend_.erase(viewTag);
+      commitOnlyViewTagsForBackend_.erase(viewTag);
+      shouldRequestAsyncFlush_.erase(viewTag);
+      fabric = updateViewPropsForBackend_.end();
+    }
+    if (fabric != updateViewPropsForBackend_.end()) {
+      useFabric = true;
+    } else if (useFabric) {
+      // Promote on the first Fabric write so overlapping props are still
+      // merged in scheduling order, even if a color write comes later.
+      if (auto direct = updateViewPropsDirectForBackend_.extract(viewTag)) {
+        if (direct.mapped().first.lock() == family) {
+          updateViewPropsForBackend_.insert(std::move(direct));
+        } else {
+          shouldRequestAsyncFlush_.erase(viewTag);
+        }
+      }
+    }
+    auto& updates = useFabric ? updateViewPropsForBackend_
+                              : updateViewPropsDirectForBackend_;
+    auto [currentIt, inserted] = updates.try_emplace(viewTag);
+    auto& current = currentIt->second;
+    if (!inserted && current.first.lock() != family) {
+      current.second = folly::dynamic::object();
+      shouldRequestAsyncFlush_.erase(viewTag);
+    }
+    current.first = family;
+    mergeObjects(current.second, props);
+    if (layoutStyleUpdated) {
+      layoutViewTagsForBackend_.insert(viewTag);
+    }
+    if (commitOnly) {
+      commitOnlyViewTagsForBackend_.insert(viewTag);
+    }
     if (forceFabricCommit) {
       shouldRequestAsyncFlush_.insert(viewTag);
     }
-    auto& current = layoutStyleUpdated
-        ? updateViewPropsForBackend_[viewTag]
-        : updateViewPropsDirectForBackend_[viewTag];
-    current.first = std::move(shadowNodeFamily);
-    mergeObjects(current.second, props);
+    return;
+  }
+
+  if (commitOnlyEnabled && fabricCommitCallback_ != nullptr &&
+      (commitOnly || commitOnlyViewTags_.contains(viewTag))) {
+    auto& fabricProps = updateViewProps_[viewTag];
+    if (commitOnlyViewTags_.insert(viewTag).second) {
+      // The direct batch has all earlier writes, including ones also staged
+      // for Fabric. Move it over before merging the commit-only update.
+      if (auto direct = updateViewPropsDirect_.extract(viewTag)) {
+        fabricProps = std::move(direct.mapped());
+      }
+    }
+    mergeObjects(fabricProps, props);
     return;
   }
 
@@ -1026,6 +1122,8 @@ void NativeAnimatedNodesManager::insertMutations(
     auto weakFamily = update.first;
 
     if (auto family = weakFamily.lock()) {
+      const auto commitOnly =
+          hasLayoutUpdates && commitOnlyViewTagsForBackend_.contains(tag);
       propsBuilder.storeDynamic(update.second);
       if (shouldRequestAsyncFlush_.contains(tag)) {
         mutations.asyncFlushSurfaces.insert(family->getSurfaceId());
@@ -1035,7 +1133,9 @@ void NativeAnimatedNodesManager::insertMutations(
               .tag = tag,
               .family = family,
               .props = propsBuilder.get(),
-              .hasLayoutUpdates = hasLayoutUpdates,
+              .hasLayoutUpdates = hasLayoutUpdates &&
+                  (!commitOnly || layoutViewTagsForBackend_.contains(tag)),
+              .commitOnly = commitOnly,
           });
     }
   }
@@ -1084,8 +1184,10 @@ AnimationMutations NativeAnimatedNodesManager::onAnimationFrameForBackend(
   insertMutations(updateViewPropsDirectForBackend_, mutations, propsBuilder);
   insertMutations(updateViewPropsForBackend_, mutations, propsBuilder, true);
 
-  updateViewPropsForBackend_.clear();
   updateViewPropsDirectForBackend_.clear();
+  updateViewPropsForBackend_.clear();
+  layoutViewTagsForBackend_.clear();
+  commitOnlyViewTagsForBackend_.clear();
 
   return mutations;
 }
@@ -1150,12 +1252,13 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
 
       insertMutations(
           updateViewPropsDirectForBackend_, mutations, propsBuilder);
-
       insertMutations(
           updateViewPropsForBackend_, mutations, propsBuilder, true);
 
-      updateViewPropsForBackend_.clear();
       updateViewPropsDirectForBackend_.clear();
+      updateViewPropsForBackend_.clear();
+      layoutViewTagsForBackend_.clear();
+      commitOnlyViewTagsForBackend_.clear();
     }
   } else {
     // There is no active animation. Stop the render callback.
@@ -1253,16 +1356,40 @@ void NativeAnimatedNodesManager::onRender() {
 }
 
 bool NativeAnimatedNodesManager::commitProps() {
-  bool containsChange =
+  const bool containsChange =
       !updateViewProps_.empty() || !updateViewPropsDirect_.empty();
 
-  if (fabricCommitCallback_ != nullptr) {
-    if (!updateViewProps_.empty()) {
-      fabricCommitCallback_(updateViewProps_);
+  for (auto viewTag : commitOnlyViewTags_) {
+    const auto& props = updateViewProps_.at(viewTag);
+    if (!ReactNativeFeatureFlags::
+            overrideBySynchronousMountPropsAtMountingAndroid()) {
+      std::lock_guard<std::mutex> lock(unsyncedDirectViewPropsMutex_);
+      if (auto it = unsyncedDirectViewProps_.find(viewTag);
+          it != unsyncedDirectViewProps_.end()) {
+        // The mount override must not restore a value superseded by Fabric.
+        for (const auto& key : props.keys()) {
+          it->second.erase(key);
+        }
+        if (it->second.empty()) {
+          unsyncedDirectViewProps_.erase(it);
+        }
+      }
+    }
+    if (directManipulationCallback_ != nullptr) {
+      auto overrideProps =
+          animationbackend::synchronousMountOverrideProps(props);
+      if (!overrideProps.empty()) {
+        updateViewPropsDirect_.emplace(viewTag, std::move(overrideProps));
+      }
     }
   }
 
+  if (fabricCommitCallback_ != nullptr && !updateViewProps_.empty()) {
+    fabricCommitCallback_(updateViewProps_);
+  }
+
   updateViewProps_.clear();
+  commitOnlyViewTags_.clear();
 
   if (directManipulationCallback_ != nullptr) {
     for (const auto& [viewTag, props] : updateViewPropsDirect_) {
@@ -1271,7 +1398,6 @@ bool NativeAnimatedNodesManager::commitProps() {
   }
 
   updateViewPropsDirect_.clear();
-
   return containsChange;
 }
 

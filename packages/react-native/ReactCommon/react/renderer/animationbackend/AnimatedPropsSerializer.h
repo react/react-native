@@ -21,5 +21,6 @@ namespace facebook::react::animationbackend {
 folly::dynamic packAnimatedProps(const AnimatedProps &animatedProps);
 folly::dynamic packAnimatedPropsForClone(const AnimatedProps &animatedProps);
 folly::dynamic packPropsSnapshotForClone(const PropsSnapshot &snapshot);
+folly::dynamic synchronousMountOverrideProps(const folly::dynamic &props);
 
 } // namespace facebook::react::animationbackend

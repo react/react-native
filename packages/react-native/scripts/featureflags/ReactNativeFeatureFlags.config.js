@@ -761,6 +761,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    fabricCommitOnlyAnimatedProps: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-22',
+        description:
+          'Route animated props that a mounted view cannot apply without a shadow tree commit (currently `color`, which text components derive from component state) exclusively through the Fabric commit path, instead of also writing them with direct manipulation.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     fixBorderlessRippleAndroid: {
       defaultValue: false,
       metadata: {

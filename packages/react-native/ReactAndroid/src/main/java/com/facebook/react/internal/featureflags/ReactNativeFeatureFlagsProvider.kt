@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<cf28c45d6e34275b231f85ec133842b4>>
+ * @generated SignedSource<<b861536a113b532ad5cc09dccd618554>>
  */
 
 /**
@@ -154,6 +154,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableViewRecyclingForView(): Boolean
 
   @DoNotStrip public fun enableVirtualViewContainerStateExperimental(): Boolean
+
+  @DoNotStrip public fun fabricCommitOnlyAnimatedProps(): Boolean
 
   @DoNotStrip public fun fixBorderlessRippleAndroid(): Boolean
 

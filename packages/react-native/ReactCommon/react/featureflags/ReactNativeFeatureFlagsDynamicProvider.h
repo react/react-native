@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8d70ccde77a92ecfd5a7a8ff05af37c5>>
+ * @generated SignedSource<<22c12579cf2691857b9e2dc6978a52e9>>
  */
 
 /**
@@ -639,6 +639,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableVirtualViewContainerStateExperimental();
+  }
+
+  bool fabricCommitOnlyAnimatedProps() override {
+    auto value = values_["fabricCommitOnlyAnimatedProps"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::fabricCommitOnlyAnimatedProps();
   }
 
   bool fixBorderlessRippleAndroid() override {
