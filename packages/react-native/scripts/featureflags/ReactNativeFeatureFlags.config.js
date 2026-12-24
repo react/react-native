@@ -684,6 +684,18 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
+    enableTimerSleepAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-18',
+        description:
+          'On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
+    },
     enableViewCulling: {
       defaultValue: false,
       metadata: {

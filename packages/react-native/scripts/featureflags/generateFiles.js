@@ -26,7 +26,24 @@ export default function generateFiles(
   fs.mkdirSync(generatorConfig.androidPath, {recursive: true});
   fs.mkdirSync(generatorConfig.androidJniPath, {recursive: true});
 
-  const jsModules = generateJavaScriptModules(generatorConfig);
+  const jsModules = generateJavaScriptModules({
+    ...generatorConfig,
+    featureFlagDefinitions: {
+      ...generatorConfig.featureFlagDefinitions,
+      common: Object.fromEntries(
+        Object.entries(generatorConfig.featureFlagDefinitions.common).filter(
+          ([name, definition]) => {
+            if (definition.skipJSAPI && definition.skipNativeAPI) {
+              throw new Error(
+                `${name} cannot skip both the native and JavaScript APIs.`,
+              );
+            }
+            return !definition.skipJSAPI;
+          },
+        ),
+      ),
+    },
+  });
 
   const generatorConfigWithDefinitionsForNative = {
     ...generatorConfig,
