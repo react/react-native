@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<9ea5a405cf622a0dfaea6159c2c8441b>>
+ * @generated SignedSource<<87d6cb903c6708ec9b91fa29619bbadc>>
  */
 
 /**
@@ -263,6 +263,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableSwiftUIBasedFilters() override {
     return true;
+  }
+
+  bool enableTextInputStyleOnlyUpdatesAndroid() override {
+    return false;
   }
 
   bool enableTimerSleepAndroid() override {
