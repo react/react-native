@@ -16,6 +16,7 @@
 #include <hermes/hermes.h>
 #include <jserrorhandler/JsErrorHandler.h>
 #include <jsi/hermes-interfaces.h>
+#include <jsi/instrumentation.h>
 #include <jsi/jsi.h>
 #include <react/runtime/ReactInstance.h>
 
@@ -130,11 +131,11 @@ class ReactInstanceTest : public ::testing::Test {
     auto mockRegistry = std::make_unique<MockTimerRegistry>();
     mockRegistry_ = mockRegistry.get();
     timerManager_ = std::make_shared<TimerManager>(std::move(mockRegistry));
-    auto onJsError =
-        [](jsi::Runtime& /*runtime*/,
-           const JsErrorHandler::ProcessedError& /*error*/) noexcept {
-          // Do nothing
-        };
+    auto onJsError = [this](
+                         jsi::Runtime& /*runtime*/,
+                         const JsErrorHandler::ProcessedError& error) noexcept {
+      processedErrorMessages_.push_back(error.message);
+    };
 
     instance_ = std::make_unique<ReactInstance>(
         std::move(runtime),
@@ -232,6 +233,7 @@ class ReactInstanceTest : public ::testing::Test {
   std::shared_ptr<TimerManager> timerManager_;
   MockTimerRegistry* mockRegistry_{};
   std::shared_ptr<ErrorUtils> errorHandler_;
+  std::vector<std::string> processedErrorMessages_;
 };
 
 TEST_F(ReactInstanceTest, testRegistersRuntimeSchedulerAsEventLoopControl) {
@@ -901,6 +903,346 @@ function getCalls() {
                    .getPropertyAsFunction(*runtime_, "getCalls")
                    .call(*runtime_);
   EXPECT_EQ(calls.getNumber(), 0);
+}
+
+namespace {
+
+constexpr auto kErrorOfAnotherRuntimeSkipReason =
+    "Hermes stores the error of another runtime in this runtime at the host "
+    "function boundary, so the outcome depends on the Hermes heap layout";
+
+constexpr auto kErrorOfDestroyedRuntimeSkipReason =
+    "The error points into a destroyed runtime, and reading freed memory is "
+    "not guaranteed to crash";
+
+void throwErrorInRuntime(jsi::Runtime& runtime) {
+  runtime.evaluateJavaScript(
+      std::make_shared<jsi::StringBuffer>(
+          "throw new Error('Error of another runtime');"),
+      "anotherRuntime.js");
+}
+
+void throwErrorOfDestroyedRuntime() {
+  auto temporaryRuntime = hermes::makeHermesRuntime();
+  throwErrorInRuntime(*temporaryRuntime);
+}
+
+void throwErrorConvertedFromAnotherRuntime(
+    jsi::Runtime& runtime,
+    jsi::Runtime& anotherRuntime) {
+  try {
+    throwErrorInRuntime(anotherRuntime);
+  } catch (const jsi::JSError& error) {
+    throw jsi::JSError(runtime, error.getMessage());
+  }
+}
+
+jsi::Function createHostFunction(
+    jsi::Runtime& runtime,
+    std::function<void(jsi::Runtime& runtime)> body) {
+  return jsi::Function::createFromHostFunction(
+      runtime,
+      jsi::PropNameID::forAscii(runtime, "hostFunction"),
+      0,
+      [body = std::move(body)](
+          jsi::Runtime& runtime,
+          const jsi::Value& /*thisValue*/,
+          const jsi::Value* /*arguments*/,
+          size_t /*count*/) -> jsi::Value {
+        body(runtime);
+        return jsi::Value::undefined();
+      });
+}
+
+void installNativeModuleMethod(
+    jsi::Runtime& runtime,
+    std::function<void(jsi::Runtime& runtime)> body) {
+  auto nativeModule = jsi::Object(runtime);
+  nativeModule.setProperty(
+      runtime, "throwError", createHostFunction(runtime, std::move(body)));
+  runtime.global().setProperty(runtime, "nativeModule", nativeModule);
+}
+
+void installGlobalHostFunction(
+    jsi::Runtime& runtime,
+    std::function<void(jsi::Runtime& runtime)> body) {
+  runtime.global().setProperty(
+      runtime, "throwError", createHostFunction(runtime, std::move(body)));
+}
+
+void collectGarbageWhileReportingError(jsi::Runtime& runtime) {
+  runtime.global().setProperty(
+      runtime,
+      "__getBundleMetadata",
+      createHostFunction(runtime, [](jsi::Runtime& runtime) {
+        runtime.instrumentation().collectGarbage("ReactInstanceTest");
+      }));
+}
+
+constexpr auto kBundleThatCallsNativeModuleMethod = R"xyz123(
+var module = {};
+try {
+  nativeModule.throwError();
+} catch (error) {
+  module.error = error;
+  throw error;
+}
+)xyz123";
+
+constexpr auto kBundleThatCallsGlobalHostFunction = R"xyz123(
+var module = {};
+try {
+  throwError();
+} catch (error) {
+  module.error = error;
+  throw error;
+}
+)xyz123";
+
+} // namespace
+
+class ReactInstanceDeathTest : public ReactInstanceTest {
+ protected:
+  ReactInstanceDeathTest() {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+  }
+};
+
+TEST_F(ReactInstanceTest, testNativeTaskThrowsErrorOfAnotherRuntime) {
+  initializeRuntimeWithScript("");
+  auto anotherRuntime = hermes::makeHermesRuntime();
+
+  instance_->createJSCallInvoker()->invokeAsync(
+      [&](jsi::Runtime& /*runtime*/) { throwErrorInRuntime(*anotherRuntime); });
+  step();
+
+  expectError();
+  EXPECT_EQ(getLastErrorMessage(), "Error of another runtime");
+}
+
+TEST_F(ReactInstanceTest, testNativeModuleMethodThrowsErrorOfAnotherRuntime) {
+  GTEST_SKIP() << kErrorOfAnotherRuntimeSkipReason;
+  initializeRuntimeWithScript("");
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  installNativeModuleMethod(*runtime_, [&](jsi::Runtime& /*runtime*/) {
+    throwErrorInRuntime(*anotherRuntime);
+  });
+
+  eval("nativeModule.throwError();");
+
+  expectError();
+  EXPECT_EQ(getLastErrorMessage(), "Error of another runtime");
+}
+
+TEST_F(ReactInstanceDeathTest, testNativeTaskThrowsErrorOfDestroyedRuntime) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
+  initializeRuntimeWithScript("");
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      {
+        instance_->createJSCallInvoker()->invokeAsync(
+            [](jsi::Runtime& /*runtime*/) { throwErrorOfDestroyedRuntime(); });
+        step();
+      },
+      "");
+}
+
+TEST_F(
+    ReactInstanceTest,
+    testNativeTaskThrowsErrorConvertedFromAnotherRuntime) {
+  initializeRuntimeWithScript("");
+  auto anotherRuntime = hermes::makeHermesRuntime();
+
+  instance_->createJSCallInvoker()->invokeAsync([&](jsi::Runtime& runtime) {
+    throwErrorConvertedFromAnotherRuntime(runtime, *anotherRuntime);
+  });
+  step();
+
+  expectError();
+  EXPECT_EQ(getLastErrorMessage(), "Error of another runtime");
+}
+
+TEST_F(
+    ReactInstanceTest,
+    testNativeModuleMethodThrowsErrorConvertedFromAnotherRuntime) {
+  initializeRuntimeWithScript("");
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  installNativeModuleMethod(*runtime_, [&](jsi::Runtime& runtime) {
+    throwErrorConvertedFromAnotherRuntime(runtime, *anotherRuntime);
+  });
+
+  auto caughtMessage = eval(R"xyz123(
+(function() {
+  try {
+    nativeModule.throwError();
+    return 'no error';
+  } catch (error) {
+    return error.message;
+  }
+})()
+)xyz123");
+
+  expectNoError();
+  EXPECT_EQ(
+      caughtMessage.asString(*runtime_).utf8(*runtime_),
+      "Error of another runtime");
+}
+
+TEST_F(
+    ReactInstanceTest,
+    testNativeModuleMethodThrowsErrorOfAnotherRuntimeDuringBundleEvaluation) {
+  GTEST_SKIP() << kErrorOfAnotherRuntimeSkipReason;
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  instance_->initializeRuntime(
+      {.isProfiling = false}, [&](jsi::Runtime& runtime) {
+        installNativeModuleMethod(runtime, [&](jsi::Runtime& /*runtime*/) {
+          throwErrorInRuntime(*anotherRuntime);
+        });
+      });
+  step();
+
+  loadScript(kBundleThatCallsNativeModuleMethod);
+
+  ASSERT_EQ(processedErrorMessages_.size(), 1);
+  EXPECT_EQ(
+      processedErrorMessages_[0],
+      "[runtime not ready]: Error: Error of another runtime");
+}
+
+TEST_F(
+    ReactInstanceDeathTest,
+    testNativeModuleMethodThrowsErrorOfDestroyedRuntimeDuringBundleEvaluation) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
+  instance_->initializeRuntime(
+      {.isProfiling = false}, [&](jsi::Runtime& runtime) {
+        installNativeModuleMethod(runtime, [](jsi::Runtime& /*runtime*/) {
+          throwErrorOfDestroyedRuntime();
+        });
+      });
+  step();
+
+  EXPECT_DEATH_IF_SUPPORTED(loadScript(kBundleThatCallsNativeModuleMethod), "");
+}
+
+TEST_F(
+    ReactInstanceDeathTest,
+    testNativeModuleMethodThrowsErrorOfAnotherRuntimeDuringBundleEvaluationAndGarbageCollection) {
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  instance_->initializeRuntime(
+      {.isProfiling = false}, [&](jsi::Runtime& runtime) {
+        installNativeModuleMethod(runtime, [&](jsi::Runtime& /*runtime*/) {
+          throwErrorInRuntime(*anotherRuntime);
+        });
+        collectGarbageWhileReportingError(runtime);
+      });
+  step();
+
+  EXPECT_DEATH_IF_SUPPORTED(loadScript(kBundleThatCallsNativeModuleMethod), "");
+}
+
+TEST_F(ReactInstanceTest, testBindingsInstallerThrowsErrorOfAnotherRuntime) {
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  instance_->initializeRuntime(
+      {.isProfiling = false},
+      [&](jsi::Runtime& /*runtime*/) { throwErrorInRuntime(*anotherRuntime); });
+  step();
+
+  ASSERT_EQ(processedErrorMessages_.size(), 1);
+  EXPECT_EQ(
+      processedErrorMessages_[0],
+      "[runtime not ready]: Error: Error of another runtime");
+}
+
+TEST_F(
+    ReactInstanceTest,
+    testGlobalHostFunctionThrowsErrorOfAnotherRuntimeDuringBundleEvaluation) {
+  GTEST_SKIP() << kErrorOfAnotherRuntimeSkipReason;
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  instance_->initializeRuntime(
+      {.isProfiling = false}, [&](jsi::Runtime& runtime) {
+        installGlobalHostFunction(runtime, [&](jsi::Runtime& /*runtime*/) {
+          throwErrorInRuntime(*anotherRuntime);
+        });
+      });
+  step();
+
+  loadScript(kBundleThatCallsGlobalHostFunction);
+
+  ASSERT_EQ(processedErrorMessages_.size(), 1);
+  EXPECT_EQ(
+      processedErrorMessages_[0],
+      "[runtime not ready]: Error: Error of another runtime");
+}
+
+TEST_F(
+    ReactInstanceDeathTest,
+    testGlobalHostFunctionThrowsErrorOfDestroyedRuntimeDuringBundleEvaluation) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
+  instance_->initializeRuntime(
+      {.isProfiling = false}, [&](jsi::Runtime& runtime) {
+        installGlobalHostFunction(runtime, [](jsi::Runtime& /*runtime*/) {
+          throwErrorOfDestroyedRuntime();
+        });
+      });
+  step();
+
+  EXPECT_DEATH_IF_SUPPORTED(loadScript(kBundleThatCallsGlobalHostFunction), "");
+}
+
+TEST_F(
+    ReactInstanceDeathTest,
+    testGlobalHostFunctionThrowsErrorOfAnotherRuntimeDuringBundleEvaluationAndGarbageCollection) {
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  instance_->initializeRuntime(
+      {.isProfiling = false}, [&](jsi::Runtime& runtime) {
+        installGlobalHostFunction(runtime, [&](jsi::Runtime& /*runtime*/) {
+          throwErrorInRuntime(*anotherRuntime);
+        });
+        collectGarbageWhileReportingError(runtime);
+      });
+  step();
+
+  EXPECT_DEATH_IF_SUPPORTED(loadScript(kBundleThatCallsGlobalHostFunction), "");
+}
+
+TEST_F(
+    ReactInstanceTest,
+    testGlobalHostFunctionThrowsErrorOfAnotherRuntimeInTimer) {
+  GTEST_SKIP() << kErrorOfAnotherRuntimeSkipReason;
+  initializeRuntimeWithScript("");
+  auto anotherRuntime = hermes::makeHermesRuntime();
+  installGlobalHostFunction(*runtime_, [&](jsi::Runtime& /*runtime*/) {
+    throwErrorInRuntime(*anotherRuntime);
+  });
+  uint32_t timerID{0};
+  EXPECT_CALL(*mockRegistry_, createTimer(_, 0)).WillOnce(SaveArg<0>(&timerID));
+  eval("setTimeout(() => throwError(), 0);");
+
+  timerManager_->callTimer(timerID);
+  step();
+
+  expectError();
+  EXPECT_EQ(getLastErrorMessage(), "Error of another runtime");
+}
+
+TEST_F(
+    ReactInstanceDeathTest,
+    testGlobalHostFunctionThrowsErrorOfDestroyedRuntimeInTimer) {
+  GTEST_SKIP() << kErrorOfDestroyedRuntimeSkipReason;
+  initializeRuntimeWithScript("");
+  installGlobalHostFunction(*runtime_, [](jsi::Runtime& /*runtime*/) {
+    throwErrorOfDestroyedRuntime();
+  });
+  uint32_t timerID{0};
+  EXPECT_CALL(*mockRegistry_, createTimer(_, 0)).WillOnce(SaveArg<0>(&timerID));
+  eval("setTimeout(() => throwError(), 0);");
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      {
+        timerManager_->callTimer(timerID);
+        step();
+      },
+      "");
 }
 
 } // namespace facebook::react
