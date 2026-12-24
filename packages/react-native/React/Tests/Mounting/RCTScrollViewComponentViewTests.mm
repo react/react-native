@@ -284,6 +284,7 @@ class TouchEventRecorder {
 - (void)_keyboardWillChangeFrame:(NSNotification *)notification;
 - (void)_prepareForMaintainVisibleScrollPosition;
 - (void)_adjustForMaintainVisibleContentPosition;
+- (void)scrollTo:(double)x y:(double)y animated:(BOOL)animated;
 @end
 
 @interface RCTInsetTestScrollView : RCTEnhancedScrollView
@@ -703,6 +704,54 @@ class TouchEventRecorder {
   XCTAssertEqual(stateDispatch.nativeStateChanges, 1u);
   XCTAssertEqual(stateDispatch.unrelatedStateChanges, 1u);
   XCTAssertEqual(stateDispatch.latestUnrelatedData.safeAreaPadding.top, 99);
+}
+
+- (void)testAutomaticallyAdjustKeyboardInsetsPreservesAdjustedTopContentInset
+{
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  RCTInsetTestScrollView *scrollView = [[RCTInsetTestScrollView alloc] initWithFrame:view.bounds];
+  scrollView.keepsContentOffsetOnInsetChange = YES;
+  scrollView.simulatedSafeAreaInsets = UIEdgeInsetsMake(100, 0, 34, 0);
+  scrollView.contentSize = CGSizeMake(390, 400);
+  view.scrollView = scrollView;
+
+  auto props = makeScrollViewProps(true);
+  [view updateProps:props oldProps:ScrollViewShadowNode::defaultSharedProps()];
+  scrollView.contentOffset = CGPointMake(0, -100);
+
+  NSNotification *showKeyboard = [NSNotification
+      notificationWithName:UIKeyboardWillChangeFrameNotification
+                    object:nil
+                  userInfo:@{
+                    UIKeyboardAnimationDurationUserInfoKey : @0,
+                    UIKeyboardAnimationCurveUserInfoKey : @(UIViewAnimationCurveLinear),
+                    UIKeyboardFrameBeginUserInfoKey : [NSValue valueWithCGRect:CGRectMake(0, 844, 390, 300)],
+                    UIKeyboardFrameEndUserInfoKey : [NSValue valueWithCGRect:CGRectMake(0, 544, 390, 300)],
+                  }];
+
+  [view _keyboardWillChangeFrame:showKeyboard];
+
+  XCTAssertEqual(scrollView.contentInset.bottom, 300);
+  XCTAssertEqual(scrollView.contentOffset.y, -100);
+}
+
+- (void)testScrollToRespectsAdjustedContentInsetBounds
+{
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 390, 800)];
+  RCTInsetTestScrollView *scrollView = [[RCTInsetTestScrollView alloc] initWithFrame:view.bounds];
+  scrollView.simulatedSafeAreaInsets = UIEdgeInsetsMake(100, 0, 34, 0);
+  scrollView.contentSize = CGSizeMake(390, 1200);
+  scrollView.contentOffset = CGPointMake(0, 200);
+  view.scrollView = scrollView;
+
+  [view scrollTo:0 y:-100 animated:NO];
+  XCTAssertEqual(scrollView.contentOffset.y, -100);
+
+  [view scrollTo:0 y:-250 animated:NO];
+  XCTAssertEqual(scrollView.contentOffset.y, -100);
+
+  [view scrollTo:0 y:9999 animated:NO];
+  XCTAssertEqual(scrollView.contentOffset.y, 434);
 }
 // NOLINTEND(cppcoreguidelines-pro-type-vararg, misc-throw-by-value-catch-by-reference)
 
