@@ -12,6 +12,14 @@ namespace facebook::react {
 
 extern const char AppleSwitchComponentName[] = "Switch";
 
+SwitchState SwitchShadowNode::initialStateData(
+    const Props::Shared & /*props*/,
+    const ShadowNodeFamily::Shared & /*family*/,
+    const ComponentDescriptor & /*componentDescriptor*/)
+{
+  return {};
+}
+
 #pragma mark - LayoutableShadowNode
 
 Size SwitchShadowNode::measureContent(

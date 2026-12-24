@@ -103,6 +103,20 @@ using namespace facebook::react;
   [super updateProps:props oldProps:oldProps];
 }
 
+- (void)updateState:(const State::Shared &)state oldState:(const State::Shared &)oldState
+{
+  const auto switchState = std::static_pointer_cast<const SwitchShadowNode::ConcreteState>(state);
+  const auto switchSize = RCTSizeFromCGSize([_switchView sizeThatFits:CGSizeZero]);
+  if (!switchState || switchState->getData().switchSize == switchSize) {
+    return;
+  }
+
+  // Layout used a size that UIKit does not agree with. The immediate update lays the switch out
+  // again before this frame is drawn.
+  SwitchShadowNode::setInitialSwitchSize(switchSize);
+  switchState->updateState(SwitchState{.switchSize = switchSize}, EventQueue::UpdateMode::unstable_Immediate);
+}
+
 - (void)onChange:(UISwitch *)sender
 {
   const auto &props = static_cast<const SwitchProps &>(*_props);
