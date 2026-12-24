@@ -1172,6 +1172,21 @@ static const BoxShadow kOutsetShadow{.offsetY = 4, .blurRadius = 12, .color = co
   XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
 }
 
+- (void)testViewRecycledWhileHiddenWithAFilterDropsTheBoxShadow
+{
+  RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});
+  auto props = std::make_shared<ViewProps>();
+  props->filter = {FilterFunction{.type = FilterType::Blur, .parameters = Float{4}}};
+  view.frame = CGRectZero;
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertNotNil([view valueForKey:@"_swiftUIWrapper"]);
+  [view prepareForRecycle];
+
+  XCTAssertTrue(view.layer.shadowPath == nil);
+  XCTAssertEqualWithAccuracy(view.layer.shadowOpacity, 0.0, 0.001);
+}
+
 - (void)testFilterWrapperLeavesNoBoxShadowPathOnTheViewLayer
 {
   RCTViewComponentView *view = makeViewWithBoxShadow(colorFromRGBA(255, 255, 255, 255), {kOutsetShadow});

@@ -1044,7 +1044,6 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
     [_boxShadowLayers removeAllObjects];
     _boxShadowLayers = nil;
   }
-  [self removeBoxShadowFromLayer:self.layer];
   _layerInputs.reset();
 
   // Clean up other visual layers
@@ -1073,6 +1072,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
     [_swiftUIWrapper resetStyles];
     _needsInvalidateLayer = YES;
   }
+  [self removeBoxShadowFromLayer:self.layer];
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
