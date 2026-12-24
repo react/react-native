@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<7c1f85270a4c6562d974c86aca4c6b88>>
  */
 
 /**
@@ -510,6 +510,11 @@ class ReactNativeFeatureFlags {
    * Skip activity identity assertion in ReactHostImpl::onHostPause()
    */
   RN_EXPORT static bool skipActivityIdentityAssertionOnHostPause();
+
+  /**
+   * When a state update gives an Android TextInput the text and styles it already shows (as for a controlled input after each keystroke), do not replace its text. This avoids a full re-layout and a second frame per keystroke.
+   */
+  RN_EXPORT static bool skipIdenticalTextInputStateUpdatesAndroid();
 
   /**
    * Skip native prop metadata generation on Android for view managers with custom delegates. Requires their components to use static view configs.

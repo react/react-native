@@ -16,4 +16,7 @@ internal class ReactBackgroundColorSpan(val backgroundColor: Int) :
   override fun updateDrawState(textPaint: TextPaint) {
     textPaint.bgColor = backgroundColor
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is ReactBackgroundColorSpan && other.backgroundColor == backgroundColor
 }

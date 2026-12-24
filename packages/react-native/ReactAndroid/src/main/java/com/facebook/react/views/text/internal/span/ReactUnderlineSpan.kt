@@ -32,4 +32,7 @@ internal class ReactUnderlineSpan(
       baseline + thickness + 1f
     }
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is ReactUnderlineSpan && other.color == color && other.style == style
 }
