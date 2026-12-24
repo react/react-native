@@ -12,6 +12,7 @@ import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import type {HostInstance} from 'react-native';
 
+import {getCurrentProps} from '../../../../src/private/webapis/dom/nodes/internals/NodeInternals';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
@@ -20,6 +21,75 @@ import {TextInput} from 'react-native';
 
 describe('<TextInput>', () => {
   describe('props', () => {
+    describe('inputMode and showSoftInputOnFocus', () => {
+      let root: Fantom.Root;
+      let inputRef: React.RefObject<HostInstance | null>;
+
+      beforeEach(() => {
+        root = Fantom.createRoot();
+        inputRef = createRef<HostInstance>();
+      });
+
+      afterEach(() => {
+        root.destroy();
+      });
+
+      it('respects false with an input mode and still uses its keyboard type', () => {
+        Fantom.runTask(() => {
+          root.render(
+            <TextInput
+              ref={inputRef}
+              inputMode="numeric"
+              keyboardType="email-address"
+              showSoftInputOnFocus={false}
+            />,
+          );
+        });
+
+        const {keyboardType, showSoftInputOnFocus} = getCurrentProps(
+          nullthrows(inputRef.current),
+        );
+        expect(keyboardType).toBe('number-pad');
+        expect(showSoftInputOnFocus).toBe(false);
+      });
+
+      it('disables soft input for inputMode="none" even when explicitly enabled', () => {
+        Fantom.runTask(() => {
+          root.render(
+            <TextInput
+              ref={inputRef}
+              inputMode="none"
+              showSoftInputOnFocus={true}
+            />,
+          );
+        });
+
+        expect(
+          getCurrentProps(nullthrows(inputRef.current)).showSoftInputOnFocus,
+        ).toBe(false);
+      });
+
+      it('enables soft input by default when an input mode is specified', () => {
+        Fantom.runTask(() => {
+          root.render(<TextInput ref={inputRef} inputMode="numeric" />);
+        });
+
+        expect(
+          getCurrentProps(nullthrows(inputRef.current)).showSoftInputOnFocus,
+        ).toBe(true);
+      });
+
+      it('leaves soft input unspecified by default without an input mode', () => {
+        Fantom.runTask(() => {
+          root.render(<TextInput ref={inputRef} />);
+        });
+
+        expect(
+          getCurrentProps(nullthrows(inputRef.current)).showSoftInputOnFocus,
+        ).toBeUndefined();
+      });
+    });
+
     describe('selection', () => {
       it('the selection is passed to component view by command', () => {
         const root = Fantom.createRoot();
