@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8d70ccde77a92ecfd5a7a8ff05af37c5>>
+ * @generated SignedSource<<a7cd3a725655c021a667354f6c51cae2>>
  */
 
 /**
@@ -576,6 +576,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableSwiftUIBasedFilters();
+  }
+
+  bool enableTimerSleepAndroid() override {
+    auto value = values_["enableTimerSleepAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableTimerSleepAndroid();
   }
 
   bool enableViewCulling() override {

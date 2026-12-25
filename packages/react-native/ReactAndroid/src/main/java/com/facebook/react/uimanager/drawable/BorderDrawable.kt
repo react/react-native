@@ -49,6 +49,9 @@ private const val ALL_BITS_SET = 0.inv()
 // 0 == 0x00000000, all bits set to 0.
 private const val ALL_BITS_UNSET = 0
 
+/** Smallest stroke radius, in px, for which an even rounded border is drawn without the clip. */
+private const val MIN_STROKE_RADIUS_WITHOUT_CLIP: Float = 0.5f
+
 internal class BorderDrawable(
     private val context: Context,
     val borderWidth: Spacing?,
@@ -369,33 +372,46 @@ internal class BorderDrawable(
   private fun drawRoundedBorders(canvas: Canvas) {
     updatePathEffect(getFullBorderWidth())
     updatePath()
-    canvas.save()
-
-    // Clip outer border
-    canvas.clipPath(checkNotNull(outerClipPathForBorderRadius))
 
     val borderWidth = computeBorderInsets()
+    val fullBorderWidth: Float = getFullBorderWidth()
+    val borderColor = getBorderColor(LogicalEdge.ALL)
+    val isEvenBorder =
+        borderWidth.top == fullBorderWidth &&
+            borderWidth.bottom == fullBorderWidth &&
+            borderWidth.left == fullBorderWidth &&
+            borderWidth.right == fullBorderWidth &&
+            computedBorderColors.left == borderColor &&
+            computedBorderColors.top == borderColor &&
+            computedBorderColors.right == borderColor &&
+            computedBorderColors.bottom == borderColor
+    // An even border stroked around circular corners whose radius is more than half its width
+    // stays inside the rounded outer edge, so it doesn't need the outer clip, which the
+    // RenderThread would replay on every frame. At half the width or less, the stroke's own radius
+    // is about 0 and its outer corners would be square; around elliptical corners the stroke's
+    // outer edge isn't the outer ellipse.
+    val cornerRadius = computedBorderRadius?.topLeft?.toPixelFromDIP()
+    val strokeStaysInsideOuterEdge =
+        isEvenBorder &&
+            computedBorderRadius?.isUniform() == true &&
+            cornerRadius != null &&
+            cornerRadius.horizontal == cornerRadius.vertical &&
+            cornerRadius.horizontal - fullBorderWidth * 0.5f >= MIN_STROKE_RADIUS_WITHOUT_CLIP
+
+    // Clip outer border
+    if (!strokeStaysInsideOuterEdge) {
+      canvas.save()
+      canvas.clipPath(checkNotNull(outerClipPathForBorderRadius))
+    }
+
     if (
         borderWidth.top > 0 ||
             borderWidth.bottom > 0 ||
             borderWidth.left > 0 ||
             borderWidth.right > 0
     ) {
-
       // If it's a full and even border draw inner rect path with stroke
-      val fullBorderWidth: Float = getFullBorderWidth()
-      val borderColor = getBorderColor(LogicalEdge.ALL)
-
-      if (
-          borderWidth.top == fullBorderWidth &&
-              borderWidth.bottom == fullBorderWidth &&
-              borderWidth.left == fullBorderWidth &&
-              borderWidth.right == fullBorderWidth &&
-              computedBorderColors.left == borderColor &&
-              computedBorderColors.top == borderColor &&
-              computedBorderColors.right == borderColor &&
-              computedBorderColors.bottom == borderColor
-      ) {
+      if (isEvenBorder) {
         if (fullBorderWidth > 0) {
           borderPaint.color = multiplyColorAlpha(borderColor, borderAlpha)
           borderPaint.style = Paint.Style.STROKE
@@ -404,10 +420,8 @@ internal class BorderDrawable(
             tempRectForCenterDrawPath?.let {
               canvas.drawRoundRect(
                   it,
-                  ((computedBorderRadius?.topLeft?.toPixelFromDIP()?.horizontal ?: 0f) -
-                      borderWidth.left * 0.5f),
-                  ((computedBorderRadius?.topLeft?.toPixelFromDIP()?.vertical ?: 0f) -
-                      borderWidth.top * 0.5f),
+                  ((cornerRadius?.horizontal ?: 0f) - borderWidth.left * 0.5f),
+                  ((cornerRadius?.vertical ?: 0f) - borderWidth.top * 0.5f),
                   borderPaint,
               )
             }
@@ -488,7 +502,9 @@ internal class BorderDrawable(
         }
       }
     }
-    canvas.restore()
+    if (!strokeStaysInsideOuterEdge) {
+      canvas.restore()
+    }
   }
 
   private fun fastBorderCompatibleColorOrZero(

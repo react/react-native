@@ -10,6 +10,7 @@
 package com.facebook.react.views.switchview
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.View
 import android.widget.CompoundButton
 import androidx.annotation.ColorInt
@@ -27,6 +28,7 @@ import com.facebook.react.viewmanagers.AndroidSwitchManagerDelegate
 import com.facebook.react.viewmanagers.AndroidSwitchManagerInterface
 import com.facebook.yoga.YogaMeasureMode
 import com.facebook.yoga.YogaMeasureOutput
+import java.util.WeakHashMap
 
 internal class ReactSwitchManager :
     BaseViewManager<ReactSwitch, LayoutShadowNode>(), AndroidSwitchManagerInterface<ReactSwitch> {
@@ -116,14 +118,36 @@ internal class ReactSwitchManager :
       heightMode: YogaMeasureMode,
       attachmentsPositions: FloatArray?,
   ): Long {
-    val view = ReactSwitch(context).apply { showText = false }
-    val measureSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-    view.measure(measureSpec, measureSpec)
+    // A switch has the same size whatever its props and constraints, so it is measured once per
+    // context and configuration: building one to measure inflates its thumb and track drawables,
+    // which costs a few hundred microseconds on mid-range devices, and Yoga measures each switch
+    // several times per layout. The context is part of the key because its theme sets the switch
+    // size, and each surface measures with its own context.
+    val configuration = context.resources.configuration
+    val size =
+        synchronized(measuredSizes) { measuredSizes[context] }
+            ?.takeIf { it.configuration == configuration }
+            ?: run {
+              // Copied before measuring, so a configuration change during the measure cannot store
+              // the old size under the new key.
+              val key = Configuration(configuration)
+              val view = ReactSwitch(context).apply { showText = false }
+              val measureSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+              view.measure(measureSpec, measureSpec)
+              MeasuredSize(key, view.measuredWidth, view.measuredHeight).also {
+                synchronized(measuredSizes) { measuredSizes[context] = it }
+              }
+            }
     return YogaMeasureOutput.make(
-        PixelUtil.toDIPFromPixel(view.measuredWidth.toFloat()),
-        PixelUtil.toDIPFromPixel(view.measuredHeight.toFloat()),
+        PixelUtil.toDIPFromPixel(size.width.toFloat()),
+        PixelUtil.toDIPFromPixel(size.height.toFloat()),
     )
   }
+
+  private class MeasuredSize(val configuration: Configuration, val width: Int, val height: Int)
+
+  // Kept per manager instance. Weak keys, so a closed surface's context is not kept alive.
+  private val measuredSizes = WeakHashMap<Context, MeasuredSize>()
 
   private fun setValueInternal(view: ReactSwitch, value: Boolean) {
     // Temporarily remove the listener to avoid triggering JS events

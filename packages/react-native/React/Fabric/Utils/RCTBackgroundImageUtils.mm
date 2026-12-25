@@ -43,6 +43,18 @@
         (availableWidth - backgroundPosition.right->resolve(static_cast<float>(availableWidth))) + gradientFrameX;
   }
 
+  // A tile that covers the painting area exactly is the only one drawn, whatever background-repeat
+  // says, so it doesn't need repeat layers; the container still clips it to the View's shape.
+  // (Clipping the item layer itself instead was faster to mount but measured more GPU time while
+  // animating.)
+  const CGRect itemFrame = CGRectMake(gradientFrameX, gradientFrameY, itemSize.width, itemSize.height);
+  if (CGRectEqualToRect(itemFrame, paintingArea)) {
+    itemLayer.frame = itemFrame;
+    CALayer *backgroundImageLayer = [CALayer layer];
+    [backgroundImageLayer addSublayer:itemLayer];
+    return backgroundImageLayer;
+  }
+
   CALayer *tiledLayer = itemLayer;
   CAReplicatorLayer *replicatorX = nil;
   CGFloat finalX = gradientFrameX;

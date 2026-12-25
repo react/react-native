@@ -415,17 +415,32 @@ static RCTViewComponentView *makeViewWithOutlineStyle(OutlineStyle outlineStyle)
   XCTAssertEqual(outlineLayer.cornerRadius, 0);
 }
 
-- (void)testSquareDottedAndDashedOutlinesAreDrawnWithCoreGraphics
+- (void)testSquareDottedAndDashedOutlinesAreStrokedByTheOutlineLayer
 {
-  // A view without border radii used to take the Core Animation path, which can
+  // A view without border radii used to take the Core Animation border path, which can
   // only render solid contours, so `outlineStyle` was silently dropped.
   for (OutlineStyle outlineStyle : {OutlineStyle::Dotted, OutlineStyle::Dashed}) {
     RCTViewComponentView *view = makeViewWithOutlineStyle(outlineStyle);
-    CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+    CAShapeLayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
 
     XCTAssertNotNil(outlineLayer);
     XCTAssertEqualWithAccuracy(outlineLayer.borderWidth, 0.0, 0.001);
-    XCTAssertNotNil(outlineLayer.contents);
+    XCTAssertNil(outlineLayer.contents);
+    XCTAssertTrue(outlineLayer.path != nil);
+    XCTAssertEqualWithAccuracy(outlineLayer.lineWidth, 8.0, 0.001);
+    // The dash lengths of the border image: 3 widths for dashes, 1 width for dots.
+    const CGFloat dashLength = outlineStyle == OutlineStyle::Dashed ? 24 : 8;
+    XCTAssertEqualObjects(outlineLayer.lineDashPattern, (@[ @(dashLength), @(dashLength) ]));
+    XCTAssertTrue(outlineLayer.fillColor == nil);
+    CGFloat red, green, blue, alpha;
+    [[UIColor colorWithCGColor:outlineLayer.strokeColor] getRed:&red green:&green blue:&blue alpha:&alpha];
+    XCTAssertEqualWithAccuracy(red, 1, 0.001);
+    XCTAssertEqualWithAccuracy(green, 165 / 255.0, 0.001);
+    XCTAssertEqualWithAccuracy(blue, 0, 0.001);
+    XCTAssertEqualWithAccuracy(alpha, 1, 0.001);
+    // Stroked along the middle of the outline, so it reaches the outline layer's edge.
+    XCTAssertTrue(
+        CGRectEqualToRect(CGPathGetPathBoundingBox(outlineLayer.path), CGRectInset(outlineLayer.bounds, 4, 4)));
   }
 }
 
@@ -476,14 +491,37 @@ static RCTViewComponentView *makeViewWithRoundedOutline(
 - (void)testRoundedOutlinesCoreAnimationCannotDrawUseAnImage
 {
   for (RCTViewComponentView *view in @[
-         makeViewWithRoundedOutline(OutlineStyle::Dashed, 2, 3),
          makeViewWithRoundedOutline(OutlineStyle::Solid, 2, 3, /* unevenCorners */ true),
          // Off the pixel grid (on any screen scale): the image snaps its edges to pixels.
          makeViewWithRoundedOutline(OutlineStyle::Solid, 1.1, 3),
        ]) {
-    CALayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+    CAShapeLayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
     XCTAssertNotNil(outlineLayer.contents);
     XCTAssertEqual(outlineLayer.borderWidth, 0);
+    XCTAssertTrue(outlineLayer.path == nil);
+  }
+}
+
+- (void)testDashedOutlineNarrowerThanItsWidthKeepsTheImagePath
+{
+  // The outline layer of a 100x60 view with a 30pt negative offset is 100x60 - 2 * 28 = 44x4, less
+  // than the outline width in height, so no path can be inset by half the width.
+  RCTViewComponentView *view = makeViewWithRoundedOutline(OutlineStyle::Dashed, 6, -34);
+  CAShapeLayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+  XCTAssertTrue(outlineLayer.path == nil);
+}
+
+- (void)testRoundedDashedOutlinesAreStrokedByTheOutlineLayer
+{
+  for (RCTViewComponentView *view in @[
+         makeViewWithRoundedOutline(OutlineStyle::Dashed, 2, 3),
+         makeViewWithRoundedOutline(OutlineStyle::Dashed, 2, 3, /* unevenCorners */ true),
+         makeViewWithRoundedOutline(OutlineStyle::Dotted, 1.1, 3),
+       ]) {
+    CAShapeLayer *outlineLayer = [view valueForKey:@"_outlineLayer"];
+    XCTAssertNil(outlineLayer.contents);
+    XCTAssertEqual(outlineLayer.borderWidth, 0);
+    XCTAssertTrue(outlineLayer.path != nil);
   }
 }
 
@@ -615,7 +653,16 @@ class ScopedNativeUniformBorderFeatureFlags {
   }
 };
 
-enum class BorderCase { Simple, Dashed, Clipped, PerSideColors, UnevenCorners };
+enum class BorderCase {
+  Simple,
+  Dashed,
+  Clipped,
+  PerSideColors,
+  UnevenCorners,
+  DashedUnevenCorners,
+  DashedPerSideColors,
+  DashedPerSideWidths
+};
 
 static std::shared_ptr<ViewProps> makeBorderProps(BorderCase borderCase)
 {
@@ -638,6 +685,18 @@ static std::shared_ptr<ViewProps> makeBorderProps(BorderCase borderCase)
     case BorderCase::UnevenCorners:
       props->borderRadii.topLeft = ValueUnit{20, UnitType::Point};
       break;
+    case BorderCase::DashedUnevenCorners:
+      props->borderStyles.all = BorderStyle::Dashed;
+      props->borderRadii.topLeft = ValueUnit{20, UnitType::Point};
+      break;
+    case BorderCase::DashedPerSideColors:
+      props->borderStyles.all = BorderStyle::Dashed;
+      props->borderColors.left = colorFromRGBA(0, 0, 255, 255);
+      break;
+    case BorderCase::DashedPerSideWidths:
+      props->borderStyles.all = BorderStyle::Dashed;
+      props->yogaStyle.setBorder(facebook::yoga::Edge::Top, facebook::yoga::StyleLength::points(4));
+      break;
   }
   return props;
 }
@@ -659,12 +718,20 @@ static RCTViewComponentView *makeBorderView()
   [view updateProps:props oldProps:oldProps];
   [view finalizeUpdates:RNComponentViewUpdateMaskProps];
 
-  CALayer *borderLayer = [view valueForKey:@"_borderLayer"];
+  CAShapeLayer *borderLayer = [view valueForKey:@"_borderLayer"];
   if (borderLayer == nil) {
     return view.layer.borderWidth > 0 ? @"view layer" : @"none";
   }
   XCTAssertEqualWithAccuracy(view.layer.borderWidth, 0.0, 0.001);
   XCTAssertNil((__bridge id)view.layer.borderColor);
+  if (borderLayer.path != nil) {
+    // Nothing is left from the image or the border layer path.
+    XCTAssertNil(borderLayer.contents);
+    XCTAssertEqualWithAccuracy(borderLayer.borderWidth, 0.0, 0.001);
+    XCTAssertNil((__bridge id)borderLayer.borderColor);
+    XCTAssertEqualWithAccuracy(borderLayer.cornerRadius, 0.0, 0.001);
+    return @"shape";
+  }
   if (borderLayer.contents != nil) {
     // Nothing is left from the border layer path.
     XCTAssertEqualWithAccuracy(borderLayer.borderWidth, 0.0, 0.001);
@@ -713,22 +780,56 @@ static RCTViewComponentView *makeBorderView()
 
   const std::vector<std::pair<BorderCase, NSString *>> steps = {
       {BorderCase::Simple, @"border layer"},
-      {BorderCase::Dashed, @"image"},
+      {BorderCase::Dashed, @"shape"},
       {BorderCase::Simple, @"border layer"},
       {BorderCase::Clipped, @"view layer"},
       {BorderCase::Simple, @"border layer"},
       {BorderCase::PerSideColors, @"image"},
+      {BorderCase::Dashed, @"shape"},
+      {BorderCase::UnevenCorners, @"image"},
+      {BorderCase::DashedUnevenCorners, @"shape"},
+      // Border widths reach the view with its layout; the radius change here invalidates the layer.
+      {BorderCase::DashedPerSideWidths, @"image"},
+      // Dashed borders of several colors aren't drawn at all.
+      {BorderCase::DashedPerSideColors, @"none"},
+      {BorderCase::Dashed, @"shape"},
       {BorderCase::Clipped, @"view layer"},
       {BorderCase::UnevenCorners, @"image"},
       {BorderCase::Simple, @"border layer"},
   };
 
   Props::Shared oldProps = ViewShadowNode::defaultSharedProps();
+  NSMutableArray<NSString *> *paths = [NSMutableArray new];
+  NSMutableArray<NSString *> *expectedPaths = [NSMutableArray new];
   for (const auto &[borderCase, expectedPath] : steps) {
     auto props = makeBorderProps(borderCase);
-    XCTAssertEqualObjects([self applyBorderProps:props toView:view oldProps:oldProps], expectedPath);
+    [paths addObject:[self applyBorderProps:props toView:view oldProps:oldProps]];
+    [expectedPaths addObject:expectedPath];
     oldProps = props;
   }
+  XCTAssertEqualObjects(paths, expectedPaths);
+}
+
+- (void)testDashedBorderIsStrokedAlongTheMiddleOfTheBorder
+{
+  ScopedNativeUniformBorderFeatureFlags flags(true);
+  RCTViewComponentView *view = makeBorderView();
+  XCTAssertEqualObjects(
+      [self applyBorderProps:makeBorderProps(BorderCase::Dashed)
+                      toView:view
+                    oldProps:ViewShadowNode::defaultSharedProps()],
+      @"shape");
+
+  CAShapeLayer *borderLayer = [view valueForKey:@"_borderLayer"];
+  XCTAssertEqualWithAccuracy(borderLayer.lineWidth, 2.0, 0.001);
+  XCTAssertEqualObjects(borderLayer.lineDashPattern, (@[ @6, @6 ]));
+  XCTAssertTrue(borderLayer.fillColor == nil);
+  UIColor *red = [UIColor colorWithRed:1 green:0 blue:0 alpha:1];
+  XCTAssertTrue(CGColorEqualToColor(borderLayer.strokeColor, red.CGColor));
+  XCTAssertTrue(CGRectEqualToRect(CGPathGetPathBoundingBox(borderLayer.path), CGRectInset(borderLayer.bounds, 1, 1)));
+  // Behind the children, like the border image.
+  XCTAssertLessThan(borderLayer.zPosition, 0);
+  XCTAssertEqual(borderLayer.animationKeys.count, 0u);
 }
 
 static RCTViewComponentView *makeDynamicBorderViewInWindow(UIWindow *window)
@@ -1065,6 +1166,130 @@ static void assertSameLayers(NSArray *before, NSArray *after, BOOL same)
   }];
   assertSameLayers(before, decorationLayersOf(view), YES);
   window.windowScene = nil;
+}
+
+#pragma mark - background image layers
+
+static CALayer *firstBackgroundImageLayer(void (^configure)(ViewProps &props, LayoutMetrics &layout))
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->borderRadii.all = ValueUnit{8, UnitType::Point};
+  props->backgroundImage = {LinearGradient{
+      .direction = 180.0f, .colorStops = {ColorStop{.color = whiteColor()}, ColorStop{.color = blackColor()}}}};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  configure(*props, layout);
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+  return [[view valueForKey:@"_backgroundImageLayers"] firstObject];
+}
+
+// A gradient that covers the View is only wrapped in the container that clips it, without repeat layers.
+static CAGradientLayer *gradientInClippingContainer(CALayer *layer)
+{
+  if (layer.sublayers.count != 1 || ![layer.sublayers.firstObject isKindOfClass:[CAGradientLayer class]]) {
+    return nil;
+  }
+  return (CAGradientLayer *)layer.sublayers.firstObject;
+}
+
+- (void)testGradientCoveringTheViewIsOnlyClippedByItsContainer
+{
+  CALayer *layer = firstBackgroundImageLayer(^(ViewProps &, LayoutMetrics &){
+  });
+  XCTAssertTrue(CGRectEqualToRect(layer.frame, CGRectMake(0, 0, 100, 60)));
+  XCTAssertEqual(layer.cornerRadius, 8);
+  XCTAssertTrue(layer.masksToBounds);
+  CAGradientLayer *gradient = gradientInClippingContainer(layer);
+  XCTAssertNotNil(gradient);
+  XCTAssertTrue(CGRectEqualToRect(gradient.frame, CGRectMake(0, 0, 100, 60)));
+}
+
+- (void)testGradientCoveringTheViewSkipsRepeatLayersWhateverTheRepeatAndCenteredPosition
+{
+  NSArray<CALayer *> *layers = @[
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundRepeat repeat;
+      repeat.x = BackgroundRepeatStyle::Space;
+      repeat.y = BackgroundRepeatStyle::NoRepeat;
+      props.backgroundRepeat = {repeat};
+    }),
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundPosition position;
+      position.left = ValueUnit{50, UnitType::Percent};
+      position.top = std::nullopt;
+      position.bottom = ValueUnit{0, UnitType::Point};
+      props.backgroundPosition = {position};
+    }),
+  ];
+  for (CALayer *layer in layers) {
+    XCTAssertNotNil(gradientInClippingContainer(layer));
+  }
+}
+
+- (void)testStackedGradientsCoveringTheViewAreSeparateLayersInOrder
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundImage = {
+      LinearGradient{
+          .direction = 90.0f, .colorStops = {ColorStop{.color = whiteColor()}, ColorStop{.color = clearColor()}}},
+      LinearGradient{
+          .direction = 180.0f, .colorStops = {ColorStop{.color = blackColor()}, ColorStop{.color = whiteColor()}}}};
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  NSArray<CALayer *> *layers = [view valueForKey:@"_backgroundImageLayers"];
+  XCTAssertEqual(layers.count, 2u);
+  // CSS paints the first background image on top: the last one is added first, below it.
+  CAGradientLayer *bottom = gradientInClippingContainer(layers.firstObject);
+  CAGradientLayer *top = gradientInClippingContainer(layers.lastObject);
+  XCTAssertNotNil(bottom);
+  XCTAssertNotNil(top);
+  CGFloat bottomRed = -1;
+  CGFloat topRed = -1;
+  [[UIColor colorWithCGColor:(__bridge CGColorRef)bottom.colors.firstObject] getRed:&bottomRed
+                                                                              green:nil
+                                                                               blue:nil
+                                                                              alpha:nil];
+  [[UIColor colorWithCGColor:(__bridge CGColorRef)top.colors.firstObject] getRed:&topRed green:nil blue:nil alpha:nil];
+  XCTAssertEqualWithAccuracy(bottomRed, 0, 0.01);
+  XCTAssertEqualWithAccuracy(topRed, 1, 0.01);
+  XCTAssertLessThan(
+      [view.layer.sublayers indexOfObject:layers.firstObject], [view.layer.sublayers indexOfObject:layers.lastObject]);
+}
+
+- (void)testGradientThatDoesNotCoverTheViewKeepsItsPositioningLayers
+{
+  NSArray<CALayer *> *layers = @[
+    // A border makes the positioning area (padding box) smaller than the painting area (border box).
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &layout) {
+      props.yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(4));
+      props.borderColors.all = blackColor();
+      layout.borderWidth = {4, 4, 4, 4};
+    }),
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundSizeLengthPercentage size;
+      size.x = ValueUnit{50, UnitType::Percent};
+      size.y = ValueUnit{50, UnitType::Percent};
+      props.backgroundSize = {size};
+    }),
+    firstBackgroundImageLayer(^(ViewProps &props, LayoutMetrics &) {
+      BackgroundPosition position;
+      position.left = ValueUnit{10, UnitType::Point};
+      props.backgroundPosition = {position};
+    }),
+  ];
+  for (CALayer *layer in layers) {
+    // The default background-repeat puts the gradient in repeat layers.
+    XCTAssertNil(gradientInClippingContainer(layer));
+    XCTAssertTrue([layer.sublayers.firstObject isKindOfClass:[CAReplicatorLayer class]]);
+  }
 }
 
 #pragma mark - box shadow paint order

@@ -177,4 +177,89 @@ static std::vector<uint8_t> RCTPixels(UIImage *image)
   CGImageRelease(cgImage);
 }
 
+static CALayer *RCTBackgroundImageLayerForTile(CGSize tileSize, BackgroundRepeat repeat, BackgroundPosition position)
+{
+  CALayer *item = [CALayer layer];
+  item.frame = CGRectMake(0, 0, tileSize.width, tileSize.height);
+  return [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:CGRectMake(0, 0, 100, 60)
+                                                        paintingArea:CGRectMake(0, 0, 100, 60)
+                                                            itemSize:tileSize
+                                                  backgroundPosition:position
+                                                    backgroundRepeat:repeat
+                                                           itemLayer:item];
+}
+
+- (void)testATileThatCoversThePaintingAreaHasNoRepeatLayers
+{
+  for (BackgroundRepeatStyle style :
+       {BackgroundRepeatStyle::Repeat,
+        BackgroundRepeatStyle::Space,
+        BackgroundRepeatStyle::Round,
+        BackgroundRepeatStyle::NoRepeat}) {
+    BackgroundRepeat repeat;
+    repeat.x = style;
+    repeat.y = style;
+    BackgroundPosition centered;
+    centered.left = ValueUnit{50, UnitType::Percent};
+    centered.top = ValueUnit{50, UnitType::Percent};
+    for (const BackgroundPosition &position : {BackgroundPosition{}, centered}) {
+      CALayer *layer = RCTBackgroundImageLayerForTile(CGSizeMake(100, 60), repeat, position);
+      XCTAssertEqual(layer.sublayers.count, 1u);
+      CALayer *tile = layer.sublayers.firstObject;
+      XCTAssertFalse([tile isKindOfClass:[CAReplicatorLayer class]]);
+      XCTAssertTrue(CGRectEqualToRect(tile.frame, CGRectMake(0, 0, 100, 60)));
+    }
+  }
+}
+
+- (void)testATileThatDoesNotCoverThePaintingAreaKeepsItsRepeatLayers
+{
+  BackgroundPosition offset;
+  offset.left = ValueUnit{10, UnitType::Point};
+  for (CALayer *layer in @[
+         RCTBackgroundImageLayerForTile(CGSizeMake(50, 30), BackgroundRepeat{}, BackgroundPosition{}),
+         RCTBackgroundImageLayerForTile(CGSizeMake(100, 60), BackgroundRepeat{}, offset),
+       ]) {
+    XCTAssertTrue([layer.sublayers.firstObject isKindOfClass:[CAReplicatorLayer class]]);
+  }
+}
+
+- (void)testARotatedURLImageThatCoversThePaintingAreaDrawsLikeUIImage
+{
+  CGImageRef cgImage = RCTCreateQuadrantImage();
+  UIImage *image = [UIImage imageWithCGImage:cgImage scale:1 orientation:UIImageOrientationRight];
+  CGSize size = image.size;
+  UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+  format.scale = 1;
+  UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+  UIImage *expected = [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
+    [image drawInRect:CGRectMake(0, 0, size.width, size.height)];
+  }];
+
+  CALayer *item = [RCTBackgroundImageUtils createURLImageLayerWithImage:image size:size];
+  CGRect area = CGRectMake(0, 0, size.width, size.height);
+  CALayer *layer = [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:area
+      paintingArea:area
+      itemSize:size
+      backgroundPosition:BackgroundPosition {}
+      backgroundRepeat:BackgroundRepeat {}
+      itemLayer:item];
+  XCTAssertEqual(layer.sublayers.firstObject, item);
+  UIImage *actual = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+    [layer renderInContext:context.CGContext];
+  }];
+
+  std::vector<uint8_t> expectedPixels = RCTPixels(expected);
+  std::vector<uint8_t> actualPixels = RCTPixels(actual);
+  XCTAssertEqual(expectedPixels.size(), actualPixels.size());
+  size_t differentBytes = 0;
+  for (size_t i = 0; i < std::min(expectedPixels.size(), actualPixels.size()); i++) {
+    if (std::abs(expectedPixels[i] - actualPixels[i]) > 2) {
+      differentBytes++;
+    }
+  }
+  XCTAssertEqual(differentBytes, 0u);
+  CGImageRelease(cgImage);
+}
+
 @end

@@ -8,8 +8,10 @@ to generate files for different languages to access and customize them.
 
 There are 2 types of feature flags:
 
-- Common: can be accessed from any language and they provide consistent values
-  everywhere.
+- Common: accessible from native code and JavaScript by default. Set
+  `skipJSAPI: true` for a new flag used only in native code. This omits the JS
+  getter and its TurboModule bindings without changing the native providers. Do
+  not combine it with `skipNativeAPI`.
 - JS-only: they can only be accessed and customized from JavaScript.
 
 ## 🚀 Usage
@@ -47,10 +49,10 @@ yarn featureflags --update
 
 ### Accessing feature flags
 
-You can access the common feature flags from anywhere in your application using
-the `ReactNativeFeatureFlags` interface (available in C++/Objective-C++,
-Kotlin/Java and JavaScript). JS-only feature flags can only be accessed from
-JavaScript.
+By default, the `ReactNativeFeatureFlags` interface exposes common flags in
+C++/Objective-C++, Kotlin/Java and JavaScript. Flags marked `skipJSAPI` are
+available only through the native interfaces. JS-only flags are available only
+in JavaScript.
 
 **Accessing feature flags should be considered fast for all use cases**. Feature
 flags are cached at every layer, which prevents having to go through JNI when
