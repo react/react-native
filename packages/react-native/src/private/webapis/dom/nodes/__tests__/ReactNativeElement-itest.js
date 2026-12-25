@@ -12,10 +12,11 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import type {HostInstance} from 'react-native';
+import type {HostInstance, ViewProps} from 'react-native';
 
 import ensureInstance from '../../../../__tests__/utilities/ensureInstance';
 import TextInputState from '../../../../../../Libraries/Components/TextInput/TextInputState';
+import * as NativeComponentRegistry from '../../../../../../Libraries/NativeComponent/NativeComponentRegistry';
 import {NativeVirtualText} from '../../../../../../Libraries/Text/TextNativeComponent';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
@@ -1187,6 +1188,37 @@ describe('ReactNativeElement', () => {
         const element = nullthrows(elementRef.current);
 
         expect(element.tagName).toBe('RN:View');
+      });
+
+      it('returns the tag name registered with the host component', () => {
+        const Article = NativeComponentRegistry.get<ViewProps>(
+          'ReactNativeElementTestArticle',
+          () => ({uiViewClassName: 'RCTView'}),
+          {tagName: 'article'},
+        );
+        const articleRef = createRef<HostInstance>();
+        const viewRef = createRef<HostInstance>();
+
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <Article ref={articleRef}>
+              <View ref={viewRef} />
+            </Article>,
+          );
+        });
+
+        const article = nullthrows(articleRef.current);
+        expect(article.tagName).toBe('article');
+        expect(article.nodeName).toBe('article');
+        expect(nullthrows(viewRef.current).tagName).toBe('RN:View');
+
+        Fantom.runTask(() => {
+          root.render(<></>);
+        });
+
+        // Like any element, an unmounted one reports no tag name
+        expect(article.tagName).toBe('');
       });
     });
   });

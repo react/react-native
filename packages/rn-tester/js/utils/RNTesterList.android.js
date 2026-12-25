@@ -126,6 +126,11 @@ const Components: Array<RNTesterModuleInfo> = [
     module: require('../examples/Switch/SwitchExample'),
   },
   {
+    key: 'TagNameExample',
+    category: 'Basic',
+    module: require('../examples/TagName/TagNameExample').default,
+  },
+  {
     key: 'TextExample',
     category: 'Basic',
     module: require('../examples/Text/TextExample'),
