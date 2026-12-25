@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<395e9b9a27296d51539ce95cc63c8c59>>
+ * @generated SignedSource<<35b5fff8b84767d9f1f09c90e3c4b891>>
  */
 
 /**
@@ -51,7 +51,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableBridgelessArchitecture(): Boolean = true
 
-  override fun enableCppPropsIteratorSetter(): Boolean = false
+  override fun enableCppPropsIteratorSetter(): Boolean = true
 
   override fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean = true
 

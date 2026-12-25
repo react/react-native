@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<00e0d64aec78af73ba881e8ad18f7a10>>
+ * @generated SignedSource<<2fc783772110951574c2f6e2e735de8b>>
  * @flow strict
  * @noformat
  */
@@ -300,7 +300,7 @@ export const enableBridgelessArchitecture: Getter<boolean> = createNativeFlagGet
 /**
  * Enable prop iterator setter-style construction of Props in C++ (this flag is not used in Java).
  */
-export const enableCppPropsIteratorSetter: Getter<boolean> = createNativeFlagGetter('enableCppPropsIteratorSetter', false);
+export const enableCppPropsIteratorSetter: Getter<boolean> = createNativeFlagGetter('enableCppPropsIteratorSetter', true);
 /**
  * This enables the fabric implementation of focus search so that we can focus clipped elements
  */
