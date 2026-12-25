@@ -458,6 +458,7 @@ CommitStatus ShadowTree::tryCommit(
       // reset during a scheduled merge.
       std::visit([](auto& concreteLock) { concreteLock.lock(); }, lock);
       currentReactRevision_ = newRevision;
+      currentReactRevisionPromoted_ = false;
     } else {
       currentRevision_ = newRevision;
     }
@@ -561,11 +562,15 @@ void ShadowTree::mergeReactRevision() const {
         /*defer*/ false);
 
     // If the current react revision is the same as the one that was just
-    // merged, clear it.
-    if (lastMergeSucceeded && currentReactRevision_.has_value() &&
+    // merged, clear it. If the merge didn't succeed, keep it and allow it to be
+    // promoted again.
+    if (currentReactRevision_.has_value() &&
         currentReactRevision_.value().rootShadowNode ==
             lastMergedRootShadowNode) {
-      currentReactRevision_.reset();
+      if (lastMergeSucceeded) {
+        currentReactRevision_.reset();
+      }
+      currentReactRevisionPromoted_ = false;
     }
   }
 }
@@ -574,22 +579,19 @@ bool ShadowTree::promoteReactRevision() const {
   // Promote only when props updates accumulation is guaranteed. Otherwise,
   // queuedReactRevisions_ will be used instead.
   if (isPropsUpdatesAccumulationGuaranteed()) {
-    ShadowTreeRevision currentReactRevision;
-    {
-      SharedLock lock = sharedRevisionLock();
-      // Promotion happens at the end of the event loop tick, it's possible to
-      // have more than one promotion in a row. In this case, all but the first
-      // one should no-op.
-      if (!currentReactRevision_.has_value()) {
-        return false;
-      }
-      currentReactRevision = currentReactRevision_.value();
+    UniqueLock lock = uniqueRevisionLock(false);
+
+    // Promotion happens at the end of the event loop tick, it's possible to
+    // have more than one promotion in a row. In this case, all but the first
+    // one should no-op. `currentReactRevision_` is only cleared once its merge
+    // finishes, which may be happening on another thread, so having a value
+    // doesn't mean that it still needs to be promoted.
+    if (!currentReactRevision_.has_value() || currentReactRevisionPromoted_) {
+      return false;
     }
 
-    {
-      UniqueLock lock = uniqueRevisionLock(false);
-      reactRevisionToBePromoted_ = std::move(currentReactRevision);
-    }
+    reactRevisionToBePromoted_ = currentReactRevision_;
+    currentReactRevisionPromoted_ = true;
   } else {
     UniqueLock lock = uniqueRevisionLock(false);
 
