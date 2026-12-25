@@ -19,19 +19,27 @@ export NODE_BINARY
 # Override the default with the global environment
 # Use PODFILE_DIR (set by react_native_post_install) to locate .xcode.env.
 # PODS_ROOT/.. does not work when Pods/ is a symlink.
-if [ -n "$PODFILE_DIR" ]; then
+# Fall back to SRCROOT for SwiftPM-only Xcode build phases where neither
+# CocoaPods variable is set.
+if [ -n "${PODFILE_DIR:-}" ]; then
     ENV_PATH="$PODFILE_DIR/.xcode.env"
-else
+elif [ -n "${PODS_ROOT:-}" ]; then
     ENV_PATH="$PODS_ROOT/../.xcode.env"
+elif [ -n "${SRCROOT:-}" ]; then
+    ENV_PATH="$SRCROOT/.xcode.env"
+else
+    ENV_PATH=""
 fi
-if [ -f "$ENV_PATH" ]; then
+if [ -n "$ENV_PATH" ] && [ -f "$ENV_PATH" ]; then
     source "$ENV_PATH"
 fi
 
 # Override the global with the local environment
-LOCAL_ENV_PATH="${ENV_PATH}.local"
-if [ -f "$LOCAL_ENV_PATH" ]; then
-    source "$LOCAL_ENV_PATH"
+if [ -n "$ENV_PATH" ]; then
+    LOCAL_ENV_PATH="${ENV_PATH}.local"
+    if [ -f "$LOCAL_ENV_PATH" ]; then
+        source "$LOCAL_ENV_PATH"
+    fi
 fi
 
 # Check whether NODE_BINARY has been properly set, otherwise help the users with a meaningful error.
