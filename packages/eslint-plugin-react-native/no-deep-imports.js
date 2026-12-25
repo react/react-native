@@ -52,7 +52,10 @@ module.exports = {
               fix(fixer) {
                 return fixer.replaceText(
                   node,
-                  `import {${publicAPIDefaultComponent.default}} from 'react-native';`,
+                  `import {${getImportSpecifier(
+                    publicAPIDefaultComponent.default,
+                    node.specifiers[0].local.name,
+                  )}} from 'react-native';`,
                 );
               },
             });
@@ -72,7 +75,9 @@ module.exports = {
                 context.report(getStandardReport(node.source));
                 return;
               }
-              typeNames.push(importedName);
+              typeNames.push(
+                getImportSpecifier(importedName, specifier.local.name),
+              );
             }
 
             context.report({
@@ -117,7 +122,10 @@ module.exports = {
               fix(fixer) {
                 return fixer.replaceText(
                   parent,
-                  `{${publicAPIDefaultComponent.default}} = require('react-native')`,
+                  `{${getObjectPatternProperty(
+                    publicAPIDefaultComponent.default,
+                    parent.id.name,
+                  )}} = require('react-native')`,
                 );
               },
             });
@@ -148,6 +156,19 @@ module.exports = {
         },
       });
       return true;
+    }
+
+    // Fixes keep the local name the file already uses, so that its references
+    // still resolve: `import RNView from '...'` becomes
+    // `import {View as RNView} from 'react-native'`.
+    function getImportSpecifier(importedName, localName) {
+      return importedName === localName
+        ? importedName
+        : `${importedName} as ${localName}`;
+    }
+
+    function getObjectPatternProperty(key, localName) {
+      return key === localName ? key : `${key}: ${localName}`;
     }
 
     function getStandardReport(source) {
