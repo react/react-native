@@ -12,7 +12,7 @@ begin
     'require.resolve(
     "react-native",
     {paths: [process.argv[1]]},
-    )', __dir__]).strip
+    )', __dir__]).strip.force_encoding(Encoding::UTF_8)
   )
 rescue => e
   # Fallback to the parent directory if the above command fails (e.g when building locally in OOT Platform)
@@ -70,9 +70,9 @@ Pod::Spec.new do |spec|
     # In other cases, the prebuilt versioned Hermes V1 hermesc binaries from the hermes-compiler npm package can be used.
     if source_type != HermesEngineSourceType::LOCAL_PREBUILT_TARBALL
       hermes_compiler_path = File.dirname(Pod::Executable.execute_command('node', ['-p',
-        "require.resolve(\"hermes-compiler\", {paths: [\"#{react_native_path}\"]})", __dir__]).strip
+        "require.resolve(\"hermes-compiler\", {paths: [\"#{react_native_path}\"]})", __dir__]).strip.force_encoding(Encoding::UTF_8)
       )
-      hermesc_path = File.join(hermes_compiler_path, 'hermesc', 'osx-bin', 'hermesc')
+      hermesc_path = File.join(hermes_compiler_path, 'hermesc', 'osx-bin', 'hermesc').unicode_normalize(:nfc)
 
       pods_root = Pod::Config.instance.sandbox.root
       relative_hermesc = Pathname.new(hermesc_path).relative_path_from(pods_root)
