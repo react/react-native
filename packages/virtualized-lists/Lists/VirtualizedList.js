@@ -1851,18 +1851,10 @@ class VirtualizedList extends StateSafePureComponent<
       distanceFromEnd = 0;
     }
 
-    // TODO: T121172172 Look into why we're "defaulting" to a threshold of 2px
-    // when oERT is not present (different from 2 viewports used elsewhere)
-    const DEFAULT_THRESHOLD_PX = 2;
-
     const startThreshold =
-      onStartReachedThreshold != null
-        ? onStartReachedThreshold * visibleLength
-        : DEFAULT_THRESHOLD_PX;
+      onStartReachedThresholdOrDefault(onStartReachedThreshold) * visibleLength;
     const endThreshold =
-      onEndReachedThreshold != null
-        ? onEndReachedThreshold * visibleLength
-        : DEFAULT_THRESHOLD_PX;
+      onEndReachedThresholdOrDefault(onEndReachedThreshold) * visibleLength;
     const isWithinStartThreshold = distanceFromStart <= startThreshold;
     const isWithinEndThreshold = distanceFromEnd <= endThreshold;
 
