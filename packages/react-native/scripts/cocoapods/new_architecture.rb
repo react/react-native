@@ -28,7 +28,7 @@ class NewArchitectureHelper
                 config.build_settings[cxxBuildsettingsName] = Helpers::Constants::cxx_language_standard
             end
 
-            project.save()
+            ReactNativePodsUtils.save_project(project)
         end
 
         installer.target_installation_results.pod_target_installation_results.each do |pod_name, target_installation_result|
@@ -182,7 +182,7 @@ class NewArchitectureHelper
         excluded_info_plist = ["/Pods", "Tests", "metainternal", ".bundle", "build/", "DerivedData/", ".xcframework", ".framework", "watchkitapp", "today-extention"]
         projectPaths.each do |projectPath|
             projectFolderPath = File.dirname(projectPath)
-            infoPlistFiles = `find #{projectFolderPath} -name "Info.plist"`
+            infoPlistFiles = `find #{projectFolderPath} -type d \\( -path "*/Pods*" -o -name "*build" -o -name "*DerivedData" -o -name "*.framework*" -o -name "*.xcframework*" -o -name "*.bundle*" \\) -prune -o -name "Info.plist" -print`
             infoPlistFiles = infoPlistFiles.split("\n").map { |f| f.strip }
 
             infoPlistFiles.each do |infoPlistFile|
