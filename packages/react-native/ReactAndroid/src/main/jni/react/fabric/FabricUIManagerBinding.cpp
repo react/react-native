@@ -88,57 +88,81 @@ class AndroidScrollPreDiffWorker {
     return *worker;
   }
 
-  void enqueue(std::shared_ptr<const MountingCoordinator> coordinator) {
+  void enqueue(
+      std::shared_ptr<const MountingCoordinator> coordinator,
+      std::weak_ptr<FabricMountingManager> mountingManager) {
     if (!coordinator) {
       return;
     }
     {
       std::lock_guard<std::mutex> lock(mutex_);
       for (const auto& pending : queue_) {
-        if (pending.get() == coordinator.get()) {
+        if (pending.coordinator.get() == coordinator.get()) {
           return;
         }
       }
-      queue_.push_back(std::move(coordinator));
+      queue_.push_back(
+          PreDiffTask{std::move(coordinator), std::move(mountingManager)});
     }
     cv_.notify_one();
   }
 
  private:
+  struct PreDiffTask {
+    std::shared_ptr<const MountingCoordinator> coordinator;
+    std::weak_ptr<FabricMountingManager> mountingManager;
+  };
+
   AndroidScrollPreDiffWorker() {
     worker_ = std::thread([this]() {
       // Linux/Bionic TASK_COMM_LEN is 16 bytes including NUL (max 15 chars).
       pthread_setname_np(pthread_self(), "rn-pre-diff");
       // Match android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY (-8).
       setpriority(PRIO_PROCESS, 0, -8);
-      run();
+      jni::ThreadScope::WithClassLoader([this]() { run(); });
     });
     worker_.detach();
   }
 
   void run() {
     for (;;) {
-      std::shared_ptr<const MountingCoordinator> coordinator;
+      PreDiffTask task;
       {
         std::unique_lock<std::mutex> lock(mutex_);
         cv_.wait(lock, [this]() { return !queue_.empty(); });
-        coordinator = std::move(queue_.front());
+        task = std::move(queue_.front());
         queue_.pop_front();
       }
-      if (coordinator) {
-        coordinator->precomputeMutations(/* enableCancellation = */ true);
+      if (task.coordinator) {
+        auto mm = task.mountingManager.lock();
+        if (mm) {
+          task.coordinator->precomputeMutations(
+              /* enableCancellation = */ true,
+              [mm = std::move(mm)](
+                  SurfaceId surfaceId,
+                  int revisionNumber,
+                  const ShadowViewMutation::List& mutations,
+                  const std::atomic<bool>* cancelToken) {
+                AndroidScrollPreDiffAccess::prepackMountBatch(
+                    *mm, surfaceId, revisionNumber, mutations, cancelToken);
+              });
+        } else {
+          task.coordinator->precomputeMutations(
+              /* enableCancellation = */ true);
+        }
       }
     }
   }
 
   std::mutex mutex_;
   std::condition_variable cv_;
-  std::deque<std::shared_ptr<const MountingCoordinator>> queue_;
+  std::deque<PreDiffTask> queue_;
   std::thread worker_;
 };
 
 void maybeScheduleAndroidPreDiff(
-    const std::shared_ptr<const MountingCoordinator>& mountingCoordinator) {
+    const std::shared_ptr<const MountingCoordinator>& mountingCoordinator,
+    std::weak_ptr<FabricMountingManager> mountingManager) {
   if (!mountingCoordinator ||
       !ReactNativeFeatureFlags::enableFabricScrollPreDiff()) {
     return;
@@ -155,7 +179,8 @@ void maybeScheduleAndroidPreDiff(
   if (mountingCoordinator->shouldPreDiff(
           MountingCoordinator::PreDiffGate::LayoutDirty) &&
       mountingCoordinator->trySchedulePreDiff()) {
-    AndroidScrollPreDiffWorker::instance().enqueue(mountingCoordinator);
+    AndroidScrollPreDiffWorker::instance().enqueue(
+        mountingCoordinator, std::move(mountingManager));
   }
 }
 
@@ -825,8 +850,11 @@ void FabricUIManagerBinding::schedulerDidFinishTransaction(
   if (ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid()) {
     // We don't do anything here. We will pull the transaction in
     // `schedulerShouldRenderTransactions`.
-    if (ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid()) {
-      maybeScheduleAndroidPreDiff(mountingCoordinator);
+    if (ReactNativeFeatureFlags::enableFabricScrollPreDiff() &&
+        ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid()) {
+      maybeScheduleAndroidPreDiff(
+          mountingCoordinator,
+          getMountingManager("schedulerDidFinishTransaction"));
     }
   } else {
     // We shouldn't be pulling the transaction here (which triggers diffing of
@@ -892,7 +920,7 @@ void FabricUIManagerBinding::schedulerShouldRenderTransactions(
       }
       pullable = mountingCoordinator;
     }
-    maybeScheduleAndroidPreDiff(mountingCoordinator);
+    maybeScheduleAndroidPreDiff(mountingCoordinator, mountingManager);
     mountingManager->onTransactionAvailable(surfaceId);
   } else if (ReactNativeFeatureFlags::
                  enableAccumulatedUpdatesInRawPropsAndroid()) {

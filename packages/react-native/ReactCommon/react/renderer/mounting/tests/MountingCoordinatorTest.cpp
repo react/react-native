@@ -243,6 +243,75 @@ TEST_F(MountingCoordinatorTest, layoutDirtyGateAndCooperativeCancellation) {
   ReactNativeFeatureFlags::dangerouslyReset();
 }
 
+TEST_F(
+    MountingCoordinatorTest,
+    precomputeCallbackFiresWithInactiveOverrideAndSkipsOnActiveOverrideOrRevoke) {
+  class StubOverrideDelegate : public MountingOverrideDelegate {
+   public:
+    bool active{false};
+    bool shouldOverridePullTransaction() const override {
+      return active;
+    }
+    std::optional<MountingTransaction> pullTransaction(
+        SurfaceId surfaceId,
+        MountingTransaction::Number number,
+        const TransactionTelemetry& telemetry,
+        ShadowViewMutationList mutations) const override {
+      return MountingTransaction{
+          surfaceId, number, std::move(mutations), telemetry};
+    }
+  };
+
+  auto overrideDelegate = std::make_shared<StubOverrideDelegate>();
+  MountingCoordinator coordinator{{withChild_, 1, {}}};
+  coordinator.setMountingOverrideDelegate(overrideDelegate);
+  push(coordinator, {withoutChild_, 2, layoutTelemetry(2)});
+
+  int callbackCount = 0;
+  size_t observedMutations = 0;
+  EXPECT_EQ(
+      coordinator.precomputeMutations(
+          true,
+          [&](SurfaceId surfaceId,
+              int /*revisionNumber*/,
+              const ShadowViewMutation::List& mutations,
+              const std::atomic<bool>* cancelToken) {
+            EXPECT_EQ(surfaceId, coordinator.getSurfaceId());
+            EXPECT_NE(cancelToken, nullptr);
+            callbackCount++;
+            observedMutations = mutations.size();
+          }),
+      MountingCoordinator::PreDiffStatus::Computed);
+  EXPECT_EQ(callbackCount, 1);
+  EXPECT_GT(observedMutations, 0u);
+  ASSERT_TRUE(coordinator.pullTransaction().has_value());
+
+  // When a LayoutAnimation override is actively animating, skip callback.
+  overrideDelegate->active = true;
+  push(coordinator, {withChild_, 3, layoutTelemetry(1)});
+  EXPECT_EQ(
+      coordinator.precomputeMutations(
+          true,
+          [&](SurfaceId,
+              int,
+              const ShadowViewMutation::List&,
+              const std::atomic<bool>*) { callbackCount++; }),
+      MountingCoordinator::PreDiffStatus::Computed);
+  EXPECT_EQ(callbackCount, 1);
+  ASSERT_TRUE(coordinator.pullTransaction().has_value());
+
+  revoke(coordinator);
+  EXPECT_EQ(
+      coordinator.precomputeMutations(
+          true,
+          [&](SurfaceId,
+              int,
+              const ShadowViewMutation::List&,
+              const std::atomic<bool>*) { callbackCount++; }),
+      MountingCoordinator::PreDiffStatus::NothingToDiff);
+  EXPECT_EQ(callbackCount, 1);
+}
+
 TEST_F(MountingCoordinatorTest, revokingDiscardsPendingAndPreparedWork) {
   MountingCoordinator coordinator{{withChild_, 1, {}}};
   push(coordinator, {withoutChild_, 2, {}});

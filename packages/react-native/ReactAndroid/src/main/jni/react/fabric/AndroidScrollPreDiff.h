@@ -9,9 +9,22 @@
 
 #include <react/cxxstableapi/PrivateGuard.h>
 #include <react/renderer/core/ReactPrimitives.h>
+#include <react/renderer/mounting/ShadowViewMutation.h>
+#include <atomic>
 
 namespace facebook::react {
 
+class FabricMountingManager;
+
 void noteAndroidSurfaceScrollActivity(SurfaceId surfaceId);
+
+struct AndroidScrollPreDiffAccess {
+  static void prepackMountBatch(
+      FabricMountingManager &mountingManager,
+      SurfaceId surfaceId,
+      int revisionNumber,
+      const ShadowViewMutation::List &mutations,
+      const std::atomic<bool> *cancelToken);
+};
 
 } // namespace facebook::react
