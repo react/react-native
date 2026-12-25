@@ -419,22 +419,6 @@ CGSize RCTViewportSize(void)
   return window ? window.bounds.size : RCTScreenSize();
 }
 
-CGSize RCTSwitchSize(void)
-{
-#if TARGET_OS_TV
-  return CGSizeMake(0, 0);
-#else
-  static CGSize rctSwitchSize;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    RCTUnsafeExecuteOnMainQueueSync(^{
-      rctSwitchSize = [UISwitch new].intrinsicContentSize;
-    });
-  });
-  return rctSwitchSize;
-#endif
-}
-
 CGFloat RCTRoundPixelValue(CGFloat value)
 {
   CGFloat scale = RCTScreenScale();
