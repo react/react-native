@@ -201,6 +201,18 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
+    enableClipChildrenWhenPaintFitsAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-24',
+        description:
+          'On Android, clip the children of a View when each of them paints inside its own bounds, so that a change to one of them repaints only its area instead of the whole surface.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
+    },
     enableCppPropsIteratorSetter: {
       dangerouslyExposeInPublicCppHeaders: true,
       defaultValue: false,

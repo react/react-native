@@ -4561,6 +4561,7 @@ enum facebook::react::ShadowNodeTraits::Trait : int32_t {
   LeafYogaNode,
   MeasurableYogaNode,
   None,
+  PaintDescribedByProps,
   RootNodeKind,
   Unstable_uncullableTrace,
   Unstable_uncullableView,
@@ -4727,7 +4728,9 @@ class facebook::react::VirtualViewProps : public facebook::react::BaseViewProps 
 class facebook::react::YogaLayoutableShadowNode : public facebook::react::LayoutableShadowNode {
   protected facebook::yoga::Config yogaConfig_;
   protected mutable facebook::yoga::Node yogaNode_;
+  protected virtual bool mayPaintOutsideOwnFrame() const;
   protected virtual bool shouldNewRevisionDirtyMeasurement(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment) const;
+  protected void updatePaintsWithinBounds();
   public YogaLayoutableShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public YogaLayoutableShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
   public facebook::react::Rect getContentBounds() const;
@@ -5422,6 +5425,7 @@ struct facebook::react::LayoutContext {
 
 struct facebook::react::LayoutMetrics {
   public bool operator==(const facebook::react::LayoutMetrics& rhs) const = default;
+  public bool paintsWithinBounds;
   public bool wasLeftAndRightSwapped;
   public facebook::react::DisplayType displayType;
   public facebook::react::EdgeInsets borderWidth;

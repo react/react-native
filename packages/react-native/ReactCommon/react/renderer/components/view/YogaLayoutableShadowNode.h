@@ -94,6 +94,22 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
    * Subclasses which provide MeasurableYogaNode may override to signal that a
    * new ShadowNode revision does not need to invalidate existing measurements.
    */
+  /*
+   * Whether the node may paint outside its own frame for reasons the props of
+   * `ViewProps` do not describe (e.g. text glyphs). Used to compute
+   * `LayoutMetrics::paintsWithinBounds`.
+   */
+  virtual bool mayPaintOutsideOwnFrame() const
+  {
+    return false;
+  }
+
+  /*
+   * Updates `LayoutMetrics::paintsWithinBounds` from the node's own paint and
+   * its children's. Called at the end of `layout`, after the children.
+   */
+  void updatePaintsWithinBounds();
+
   virtual bool shouldNewRevisionDirtyMeasurement(const ShadowNode &sourceShadowNode, const ShadowNodeFragment &fragment)
       const;
 
@@ -219,6 +235,25 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
    * Whether the full Yoga subtree of this Node has been configured.
    */
   bool yogaTreeHasBeenConfigured_{false};
+
+  /*
+   * How far the painting of the node and its whole subtree reaches outside the
+   * node's frame, from the last layout. Infinite when unknown, including
+   * before the node is laid out. Only computed when
+   * `enableClipChildrenWhenPaintFitsAndroid` is on.
+   */
+  EdgeInsets paintOutset_{
+      std::numeric_limits<Float>::infinity(),
+      std::numeric_limits<Float>::infinity(),
+      std::numeric_limits<Float>::infinity(),
+      std::numeric_limits<Float>::infinity()};
+
+  /*
+   * How far the node's own painting reaches outside its frame, from its props.
+   */
+  EdgeInsets ownPaintOutset() const;
+
+  bool hasTransform() const;
 };
 
 } // namespace facebook::react

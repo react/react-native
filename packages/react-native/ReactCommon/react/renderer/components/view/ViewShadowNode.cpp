@@ -98,6 +98,8 @@ void ViewShadowNode::initialize() noexcept {
     traits_.unset(ShadowNodeTraits::Trait::FormsStackingContext);
   }
 
+  traits_.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
+
   if (!viewProps.collapsableChildren) {
     traits_.set(ShadowNodeTraits::Trait::ChildrenFormStackingContext);
   } else {
