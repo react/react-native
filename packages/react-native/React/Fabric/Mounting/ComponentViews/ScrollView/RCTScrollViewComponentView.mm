@@ -19,6 +19,8 @@
 #import <react/renderer/components/scrollview/ScrollViewProps.h>
 #import <react/renderer/components/scrollview/ScrollViewState.h>
 #import <react/renderer/components/scrollview/conversions.h>
+#import <react/renderer/mounting/MountingCoordinator.h>
+#include <cmath>
 
 #import "RCTConversions.h"
 #import "RCTCustomPullToRefreshViewProtocol.h"
@@ -134,6 +136,7 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
   BOOL _avoidAdjustmentForMaintainVisibleContentPosition;
 
   RCTVirtualViewContainerState *_virtualViewContainerState;
+  std::weak_ptr<const MountingCoordinator> _scrollCoordinator;
 }
 
 + (RCTScrollViewComponentView *_Nullable)findScrollViewComponentViewForView:(UIView *)view
@@ -747,8 +750,14 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   _avoidAdjustmentForMaintainVisibleContentPosition = NO;
 }
 
+- (void)setScrollCoordinator:(const std::shared_ptr<const MountingCoordinator> &)coordinator
+{
+  _scrollCoordinator = coordinator;
+}
+
 - (void)prepareForRecycle
 {
+  _scrollCoordinator.reset();
   [super prepareForRecycle];
   // Must invalidate state before setting contentOffset on ScrollView.
   // Otherwise the state will be propagated to shadow tree.
@@ -818,6 +827,14 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView
 {
+  if (auto coordinator = _scrollCoordinator.lock()) {
+    if (scrollView.window &&
+        (_isUserTriggeredScrolling || _isProgrammaticScrollAnimating ||
+         std::abs(scrollView.contentOffset.x + scrollView.adjustedContentInset.left) > 0.5 ||
+         std::abs(scrollView.contentOffset.y + scrollView.adjustedContentInset.top) > 0.5)) {
+      coordinator->noteScrollActivity();
+    }
+  }
   auto scrollMetrics = [self _scrollViewMetrics];
 
   [self _updateStateWithContentOffset];

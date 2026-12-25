@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
+ * @generated SignedSource<<244177ae37ec300b305fedc151e478f1>>
  */
 
 /**
@@ -270,6 +270,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableFabricLogs();
+  }
+
+  bool enableFabricScrollPreDiff() override {
+    auto value = values_["enableFabricScrollPreDiff"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFabricScrollPreDiff();
   }
 
   bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {

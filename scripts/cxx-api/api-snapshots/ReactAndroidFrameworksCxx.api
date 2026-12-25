@@ -2804,13 +2804,26 @@ class facebook::react::ModalHostViewState {
 class facebook::react::MountingCoordinator {
   public MountingCoordinator(const facebook::react::ShadowTreeRevision& baseRevision);
   public bool hasPendingTransactions() const;
+  public bool hasPreDiffScheduled() const;
+  public bool isScrollActive() const;
+  public bool shouldPreDiff() const;
+  public bool trySchedulePreDiff() const;
   public bool waitForTransaction(std::chrono::duration<double> timeout) const;
   public const facebook::react::TelemetryController& getTelemetryController() const;
+  public facebook::react::MountingCoordinator::PreDiffStatus precomputeMutations() const;
   public facebook::react::ShadowTreeRevision getBaseRevision() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public std::optional<facebook::react::MountingTransaction> pullTransaction(bool willPerformAsynchronously = false) const;
   public void didPerformAsyncTransactions() const;
+  public void noteScrollActivity() const;
   public void setMountingOverrideDelegate(std::weak_ptr<const facebook::react::MountingOverrideDelegate> delegate) const;
+}
+
+enum facebook::react::MountingCoordinator::PreDiffStatus : uint8_t {
+  AlreadyPrepared,
+  Computed,
+  NothingToDiff,
+  Obsolete,
 }
 
 class facebook::react::MountingOverrideDelegate {
