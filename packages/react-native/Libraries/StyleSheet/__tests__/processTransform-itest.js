@@ -197,5 +197,38 @@ describe('processTransform', () => {
         {translate: [5, '15%']},
       ]);
     });
+
+    it('should parse two-value and percentage scale transforms', () => {
+      expect(processTransform('scale(1, 2)')).toEqual([
+        {scaleX: 1},
+        {scaleY: 2},
+      ]);
+      expect(processTransform('scale(50%)')).toEqual([{scale: 0.5}]);
+    });
+
+    it('should parse unitless zero, turn, grad and rad angles', () => {
+      expect(processTransform('rotate(0)')).toEqual([{rotate: '0deg'}]);
+      expect(processTransform('rotate(0.5turn)')).toEqual([{rotate: '180deg'}]);
+      expect(processTransform('rotateZ(100grad)')).toEqual([
+        {rotateZ: '90deg'},
+      ]);
+      expect(processTransform('rotate(1.5rad)')).toEqual([{rotate: '1.5rad'}]);
+    });
+
+    it('should expand six-value 2D matrix transforms to 3x3', () => {
+      expect(processTransform('matrix(1, 0, 0, 1, 10, 20)')).toEqual([
+        {matrix: [1, 0, 0, 0, 1, 0, 10, 20, 1]},
+      ]);
+      expect(processTransform('matrix(1, 2, 3, 4, 10, 20)')).toEqual([
+        {matrix: [1, 2, 0, 3, 4, 0, 10, 20, 1]},
+      ]);
+    });
+
+    it('should parse scientific notation and case-insensitive transform names', () => {
+      expect(processTransform('translate(1e2px)')).toEqual([
+        {translate: [100, 0]},
+      ]);
+      expect(processTransform('TRANSLATEX(10PX)')).toEqual([{translateX: 10}]);
+    });
   });
 });
