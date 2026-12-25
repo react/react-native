@@ -1012,7 +1012,7 @@ class JSI_EXPORT BigInt : public Pointer {
 
   /// \returns This bigint truncated to a signed 64-bit integer.
   int64_t getInt64(IRuntime& runtime) const {
-    return runtime.truncate(*this);
+    return static_cast<int64_t>(runtime.truncate(*this));
   }
 
   /// \returns Whether this bigint can be losslessly converted to int64_t.
