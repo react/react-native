@@ -651,6 +651,15 @@ internal constructor(
     }
   }
 
+  internal fun clearSynchronousMountPropsOverride(reactTag: Int, propNames: Array<String>) {
+    flushTypedAnimatedOverride(reactTag)
+    val synchronousMountProps = tagToSynchronousMountProps[reactTag] ?: return
+    propNames.forEach { synchronousMountProps.remove(it) }
+    if (synchronousMountProps.isEmpty()) {
+      tagToSynchronousMountProps.remove(reactTag)
+    }
+  }
+
   public fun updatePropsSynchronously(reactTag: Int, props: ReadableMap) {
     updateProps(reactTag, props, true)
   }

@@ -126,6 +126,13 @@ const API = {
       shadowNode,
     );
   },
+  releaseAnimatedProps(
+    shadowNode: Node,
+    props: {[key: string]: unknown},
+  ): void {
+    // Not batched: it has to land before the React commit.
+    NativeAnimatedModule?.releaseAnimatedProps?.(shadowNode, props);
+  },
   connectAnimatedNodeToView(nodeTag: number, viewTag: number): void {
     NativeOperations.connectAnimatedNodeToView(nodeTag, viewTag);
   },

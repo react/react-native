@@ -89,6 +89,8 @@ class UIManager final : public ShadowTreeDelegate {
 
   void synchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &props);
 
+  void clearSynchronousMountPropsOverride(SurfaceId surfaceId, Tag tag, const std::vector<std::string> &propNames);
+
   void synchronouslyUpdateAnimatedProps(const std::unordered_map<Tag, AnimatedProps> &updates);
 
   /*

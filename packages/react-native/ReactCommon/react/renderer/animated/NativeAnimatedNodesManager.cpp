@@ -289,6 +289,11 @@ void NativeAnimatedNodesManager::disconnectAnimatedNodeFromView(
   if (node != nullptr) {
     node->disconnectFromView(viewTag);
     if (useSharedAnimatedBackend_) {
+      if (auto family = node->getShadowNodeFamily()) {
+        if (auto animationBackend = animationBackend_.lock()) {
+          animationBackend->onAnimatedNodeDisconnected(family);
+        }
+      }
       node->disconnectFromShadowNodeFamily();
     }
     {
@@ -301,6 +306,17 @@ void NativeAnimatedNodesManager::disconnectAnimatedNodeFromView(
   } else {
     LOG(WARNING)
         << "Cannot DisconnectAnimatedNodeToView, animated node has to be props type";
+  }
+}
+
+void NativeAnimatedNodesManager::releaseAnimatedProps(
+    const std::shared_ptr<const ShadowNodeFamily>& family,
+    const folly::dynamic& props) noexcept {
+  if (!useSharedAnimatedBackend_) {
+    return;
+  }
+  if (auto animationBackend = animationBackend_.lock()) {
+    animationBackend->releaseAnimatedProps(family, props);
   }
 }
 

@@ -116,6 +116,10 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
 
   void disconnectAnimatedNodeFromView(Tag propsNodeTag, Tag viewTag) noexcept;
 
+  void releaseAnimatedProps(
+      const std::shared_ptr<const ShadowNodeFamily> &family,
+      const folly::dynamic &props) noexcept;
+
   void restoreDefaultValues(Tag tag) noexcept;
 
   void dropAnimatedNode(Tag tag) noexcept;

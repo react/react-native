@@ -16,6 +16,7 @@ import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.fabric.mounting.SurfaceMountingManager
+import com.facebook.react.fabric.mounting.mountitems.ClearSynchronousMountPropsOverrideMountItem
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
@@ -251,6 +252,73 @@ class SurfaceMountingManagerSynchronousMountPropsTest {
 
     smm.updateProps(tag, JavaOnlyMap.of("opacity", 0.9))
     assertThat(smm.getView(tag).alpha).isEqualTo(0.9f)
+  }
+
+  /** After the override is cleared, the next Fabric mount update sets the prop again. */
+  @Test
+  fun clearOverride_letsTheNextMountSetTheProp() {
+    val smm = startSurface()
+    val tag = 42
+    createAndAttachView(smm, tag)
+
+    smm.storeSynchronousMountPropsOverride(tag, JavaOnlyMap.of("opacity", 0.2))
+    smm.updatePropsSynchronously(tag, JavaOnlyMap.of("opacity", 0.2))
+
+    smm.clearSynchronousMountPropsOverride(tag, arrayOf("opacity"))
+    smm.updateProps(tag, JavaOnlyMap.of("opacity", 0.6))
+
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+  }
+
+  /** Clearing the override doesn't change the view until the next mount update. */
+  @Test
+  fun clearOverride_leavesTheViewAsItIs() {
+    val smm = startSurface()
+    val tag = 42
+    createAndAttachView(smm, tag)
+
+    smm.storeSynchronousMountPropsOverride(tag, JavaOnlyMap.of("opacity", 0.2))
+    smm.updatePropsSynchronously(tag, JavaOnlyMap.of("opacity", 0.2))
+
+    smm.clearSynchronousMountPropsOverride(tag, arrayOf("opacity"))
+
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.2f)
+  }
+
+  /** Only the listed props are cleared; the others keep overriding stale mount updates. */
+  @Test
+  fun clearOverride_keepsPropsThatAreNotListed() {
+    val smm = startSurface()
+    val tag = 42
+    val transform = JavaOnlyArray.of(JavaOnlyMap.of("translateY", 40.0))
+    createAndAttachView(smm, tag)
+
+    val animatedProps = JavaOnlyMap.of("opacity", 0.2, "transform", transform)
+    smm.storeSynchronousMountPropsOverride(tag, animatedProps)
+    smm.updatePropsSynchronously(tag, animatedProps)
+
+    smm.clearSynchronousMountPropsOverride(tag, arrayOf("opacity"))
+    smm.updateProps(tag, JavaOnlyMap.of("opacity", 0.6, "transform", null))
+
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+    assertThat(smm.getView(tag).translationY).isEqualTo(40.0f)
+  }
+
+  /** The mount item queued from C++ clears the override through the [MountingManager]. */
+  @Test
+  fun clearOverrideMountItem_clearsTheOverride() {
+    val smm = startSurface()
+    val tag = 42
+    createAndAttachView(smm, tag)
+
+    smm.storeSynchronousMountPropsOverride(tag, JavaOnlyMap.of("opacity", 0.2))
+    smm.updatePropsSynchronously(tag, JavaOnlyMap.of("opacity", 0.2))
+
+    ClearSynchronousMountPropsOverrideMountItem(surfaceId, tag, arrayOf("opacity"))
+        .execute(mountingManager)
+    smm.updateProps(tag, JavaOnlyMap.of("opacity", 0.6))
+
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
   }
 
   /** Synchronous props stored for one tag should not affect a different tag. */

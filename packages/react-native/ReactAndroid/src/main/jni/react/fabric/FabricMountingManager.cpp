@@ -1387,6 +1387,22 @@ void FabricMountingManager::synchronouslyUpdateViewOnUIThread(
   synchronouslyUpdateViewOnUIThreadJNI(javaUIManager_, viewTag, propsMap.get());
 }
 
+void FabricMountingManager::clearSynchronousMountPropsOverride(
+    SurfaceId surfaceId,
+    Tag viewTag,
+    const std::vector<std::string>& propNames) {
+  static auto clearSynchronousMountPropsOverrideJNI =
+      JFabricUIManager::javaClassStatic()
+          ->getMethod<void(jint, jint, jni::jtypeArray<jstring>)>(
+              "clearSynchronousMountPropsOverride");
+  auto names = jni::JArrayClass<jstring>::newArray(propNames.size());
+  for (size_t i = 0; i < propNames.size(); i++) {
+    names->setElement(i, jni::make_jstring(propNames[i]).get());
+  }
+  clearSynchronousMountPropsOverrideJNI(
+      javaUIManager_, surfaceId, viewTag, names.get());
+}
+
 void FabricMountingManager::synchronouslyUpdateAnimatedProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
   TraceSection s(
