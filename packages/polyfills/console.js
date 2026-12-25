@@ -42,6 +42,8 @@ const inspect = (function () {
   //
   // https://github.com/joyent/node/blob/master/lib/util.js
 
+  const MAX_FORMAT_VALUE_CALLS = 200;
+
   function inspect(obj, opts) {
     var ctx = {
       seen: [],
@@ -65,10 +67,18 @@ const inspect = (function () {
     return hash;
   }
 
+  function isOverBudget(ctx) {
+    return ctx.formatValueCalls > MAX_FORMAT_VALUE_CALLS;
+  }
+
+  function formatRemaining(count) {
+    return `... ${count} more ${count === 1 ? 'item' : 'items'}`;
+  }
+
   function formatValue(ctx, value, recurseTimes) {
     ctx.formatValueCalls++;
-    if (ctx.formatValueCalls > 200) {
-      return `[TOO BIG formatValueCalls ${ctx.formatValueCalls} exceeded limit of 200]`;
+    if (isOverBudget(ctx)) {
+      return `[TOO BIG formatValueCalls ${ctx.formatValueCalls} exceeded limit of ${MAX_FORMAT_VALUE_CALLS}]`;
     }
 
     // Primitive types cannot have properties
@@ -156,16 +166,16 @@ const inspect = (function () {
     if (array) {
       output = formatArray(ctx, value, recurseTimes, visibleKeys, keys);
     } else {
-      output = keys.map(function (key) {
-        return formatProperty(
-          ctx,
-          value,
-          recurseTimes,
-          visibleKeys,
-          key,
-          array,
+      output = [];
+      for (var i = 0; i < keys.length; i++) {
+        if (isOverBudget(ctx)) {
+          output.push(formatRemaining(keys.length - i));
+          break;
+        }
+        output.push(
+          formatProperty(ctx, value, recurseTimes, visibleKeys, keys[i], array),
         );
-      });
+      }
     }
 
     ctx.seen.pop();
@@ -198,6 +208,10 @@ const inspect = (function () {
   function formatArray(ctx, value, recurseTimes, visibleKeys, keys) {
     var output = [];
     for (var i = 0, l = value.length; i < l; ++i) {
+      if (isOverBudget(ctx)) {
+        output.push(formatRemaining(l - i));
+        return output;
+      }
       if (hasOwnProperty(value, String(i))) {
         output.push(
           formatProperty(
