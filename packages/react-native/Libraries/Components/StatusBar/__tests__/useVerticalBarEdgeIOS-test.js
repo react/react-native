@@ -19,9 +19,14 @@ jest.mock('../NativeStatusBarManagerIOS', () => ({
   },
 }));
 
+const RCTDeviceEventEmitter =
+  require('../../../EventEmitter/RCTDeviceEventEmitter').default;
+const NativeStatusBarManagerIOS =
+  require('../NativeStatusBarManagerIOS').default;
 const useVerticalBarEdgeIOS = require('../useVerticalBarEdgeIOS').default;
 const {create} = require('@react-native/jest-preset/jest/renderer');
 const React = require('react');
+const {act} = require('react-test-renderer');
 
 test('returns the vertical bar edge from the native module', async () => {
   let edge;
@@ -33,4 +38,24 @@ test('returns the vertical bar edge from the native module', async () => {
   await create(<Probe />);
 
   expect(edge).toBe('trailing');
+});
+
+test('returns the vertical bar edge from the change event', async () => {
+  let edge;
+  function Probe() {
+    edge = useVerticalBarEdgeIOS();
+    return null;
+  }
+
+  await create(<Probe />);
+  // A read made while the app is in the background returns null.
+  jest
+    .spyOn(NativeStatusBarManagerIOS, 'getVerticalBarEdge')
+    .mockReturnValue(null);
+
+  await act(() => {
+    RCTDeviceEventEmitter.emit('verticalBarEdgeDidChange', {edge: 'leading'});
+  });
+
+  expect(edge).toBe('leading');
 });
