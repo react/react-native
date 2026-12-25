@@ -109,11 +109,18 @@ bool RawProps::isEmpty() const noexcept {
  * Returns a const unowning pointer to `RawValue` of a prop with a given name.
  * Returns `nullptr` if a prop with the given name does not exist.
  */
-const RawValue* RawProps::at(const char* name) const noexcept {
+const RawValue* RawProps::at(RawPropName name) const noexcept {
   react_native_assert(
       parser_ &&
       "The object is not parsed. `parse` must be called before `at`.");
-  return parser_->at(*this, name);
+  return parser_->at(*this, name.view(), /* copyKey */ false);
+}
+
+const RawValue* RawProps::atRuntime(std::string_view name) const noexcept {
+  react_native_assert(
+      parser_ &&
+      "The object is not parsed. `parse` must be called before `atRuntime`.");
+  return parser_->at(*this, name, /* copyKey */ true);
 }
 
 const RawValue* RawProps::at(
@@ -121,7 +128,7 @@ const RawValue* RawProps::at(
     const char* prefix,
     const char* suffix) const noexcept {
   if (prefix == nullptr && suffix == nullptr) {
-    return at(name);
+    return atRuntime(name);
   }
 
   std::string concatenated;
@@ -132,10 +139,7 @@ const RawValue* RawProps::at(
   if (suffix != nullptr) {
     concatenated += suffix;
   }
-  react_native_assert(
-      parser_ &&
-      "The object is not parsed. `parse` must be called before `at`.");
-  return parser_->at(*this, concatenated);
+  return atRuntime(concatenated);
 }
 
 } // namespace facebook::react

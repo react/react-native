@@ -30,7 +30,8 @@ inline bool keysEqual(std::string_view a, std::string_view b) noexcept {
 // which props are accessed during parsing, and in which order.
 const RawValue* RawPropsParser::at(
     const RawProps& rawProps,
-    std::string_view key) const noexcept {
+    std::string_view key,
+    bool copyKey) const noexcept {
   if (!ready_) [[unlikely]] {
     // Check against the same key being inserted more than once.
     // This happens commonly with nested Props structs, where the higher-level
@@ -50,6 +51,10 @@ const RawValue* RawPropsParser::at(
     }
     // This is not thread-safe part; this happens only during initialization of
     // a `ComponentDescriptor` where it is actually safe.
+    if (copyKey) {
+      ownedKeys_.push_back(std::make_shared<const std::string>(key));
+      key = *ownedKeys_.back();
+    }
     keys_.push_back(key);
     react_native_assert(size < std::numeric_limits<RawPropsValueIndex>::max());
     nameToIndex_.insert(key, static_cast<RawPropsValueIndex>(size));
@@ -65,6 +70,9 @@ const RawValue* RawPropsParser::at(
 
   if (static_cast<size_t>(rawProps.keyIndexCursor_) >= keys_.size())
       [[unlikely]] {
+    if (keys_.empty()) {
+      return nullptr;
+    }
     rawProps.keyIndexCursor_ = 0;
   }
 
