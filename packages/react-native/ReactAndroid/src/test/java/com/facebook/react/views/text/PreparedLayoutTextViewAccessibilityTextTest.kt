@@ -8,17 +8,22 @@
 package com.facebook.react.views.text
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.graphics.text.LineBreakConfig
 import android.text.Layout
 import android.text.SpannableString
 import android.text.TextPaint
 import android.text.TextUtils
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.widget.FrameLayout
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.mapbuffer.WritableMapBuffer
 import com.facebook.yoga.YogaMeasureMode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -70,6 +75,31 @@ class PreparedLayoutTextViewAccessibilityTextTest {
 
     assertThat(view.text?.toString()).isEqualTo(fullText)
     assertThat(view.text?.toString()).doesNotContain("…")
+  }
+
+  @Test
+  @Config(sdk = [34])
+  fun `a parent's accessibility event carries the full text when the prepared layout is ellipsized`() {
+    val view = PreparedLayoutTextView(RuntimeEnvironment.getApplication())
+    view.preparedLayout =
+        PreparedLayout(
+            createEllipsizedLayout(),
+            /* maximumNumberOfLines = */ 1,
+            /* verticalOffset = */ 0f,
+            /* reactTags = */ IntArray(0),
+            /* textBreakStrategy = */ Layout.BREAK_STRATEGY_HIGH_QUALITY,
+            /* justificationMode = */ 0,
+            baseTextAttributes = TextAttributeProps.fromMapBuffer(WritableMapBuffer()),
+            /* sourceText = */ fullText,
+        )
+    view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+    val parent = FrameLayout(view.context).apply { addView(view) }
+    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(parent)
+
+    val event = AccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+    parent.dispatchPopulateAccessibilityEvent(event)
+
+    assertThat(event.text.map { it.toString() }).containsExactly(fullText)
   }
 
   private fun createEllipsizedLayout(): Layout =
