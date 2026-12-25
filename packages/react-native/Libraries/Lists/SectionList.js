@@ -245,11 +245,18 @@ export default class SectionList<
 
   render(): React.Node {
     const {
+      accessibilityRole,
       stickySectionHeadersEnabled: _stickySectionHeadersEnabled,
       ...restProps
     } = this.props;
     const stickySectionHeadersEnabled =
       _stickySectionHeadersEnabled ?? Platform.OS === 'ios';
+    const resolvedAccessibilityRole =
+      accessibilityRole !== undefined
+        ? accessibilityRole
+        : restProps.role == null
+          ? 'list'
+          : undefined;
     return (
       /* $FlowFixMe[incompatible-type] Error revealed after improved builtin
        * React utility types */
@@ -257,6 +264,7 @@ export default class SectionList<
        * React utility types */
       <VirtualizedSectionList
         {...restProps}
+        accessibilityRole={resolvedAccessibilityRole}
         stickySectionHeadersEnabled={stickySectionHeadersEnabled}
         ref={this._captureRef}
         getItemCount={items => items.length}
