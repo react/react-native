@@ -28,6 +28,8 @@
   NSArray<UIBarButtonItemGroup *> *_initialValueLeadingBarButtonGroups;
   NSArray<UIBarButtonItemGroup *> *_initialValueTrailingBarButtonGroups;
   NSArray<NSString *> *_acceptDragAndDropTypes;
+  // Keep the requested tint while a transparent tint hides the caret.
+  UIColor *_requestedTintColor;
 }
 
 // This should not be needed but internal build were failing without it.
@@ -54,6 +56,8 @@
 - (void)_textDidChange
 {
   _textWasPasted = NO;
+  // Typing can collapse a selection without calling setSelectedTextRange:.
+  [self _updateAppliedTintColor];
 }
 
 #pragma mark - Accessibility
@@ -239,13 +243,31 @@
 
 #pragma mark - Caret Manipulation
 
-- (CGRect)caretRectForPosition:(UITextPosition *)position
+// Returning CGRectZero for a hidden caret causes oversized Metal surface errors on iOS
+// 17. A transparent tint hides the caret without changing its bounds. Restore the tint
+// for non-empty selections to preserve the selection highlight and handles.
+- (void)setCaretHidden:(BOOL)caretHidden
 {
-  if (_caretHidden) {
-    return CGRectZero;
+  if (_caretHidden == caretHidden) {
+    return;
   }
 
-  return [super caretRectForPosition:position];
+  _caretHidden = caretHidden;
+  [self _updateAppliedTintColor];
+}
+
+// Do not override the getter. UIKit reads the applied caret color through `-tintColor`.
+- (void)setTintColor:(UIColor *)tintColor
+{
+  _requestedTintColor = tintColor;
+  [self _updateAppliedTintColor];
+}
+
+- (void)_updateAppliedTintColor
+{
+  UITextRange *selectedTextRange = self.selectedTextRange;
+  BOOL shouldHideCaret = _caretHidden && (selectedTextRange == nil || selectedTextRange.isEmpty);
+  [super setTintColor:shouldHideCaret ? [UIColor clearColor] : _requestedTintColor];
 }
 
 #pragma mark - Positioning Overrides
@@ -268,6 +290,7 @@
 - (void)setSelectedTextRange:(UITextRange *)selectedTextRange
 {
   [super setSelectedTextRange:selectedTextRange];
+  [self _updateAppliedTintColor];
   [_textInputDelegateAdapter selectedTextRangeWasSet];
 }
 #pragma clang diagnostic pop
@@ -281,6 +304,7 @@
   }
 
   [super setSelectedTextRange:selectedTextRange];
+  [self _updateAppliedTintColor];
 }
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
