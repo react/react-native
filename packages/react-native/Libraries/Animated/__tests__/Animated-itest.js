@@ -382,6 +382,63 @@ test('animation driven by onScroll event', () => {
   expect(viewElement.getBoundingClientRect().y).toBe(100);
 });
 
+describe('Animated.setValueOnEvent', () => {
+  it('sets a native-driven value without reading the event payload', () => {
+    const scrollViewRef = createRef<HostInstance>();
+    const viewRef = createRef<HostInstance>();
+    const translateY = new Animated.Value(0);
+
+    function App() {
+      return (
+        <View style={{flex: 1}}>
+          <Animated.View ref={viewRef} style={{transform: [{translateY}]}} />
+          <Animated.ScrollView
+            ref={scrollViewRef}
+            onScroll={Animated.setValueOnEvent(translateY, 37)}>
+            <View style={{height: 1000, width: 100}} />
+          </Animated.ScrollView>
+        </View>
+      );
+    }
+
+    const root = Fantom.createRoot();
+    Fantom.runTask(() => root.render(<App />));
+    const scrollView = nullthrows(scrollViewRef.current);
+    const view = nullthrows(viewRef.current);
+
+    Fantom.scrollTo(scrollView, {x: 0, y: 100});
+    Fantom.runWorkLoop();
+    expect(view.getBoundingClientRect().y).toBe(37);
+
+    Fantom.scrollTo(scrollView, {x: 0, y: 200});
+    Fantom.runWorkLoop();
+    expect(view.getBoundingClientRect().y).toBe(37);
+  });
+
+  it('calls the optional listener with the original event', () => {
+    const scrollViewRef = createRef<HostInstance>();
+    const translateY = new Animated.Value(0);
+    const listener = jest.fn();
+
+    function App() {
+      return (
+        <Animated.ScrollView
+          ref={scrollViewRef}
+          onScroll={Animated.setValueOnEvent(translateY, 23, listener)}>
+          <View style={{height: 1000, width: 100}} />
+        </Animated.ScrollView>
+      );
+    }
+
+    const root = Fantom.createRoot();
+    Fantom.runTask(() => root.render(<App />));
+    Fantom.scrollTo(nullthrows(scrollViewRef.current), {x: 0, y: 100});
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0].nativeEvent).toBeDefined();
+  });
+});
+
 test('animation driven by onScroll event when animated view is unmounted', () => {
   const scrollViewRef = createRef<HostInstance>();
 

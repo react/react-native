@@ -6,7 +6,6 @@
  */
 
 #import <FBReactNativeSpec/FBReactNativeSpec.h>
-#import <RCTTypeSafety/RCTConvertHelpers.h>
 #import <React/RCTConvert.h>
 #import <React/RCTInitializing.h>
 #import <React/RCTNativeAnimatedNodesManager.h>
@@ -211,17 +210,11 @@ RCT_EXPORT_MODULE();
 
 - (void)addAnimatedEventToView:(double)viewTag
                      eventName:(nonnull NSString *)eventName
-                  eventMapping:(JS::NativeAnimatedModule::EventMapping &)eventMapping
+                  eventMapping:(NSDictionary *)eventMappingJSON
 {
-  NSMutableDictionary *eventMappingDict = [NSMutableDictionary new];
-  eventMappingDict[@"nativeEventPath"] = RCTConvertVecToArray(eventMapping.nativeEventPath());
-
-  if (eventMapping.animatedValueTag()) {
-    eventMappingDict[@"animatedValueTag"] = @(*eventMapping.animatedValueTag());
-  }
-
+  NSDictionary<NSString *, id> *eventMapping = [RCTConvert NSDictionary:eventMappingJSON];
   [self queueOperationBlock:^(RCTNativeAnimatedNodesManager *nodesManager) {
-    [nodesManager addAnimatedEventToView:@(viewTag) eventName:eventName eventMapping:eventMappingDict];
+    [nodesManager addAnimatedEventToView:@(viewTag) eventName:eventName eventMapping:eventMapping];
   }];
 }
 

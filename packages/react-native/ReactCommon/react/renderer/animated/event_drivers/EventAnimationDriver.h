@@ -24,6 +24,8 @@ class EventAnimationDriver {
  public:
   EventAnimationDriver(const std::vector<std::string> &eventPath, Tag animatedValueTag);
 
+  EventAnimationDriver(double constantValue, Tag animatedValueTag);
+
   ~EventAnimationDriver() = default;
 
   std::optional<double> getValueFromPayload(const EventPayload &eventPayload);
@@ -35,6 +37,8 @@ class EventAnimationDriver {
 
  protected:
   std::vector<std::string> eventPath_;
+
+  std::optional<double> constantValue_;
 
   const Tag animatedValueTag_;
 };
