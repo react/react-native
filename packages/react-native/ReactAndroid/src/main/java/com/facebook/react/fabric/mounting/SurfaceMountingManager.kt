@@ -19,6 +19,7 @@ import androidx.collection.SparseArrayCompat
 import androidx.core.graphics.drawable.toDrawable
 import com.facebook.common.logging.FLog
 import com.facebook.infer.annotation.ThreadConfined
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.GuardedRunnable
 import com.facebook.react.bridge.ReactNoCrashSoftException
 import com.facebook.react.bridge.ReactSoftExceptionLogger
@@ -29,7 +30,6 @@ import com.facebook.react.bridge.RetryableMountingLayerException
 import com.facebook.react.bridge.SoftAssertions
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableMap
-import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.build.ReactBuildConfig
@@ -1396,22 +1396,7 @@ internal constructor(
                 (outputType == ReadableType.Array || outputType == ReadableType.Null) &&
                     propValue is List<*>,
             )
-            val array = WritableNativeArray()
-            for (item in propValue as List<*>) {
-              if (item is Map<*, *>) {
-                val itemMap = WritableNativeMap()
-                @Suppress("UNCHECKED_CAST")
-                for ((key, value) in (item as Map<String, Any>)) {
-                  if (value is String) {
-                    itemMap.putString(key, value)
-                  } else if (value is Number) {
-                    itemMap.putDouble(key, value.toDouble())
-                  }
-                }
-                array.pushMap(itemMap)
-              }
-            }
-            outputReadableMap.putArray(propKey, array)
+            outputReadableMap.putArray(propKey, Arguments.makeNativeArray(propValue as List<*>))
           } else if (propKey == PROP_OPACITY) {
             val outputType = outputReadableMap.getType(propKey)
             assert(
@@ -1437,7 +1422,12 @@ internal constructor(
           for (i in 0..<transformArray.size()) {
             val map = transformArray.getMap(i)
             if (map != null) {
-              arrayList.add(map.toHashMap())
+              // A native array can be used only once, so keep its values instead.
+              arrayList.add(
+                  map.toHashMap().mapValues { (_, value) ->
+                    if (value is ReadableArray) value.toArrayList() else value
+                  }
+              )
             }
           }
           outputMap[PROP_TRANSFORM] = arrayList
