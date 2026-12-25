@@ -115,9 +115,18 @@ ParagraphShadowNode::ParagraphShadowNode(
 }
 
 bool ParagraphShadowNode::shouldNewRevisionDirtyMeasurement(
-    const ShadowNode& /*sourceShadowNode*/,
+    const ShadowNode& sourceShadowNode,
     const ShadowNodeFragment& fragment) const {
-  return fragment.props != nullptr;
+  // The state holds what the text is drawn with (the size it was laid out in,
+  // or with prepared text layout the layout itself), and `layout` is what
+  // keeps it in step with this node's frame. A revision that takes another
+  // revision's state (e.g. the newest one, when a commit reconciles state)
+  // can get one made for a different size. If its measurement stayed clean,
+  // Yoga could skip the node, `layout` would not run, and the text would be
+  // drawn for a size that is not its frame's.
+  return fragment.props != nullptr ||
+      (fragment.state != nullptr &&
+       fragment.state != sourceShadowNode.getState());
 }
 
 LayoutDirection ParagraphShadowNode::resolvedLayoutDirection() const {
