@@ -18,6 +18,7 @@ import type {
 const {
   MissingTypeParameterGenericParserError,
   UnnamedFunctionParamParserError,
+  UnsupportedFunctionRestParamParserError,
   UnsupportedGenericParserError,
   UnsupportedTypeAnnotationParserError,
 } = require('../../../errors');
@@ -102,6 +103,48 @@ describe('Flow Module Parser', () => {
         `);
 
       expect(parser).toThrow(UnnamedFunctionParamParserError);
+    });
+
+    it('should fail parsing when a function has a rest param', () => {
+      const parser = () =>
+        parseModule(`
+          import type {TurboModule} from 'RCTExport';
+          import * as TurboModuleRegistry from 'TurboModuleRegistry';
+          export interface Spec extends TurboModule {
+            +useArg: (...args: Array<number>) => void;
+          }
+          export default TurboModuleRegistry.get<Spec>('Foo');
+        `);
+
+      expect(parser).toThrow(UnsupportedFunctionRestParamParserError);
+    });
+
+    it('should fail parsing when a function has a rest param after named params', () => {
+      const parser = () =>
+        parseModule(`
+          import type {TurboModule} from 'RCTExport';
+          import * as TurboModuleRegistry from 'TurboModuleRegistry';
+          export interface Spec extends TurboModule {
+            +useArg: (first: string, ...rest: Array<number>) => void;
+          }
+          export default TurboModuleRegistry.get<Spec>('Foo');
+        `);
+
+      expect(parser).toThrow(UnsupportedFunctionRestParamParserError);
+    });
+
+    it('should fail parsing when a callback param has a rest param', () => {
+      const parser = () =>
+        parseModule(`
+          import type {TurboModule} from 'RCTExport';
+          import * as TurboModuleRegistry from 'TurboModuleRegistry';
+          export interface Spec extends TurboModule {
+            +useArg: (callback: (...args: Array<number>) => void) => void;
+          }
+          export default TurboModuleRegistry.get<Spec>('Foo');
+        `);
+
+      expect(parser).toThrow(UnsupportedFunctionRestParamParserError);
     });
 
     [
