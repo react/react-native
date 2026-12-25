@@ -10146,6 +10146,7 @@ std::unique_ptr<facebook::jsi::Runtime> facebook::jsc::makeJSCRuntime();
 using facebook::jsi::HostFunctionType = std::function<facebook::jsi::Value(facebook::jsi::Runtime& rt, const facebook::jsi::Value& thisVal, const facebook::jsi::Value* args, size_t count)>;
 facebook::jsi::Value facebook::jsi::valueFromDynamic(facebook::jsi::Runtime& runtime, const folly::dynamic& dyn);
 folly::dynamic facebook::jsi::dynamicFromValue(facebook::jsi::Runtime& runtime, const facebook::jsi::Value& value, const std::function<bool(const std::string&)>& filterObjectKeys = nullptr);
+std::string facebook::jsi::utf8FromString(facebook::jsi::Runtime& runtime, const facebook::jsi::String& value);
 template <typename U, typename T>
 U* facebook::jsi::castInterface(T* ptr);
 template <typename U, typename T>

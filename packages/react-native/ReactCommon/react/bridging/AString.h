@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <jsi/StringEncoding.h>
 #include <react/bridging/Base.h>
 
 #include <string>
@@ -20,7 +21,7 @@ template <>
 struct Bridging<std::string> {
   static std::string fromJs(jsi::Runtime &rt, const jsi::String &value)
   {
-    return value.utf8(rt);
+    return jsi::utf8FromString(rt, value);
   }
 
   static jsi::String toJs(jsi::Runtime &rt, const std::string &value)
