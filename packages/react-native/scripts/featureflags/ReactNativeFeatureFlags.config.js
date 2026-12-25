@@ -449,6 +449,18 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableImmediateTouchEventBeatAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-25',
+        description:
+          'On Android, flush queued events to JS right after a touch starts, ends or is canceled, instead of at the next frame callback.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
+    },
     enableImmediateUpdateModeForContentOffsetChanges: {
       defaultValue: false,
       metadata: {

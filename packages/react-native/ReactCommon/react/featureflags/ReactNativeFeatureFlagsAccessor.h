@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4f9e9a1840e2fc18abe8f6f119bbe5d6>>
+ * @generated SignedSource<<423303ab16a7601254c829ea14b6aaf8>>
  */
 
 /**
@@ -71,6 +71,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableImagePrefetchingAndroid();
   bool enableImagePrepareForDisplayIOS();
   bool enableImageTransparentTintColor();
+  bool enableImmediateTouchEventBeatAndroid();
   bool enableImmediateUpdateModeForContentOffsetChanges();
   bool enableImmediateUpdateModeForScrollContentView();
   bool enableImperativeEvents();
@@ -156,7 +157,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 111> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 112> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -195,6 +196,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableImagePrefetchingAndroid_;
   std::atomic<std::optional<bool>> enableImagePrepareForDisplayIOS_;
   std::atomic<std::optional<bool>> enableImageTransparentTintColor_;
+  std::atomic<std::optional<bool>> enableImmediateTouchEventBeatAndroid_;
   std::atomic<std::optional<bool>> enableImmediateUpdateModeForContentOffsetChanges_;
   std::atomic<std::optional<bool>> enableImmediateUpdateModeForScrollContentView_;
   std::atomic<std::optional<bool>> enableImperativeEvents_;

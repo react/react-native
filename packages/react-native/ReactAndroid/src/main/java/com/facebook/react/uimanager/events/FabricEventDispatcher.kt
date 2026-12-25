@@ -7,6 +7,7 @@
 
 package com.facebook.react.uimanager.events
 
+import android.os.Message
 import android.view.Choreographer
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
@@ -36,6 +37,17 @@ internal class FabricEventDispatcher(
 ) : EventDispatcher, LifecycleEventListener {
   private val listeners = CopyOnWriteArrayList<EventDispatcherListener>()
   private val postEventDispatchListeners = CopyOnWriteArrayList<BatchEventDispatchedListener>()
+  // UI thread only.
+  private var isImmediateFlushScheduled = false
+
+  private val immediateFlush = Runnable {
+    isImmediateFlushScheduled = false
+    // A touch that arrives after onHostPause (such as a cancel while the screen goes away) keeps
+    // today's behavior and waits for the frame callback.
+    if (!currentFrameCallback.isStopped()) {
+      notifyBatchEventDispatchedListeners(IMMEDIATE_FLUSH_TRACE_SECTION)
+    }
+  }
   private val currentFrameCallback = ScheduleDispatchFrameCallback()
 
   init {
@@ -46,6 +58,12 @@ internal class FabricEventDispatcher(
     for (listener in listeners) {
       listener.onEventDispatch(event)
     }
+    // Read the type before dispose() recycles the event.
+    val flushSoon =
+        ReactNativeFeatureFlags.enableImmediateTouchEventBeatAndroid() &&
+            event is TouchEvent &&
+            isTouchStartEndOrCancel(event.getTouchEventType()) &&
+            UiThreadUtil.isOnUiThread()
     if (event.internal_experimental_isSynchronous()) {
       dispatchSynchronous(event)
     } else {
@@ -53,7 +71,49 @@ internal class FabricEventDispatcher(
     }
 
     event.dispose()
+    if (flushSoon) {
+      scheduleImmediateFlush()
+    }
     scheduleDispatchOfBatchedEvents()
+  }
+
+  private fun isTouchStartEndOrCancel(type: TouchEventType): Boolean =
+      type == TouchEventType.START || type == TouchEventType.END || type == TouchEventType.CANCEL
+
+  /**
+   * Flushes queued events to JS at the next iteration of the UI thread's loop, instead of at the
+   * next TIMERS_EVENTS frame callback (up to one frame later), so JS can handle a touch start or
+   * end and commit its update in time for the next frame.
+   *
+   * The flush is posted rather than run inline, so everything dispatched for the same MotionEvent
+   * (the touch event and the pointer events that follow it) reaches JS in one task. It is an
+   * asynchronous message because a scheduled traversal holds a sync barrier on the UI thread: a
+   * plain post() would wait behind it until after the frame, when the frame callback has already
+   * flushed, and the flush would do nothing in exactly the frames that are busy. The flush only
+   * starts the event beat; events stay in the queue's order, so running it early cannot reorder
+   * them. The frame callback still runs and flushes whatever arrives later; with nothing queued its
+   * tick is a no-op.
+   */
+  private fun scheduleImmediateFlush() {
+    if (isImmediateFlushScheduled) {
+      return
+    }
+    isImmediateFlushScheduled = true
+    val handler = UiThreadUtil.getUiThreadHandler()
+    val message = Message.obtain(handler, immediateFlush)
+    message.isAsynchronous = true
+    handler.sendMessage(message)
+  }
+
+  private fun notifyBatchEventDispatchedListeners(traceSection: String = FLUSH_TRACE_SECTION) {
+    Systrace.beginSection(Systrace.TRACE_TAG_REACT, traceSection)
+    try {
+      for (listener in postEventDispatchListeners) {
+        listener.onBatchEventDispatched()
+      }
+    } finally {
+      Systrace.endSection(Systrace.TRACE_TAG_REACT)
+    }
   }
 
   private fun dispatchSynchronous(event: Event<*>) {
@@ -162,19 +222,14 @@ internal class FabricEventDispatcher(
         isFrameCallbackDispatchScheduled = false
       }
 
-      Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
-      try {
-        for (listener in postEventDispatchListeners) {
-          listener.onBatchEventDispatched()
-        }
-      } finally {
-        Systrace.endSection(Systrace.TRACE_TAG_REACT)
-      }
+      notifyBatchEventDispatchedListeners()
     }
 
     fun stop() {
       shouldStop = true
     }
+
+    fun isStopped(): Boolean = shouldStop
 
     fun resume() {
       shouldStop = false
@@ -204,5 +259,10 @@ internal class FabricEventDispatcher(
         reactContext.runOnUiQueueThread { maybeDispatchBatchedEvents() }
       }
     }
+  }
+
+  private companion object {
+    const val FLUSH_TRACE_SECTION = "BatchEventDispatchedListeners"
+    const val IMMEDIATE_FLUSH_TRACE_SECTION = "BatchEventDispatchedListeners.immediateTouchFlush"
   }
 }
