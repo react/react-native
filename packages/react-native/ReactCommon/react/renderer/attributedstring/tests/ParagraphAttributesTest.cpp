@@ -127,4 +127,54 @@ TEST(ParagraphAttributesTest, testLineBreakAndWordBreakSerializeToPropValues) {
   EXPECT_EQ(toString(WordBreak::AutoPhrase), "auto-phrase");
 }
 
+TEST(
+    ParagraphAttributesTest,
+    testOperatorEqualsAndHashIncludeDataDetectorType) {
+  ParagraphAttributes unset{};
+  ParagraphAttributes none{};
+  none.dataDetectorType = DataDetectorType::None;
+  ParagraphAttributes link{};
+  link.dataDetectorType = DataDetectorType::Link;
+  ParagraphAttributes all{};
+  all.dataDetectorType = DataDetectorType::All;
+
+  EXPECT_FALSE(unset == link);
+  EXPECT_FALSE(none == link);
+  EXPECT_FALSE(link == all);
+  EXPECT_TRUE(link == ParagraphAttributes{link});
+  EXPECT_TRUE(link.equalsForTextCache(ParagraphAttributes{link}));
+  EXPECT_FALSE(link.equalsForTextCache(all));
+  EXPECT_NE(
+      std::hash<ParagraphAttributes>{}(unset),
+      std::hash<ParagraphAttributes>{}(link));
+  EXPECT_NE(
+      std::hash<ParagraphAttributes>{}(link),
+      std::hash<ParagraphAttributes>{}(all));
+}
+
+// The platforms parse these strings, so they must match the values accepted
+// from JavaScript.
+TEST(ParagraphAttributesTest, testDataDetectorTypeSerializesToPropValues) {
+  EXPECT_EQ(toString(DataDetectorType::All), "all");
+  EXPECT_EQ(toString(DataDetectorType::Email), "email");
+  EXPECT_EQ(toString(DataDetectorType::Link), "link");
+  EXPECT_EQ(toString(DataDetectorType::None), "none");
+  EXPECT_EQ(toString(DataDetectorType::PhoneNumber), "phoneNumber");
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+TEST(ParagraphAttributesTest, testDataDetectorTypeIsInMapBufferOnlyWhenSet) {
+  ParagraphAttributes unset{};
+  ParagraphAttributes phoneNumber{};
+  phoneNumber.dataDetectorType = DataDetectorType::PhoneNumber;
+  auto unsetMapBuffer = toMapBuffer(unset);
+  auto mapBuffer = toMapBuffer(phoneNumber);
+
+  // Android's TextLayoutManager reads the value under this key.
+  EXPECT_EQ(PA_KEY_DATA_DETECTOR_TYPE, 13);
+  EXPECT_EQ(mapBuffer.count(), unsetMapBuffer.count() + 1);
+  EXPECT_EQ(mapBuffer.getString(PA_KEY_DATA_DETECTOR_TYPE), "phoneNumber");
+}
+#endif
+
 } // namespace facebook::react

@@ -742,7 +742,8 @@ public class FabricUIManager
         getYogaSize(minHeight, maxHeight),
         getYogaMeasureMode(minHeight, maxHeight),
         getReactTextViewManagerCallback(),
-        mTextEffectRegistry);
+        mTextEffectRegistry,
+        mReactApplicationContext);
   }
 
   @AnyThread

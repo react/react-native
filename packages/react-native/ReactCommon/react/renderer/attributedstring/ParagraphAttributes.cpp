@@ -42,7 +42,8 @@ bool ParagraphAttributes::equals(const ParagraphAttributes& rhs) const {
              android_hyphenationFrequency,
              lineBreak,
              wordBreak,
-             textAlignVertical) ==
+             textAlignVertical,
+             dataDetectorType) ==
       std::tie(
              rhs.maximumNumberOfLines,
              rhs.ellipsizeMode,
@@ -53,7 +54,8 @@ bool ParagraphAttributes::equals(const ParagraphAttributes& rhs) const {
              rhs.android_hyphenationFrequency,
              rhs.lineBreak,
              rhs.wordBreak,
-             rhs.textAlignVertical) &&
+             rhs.textAlignVertical,
+             rhs.dataDetectorType) &&
       equal(minimumFontSize, rhs.minimumFontSize) &&
       equal(minimumFontScale, rhs.minimumFontScale);
 }
@@ -103,7 +105,9 @@ SharedDebugStringConvertibleList ParagraphAttributes::getDebugProps() const {
       debugStringConvertibleItem(
           "textAlignVertical",
           textAlignVertical,
-          paragraphAttributes.textAlignVertical)};
+          paragraphAttributes.textAlignVertical),
+      debugStringConvertibleItem(
+          "dataDetectorType", dataDetectorType, DataDetectorType::None)};
 }
 #endif
 

@@ -310,6 +310,37 @@ TEST(TextLayoutManagerTest, pointScaleFactorAffectsPreparedTextCacheHash) {
       std::hash<PreparedTextCacheKey>{}(rhs));
 }
 
+// With data detectors on, a URL inside a nested Text with its own role is not
+// detected, so the root Text's role must be part of the prepared-text cache
+// key. Without data detectors it must not be, to keep the cache hit rate.
+TEST(
+    TextLayoutManagerTest,
+    rootRoleAffectsPreparedTextCacheOnlyWithDataDetectors) {
+  PreparedTextCacheKey lhs;
+  PreparedTextCacheKey rhs;
+
+  auto linkRoot = TextAttributes::defaultTextAttributes();
+  linkRoot.accessibilityRole = AccessibilityRole::Link;
+  lhs.attributedString.setBaseTextAttributes(linkRoot);
+  rhs.attributedString.setBaseTextAttributes(
+      TextAttributes::defaultTextAttributes());
+
+  EXPECT_TRUE(lhs == rhs);
+
+  lhs.paragraphAttributes.dataDetectorType = DataDetectorType::Link;
+  rhs.paragraphAttributes.dataDetectorType = DataDetectorType::Link;
+  EXPECT_FALSE(lhs == rhs);
+  EXPECT_NE(
+      std::hash<PreparedTextCacheKey>{}(lhs),
+      std::hash<PreparedTextCacheKey>{}(rhs));
+
+  rhs.attributedString.setBaseTextAttributes(linkRoot);
+  EXPECT_TRUE(lhs == rhs);
+  EXPECT_EQ(
+      std::hash<PreparedTextCacheKey>{}(lhs),
+      std::hash<PreparedTextCacheKey>{}(rhs));
+}
+
 // Tests for internal_roundTextMeasurementToPixelGrid (the pixel-grid rounding
 // used by text measurement). A small epsilon is added before ceil so a
 // dimension that lands exactly on a pixel boundary gains one physical pixel of

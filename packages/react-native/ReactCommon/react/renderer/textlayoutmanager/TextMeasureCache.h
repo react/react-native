@@ -367,11 +367,31 @@ inline bool operator==(const LineMeasureCacheKey &lhs, const LineMeasureCacheKey
       lhs.paragraphAttributes.equalsForTextCache(rhs.paragraphAttributes) && lhs.size == rhs.size;
 }
 
+/*
+ * Data detection skips links inside a nested Text whose role differs from the
+ * root Text's role, so with `dataDetectorType` set the prepared layout also
+ * depends on the root's role. Fragments already carry their own roles.
+ */
+inline bool usesDataDetectors(const ParagraphAttributes &paragraphAttributes)
+{
+  return paragraphAttributes.dataDetectorType.has_value() &&
+      *paragraphAttributes.dataDetectorType != DataDetectorType::None;
+}
+
 inline bool operator==(const PreparedTextCacheKey &lhs, const PreparedTextCacheKey &rhs)
 {
-  return areAttributedStringsEquivalentDisplayWise(lhs.attributedString, rhs.attributedString) &&
-      lhs.paragraphAttributes.equalsForTextCache(rhs.paragraphAttributes) &&
-      lhs.layoutConstraints == rhs.layoutConstraints && exactFloatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor);
+  if (!(areAttributedStringsEquivalentDisplayWise(lhs.attributedString, rhs.attributedString) &&
+        lhs.paragraphAttributes.equalsForTextCache(rhs.paragraphAttributes) &&
+        lhs.layoutConstraints == rhs.layoutConstraints &&
+        exactFloatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor))) {
+    return false;
+  }
+  if (!usesDataDetectors(lhs.paragraphAttributes)) {
+    return true;
+  }
+  const auto &lhsBase = lhs.attributedString.getBaseTextAttributes();
+  const auto &rhsBase = rhs.attributedString.getBaseTextAttributes();
+  return lhsBase.accessibilityRole == rhsBase.accessibilityRole && lhsBase.role == rhsBase.role;
 }
 
 namespace detail {
@@ -424,11 +444,16 @@ template <>
 struct hash<facebook::react::PreparedTextCacheKey> {
   size_t operator()(const facebook::react::PreparedTextCacheKey &key) const
   {
-    return facebook::react::detail::hashConstrainedTextCacheKey(
+    auto seed = facebook::react::detail::hashConstrainedTextCacheKey(
         attributedStringHashDisplayWise(key.attributedString),
         key.paragraphAttributes,
         key.layoutConstraints,
         key.pointScaleFactor);
+    if (facebook::react::usesDataDetectors(key.paragraphAttributes)) {
+      const auto &base = key.attributedString.getBaseTextAttributes();
+      facebook::react::hash_combine(seed, base.accessibilityRole, base.role);
+    }
+    return seed;
   }
 };
 

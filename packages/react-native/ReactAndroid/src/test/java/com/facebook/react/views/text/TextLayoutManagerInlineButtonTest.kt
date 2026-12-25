@@ -12,8 +12,6 @@ import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.style.ClickableSpan
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
-import com.facebook.react.common.mapbuffer.MapBuffer
-import com.facebook.react.common.mapbuffer.ReadableMapBuffer
 import com.facebook.react.common.mapbuffer.WritableMapBuffer
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
@@ -29,9 +27,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.AdditionalAnswers.delegatesTo
-import org.mockito.Mockito.doReturn
-import org.mockito.Mockito.mock
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -219,16 +214,6 @@ class TextLayoutManagerInlineButtonTest(private val prepared: Boolean) {
         )
     preparedLayout = layout
     return layout.sourceText as Spannable
-  }
-
-  private fun readable(buffer: MapBuffer): ReadableMapBuffer {
-    val result = mock(ReadableMapBuffer::class.java, delegatesTo<Any>(buffer))
-    for (entry in buffer) {
-      if (entry.type == MapBuffer.DataType.MAP) {
-        doReturn(readable(entry.mapBufferValue)).`when`(result).getMapBuffer(entry.key)
-      }
-    }
-    return result
   }
 
   private fun clickableSpans(text: Spannable): List<ClickableSpan> =
