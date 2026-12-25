@@ -48,6 +48,7 @@ internal class BridgelessReactContext(context: Context, private val reactHost: R
     ReactApplicationContext(context), EventDispatcherProvider {
   private val sourceURLRef = AtomicReference<String>()
   private val TAG: String = this.javaClass.simpleName
+  @Volatile private var destroyed: Boolean = false
 
   val devSupportManager: DevSupportManager
     get() = reactHost.devSupportManager
@@ -106,21 +107,25 @@ internal class BridgelessReactContext(context: Context, private val reactHost: R
   )
   override fun hasCatalystInstance(): Boolean = false
 
-  override fun hasActiveReactInstance(): Boolean = reactHost.isInstanceInitialized
+  override fun hasActiveReactInstance(): Boolean = !destroyed && reactHost.isInstanceInitialized
 
-  override fun hasReactInstance(): Boolean = reactHost.isInstanceInitialized
+  override fun hasReactInstance(): Boolean = !destroyed && reactHost.isInstanceInitialized
 
-  override fun destroy() = Unit
+  override fun destroy() {
+    destroyed = true
+  }
 
   override fun registerSegment(segmentId: Int, path: String, callback: Callback) {
     reactHost.registerSegment(segmentId, path, callback)
   }
 
-  private class BridgelessJSModuleInvocationHandler(
-      private val reactHost: ReactHostImpl,
+  private inner class BridgelessJSModuleInvocationHandler(
       private val jsModuleInterface: Class<out JavaScriptModule>,
   ) : InvocationHandler {
     override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
+      if (destroyed) {
+        return null
+      }
       val jsArgs = if (args != null) Arguments.fromJavaArgs(args) else null
       reactHost.callFunctionOnModule(
           JavaScriptModuleRegistry.getJSModuleName(jsModuleInterface),
@@ -149,7 +154,7 @@ internal class BridgelessReactContext(context: Context, private val reactHost: R
         Proxy.newProxyInstance(
             jsInterface.classLoader,
             arrayOf<Class<*>>(jsInterface),
-            BridgelessJSModuleInvocationHandler(reactHost, jsInterface),
+            BridgelessJSModuleInvocationHandler(jsInterface),
         ) as JavaScriptModule
     @Suppress("UNCHECKED_CAST", "KotlinGenericsCast")
     return interfaceProxy as? T
@@ -157,6 +162,9 @@ internal class BridgelessReactContext(context: Context, private val reactHost: R
 
   /** Shortcut RCTDeviceEventEmitter.emit since it's frequently used */
   override fun emitDeviceEvent(eventName: String, args: Any?) {
+    if (destroyed) {
+      return
+    }
     reactHost.callFunctionOnModule(
         "RCTDeviceEventEmitter",
         "emit",

@@ -30,9 +30,9 @@ import com.facebook.react.common.network.OkHttpCallUtil
 import com.facebook.react.module.annotations.ReactModule
 import java.io.IOException
 import java.nio.charset.StandardCharsets
-import java.util.ArrayList
 import java.util.HashSet
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
 import okhttp3.Callback
@@ -95,10 +95,10 @@ public class NetworkingModule(
   private val defaultUserAgent: String?
   private var cookieJarContainer: CookieJarContainer? = null
   private val requestIds: MutableSet<Int> = HashSet()
-  private val requestBodyHandlers: MutableList<RequestBodyHandler> = ArrayList()
-  private val uriHandlers: MutableList<UriHandler> = ArrayList()
-  private val responseHandlers: MutableList<ResponseHandler> = ArrayList()
-  private var shuttingDown = false
+  private val requestBodyHandlers: MutableList<RequestBodyHandler> = CopyOnWriteArrayList()
+  private val uriHandlers: MutableList<UriHandler> = CopyOnWriteArrayList()
+  private val responseHandlers: MutableList<ResponseHandler> = CopyOnWriteArrayList()
+  @Volatile private var shuttingDown = false
 
   init {
     var resolvedClient: OkHttpClient = client
@@ -186,8 +186,10 @@ public class NetworkingModule(
   }
 
   override fun invalidate() {
-    shuttingDown = true
-    cancelAllRequests()
+    synchronized(this) {
+      shuttingDown = true
+      cancelAllRequests()
+    }
 
     cookieHandler.destroy()
     cookieJarContainer?.removeCookieJar()
@@ -243,6 +245,9 @@ public class NetworkingModule(
       timeoutAsDouble: Double,
       withCredentials: Boolean,
   ) {
+    if (shuttingDown) {
+      return
+    }
     val requestId = requestIdAsDouble.toInt()
     val timeout = timeoutAsDouble.toInt()
     val devToolsRequestId = extractOrGenerateDevToolsRequestId(data)
@@ -261,6 +266,9 @@ public class NetworkingModule(
       )
     } catch (th: Throwable) {
       FLog.e(TAG, "Failed to send url request: $url", th)
+      if (shuttingDown) {
+        return
+      }
 
       NetworkEventUtil.onRequestError(
           getReactApplicationContextIfActiveOrWarn(),
@@ -312,6 +320,9 @@ public class NetworkingModule(
       withCredentials: Boolean,
       devToolsRequestId: String,
   ) {
+    if (shuttingDown) {
+      return
+    }
     val reactApplicationContext = getReactApplicationContextIfActiveOrWarn()
     try {
       val uri = Uri.parse(url)
@@ -320,6 +331,9 @@ public class NetworkingModule(
       for (handler in uriHandlers) {
         if (handler.supports(uri, responseType)) {
           val (res, rawBody) = handler.fetch(uri)
+          if (shuttingDown) {
+            return
+          }
           val encodedDataLength = res.toString().toByteArray().size
           NetworkEventUtil.onResponseReceived(
               reactApplicationContext,
@@ -347,6 +361,9 @@ public class NetworkingModule(
         }
       }
     } catch (e: IOException) {
+      if (shuttingDown) {
+        return
+      }
       NetworkEventUtil.onRequestError(
           reactApplicationContext,
           requestId,
@@ -396,6 +413,9 @@ public class NetworkingModule(
                   var last: Long = System.nanoTime()
 
                   override fun onProgress(bytesWritten: Long, contentLength: Long, done: Boolean) {
+                    if (shuttingDown) {
+                      return
+                    }
                     val now = System.nanoTime()
                     if (!done && !shouldDispatch(now, last)) {
                       return
@@ -613,7 +633,9 @@ public class NetworkingModule(
 
     requestBuilder.method(method, wrapRequestBodyWithProgressEmitter(requestBody, requestId))
 
-    addRequest(requestId)
+    if (!addRequest(requestId)) {
+      return
+    }
     val request = requestBuilder.build()
 
     NetworkEventUtil.onCreateRequest(
@@ -626,110 +648,106 @@ public class NetworkingModule(
         request.body()?.contentLength() ?: 0,
     )
 
-    client
-        .newCall(request)
-        .enqueue(
-            object : Callback {
-              override fun onFailure(call: Call, e: IOException) {
-                if (shuttingDown) {
-                  return
-                }
-                removeRequest(requestId)
-                val errorMessage =
-                    e.message ?: ("Error while executing request: ${e.javaClass.simpleName}")
-                NetworkEventUtil.onRequestError(
-                    reactApplicationContext,
-                    requestId,
-                    devToolsRequestId,
-                    errorMessage,
-                    e,
-                )
+    val call = client.newCall(request)
+    call.enqueue(
+        object : Callback {
+          override fun onFailure(call: Call, e: IOException) {
+            removeRequest(requestId)
+            if (shuttingDown) {
+              return
+            }
+            val errorMessage =
+                e.message ?: ("Error while executing request: ${e.javaClass.simpleName}")
+            NetworkEventUtil.onRequestError(
+                reactApplicationContext,
+                requestId,
+                devToolsRequestId,
+                errorMessage,
+                e,
+            )
+          }
+
+          @Throws(IOException::class)
+          override fun onResponse(call: Call, response: Response) {
+            var responseBody: ResponseBody? = response.body() // Nullable before OkHttp 5
+            try {
+              if (shuttingDown) {
+                return
               }
+              // Before we touch the body send headers to JS
+              NetworkEventUtil.onResponseReceived(
+                  reactApplicationContext,
+                  requestId,
+                  devToolsRequestId,
+                  response.request().url().toString(),
+                  response.code(),
+                  NetworkEventUtil.okHttpHeadersToMap(response.headers()),
+                  responseBody?.contentLength() ?: 0L,
+                  NetworkEventUtil.isServedFromCache(response),
+              )
 
-              @Throws(IOException::class)
-              override fun onResponse(call: Call, response: Response) {
+              try {
+                // OkHttp implements something called transparent gzip, which mean that it will
+                // automatically add the Accept-Encoding gzip header and handle decoding
+                // internally.
+                // The issue is that it won't handle decoding if the user provides a
+                // Accept-Encoding
+                // header. This is also undesirable considering that iOS does handle the decoding
+                // even
+                // when the header is provided. To make sure this works in all cases, handle gzip
+                // body
+                // here also. This works fine since OKHttp will remove the Content-Encoding header
+                // if
+                // it used transparent gzip.
+                // See
+                // https://github.com/square/okhttp/blob/5b37cda9e00626f43acf354df145fd452c3031f1/okhttp/src/main/java/okhttp3/internal/http/BridgeInterceptor.java#L76-L111
+                if (responseBody == null) {
+                  if (shuttingDown) {
+                    return
+                  }
+                  NetworkEventUtil.onRequestError(
+                      reactApplicationContext,
+                      requestId,
+                      devToolsRequestId,
+                      "Response body is null",
+                      null,
+                  )
+                  return
+                }
+                if ("gzip".equals(response.header("Content-Encoding"), ignoreCase = true)) {
+                  val gzipSource = GzipSource(responseBody.source())
+                  val parsedContentType = response.header("Content-Type")?.let(MediaType::parse)
+                  responseBody =
+                      @Suppress("DEPRECATION")
+                      ResponseBody.create(
+                          parsedContentType,
+                          -1L,
+                          Okio.buffer(gzipSource),
+                      )
+                }
+                // To satisfy the compiler, this is already checked above
+                checkNotNull(responseBody)
                 if (shuttingDown) {
                   return
                 }
-                removeRequest(requestId)
-                var responseBody: ResponseBody? = response.body() // Nullable before OkHttp 5
-                // Before we touch the body send headers to JS
-                NetworkEventUtil.onResponseReceived(
-                    reactApplicationContext,
-                    requestId,
-                    devToolsRequestId,
-                    response.request().url().toString(),
-                    response.code(),
-                    NetworkEventUtil.okHttpHeadersToMap(response.headers()),
-                    responseBody?.contentLength() ?: 0L,
-                    NetworkEventUtil.isServedFromCache(response),
-                )
-
-                try {
-                  // OkHttp implements something called transparent gzip, which mean that it will
-                  // automatically add the Accept-Encoding gzip header and handle decoding
-                  // internally.
-                  // The issue is that it won't handle decoding if the user provides a
-                  // Accept-Encoding
-                  // header. This is also undesirable considering that iOS does handle the decoding
-                  // even
-                  // when the header is provided. To make sure this works in all cases, handle gzip
-                  // body
-                  // here also. This works fine since OKHttp will remove the Content-Encoding header
-                  // if
-                  // it used transparent gzip.
-                  // See
-                  // https://github.com/square/okhttp/blob/5b37cda9e00626f43acf354df145fd452c3031f1/okhttp/src/main/java/okhttp3/internal/http/BridgeInterceptor.java#L76-L111
-                  if (responseBody == null) {
-                    NetworkEventUtil.onRequestError(
+                // Check if a handler is registered
+                for (responseHandler in responseHandlers) {
+                  if (responseHandler.supports(responseType)) {
+                    val responseData = responseBody.bytes()
+                    if (shuttingDown) {
+                      return
+                    }
+                    val res = responseHandler.toResponseData(responseData)
+                    if (shuttingDown) {
+                      return
+                    }
+                    NetworkEventUtil.onDataReceived(
                         reactApplicationContext,
                         requestId,
                         devToolsRequestId,
-                        "Response body is null",
-                        null,
+                        res,
+                        responseData,
                     )
-                    return
-                  }
-                  if ("gzip".equals(response.header("Content-Encoding"), ignoreCase = true)) {
-                    val gzipSource = GzipSource(responseBody.source())
-                    val parsedContentType = response.header("Content-Type")?.let(MediaType::parse)
-                    responseBody =
-                        @Suppress("DEPRECATION")
-                        ResponseBody.create(
-                            parsedContentType,
-                            -1L,
-                            Okio.buffer(gzipSource),
-                        )
-                  }
-                  // To satisfy the compiler, this is already checked above
-                  checkNotNull(responseBody)
-                  // Check if a handler is registered
-                  for (responseHandler in responseHandlers) {
-                    if (responseHandler.supports(responseType)) {
-                      val responseData = responseBody.bytes()
-                      val res = responseHandler.toResponseData(responseData)
-                      NetworkEventUtil.onDataReceived(
-                          reactApplicationContext,
-                          requestId,
-                          devToolsRequestId,
-                          res,
-                          responseData,
-                      )
-                      NetworkEventUtil.onRequestSuccess(
-                          reactApplicationContext,
-                          requestId,
-                          devToolsRequestId,
-                          encodedDataLength(response, responseBody),
-                      )
-                      return
-                    }
-                  }
-
-                  // If JS wants progress updates during the download, and it requested a text
-                  // response,
-                  // periodically send response data updates to JS.
-                  if (useIncrementalUpdates && responseType == "text") {
-                    readWithProgress(requestId, devToolsRequestId, responseBody)
                     NetworkEventUtil.onRequestSuccess(
                         reactApplicationContext,
                         requestId,
@@ -738,65 +756,113 @@ public class NetworkingModule(
                     )
                     return
                   }
+                }
 
-                  // Otherwise send the data in one big chunk, in the format that JS requested.
-                  var responseString: String? = ""
-                  if (responseType == "text") {
-                    try {
-                      responseString = responseBody.string()
-                    } catch (e: IOException) {
-                      if (response.request().method().equals("HEAD", ignoreCase = true)) {
-                        // The request is an `HEAD` and the body is empty,
-                        // the OkHttp will produce an exception.
-                        // Ignore the exception to not invalidate the request in the
-                        // Javascript layer.
-                        // Introduced to fix issue #7463.
-                      } else {
-                        NetworkEventUtil.onRequestError(
-                            reactApplicationContext,
-                            requestId,
-                            devToolsRequestId,
-                            e.message,
-                            e,
-                        )
-                      }
-                    }
-                  } else if (responseType == "base64") {
-                    responseString = Base64.encodeToString(responseBody.bytes(), Base64.NO_WRAP)
+                // If JS wants progress updates during the download, and it requested a text
+                // response,
+                // periodically send response data updates to JS.
+                if (useIncrementalUpdates && responseType == "text") {
+                  readWithProgress(requestId, devToolsRequestId, responseBody)
+                  if (shuttingDown) {
+                    return
                   }
-                  NetworkEventUtil.onDataReceived(
-                      reactApplicationContext,
-                      requestId,
-                      devToolsRequestId,
-                      responseString,
-                      responseType,
-                  )
                   NetworkEventUtil.onRequestSuccess(
                       reactApplicationContext,
                       requestId,
                       devToolsRequestId,
                       encodedDataLength(response, responseBody),
                   )
-                } catch (e: IOException) {
-                  NetworkEventUtil.onRequestError(
-                      reactApplicationContext,
-                      requestId,
-                      devToolsRequestId,
-                      e.message,
-                      e,
-                  )
-                } catch (e: OutOfMemoryError) {
-                  NetworkEventUtil.onRequestError(
-                      reactApplicationContext,
-                      requestId,
-                      devToolsRequestId,
-                      "Out of memory while processing network response",
-                      null,
-                  )
+                  return
                 }
+
+                // Otherwise send the data in one big chunk, in the format that JS requested.
+                var responseString: String? = ""
+                if (responseType == "text") {
+                  try {
+                    responseString = responseBody.string()
+                  } catch (e: IOException) {
+                    if (shuttingDown) {
+                      return
+                    }
+                    if (response.request().method().equals("HEAD", ignoreCase = true)) {
+                      // The request is an `HEAD` and the body is empty,
+                      // the OkHttp will produce an exception.
+                      // Ignore the exception to not invalidate the request in the
+                      // Javascript layer.
+                      // Introduced to fix issue #7463.
+                    } else {
+                      NetworkEventUtil.onRequestError(
+                          reactApplicationContext,
+                          requestId,
+                          devToolsRequestId,
+                          e.message,
+                          e,
+                      )
+                    }
+                  }
+                } else if (responseType == "base64") {
+                  responseString = Base64.encodeToString(responseBody.bytes(), Base64.NO_WRAP)
+                }
+                if (shuttingDown) {
+                  return
+                }
+                NetworkEventUtil.onDataReceived(
+                    reactApplicationContext,
+                    requestId,
+                    devToolsRequestId,
+                    responseString,
+                    responseType,
+                )
+                NetworkEventUtil.onRequestSuccess(
+                    reactApplicationContext,
+                    requestId,
+                    devToolsRequestId,
+                    encodedDataLength(response, responseBody),
+                )
+              } catch (e: IOException) {
+                if (shuttingDown) {
+                  return
+                }
+                NetworkEventUtil.onRequestError(
+                    reactApplicationContext,
+                    requestId,
+                    devToolsRequestId,
+                    e.message,
+                    e,
+                )
+              } catch (e: OutOfMemoryError) {
+                if (shuttingDown) {
+                  return
+                }
+                NetworkEventUtil.onRequestError(
+                    reactApplicationContext,
+                    requestId,
+                    devToolsRequestId,
+                    "Out of memory while processing network response",
+                    null,
+                )
               }
-            },
-        )
+            } finally {
+              removeRequest(requestId)
+              if (shuttingDown) {
+                responseBody?.close()
+              }
+            }
+          }
+        },
+    )
+    val shouldCancel =
+        synchronized(this) {
+          if (shuttingDown) {
+            requestIds.remove(requestId)
+            true
+          } else {
+            false
+          }
+        }
+    if (shouldCancel) {
+      call.cancel()
+    }
   }
 
   private fun wrapRequestBodyWithProgressEmitter(
@@ -813,6 +879,9 @@ public class NetworkingModule(
           var last: Long = System.nanoTime()
 
           override fun onProgress(bytesWritten: Long, contentLength: Long, done: Boolean) {
+            if (shuttingDown) {
+              return
+            }
             val now = System.nanoTime()
             if (done || shouldDispatch(now, last)) {
               NetworkEventUtil.onDataSend(
@@ -858,10 +927,16 @@ public class NetworkingModule(
     val streamDecoder = ProgressiveStringDecoder(charset)
     val inputStream = responseBody.byteStream()
     try {
+      if (shuttingDown) {
+        return
+      }
       val buffer = ByteArray(MAX_CHUNK_SIZE_BETWEEN_FLUSHES)
-      var read: Int
       val reactApplicationContext = getReactApplicationContextIfActiveOrWarn()
-      while ((inputStream.read(buffer).also { read = it }) != -1) {
+      while (!shuttingDown) {
+        val read = inputStream.read(buffer)
+        if (read == -1 || shuttingDown) {
+          return
+        }
         NetworkEventUtil.onIncrementalDataReceived(
             reactApplicationContext,
             requestId,
@@ -877,8 +952,12 @@ public class NetworkingModule(
   }
 
   @Synchronized
-  private fun addRequest(requestId: Int) {
+  private fun addRequest(requestId: Int): Boolean {
+    if (shuttingDown) {
+      return false
+    }
     requestIds.add(requestId)
+    return true
   }
 
   @Synchronized
