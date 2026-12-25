@@ -202,6 +202,37 @@ it('uses normal snapshot keys and honors new, update, and CI modes', () => {
   }
 });
 
+it('increments snapshot counters across tests sharing the same full name', () => {
+  setupSnapshotConfig({updateSnapshot: 'new', data: {}});
+  snapshotContext.setTargetTest('same');
+  snapshotContext.toMatchSnapshot('first', null);
+  expect(snapshotContext.getSnapshotResults()).toEqual({
+    'same 1': {pass: false, value: 'first'},
+  });
+
+  snapshotContext.setTargetTest('same');
+  snapshotContext.toMatchSnapshot('second', null);
+  expect(snapshotContext.getSnapshotResults()).toEqual({
+    'same 2': {pass: false, value: 'second'},
+  });
+
+  setupSnapshotConfig({
+    updateSnapshot: 'none',
+    data: {'same 1': 'first', 'same 2': 'second'},
+  });
+  snapshotContext.setTargetTest('same');
+  snapshotContext.toMatchSnapshot('first', null);
+  expect(snapshotContext.getSnapshotResults()).toEqual({
+    'same 1': {pass: true},
+  });
+
+  snapshotContext.setTargetTest('same');
+  snapshotContext.toMatchSnapshot('second', null);
+  expect(snapshotContext.getSnapshotResults()).toEqual({
+    'same 2': {pass: true},
+  });
+});
+
 it('requires configuration and propagates save errors', () => {
   const {screenshot} = createScreenshot();
   expect(() =>
