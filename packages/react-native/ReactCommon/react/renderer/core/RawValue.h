@@ -14,6 +14,7 @@
 
 #include <folly/dynamic.h>
 #include <jsi/JSIDynamic.h>
+#include <jsi/StringEncoding.h>
 #include <jsi/jsi.h>
 
 #include <react/renderer/core/RawPropsPrimitives.h>
@@ -401,7 +402,7 @@ class RawValue {
   static std::string castValue(jsi::Runtime *runtime, const jsi::Value &value, std::string * /*type*/)
   {
     jsi::String stringValue = value.asString(*runtime);
-    return stringValue.utf8(*runtime);
+    return jsi::utf8FromString(*runtime, stringValue);
   }
 
   static JsiValuePair castValue(const folly::dynamic & /*dynamic*/, JsiValuePair * /*type*/)
