@@ -7,6 +7,7 @@
 
 #include "RedBoxErrorParser.h"
 
+#include <algorithm>
 #include <regex> // NOLINT(facebook-hte-BadInclude-regex)
 #include <unordered_set>
 
@@ -36,6 +37,39 @@ const std::regex& babelCodeFrameErrorRegex() {
   static const std::regex re(
       R"(^(?:TransformError )?(?:.*):? (?:.*?)(\/.*): ([\s\S]+?)\n([ >]{2}[\d\s]+ \|[\s\S]+|\x1b[\s\S]+))");
   return re;
+}
+
+bool isRegexSpace(char c) {
+  return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
+// libc++ throws error_complexity when babelCodeFrameErrorRegex backtracks over
+// a long message that has no code frame gutter.
+bool mayContainCodeFrame(const std::string& msg) {
+  auto pos = msg.find('\n');
+  while (pos != std::string::npos) {
+    if (pos + 1 < msg.size() && msg[pos + 1] == '\x1b') {
+      return true;
+    }
+    auto next = pos + 1;
+    if (pos + 2 < msg.size() && (msg[pos + 1] == ' ' || msg[pos + 1] == '>') &&
+        (msg[pos + 2] == ' ' || msg[pos + 2] == '>')) {
+      const auto runStart = pos + 3;
+      auto runEnd = runStart;
+      while (runEnd < msg.size() &&
+             (isRegexSpace(msg[runEnd]) ||
+              (msg[runEnd] >= '0' && msg[runEnd] <= '9'))) {
+        ++runEnd;
+      }
+      if (runEnd < msg.size() && msg[runEnd] == '|' && runEnd >= runStart + 2 &&
+          msg[runEnd - 1] == ' ') {
+        return true;
+      }
+      next = std::max(next, runEnd - 2);
+    }
+    pos = msg.find('\n', next);
+  }
+  return false;
 }
 
 bool startsWithTransformError(const std::string& msg) {
@@ -126,7 +160,8 @@ ParsedError parseErrorMessage(
   }
 
   // 4. Babel code frame error
-  if (std::regex_search(message, match, babelCodeFrameErrorRegex())) {
+  if (mayContainCodeFrame(message) &&
+      std::regex_search(message, match, babelCodeFrameErrorRegex())) {
     return ParsedError{
         .title = "Syntax Error",
         .message = match[2].str(),
