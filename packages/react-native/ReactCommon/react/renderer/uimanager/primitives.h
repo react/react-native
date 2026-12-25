@@ -14,6 +14,7 @@
 
 #include <folly/dynamic.h>
 #include <jsi/JSIDynamic.h>
+#include <jsi/StringEncoding.h>
 #include <jsi/jsi.h>
 
 #include <cstddef>
@@ -168,7 +169,7 @@ inline static int displayModeToInt(const DisplayMode value)
 
 inline static std::string stringFromValue(jsi::Runtime &runtime, const jsi::Value &value)
 {
-  return value.getString(runtime).utf8(runtime);
+  return jsi::utf8FromString(runtime, value.getString(runtime));
 }
 
 inline static folly::dynamic commandArgsFromValue(jsi::Runtime &runtime, const jsi::Value &value)
