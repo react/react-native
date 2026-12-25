@@ -498,3 +498,122 @@ TEST_F(ShadowNodeTest, cloneTree) {
   EXPECT_EQ(nodeAB_->getChildren().size(), 2);
   EXPECT_EQ(nodeAB_->getChildren()[1].get(), nodeABB_.get());
 }
+
+namespace {
+
+class ViewCullingFlags final : public ReactNativeFeatureFlagsDefaults {
+ public:
+  explicit ViewCullingFlags(bool enableViewCulling)
+      : enableViewCulling_(enableViewCulling) {}
+
+  bool enableViewCulling() override {
+    return enableViewCulling_;
+  }
+
+ private:
+  bool enableViewCulling_;
+};
+
+} // namespace
+
+class UncullableTraitTest : public ShadowNodeTest {
+ protected:
+  static void setViewCulling(bool enabled) {
+    ReactNativeFeatureFlags::override(
+        std::make_unique<ViewCullingFlags>(enabled));
+  }
+
+  std::shared_ptr<TestShadowNode> createNode(Tag tag, bool uncullable) {
+    auto traits = TestShadowNode::BaseTraits();
+    if (uncullable) {
+      traits.set(ShadowNodeTraits::Trait::Unstable_uncullableView);
+    }
+    return std::make_shared<TestShadowNode>(
+        ShadowNodeFragment{
+            .props = std::make_shared<const TestProps>(),
+            .children = ShadowNode::emptySharedShadowNodeSharedList()},
+        componentDescriptor_.createFamily(
+            {.tag = tag, .surfaceId = surfaceId_, .instanceHandle = nullptr}),
+        traits);
+  }
+
+  static bool hasUncullableTrace(const ShadowNode& node) {
+    return node.getTraits().check(
+        ShadowNodeTraits::Trait::Unstable_uncullableTrace);
+  }
+};
+
+TEST_F(UncullableTraitTest, appendChildIgnoresUncullableChildWithoutCulling) {
+  setViewCulling(false);
+  auto parent = createNode(1, false);
+  parent->appendChild(createNode(2, true));
+  EXPECT_FALSE(hasUncullableTrace(*parent));
+}
+
+TEST_F(UncullableTraitTest, appendChildPropagatesUncullableTrace) {
+  setViewCulling(true);
+  auto parent = createNode(1, false);
+  parent->appendChild(createNode(2, false));
+  EXPECT_FALSE(hasUncullableTrace(*parent));
+
+  parent->appendChild(createNode(3, true));
+  EXPECT_TRUE(hasUncullableTrace(*parent));
+
+  parent->appendChild(createNode(4, false));
+  EXPECT_TRUE(hasUncullableTrace(*parent));
+
+  // An uncullable descendant marks every ancestor
+  auto grandparent = createNode(5, false);
+  grandparent->appendChild(parent);
+  EXPECT_TRUE(hasUncullableTrace(*grandparent));
+
+  // An uncullable view needs no trace of its uncullable children
+  auto uncullableParent = createNode(6, true);
+  uncullableParent->appendChild(createNode(7, true));
+  EXPECT_FALSE(hasUncullableTrace(*uncullableParent));
+}
+
+TEST_F(UncullableTraitTest, replaceChildUpdatesUncullableTrace) {
+  setViewCulling(true);
+  auto cullable = createNode(2, false);
+  auto uncullable = createNode(3, true);
+  auto otherCullable = createNode(4, false);
+
+  // Replacing at the suggested index
+  auto parent = createNode(1, false);
+  parent->appendChild(cullable);
+  parent->appendChild(createNode(5, false));
+  parent->replaceChild(*cullable, uncullable, 0);
+  EXPECT_TRUE(hasUncullableTrace(*parent));
+  parent->replaceChild(*uncullable, otherCullable, 0);
+  EXPECT_FALSE(hasUncullableTrace(*parent));
+
+  // Replacing after a search for the child, with two uncullable children
+  auto firstUncullable = createNode(11, true);
+  auto secondUncullable = createNode(12, true);
+  auto searchedParent = createNode(10, false);
+  searchedParent->appendChild(createNode(13, false));
+  searchedParent->appendChild(firstUncullable);
+  searchedParent->appendChild(secondUncullable);
+  searchedParent->replaceChild(*firstUncullable, createNode(14, false));
+  EXPECT_TRUE(hasUncullableTrace(*searchedParent));
+  searchedParent->replaceChild(*secondUncullable, createNode(15, false));
+  EXPECT_FALSE(hasUncullableTrace(*searchedParent));
+}
+
+TEST_F(UncullableTraitTest, cloneUpdatesUncullableTrace) {
+  setViewCulling(true);
+  auto cullable = createNode(2, false);
+  auto uncullable = createNode(3, true);
+  auto parent = createNode(1, false);
+  parent->appendChild(cullable);
+  parent->appendChild(uncullable);
+
+  EXPECT_TRUE(hasUncullableTrace(*parent->clone({})));
+
+  auto withoutUncullable = parent->clone(
+      {.children =
+           std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+               std::vector<std::shared_ptr<const ShadowNode>>{cullable})});
+  EXPECT_FALSE(hasUncullableTrace(*withoutUncullable));
+}

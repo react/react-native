@@ -255,6 +255,16 @@ void ShadowNode::sealRecursive() const {
 
 #pragma mark - Mutating Methods
 
+namespace {
+
+bool hasUncullableTrait(const ShadowNode& node) {
+  const auto traits = node.getTraits();
+  return traits.check(ShadowNodeTraits::Trait::Unstable_uncullableView) ||
+      traits.check(ShadowNodeTraits::Trait::Unstable_uncullableTrace);
+}
+
+} // namespace
+
 void ShadowNode::appendChild(const std::shared_ptr<const ShadowNode>& child) {
   ensureUnsealed();
 
@@ -264,7 +274,11 @@ void ShadowNode::appendChild(const std::shared_ptr<const ShadowNode>& child) {
   children.push_back(child);
 
   child->family_->setParent(family_);
-  propagateUncullableTraitsFromChildren();
+  // Check only the new child: the trace is already current for the others
+  if (hasUncullableTrait(*child) && !hasUncullableTrait(*this) &&
+      ReactNativeFeatureFlags::enableViewCulling()) {
+    traits_.set(ShadowNodeTraits::Trait::Unstable_uncullableTrace);
+  }
 }
 
 void ShadowNode::replaceChild(
@@ -276,6 +290,9 @@ void ShadowNode::replaceChild(
   cloneChildrenIfShared();
   newChild->family_->setParent(family_);
 
+  const bool oldUncullable = hasUncullableTrait(oldChild);
+  const bool newUncullable = hasUncullableTrait(*newChild);
+
   auto& children =
       const_cast<std::vector<std::shared_ptr<const ShadowNode>>&>(*children_);
   auto size = children.size();
@@ -286,6 +303,9 @@ void ShadowNode::replaceChild(
     // replacing in place using the index.
     if (children.at(suggestedIndex).get() == &oldChild) {
       children[suggestedIndex] = newChild;
+      if (oldUncullable != newUncullable) {
+        propagateUncullableTraitsFromChildren();
+      }
       return;
     }
   }
@@ -293,12 +313,14 @@ void ShadowNode::replaceChild(
   for (size_t index = 0; index < size; index++) {
     if (children.at(index).get() == &oldChild) {
       children[index] = newChild;
+      if (oldUncullable != newUncullable) {
+        propagateUncullableTraitsFromChildren();
+      }
       return;
     }
   }
 
   react_native_assert(false && "Child to replace was not found.");
-  propagateUncullableTraitsFromChildren();
 }
 
 void ShadowNode::cloneChildrenIfShared() {
