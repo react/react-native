@@ -12,6 +12,36 @@
 
 namespace facebook::react {
 
+namespace {
+
+constexpr jsi::UUID kPointerEventsProcessorPropNamesUuid{
+    0x41a7e9b2,
+    0x3c58,
+    0x4f01,
+    0x8d26,
+    0x7e94c052b13aULL};
+
+struct PointerEventsProcessorPropNames {
+  explicit PointerEventsProcessorPropNames(jsi::Runtime& runtime)
+      : stateNode(jsi::PropNameID::forAscii(runtime, "stateNode")),
+        node(jsi::PropNameID::forAscii(runtime, "node")) {}
+
+  jsi::PropNameID stateNode;
+  jsi::PropNameID node;
+};
+
+const PointerEventsProcessorPropNames& getPointerEventsProcessorPropNames(
+    jsi::Runtime& runtime) {
+  auto data = runtime.getRuntimeData(kPointerEventsProcessorPropNamesUuid);
+  if (!data) {
+    data = std::make_shared<PointerEventsProcessorPropNames>(runtime);
+    runtime.setRuntimeData(kPointerEventsProcessorPropNamesUuid, data);
+  }
+  return *std::static_pointer_cast<PointerEventsProcessorPropNames>(data);
+}
+
+} // namespace
+
 std::shared_ptr<const ShadowNode>
 PointerEventsProcessor::getShadowNodeFromEventTarget(
     jsi::Runtime& runtime,
@@ -21,18 +51,15 @@ PointerEventsProcessor::getShadowNodeFromEventTarget(
     auto instanceHandle = target->getInstanceHandle(runtime);
     target->release(runtime);
     if (instanceHandle.isObject()) {
+      const auto& propNames = getPointerEventsProcessorPropNames(runtime);
       auto handleObj = instanceHandle.asObject(runtime);
-      if (handleObj.hasProperty(runtime, "stateNode")) {
-        auto stateNode = handleObj.getProperty(runtime, "stateNode");
-        if (stateNode.isObject()) {
-          auto stateNodeObj = stateNode.asObject(runtime);
-          if (stateNodeObj.hasProperty(runtime, "node")) {
-            auto node = stateNodeObj.getProperty(runtime, "node");
-            if (node.isObject()) {
-              return Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
-                  runtime, node);
-            }
-          }
+      auto stateNode = handleObj.getProperty(runtime, propNames.stateNode);
+      if (stateNode.isObject()) {
+        auto node =
+            stateNode.asObject(runtime).getProperty(runtime, propNames.node);
+        if (node.isObject()) {
+          return Bridging<std::shared_ptr<const ShadowNode>>::fromJs(
+              runtime, node);
         }
       }
     }

@@ -9,6 +9,41 @@
 
 namespace facebook::react {
 
+namespace {
+
+constexpr jsi::UUID kLayoutEventPropNamesUuid{
+    0x2b7e91d4,
+    0x5a06,
+    0x4c83,
+    0xb741,
+    0x84f0c3a92d6eULL};
+
+struct LayoutEventPropNames {
+  explicit LayoutEventPropNames(jsi::Runtime& runtime)
+      : x(jsi::PropNameID::forAscii(runtime, "x")),
+        y(jsi::PropNameID::forAscii(runtime, "y")),
+        width(jsi::PropNameID::forAscii(runtime, "width")),
+        height(jsi::PropNameID::forAscii(runtime, "height")),
+        layout(jsi::PropNameID::forAscii(runtime, "layout")) {}
+
+  jsi::PropNameID x;
+  jsi::PropNameID y;
+  jsi::PropNameID width;
+  jsi::PropNameID height;
+  jsi::PropNameID layout;
+};
+
+const LayoutEventPropNames& getLayoutEventPropNames(jsi::Runtime& runtime) {
+  auto data = runtime.getRuntimeData(kLayoutEventPropNamesUuid);
+  if (!data) {
+    data = std::make_shared<LayoutEventPropNames>(runtime);
+    runtime.setRuntimeData(kLayoutEventPropNamesUuid, data);
+  }
+  return *std::static_pointer_cast<LayoutEventPropNames>(data);
+}
+
+} // namespace
+
 #pragma mark - Accessibility
 
 void BaseViewEventEmitter::onAccessibilityAction(
@@ -124,13 +159,15 @@ void BaseViewEventEmitter::onLayout(const LayoutMetrics& layoutMetrics) const {
       layoutEventState->wasDispatched = true;
     }
 
+    const auto& propNames = getLayoutEventPropNames(runtime);
+
     auto layout = jsi::Object(runtime);
-    layout.setProperty(runtime, "x", frame.origin.x);
-    layout.setProperty(runtime, "y", frame.origin.y);
-    layout.setProperty(runtime, "width", frame.size.width);
-    layout.setProperty(runtime, "height", frame.size.height);
+    layout.setProperty(runtime, propNames.x, frame.origin.x);
+    layout.setProperty(runtime, propNames.y, frame.origin.y);
+    layout.setProperty(runtime, propNames.width, frame.size.width);
+    layout.setProperty(runtime, propNames.height, frame.size.height);
     auto payload = jsi::Object(runtime);
-    payload.setProperty(runtime, "layout", std::move(layout));
+    payload.setProperty(runtime, propNames.layout, std::move(layout));
     return jsi::Value(std::move(payload));
   });
 }
