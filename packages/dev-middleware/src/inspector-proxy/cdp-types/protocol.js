@@ -82,7 +82,7 @@ export interface Debugger {
     /**
      * URL of source map associated with script (if any).
      */
-    sourceMapURL: string,
+    sourceMapURL?: string,
   };
 
   ConsoleAPICalled: {
