@@ -176,7 +176,7 @@ class ReactNativePodsUtils
                 end
             end
 
-            project.save()
+            self.save_project(project)
         end
     end
 
@@ -209,7 +209,7 @@ class ReactNativePodsUtils
                     config.build_settings["CCACHE_BINARY"] = ccache_path
                 end
 
-                project.save()
+                self.save_project(project)
             end
         elsif ccache_available and !ccache_enabled
             Pod::UI.puts("#{message_prefix}: Pass ':ccache_enabled => true' to 'react_native_post_install' in your Podfile or set environment variable 'USE_CCACHE=1' to increase the speed of subsequent builds")
@@ -227,7 +227,7 @@ class ReactNativePodsUtils
                     config.build_settings["LDPLUSPLUS"] = config.build_settings["LDPLUSPLUS"].gsub(/#{Regexp.escape(ccache_clangpp_sh)}/, "") if config.build_settings["LDPLUSPLUS"]
                 end
 
-                project.save()
+                self.save_project(project)
             end
         end
     end
@@ -244,7 +244,7 @@ class ReactNativePodsUtils
                     self.fix_library_search_path(config)
                 end
             end
-            project.save()
+            self.save_project(project)
         end
     end
 
@@ -268,7 +268,7 @@ class ReactNativePodsUtils
                     config.build_settings['LIBRARY_SEARCH_PATHS'] = ['$(SDKROOT)/usr/lib/swift', '$(SDKROOT)/System/iOSSupport/usr/lib/swift', '$(inherited)']
                 end
             end
-            aggregate_target.user_project.save()
+            self.save_project(aggregate_target.user_project)
         end
     end
 
@@ -477,7 +477,7 @@ class ReactNativePodsUtils
                 config.build_settings["HEADER_SEARCH_PATHS"] = header_search_paths
             end
 
-            project.save()
+            self.save_project(project)
         end
 
         installer.target_installation_results.pod_target_installation_results.each do |pod_name, target_installation_result|
@@ -529,6 +529,27 @@ class ReactNativePodsUtils
     # ========= #
     # Utilities #
     # ========= #
+
+    def self.batch_project_saves
+        return yield if @pending_project_saves
+
+        @pending_project_saves = []
+        begin
+            result = yield
+            @pending_project_saves.each(&:save)
+            result
+        ensure
+            @pending_project_saves = nil
+        end
+    end
+
+    def self.save_project(project)
+        if @pending_project_saves.nil?
+            project.save()
+        elsif @pending_project_saves.none? { |pending| pending.equal?(project) }
+            @pending_project_saves << project
+        end
+    end
 
     def self.extract_projects(installer)
         return installer.aggregate_targets
@@ -604,7 +625,7 @@ class ReactNativePodsUtils
             project.build_configurations.each do |config|
                 self.set_flag_in_config(config, flag, configuration: configuration)
             end
-            project.save()
+            self.save_project(project)
         end
     end
 
@@ -615,7 +636,7 @@ class ReactNativePodsUtils
             project.build_configurations.each do |config|
                 self.remove_flag_in_config(config, flag, configuration: configuration)
             end
-            project.save()
+            self.save_project(project)
         end
     end
 
@@ -682,7 +703,7 @@ class ReactNativePodsUtils
                     PERFETTO_HEADER_SEARCH_PATH
                 )
             end
-            pods_project.save()
+            self.save_project(pods_project)
         else
             self.remove_compiler_flag_from_project(installer, PERFETTO_FLAG)
         end

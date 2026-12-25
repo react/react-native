@@ -615,98 +615,100 @@ def react_native_post_install(
   mac_catalyst_enabled: false,
   ccache_enabled: ENV['USE_CCACHE'] == '1'
 )
-  ReactNativePodsUtils.turn_off_resource_bundle_react_core(installer)
+  ReactNativePodsUtils.batch_project_saves do
+    ReactNativePodsUtils.turn_off_resource_bundle_react_core(installer)
 
-  ReactNativePodsUtils.apply_mac_catalyst_patches(installer) if mac_catalyst_enabled
+    ReactNativePodsUtils.apply_mac_catalyst_patches(installer) if mac_catalyst_enabled
 
-  privacy_file_aggregation_enabled = ENV['RCT_AGGREGATE_PRIVACY_FILES'] == '1'
+    privacy_file_aggregation_enabled = ENV['RCT_AGGREGATE_PRIVACY_FILES'] == '1'
 
-  if use_hermes()
-    ReactNativePodsUtils.set_gcc_preprocessor_definition_for_React_hermes(installer)
-  end
-  ReactNativePodsUtils.set_gcc_preprocessor_definition_for_debugger(installer)
-
-  ReactNativePodsUtils.fix_library_search_paths(installer)
-  ReactNativePodsUtils.update_search_paths(installer)
-  ReactNativePodsUtils.set_build_setting(installer, build_setting: "USE_HERMES", value: use_hermes())
-  # Compute REACT_NATIVE_PATH relative to PODS_ROOT using real (physical)
-  # paths, so the relative traversal is correct even when Pods/ is a symlink.
-  pods_dir_real = Pathname.new(Pod::Config.instance.sandbox_root.to_s).realpath
-  rn_absolute = File.expand_path(react_native_path, Pod::Config.instance.installation_root.to_s)
-  rn_real = Pathname.new(rn_absolute).realpath
-  rn_relative_to_pods = rn_real.relative_path_from(pods_dir_real)
-  ReactNativePodsUtils.set_build_setting(installer, build_setting: "REACT_NATIVE_PATH", value: File.join("${PODS_ROOT}", rn_relative_to_pods.to_s))
-  # Store the Podfile directory as a build setting so that shell scripts can
-  # locate it without hardcoding an absolute path. Use Xcode variable
-  # substitution per-project so the value persisted in project.pbxproj is
-  # portable across machines: $(SRCROOT) is the Podfile dir for user projects
-  # (also avoids the PODS_ROOT/.. traversal that breaks when Pods/ is a
-  # symlink), and $(SRCROOT)/.. for the Pods project.
-  installer.aggregate_targets.map(&:user_project).uniq(&:path).each do |user_project|
-    user_project.build_configurations.each do |config|
-      config.build_settings['PODFILE_DIR'] = '$(SRCROOT)'
+    if use_hermes()
+      ReactNativePodsUtils.set_gcc_preprocessor_definition_for_React_hermes(installer)
     end
-    user_project.save
+    ReactNativePodsUtils.set_gcc_preprocessor_definition_for_debugger(installer)
+
+    ReactNativePodsUtils.fix_library_search_paths(installer)
+    ReactNativePodsUtils.update_search_paths(installer)
+    ReactNativePodsUtils.set_build_setting(installer, build_setting: "USE_HERMES", value: use_hermes())
+    # Compute REACT_NATIVE_PATH relative to PODS_ROOT using real (physical)
+    # paths, so the relative traversal is correct even when Pods/ is a symlink.
+    pods_dir_real = Pathname.new(Pod::Config.instance.sandbox_root.to_s).realpath
+    rn_absolute = File.expand_path(react_native_path, Pod::Config.instance.installation_root.to_s)
+    rn_real = Pathname.new(rn_absolute).realpath
+    rn_relative_to_pods = rn_real.relative_path_from(pods_dir_real)
+    ReactNativePodsUtils.set_build_setting(installer, build_setting: "REACT_NATIVE_PATH", value: File.join("${PODS_ROOT}", rn_relative_to_pods.to_s))
+    # Store the Podfile directory as a build setting so that shell scripts can
+    # locate it without hardcoding an absolute path. Use Xcode variable
+    # substitution per-project so the value persisted in project.pbxproj is
+    # portable across machines: $(SRCROOT) is the Podfile dir for user projects
+    # (also avoids the PODS_ROOT/.. traversal that breaks when Pods/ is a
+    # symlink), and $(SRCROOT)/.. for the Pods project.
+    installer.aggregate_targets.map(&:user_project).uniq(&:path).each do |user_project|
+      user_project.build_configurations.each do |config|
+        config.build_settings['PODFILE_DIR'] = '$(SRCROOT)'
+      end
+      ReactNativePodsUtils.save_project(user_project)
+    end
+    installer.pods_project.build_configurations.each do |config|
+      config.build_settings['PODFILE_DIR'] = '$(SRCROOT)/..'
+    end
+    ReactNativePodsUtils.save_project(installer.pods_project)
+    ReactNativePodsUtils.set_build_setting(installer, build_setting: "SWIFT_ACTIVE_COMPILATION_CONDITIONS", value: ['$(inherited)', 'DEBUG'], config_name: "Debug")
+
+    if (ENV['RCT_REMOVE_LEGACY_ARCH'] == '1')
+      ReactNativePodsUtils.add_compiler_flag_to_project(installer, "-DRCT_REMOVE_LEGACY_ARCH=1")
+    else
+      ReactNativePodsUtils.remove_compiler_flag_from_project(installer, "-DRCT_REMOVE_LEGACY_ARCH=1")
+    end
+
+    ReactNativePodsUtils.set_legacy_interop_removal_flags(
+      installer,
+      build_rncore_from_source: ReactNativeCoreUtils.build_rncore_from_source()
+    )
+
+    ReactNativePodsUtils.set_strict_cxx_api_flags(installer)
+
+    ReactNativePodsUtils.set_perfetto_flags(installer)
+
+    ReactNativePodsUtils.set_ccache_compiler_and_linker_build_settings(installer, react_native_path, ccache_enabled)
+    ReactNativePodsUtils.updateOSDeploymentTarget(installer)
+    ReactNativePodsUtils.set_dynamic_frameworks_flags(installer)
+    ReactNativePodsUtils.add_ndebug_flag_to_pods_in_release(installer)
+    ReactNativePodsUtils.set_optimization_level_for_react_native_pods(installer, react_native_path)
+
+    if !ReactNativeCoreUtils.build_rncore_from_source()
+      # The Xcode-26 SWIFT_ENABLE_EXPLICIT_MODULES=NO workaround (#53457) is removed:
+      # the modular ReactNativeHeaders layout + React-Core-prebuilt module-map
+      # activation + header-less facades let the React module precompile cleanly with
+      # explicit modules ON (verified cold-DD green), so the override is unnecessary.
+
+      # Make the prebuilt React.xcframework headers resolvable from aggregate (main app)
+      # and third-party pod targets that don't go through add_rncore_dependency. The headers
+      # are served directly from the xcframework's headers-spec layout — no clang VFS overlay.
+      ReactNativeCoreUtils.configure_aggregate_xcconfig(installer)
+    end
+
+    if !ReactNativeDependenciesUtils.build_react_native_deps_from_source()
+      # Prebuilt-deps mode: make the deps artifact headers (folly/glog/...)
+      # resolvable from the aggregate and every pod target, mirroring the rncore
+      # injection above. ReactNativeHeaders is pure-RN, so the flattened
+      # ReactNativeDependencies/Headers dir is the single global home of the
+      # third-party namespaces (see scripts/cocoapods/__docs__/prebuilt-deps.md).
+      ReactNativeDependenciesUtils.configure_aggregate_xcconfig(installer)
+    end
+
+    SPM.apply_on_post_install(installer)
+
+    if privacy_file_aggregation_enabled
+      PrivacyManifestUtils.add_aggregated_privacy_manifest(installer)
+    else
+      PrivacyManifestUtils.add_privacy_manifest_if_needed(installer)
+    end
+
+    NewArchitectureHelper.set_clang_cxx_language_standard_if_needed(installer)
+    NewArchitectureHelper.modify_flags_for_new_architecture(installer, NewArchitectureHelper.new_arch_enabled)
+    NewArchitectureHelper.set_RCTNewArchEnabled_in_info_plist(installer, NewArchitectureHelper.new_arch_enabled)
   end
-  installer.pods_project.build_configurations.each do |config|
-    config.build_settings['PODFILE_DIR'] = '$(SRCROOT)/..'
-  end
-  installer.pods_project.save
-  ReactNativePodsUtils.set_build_setting(installer, build_setting: "SWIFT_ACTIVE_COMPILATION_CONDITIONS", value: ['$(inherited)', 'DEBUG'], config_name: "Debug")
-
-  if (ENV['RCT_REMOVE_LEGACY_ARCH'] == '1')
-    ReactNativePodsUtils.add_compiler_flag_to_project(installer, "-DRCT_REMOVE_LEGACY_ARCH=1")
-  else
-    ReactNativePodsUtils.remove_compiler_flag_from_project(installer, "-DRCT_REMOVE_LEGACY_ARCH=1")
-  end
-
-  ReactNativePodsUtils.set_legacy_interop_removal_flags(
-    installer,
-    build_rncore_from_source: ReactNativeCoreUtils.build_rncore_from_source()
-  )
-
-  ReactNativePodsUtils.set_strict_cxx_api_flags(installer)
-
-  ReactNativePodsUtils.set_perfetto_flags(installer)
-
-  ReactNativePodsUtils.set_ccache_compiler_and_linker_build_settings(installer, react_native_path, ccache_enabled)
-  ReactNativePodsUtils.updateOSDeploymentTarget(installer)
-  ReactNativePodsUtils.set_dynamic_frameworks_flags(installer)
-  ReactNativePodsUtils.add_ndebug_flag_to_pods_in_release(installer)
-  ReactNativePodsUtils.set_optimization_level_for_react_native_pods(installer, react_native_path)
-
-  if !ReactNativeCoreUtils.build_rncore_from_source()
-    # The Xcode-26 SWIFT_ENABLE_EXPLICIT_MODULES=NO workaround (#53457) is removed:
-    # the modular ReactNativeHeaders layout + React-Core-prebuilt module-map
-    # activation + header-less facades let the React module precompile cleanly with
-    # explicit modules ON (verified cold-DD green), so the override is unnecessary.
-
-    # Make the prebuilt React.xcframework headers resolvable from aggregate (main app)
-    # and third-party pod targets that don't go through add_rncore_dependency. The headers
-    # are served directly from the xcframework's headers-spec layout — no clang VFS overlay.
-    ReactNativeCoreUtils.configure_aggregate_xcconfig(installer)
-  end
-
-  if !ReactNativeDependenciesUtils.build_react_native_deps_from_source()
-    # Prebuilt-deps mode: make the deps artifact headers (folly/glog/...)
-    # resolvable from the aggregate and every pod target, mirroring the rncore
-    # injection above. ReactNativeHeaders is pure-RN, so the flattened
-    # ReactNativeDependencies/Headers dir is the single global home of the
-    # third-party namespaces (see scripts/cocoapods/__docs__/prebuilt-deps.md).
-    ReactNativeDependenciesUtils.configure_aggregate_xcconfig(installer)
-  end
-
-  SPM.apply_on_post_install(installer)
-
-  if privacy_file_aggregation_enabled
-    PrivacyManifestUtils.add_aggregated_privacy_manifest(installer)
-  else
-    PrivacyManifestUtils.add_privacy_manifest_if_needed(installer)
-  end
-
-  NewArchitectureHelper.set_clang_cxx_language_standard_if_needed(installer)
-  NewArchitectureHelper.modify_flags_for_new_architecture(installer, NewArchitectureHelper.new_arch_enabled)
-  NewArchitectureHelper.set_RCTNewArchEnabled_in_info_plist(installer, NewArchitectureHelper.new_arch_enabled)
 
   if !use_hermes() && !use_third_party_jsc()
     print_jsc_removal_message()
