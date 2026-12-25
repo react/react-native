@@ -10,7 +10,6 @@ package com.facebook.react.views.modal
 import android.content.DialogInterface.OnShowListener
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.module.annotations.ReactModule
-import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerHelper
@@ -132,7 +131,6 @@ internal class ReactModalHostManager :
 
   override fun updateState(
       view: ReactModalHostView,
-      props: ReactStylesDiffMap,
       stateWrapper: StateWrapper,
   ): Any? {
     view.stateWrapper = stateWrapper
