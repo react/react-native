@@ -27,6 +27,7 @@ const {execFileSync, spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const plist = require('plist');
 
 const FRAMEWORK = {
   id: 'react',
@@ -579,6 +580,172 @@ rm -f "$DIR/.spm-plugin-mismatch"
           syncs: 0,
         });
       });
+    });
+  });
+
+  describe('the compilation cache workspace setting', () => {
+    const step = /^# Xcode applies compilation caching[\s\S]*?^fi$/m.exec(
+      script,
+    )?.[0];
+    const itWithPlutil = process.platform === 'darwin' ? it : it.skip;
+
+    let root;
+    let xcodeprojPath;
+    let settingsPath;
+
+    const settingsPathFor = user =>
+      path.join(
+        xcodeprojPath,
+        `project.xcworkspace/xcuserdata/${user}.xcuserdatad/WorkspaceSettings.xcsettings`,
+      );
+    const stubIdUser = user => {
+      const bin = path.join(root, 'bin');
+      fs.mkdirSync(bin, {recursive: true});
+      fs.writeFileSync(
+        path.join(bin, 'id'),
+        `#!/bin/sh\nprintf '%s' '${user}'\n`,
+        {
+          mode: 0o755,
+        },
+      );
+    };
+    const runStep = (env = {}) =>
+      spawnSync('/bin/bash', ['-c', `set -euo pipefail\n${String(step)}\n`], {
+        encoding: 'utf8',
+        env: {
+          PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH ?? ''}`,
+          PROJECT_FILE_PATH: xcodeprojPath,
+          USER: 'builder',
+          ...env,
+        },
+      });
+    const readSettings = () =>
+      plist.parse(fs.readFileSync(settingsPath, 'utf8'));
+    const writeSettings = settings => {
+      fs.mkdirSync(path.dirname(settingsPath), {recursive: true});
+      fs.writeFileSync(settingsPath, plist.build(settings));
+    };
+
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-compile-cache-'));
+      xcodeprojPath = path.join(root, 'MyApp.xcodeproj');
+      fs.mkdirSync(xcodeprojPath);
+      settingsPath = settingsPathFor('builder');
+      stubIdUser('builder');
+    });
+
+    afterEach(() => {
+      fs.rmSync(root, {recursive: true, force: true});
+    });
+
+    it('creates the settings file with only the setting when it is missing', () => {
+      expect(runStep().status).toBe(0);
+      expect(readSettings()).toEqual({CompilationCachingSetting: 'Enable'});
+    });
+
+    itWithPlutil('adds the setting and keeps the other keys', () => {
+      writeSettings({BuildLocationStyle: 'UseAppPreferences'});
+      expect(runStep().status).toBe(0);
+      expect(readSettings()).toEqual({
+        BuildLocationStyle: 'UseAppPreferences',
+        CompilationCachingSetting: 'Enable',
+      });
+    });
+
+    it('leaves a setting the user chose', () => {
+      writeSettings({CompilationCachingSetting: 'Disable'});
+      const before = fs.readFileSync(settingsPath);
+      expect(runStep().status).toBe(0);
+      expect(fs.readFileSync(settingsPath)).toEqual(before);
+    });
+
+    it('leaves a malformed file untouched', () => {
+      fs.mkdirSync(path.dirname(settingsPath), {recursive: true});
+      fs.writeFileSync(settingsPath, '<plist><dict><key>');
+      expect(runStep().status).toBe(0);
+      expect(fs.readFileSync(settingsPath, 'utf8')).toBe('<plist><dict><key>');
+    });
+
+    it('writes nothing when RCT_SPM_SKIP_COMPILATION_CACHE_SETTING=1', () => {
+      expect(
+        runStep({RCT_SPM_SKIP_COMPILATION_CACHE_SETTING: '1'}).status,
+      ).toBe(0);
+      expect(
+        fs.existsSync(path.join(xcodeprojPath, 'project.xcworkspace')),
+      ).toBe(false);
+    });
+
+    itWithPlutil(
+      'turns an enabled setting off when RCT_SPM_SKIP_COMPILATION_CACHE_SETTING=1',
+      () => {
+        writeSettings({CompilationCachingSetting: 'Enable'});
+        expect(
+          runStep({RCT_SPM_SKIP_COMPILATION_CACHE_SETTING: '1'}).status,
+        ).toBe(0);
+        expect(readSettings()).toEqual({CompilationCachingSetting: 'Disable'});
+      },
+    );
+
+    itWithPlutil(
+      'adds a disabled setting when RCT_SPM_SKIP_COMPILATION_CACHE_SETTING=1',
+      () => {
+        writeSettings({BuildLocationStyle: 'UseAppPreferences'});
+        expect(
+          runStep({RCT_SPM_SKIP_COMPILATION_CACHE_SETTING: '1'}).status,
+        ).toBe(0);
+        expect(readSettings()).toEqual({
+          BuildLocationStyle: 'UseAppPreferences',
+          CompilationCachingSetting: 'Disable',
+        });
+      },
+    );
+
+    it.each([
+      [
+        'a value the user chose',
+        plist.build({CompilationCachingSetting: 'Custom'}),
+      ],
+      ['a malformed file', '<plist><dict><key>'],
+    ])(
+      'leaves %s alone when RCT_SPM_SKIP_COMPILATION_CACHE_SETTING=1',
+      (_, contents) => {
+        fs.mkdirSync(path.dirname(settingsPath), {recursive: true});
+        fs.writeFileSync(settingsPath, contents);
+        expect(
+          runStep({RCT_SPM_SKIP_COMPILATION_CACHE_SETTING: '1'}).status,
+        ).toBe(0);
+        expect(fs.readFileSync(settingsPath, 'utf8')).toBe(contents);
+      },
+    );
+
+    it('falls back to USER when id prints no name', () => {
+      stubIdUser('');
+      expect(runStep().status).toBe(0);
+      expect(readSettings()).toEqual({CompilationCachingSetting: 'Enable'});
+    });
+
+    it('takes the user name from id before USER', () => {
+      stubIdUser('realuser');
+      settingsPath = settingsPathFor('realuser');
+      expect(runStep().status).toBe(0);
+      expect(readSettings()).toEqual({CompilationCachingSetting: 'Enable'});
+    });
+
+    it('writes nothing when the user name is empty', () => {
+      stubIdUser('');
+      expect(runStep({USER: ''}).status).toBe(0);
+      expect(
+        fs.existsSync(path.join(xcodeprojPath, 'project.xcworkspace')),
+      ).toBe(false);
+    });
+
+    it('does not write through a dangling symlink', () => {
+      const target = path.join(root, 'elsewhere.xcsettings');
+      fs.mkdirSync(path.dirname(settingsPath), {recursive: true});
+      fs.symlinkSync(target, settingsPath);
+      expect(runStep().status).toBe(0);
+      expect(fs.existsSync(target)).toBe(false);
+      expect(fs.readlinkSync(settingsPath)).toBe(target);
     });
   });
 
