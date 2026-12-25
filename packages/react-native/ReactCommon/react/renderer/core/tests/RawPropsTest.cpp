@@ -331,6 +331,42 @@ TEST(RawPropsTest, handleRawPropsPrimitiveTypesGetOutOfOrder) {
   EXPECT_EQ((bool)*raw.at("boolValue"), true);
 }
 
+TEST(RawPropsTest, handleRawPropsNamesFromOtherStorage) {
+  ContextContainer contextContainer{};
+  PropsParserContext parserContext{-1, contextContainer};
+
+  auto raw = RawProps(
+      folly::dynamic::object("intValue", (int)42)("doubleValue", (double)17.42)(
+          "floatValue", (float)66.67)("stringValue", "helloworld")(
+          "boolValue", true));
+
+  auto parser = RawPropsParser();
+  parser.prepare<PropsPrimitiveTypes>();
+  raw.parse(parser);
+
+  // Same characters at other addresses than the literals the parser was
+  // prepared with: they must be compared by value, in order and out of order.
+  const std::string intValue = "intValue";
+  const std::string doubleValue = "doubleValue";
+  const std::string floatValue = "floatValue";
+  const std::string stringValue = "stringValue";
+  const std::string boolValue = "boolValue";
+  // A longer name that starts with a prepared one must not match it.
+  const std::string intValueSuffixed = "intValueX";
+
+  EXPECT_EQ((int)*raw.at(intValue.c_str()), 42);
+  EXPECT_NEAR((double)*raw.at(doubleValue.c_str()), 17.42, 0.0001);
+  EXPECT_NEAR((float)*raw.at(floatValue.c_str()), 66.67, 0.00001);
+  EXPECT_STREQ(
+      ((std::string)*raw.at(stringValue.c_str())).c_str(), "helloworld");
+  EXPECT_EQ((bool)*raw.at(boolValue.c_str()), true);
+
+  EXPECT_EQ((bool)*raw.at(boolValue.c_str()), true);
+  EXPECT_EQ((int)*raw.at(intValue.c_str()), 42);
+  EXPECT_EQ(raw.at(intValueSuffixed.c_str()), nullptr);
+  EXPECT_NEAR((double)*raw.at(doubleValue.c_str()), 17.42, 0.0001);
+}
+
 TEST(RawPropsTest, handleRawPropsPrimitiveTypesIncomplete) {
   ContextContainer contextContainer{};
   PropsParserContext parserContext{-1, contextContainer};

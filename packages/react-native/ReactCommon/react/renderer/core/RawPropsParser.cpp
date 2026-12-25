@@ -83,6 +83,30 @@ const RawValue* RawPropsParser::at(
     rawProps.keyIndexCursor_ = keyIndex;
   }
 
+  return valueAtCursor(rawProps);
+}
+
+const RawValue* RawPropsParser::at(const RawProps& rawProps, const char* key)
+    const noexcept {
+  // In-order reads pass the same string literal that was stored for the next
+  // key when the parser was prepared. Recognize it by its address before
+  // measuring it: the terminator check confirms the length in O(1).
+  if (ready_ && !keys_.empty()) [[likely]] {
+    auto next = static_cast<size_t>(rawProps.keyIndexCursor_) + 1;
+    if (next >= keys_.size()) [[unlikely]] {
+      next = 0;
+    }
+    const auto& expected = keys_[next];
+    if (expected.data() == key && key[expected.size()] == '\0') {
+      rawProps.keyIndexCursor_ = static_cast<int>(next);
+      return valueAtCursor(rawProps);
+    }
+  }
+  return at(rawProps, std::string_view{key});
+}
+
+const RawValue* RawPropsParser::valueAtCursor(
+    const RawProps& rawProps) const noexcept {
   auto valueIndex = rawProps.keyIndexToValueIndex_[rawProps.keyIndexCursor_];
   return valueIndex == kRawPropsValueIndexEmpty ? nullptr
                                                 : &rawProps.values_[valueIndex];
