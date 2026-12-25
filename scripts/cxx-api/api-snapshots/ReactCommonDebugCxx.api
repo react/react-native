@@ -1151,6 +1151,7 @@ class facebook::react::State {
   public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
+  public facebook::react::SurfaceId getSurfaceId() const noexcept;
   public size_t getRevision() const;
   public static constexpr size_t initialRevisionValue;
   public using Shared = std::shared_ptr<const facebook::react::State>;

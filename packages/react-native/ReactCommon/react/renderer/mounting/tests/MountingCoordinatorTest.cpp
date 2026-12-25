@@ -53,6 +53,17 @@ class MountingCoordinatorTest : public ::testing::Test {
     return coordinator.preparedMutations_.has_value();
   }
 
+  static bool isCancelSignaled(const MountingCoordinator& coordinator) {
+    return coordinator.cancelPreDiff_.load(std::memory_order_acquire);
+  }
+
+  static TransactionTelemetry layoutTelemetry(int affectedNodes = 1) {
+    TransactionTelemetry telemetry;
+    telemetry.willLayout();
+    telemetry.didLayout(affectedNodes);
+    return telemetry;
+  }
+
   static void armHeavyDiff(const MountingCoordinator& coordinator) {
     coordinator.heavyDiffDeadlineMs_.store(
         std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -187,6 +198,49 @@ TEST_F(MountingCoordinatorTest, newerRevisionInvalidatesPreparedMutations) {
   ASSERT_TRUE(tx.has_value());
   EXPECT_EQ(coordinator.getBaseRevision().number, 3);
   EXPECT_FALSE(coordinator.hasPendingTransactions());
+}
+
+TEST_F(MountingCoordinatorTest, layoutDirtyGateAndCooperativeCancellation) {
+  class PreDiffFlags : public ReactNativeFeatureFlagsDefaults {
+   public:
+    bool enableFabricScrollPreDiff() override {
+      return true;
+    }
+  };
+
+  // Explicit cancellation token aborts Differentiator traversal immediately.
+  std::atomic<bool> alreadyCancelled{true};
+  auto aborted = calculateShadowViewMutations(
+      *withChild_, *withoutChild_, &alreadyCancelled);
+  EXPECT_TRUE(aborted.empty());
+
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<PreDiffFlags>());
+
+  MountingCoordinator coordinator{{withChild_, 1, {}}};
+  coordinator.noteScrollActivity();
+  push(coordinator, {withoutChild_, 2, {}});
+  EXPECT_FALSE(
+      coordinator.shouldPreDiff(MountingCoordinator::PreDiffGate::LayoutDirty));
+
+  push(coordinator, {withChild_, 3, layoutTelemetry(3)});
+  EXPECT_TRUE(
+      coordinator.shouldPreDiff(MountingCoordinator::PreDiffGate::LayoutDirty));
+  EXPECT_EQ(
+      coordinator.precomputeMutations(/* enableCancellation = */ true),
+      MountingCoordinator::PreDiffStatus::Computed);
+  EXPECT_TRUE(hasPreparedMutations(coordinator));
+  EXPECT_FALSE(isCancelSignaled(coordinator));
+
+  // Newer push invalidates cached mutations and signals cooperative cancel.
+  push(coordinator, {withoutChild_, 4, {}});
+  EXPECT_FALSE(hasPreparedMutations(coordinator));
+  EXPECT_TRUE(isCancelSignaled(coordinator));
+
+  ASSERT_TRUE(coordinator.pullTransaction().has_value());
+  EXPECT_FALSE(
+      coordinator.shouldPreDiff(MountingCoordinator::PreDiffGate::LayoutDirty));
+  ReactNativeFeatureFlags::dangerouslyReset();
 }
 
 TEST_F(MountingCoordinatorTest, revokingDiscardsPendingAndPreparedWork) {
