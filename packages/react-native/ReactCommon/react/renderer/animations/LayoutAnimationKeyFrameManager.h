@@ -138,14 +138,15 @@ class LayoutAnimationKeyFrameManager : public UIManagerAnimationDelegate, public
   // Function that returns current time in milliseconds
   std::function<uint64_t()> now_;
 
+  class DelayedRemoves;
+
   void adjustImmediateMutationIndicesForDelayedMutations(
-      SurfaceId surfaceId,
+      const DelayedRemoves &delayedRemoves,
       ShadowViewMutation &mutation,
-      bool skipLastAnimation = false,
-      bool lastAnimationOnly = false) const;
+      bool skipLastAnimation = false) const;
 
   void adjustDelayedMutationIndicesForMutation(
-      SurfaceId surfaceId,
+      const DelayedRemoves &delayedRemoves,
       const ShadowViewMutation &mutation,
       bool skipLastAnimation = false) const;
 
