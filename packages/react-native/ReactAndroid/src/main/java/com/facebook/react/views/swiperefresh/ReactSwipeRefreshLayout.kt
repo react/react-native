@@ -56,6 +56,8 @@ public open class ReactSwipeRefreshLayout(reactContext: ReactContext) :
       val start = Math.round(PixelUtil.toPixelFromDIP(offset)) - diameter
       val end = Math.round(PixelUtil.toPixelFromDIP(offset + DEFAULT_CIRCLE_TARGET)) - diameter
       setProgressViewOffset(false, start, end)
+      // The superclass hides the spinner when its offset changes.
+      super.setRefreshing(refreshing)
     }
   }
 
