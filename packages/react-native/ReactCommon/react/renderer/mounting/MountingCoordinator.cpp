@@ -114,6 +114,12 @@ bool MountingCoordinator::hasPreDiffScheduled() const {
 
 MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations(
     bool enableCancellation) const {
+  return precomputeMutations(enableCancellation, PreparedMutationsCallback{});
+}
+
+MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations(
+    bool enableCancellation,
+    const PreparedMutationsCallback& onPrepared) const {
   std::lock_guard lifetimeLock(preDiffMutex_);
   RootShadowNode::Shared base;
   RootShadowNode::Shared target;
@@ -154,17 +160,54 @@ MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations(
         monotonicNowMs() + kHeavyDiffWindowMs, std::memory_order_relaxed);
   }
 
-  std::lock_guard lock(mutex_);
-  if (enableCancellation && cancelPreDiff_.load(std::memory_order_acquire)) {
-    return PreDiffStatus::Obsolete;
+  std::shared_ptr<ShadowViewMutation::List> callbackMutations;
+  int callbackRevision = 0;
+  {
+    std::lock_guard lock(mutex_);
+    if (enableCancellation && cancelPreDiff_.load(std::memory_order_acquire)) {
+      return PreDiffStatus::Obsolete;
+    }
+    if (baseRevision_.rootShadowNode == base && lastRevision_ &&
+        lastRevision_->rootShadowNode == target) {
+      auto mutationsPtr =
+          std::make_shared<ShadowViewMutation::List>(std::move(mutations));
+      bool hasActiveOverride = false;
+      for (const auto& delegate : mountingOverrideDelegates_) {
+        if (auto locked = delegate.lock();
+            locked && locked->shouldOverridePullTransaction()) {
+          hasActiveOverride = true;
+          break;
+        }
+      }
+      const bool runCallback =
+          static_cast<bool>(onPrepared) && !hasActiveOverride;
+      if (runCallback) {
+        callbackMutations = mutationsPtr;
+        callbackRevision = lastRevision_->telemetry.getRevisionNumber();
+      }
+      preparedMutations_ = PreparedMutations{
+          std::move(base),
+          std::move(target),
+          std::move(mutationsPtr),
+          runCallback};
+    } else {
+      return PreDiffStatus::Obsolete;
+    }
   }
-  if (baseRevision_.rootShadowNode == base && lastRevision_ &&
-      lastRevision_->rootShadowNode == target) {
-    preparedMutations_ = PreparedMutations{
-        std::move(base), std::move(target), std::move(mutations)};
-    return PreDiffStatus::Computed;
+
+  if (callbackMutations) {
+    onPrepared(
+        surfaceId_,
+        callbackRevision,
+        *callbackMutations,
+        enableCancellation ? &cancelPreDiff_ : nullptr);
+    std::lock_guard lock(mutex_);
+    if (preparedMutations_ &&
+        preparedMutations_->mutations == callbackMutations) {
+      preparedMutations_->inUseByCallback = false;
+    }
   }
-  return PreDiffStatus::Obsolete;
+  return PreDiffStatus::Computed;
 }
 
 void MountingCoordinator::revoke() const {
@@ -213,7 +256,9 @@ std::optional<MountingTransaction> MountingCoordinator::pullTransaction(
     if (preparedMutations_.has_value() &&
         preparedMutations_->baseRoot == baseRevision_.rootShadowNode &&
         preparedMutations_->targetRoot == lastRevision_->rootShadowNode) {
-      mutations = std::move(preparedMutations_->mutations);
+      mutations = preparedMutations_->inUseByCallback
+          ? *preparedMutations_->mutations
+          : std::move(*preparedMutations_->mutations);
     } else {
       const bool trackHeavyDiff =
           ReactNativeFeatureFlags::enableFabricScrollPreDiff();

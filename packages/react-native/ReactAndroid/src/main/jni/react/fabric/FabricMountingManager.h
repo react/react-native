@@ -7,8 +7,10 @@
 
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -17,6 +19,7 @@
 #include <fbjni/fbjni.h>
 #include <react/fabric/JFabricUIManager.h>
 #include <react/renderer/mounting/ShadowView.h>
+#include <react/renderer/mounting/ShadowViewMutation.h>
 
 namespace facebook::react {
 
@@ -106,11 +109,48 @@ class FabricMountingManager final {
   void scheduleReactRevisionMerge(SurfaceId surfaceId);
 
  private:
+  friend struct AndroidScrollPreDiffAccess;
+
+  void prepackMountBatch(
+      SurfaceId surfaceId,
+      int revisionNumber,
+      const ShadowViewMutation::List &mutations,
+      const std::atomic<bool> *cancelToken);
+
   bool isOnMainThread();
 
   void preallocateRegisteredView(const ShadowView &shadowView);
 
   jint getPlatformComponentNameId(const ShadowView &shadowView);
+
+  enum class AllocatedViewState { Preallocated, Mounted };
+
+  struct AllocatedView {
+    /*
+     * With enablePreallocatedPropsDiffOnInsertAndroid, the props the view was
+     * preallocated with, until its first Insert. nullptr otherwise.
+     */
+    Props::Shared preallocatedProps;
+    AllocatedViewState state;
+  };
+
+  struct PreparedMountBatch {
+    int revisionNumber{0};
+    size_t mutationsSize{0};
+    const ShadowViewMutation *mutationsData{nullptr};
+    uint64_t allocatedViewsVersion{0};
+    jni::global_ref<jobject> batch;
+    std::unordered_map<Tag, std::optional<AllocatedView>> overlay;
+  };
+
+  jni::local_ref<jobject> buildIntBufferBatch(
+      SurfaceId surfaceId,
+      int revisionNumber,
+      const ShadowViewMutation::List &mutations,
+      std::unordered_map<Tag, std::optional<AllocatedView>> *speculativeOverlay,
+      uint64_t *snapshotVersion,
+      const std::atomic<bool> *cancelToken,
+      bool &cancelled);
 
   jni::global_ref<JFabricUIManager::javaobject> javaUIManager_;
 
@@ -134,18 +174,9 @@ class FabricMountingManager final {
    */
   std::vector<QueuedView> preallocatedViewsQueue_{};
 
-  enum class AllocatedViewState { Preallocated, Mounted };
-
-  struct AllocatedView {
-    /*
-     * With enablePreallocatedPropsDiffOnInsertAndroid, the props the view was
-     * preallocated with, until its first Insert. nullptr otherwise.
-     */
-    Props::Shared preallocatedProps;
-    AllocatedViewState state;
-  };
-
   std::unordered_map<SurfaceId, std::unordered_map<Tag, AllocatedView>> allocatedViewRegistry_{};
+  uint64_t allocatedViewsVersion_{0};
+  std::unordered_map<SurfaceId, PreparedMountBatch> preparedBatches_{};
   std::recursive_mutex allocatedViewsMutex_;
 };
 

@@ -13,6 +13,8 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 
 #include <React/RendererCore.h>
@@ -95,7 +97,15 @@ class MountingCoordinator final {
    * When `enableCancellation` is true, traversal aborts early if a newer push,
    * a UI-thread pull, or `revoke()` invalidates the in-flight snapshot.
    */
+  using PreparedMutationsCallback = std::function<void(
+      SurfaceId surfaceId,
+      int revisionNumber,
+      const ShadowViewMutation::List &mutations,
+      const std::atomic<bool> *cancellationToken)>;
+
   PreDiffStatus precomputeMutations(bool enableCancellation = false) const;
+
+  PreDiffStatus precomputeMutations(bool enableCancellation, const PreparedMutationsCallback &onPrepared) const;
 
   /*
    * Computes a consequent mounting transaction and returns it.
@@ -177,7 +187,8 @@ class MountingCoordinator final {
   struct PreparedMutations {
     RootShadowNode::Shared baseRoot;
     RootShadowNode::Shared targetRoot;
-    ShadowViewMutation::List mutations;
+    std::shared_ptr<ShadowViewMutation::List> mutations;
+    bool inUseByCallback{false};
   };
 
   const SurfaceId surfaceId_;
