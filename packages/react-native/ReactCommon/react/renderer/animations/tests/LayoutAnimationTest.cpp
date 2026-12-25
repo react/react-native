@@ -18,6 +18,8 @@
 #include <react/renderer/components/root/RootComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 #include <react/renderer/core/PropsParserContext.h>
+#include <react/renderer/element/Element.h>
+#include <react/renderer/element/testUtils.h>
 #include <react/renderer/mounting/Differentiator.h>
 #include <react/renderer/mounting/ShadowViewMutation.h>
 
@@ -525,6 +527,111 @@ TEST(
       /* delay_ms_between_repeats */ 2000,
       /* commits_conflicting_mutations */ true,
       /* final_animation_delay */ (128 * 1000 + 100));
+}
+
+TEST(LayoutAnimationTest, removingModalRemovesItsSubtreeWithIt) {
+  auto builder = simpleComponentBuilder();
+  auto viewProps = std::make_shared<ViewProps>();
+  viewProps->collapsable = false;
+
+  // clang-format off
+  auto rootWithModal = builder.build(
+      Element<RootShadowNode>()
+        .tag(1)
+        .surfaceId(1)
+        .children({
+          Element<ModalHostViewShadowNode>()
+            .tag(2)
+            .surfaceId(1)
+            .children({
+              Element<ViewShadowNode>()
+                .tag(3)
+                .surfaceId(1)
+                .props(viewProps)
+                .children({
+                  Element<ViewShadowNode>()
+                    .tag(4)
+                    .surfaceId(1)
+                    .props(viewProps)
+                })
+            })
+        }));
+  // clang-format on
+  rootWithModal->layoutIfNeeded();
+  auto rootWithoutModal =
+      std::static_pointer_cast<RootShadowNode>(rootWithModal->ShadowNode::clone(
+          {.children = ShadowNode::emptySharedShadowNodeSharedList()}));
+  rootWithoutModal->layoutIfNeeded();
+
+  auto contextContainer = std::make_shared<const ContextContainer>();
+  auto providerRegistry =
+      std::make_shared<ComponentDescriptorProviderRegistry>();
+  auto componentDescriptorRegistry =
+      providerRegistry->createComponentDescriptorRegistry(
+          {.eventDispatcher = EventDispatcher::Shared{},
+           .contextContainer = contextContainer,
+           .flavor = nullptr});
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<ViewComponentDescriptor>());
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<ModalHostViewComponentDescriptor>());
+
+  auto animationDriver = std::make_shared<LayoutAnimationDriver>(
+      [](const std::function<void(facebook::jsi::Runtime&)>& /*unused*/) {},
+      contextContainer,
+      nullptr);
+  animationDriver->setComponentDescriptorRegistry(componentDescriptorRegistry);
+  animationDriver->setClockNow([]() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               MockClock::now().time_since_epoch())
+        .count();
+  });
+
+  auto viewTree = buildStubViewTreeWithoutUsingDifferentiator(*rootWithModal);
+
+  animationDriver->uiManagerDidConfigureNextLayoutAnimation(
+      {.surfaceId = 1,
+       .startTime = 0,
+       .completed = false,
+       .layoutAnimationConfig =
+           {.duration = 1000,
+            .deleteConfig =
+                {.animationType = AnimationType::EaseInEaseOut,
+                 .animationProperty = AnimationProperty::Opacity,
+                 .duration = 1000}},
+       .successCallback = {},
+       .failureCallback = {},
+       .keyFrames = {}});
+
+  auto mutations =
+      calculateShadowViewMutations(*rootWithModal, *rootWithoutModal);
+  for (int frame = 0; frame < 12; frame++) {
+    auto telemetry = TransactionTelemetry{};
+    telemetry.willLayout();
+    telemetry.willCommit();
+    telemetry.willDiff();
+
+    auto transaction = animationDriver->pullTransaction(
+        1, 0, telemetry, frame == 0 ? mutations : ShadowViewMutation::List{});
+    if (transaction.has_value()) {
+      for (const auto& mutation : transaction->getMutations()) {
+        if ((mutation.type == ShadowViewMutation::Type::Remove ||
+             mutation.type == ShadowViewMutation::Type::Update) &&
+            mutation.parentTag != 0) {
+          ASSERT_TRUE(viewTree.hasTag(mutation.parentTag))
+              << getDebugName(mutation) << " of ["
+              << mutation.oldChildShadowView.tag
+              << "] addresses deleted parent [" << mutation.parentTag << "]";
+        }
+        viewTree.mutate({mutation});
+      }
+    }
+
+    MockClock::advance_by(std::chrono::milliseconds(100));
+  }
+
+  EXPECT_EQ(
+      viewTree, buildStubViewTreeWithoutUsingDifferentiator(*rootWithoutModal));
 }
 
 // You may uncomment this -
