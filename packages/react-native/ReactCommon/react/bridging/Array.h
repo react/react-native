@@ -50,7 +50,7 @@ struct BridgingDynamic {
     jsi::Array result(rt, list.size());
     size_t index = 0;
 
-    for (const auto &item : list) {
+    for (const typename T::value_type &item : list) {
       result.setValueAtIndex(rt, index++, bridging::toJs(rt, item, jsInvoker));
     }
 

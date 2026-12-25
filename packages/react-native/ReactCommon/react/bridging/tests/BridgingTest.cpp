@@ -206,6 +206,80 @@ TEST_F(BridgingTest, arrayTest) {
   EXPECT_EQ(headers.size(), jsiHeaders.size(rt));
 }
 
+TEST_F(BridgingTest, vectorBoolTest) {
+  std::vector<bool> empty;
+  auto jsEmpty = bridging::toJs(rt, empty, invoker);
+  EXPECT_EQ(0, jsEmpty.size(rt));
+  EXPECT_EQ(empty, bridging::fromJs<std::vector<bool>>(rt, jsEmpty, invoker));
+
+  std::vector<bool> single{true};
+  auto jsSingle = bridging::toJs(rt, single, invoker);
+  EXPECT_EQ(1, jsSingle.size(rt));
+  EXPECT_TRUE(jsSingle.getValueAtIndex(rt, 0).asBool());
+  EXPECT_EQ(single, bridging::fromJs<std::vector<bool>>(rt, jsSingle, invoker));
+
+  std::vector<bool> flags{true, false, true, true, false};
+  auto jsFlags = bridging::toJs(rt, flags, invoker);
+  EXPECT_EQ(flags.size(), jsFlags.size(rt));
+  for (size_t i = 0; i < flags.size(); i++) {
+    EXPECT_EQ(flags[i], jsFlags.getValueAtIndex(rt, i).asBool());
+  }
+  EXPECT_EQ(flags, bridging::fromJs<std::vector<bool>>(rt, jsFlags, invoker));
+
+  std::optional<std::vector<bool>> noFlags = std::nullopt;
+  auto jsNoFlags = bridging::toJs(rt, noFlags, invoker);
+  EXPECT_TRUE(jsNoFlags.isNull());
+  EXPECT_FALSE(
+      bridging::fromJs<std::optional<std::vector<bool>>>(rt, jsNoFlags, invoker)
+          .has_value());
+
+  std::optional<std::vector<bool>> optFlags = flags;
+  auto jsOptFlags = bridging::toJs(rt, optFlags, invoker);
+  auto jsOptFlagsArray = jsOptFlags.asObject(rt).asArray(rt);
+  EXPECT_EQ(flags.size(), jsOptFlagsArray.size(rt));
+  for (size_t i = 0; i < flags.size(); i++) {
+    EXPECT_EQ(flags[i], jsOptFlagsArray.getValueAtIndex(rt, i).asBool());
+  }
+  EXPECT_EQ(
+      optFlags,
+      bridging::fromJs<std::optional<std::vector<bool>>>(
+          rt, jsOptFlags, invoker));
+
+  struct BoolModule {
+    std::vector<bool> getFlags(jsi::Runtime& /*unused*/) {
+      return {true, false, true};
+    }
+
+    std::optional<std::vector<bool>> getOptionalFlags(
+        jsi::Runtime& /*unused*/,
+        bool present) {
+      if (!present) {
+        return std::nullopt;
+      }
+      return std::vector<bool>{false, true};
+    }
+  };
+
+  BoolModule module;
+  auto calledFlags = bridging::callFromJs<jsi::Array>(
+      rt, &BoolModule::getFlags, invoker, &module);
+  EXPECT_EQ(3, calledFlags.size(rt));
+  EXPECT_TRUE(calledFlags.getValueAtIndex(rt, 0).asBool());
+  EXPECT_FALSE(calledFlags.getValueAtIndex(rt, 1).asBool());
+  EXPECT_TRUE(calledFlags.getValueAtIndex(rt, 2).asBool());
+
+  auto calledNull = bridging::callFromJs<std::optional<jsi::Array>>(
+      rt, &BoolModule::getOptionalFlags, invoker, &module, false);
+  EXPECT_FALSE(calledNull.has_value());
+
+  auto calledSome = bridging::callFromJs<std::optional<jsi::Array>>(
+      rt, &BoolModule::getOptionalFlags, invoker, &module, true);
+  ASSERT_TRUE(calledSome.has_value());
+  EXPECT_EQ(2, calledSome->size(rt));
+  EXPECT_FALSE(calledSome->getValueAtIndex(rt, 0).asBool());
+  EXPECT_TRUE(calledSome->getValueAtIndex(rt, 1).asBool());
+}
+
 TEST_F(BridgingTest, functionTest) {
   auto object = jsi::Object(rt);
   object.setProperty(rt, "foo", "bar");
