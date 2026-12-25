@@ -811,6 +811,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     Boolean useHWLayer = (Boolean) view.getTag(R.id.use_hardware_layer);
 
     LayerEffectsHelper.apply(view, filter, useHWLayer);
+    BackgroundStyleApplicator.internal_syncClipToOutline(view);
   }
 
   @Override

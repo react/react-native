@@ -242,6 +242,29 @@ class BaseViewManagerTest {
   }
 
   @Test
+  fun testFilterKeepsTheOverflowClipOffTheOutline() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    val filter = JavaOnlyArray.of(JavaOnlyMap.of("brightness", 0.5))
+    val roundedView =
+        createView(JavaOnlyMap.of("borderRadius", 8.0, "overflow", "hidden", "filter", filter))
+    Assertions.assertThat(roundedView.clipToOutline).isFalse()
+
+    viewManager.updateProperties(
+        roundedView,
+        ReactStylesDiffMap(JavaOnlyMap().apply { putNull("filter") }),
+    )
+    Assertions.assertThat(roundedView.clipToOutline).isTrue()
+
+    viewManager.updateProperties(roundedView, ReactStylesDiffMap(JavaOnlyMap.of("filter", filter)))
+    Assertions.assertThat(roundedView.clipToOutline).isFalse()
+  }
+
+  @Test
   fun testRoleList() {
     viewManager.setRole(view, "list")
     Assertions.assertThat(view.getTag(R.id.role)).isEqualTo(ReactAccessibilityDelegate.Role.LIST)

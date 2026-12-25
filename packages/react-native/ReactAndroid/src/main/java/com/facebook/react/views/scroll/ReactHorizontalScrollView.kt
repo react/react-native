@@ -298,6 +298,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     fadingEdgeLengthEnd = 0
     emittedOverScrollSinceScrollBegin = false
     scrollsChildToFocus = true
+    BackgroundStyleApplicator.syncClipToOutline(this)
   }
 
   internal fun recycleView() {
@@ -436,6 +437,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
           )
         }
     ImportantForInteractionHelper.setImportantForInteraction(this, pointerEvents, _overflow)
+    BackgroundStyleApplicator.syncClipToOutline(this)
     invalidate()
   }
 
