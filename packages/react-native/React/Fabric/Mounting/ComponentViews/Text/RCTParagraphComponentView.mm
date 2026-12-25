@@ -250,13 +250,69 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 #pragma mark - Accessibility
 
+static NSString *RCTParagraphAttachmentAccessibilityLabel(UIView *view)
+{
+  if (view.accessibilityElementsHidden) {
+    return @"";
+  }
+  NSString *label = view.accessibilityLabel;
+  if (label.length > 0) {
+    return label;
+  }
+  NSMutableArray<NSString *> *parts = [NSMutableArray new];
+  for (UIView *subview in view.subviews) {
+    NSString *subviewLabel = RCTParagraphAttachmentAccessibilityLabel(subview);
+    if (subviewLabel.length > 0) {
+      [parts addObject:subviewLabel];
+    }
+  }
+  return [parts componentsJoinedByString:@", "];
+}
+
+static void RCTParagraphCollectAttachmentViews(UIView *view, UIView *textView, NSMutableArray<UIView *> *views)
+{
+  for (UIView *subview in view.subviews) {
+    if (subview == textView) {
+      continue;
+    }
+    if ([subview isKindOfClass:[RCTViewComponentView class]]) {
+      [views addObject:subview];
+    } else {
+      RCTParagraphCollectAttachmentViews(subview, textView, views);
+    }
+  }
+}
+
 - (NSString *)accessibilityLabel
 {
   NSString *label = super.accessibilityLabel;
   if ([label length] > 0) {
     return label;
   }
-  return self.attributedText.string;
+  NSString *text = self.attributedText.string;
+  NSString *placeholder = @"\uFFFC";
+  if (![text containsString:placeholder]) {
+    return text;
+  }
+  NSMutableArray<UIView *> *attachmentViews = [NSMutableArray new];
+  RCTParagraphCollectAttachmentViews(self, _textView, attachmentViews);
+  NSMutableArray<NSString *> *attachmentLabels = [NSMutableArray new];
+  for (UIView *attachmentView in attachmentViews) {
+    [attachmentLabels addObject:RCTParagraphAttachmentAccessibilityLabel(attachmentView)];
+  }
+  NSArray<NSString *> *segments = [text componentsSeparatedByString:placeholder];
+  NSCharacterSet *whitespace = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+  NSMutableArray<NSString *> *parts = [NSMutableArray new];
+  for (NSUInteger i = 0; i < segments.count; i++) {
+    NSString *segment = [segments[i] stringByTrimmingCharactersInSet:whitespace];
+    if (segment.length > 0) {
+      [parts addObject:segment];
+    }
+    if (i < segments.count - 1 && i < attachmentLabels.count && attachmentLabels[i].length > 0) {
+      [parts addObject:attachmentLabels[i]];
+    }
+  }
+  return parts.count > 0 ? [parts componentsJoinedByString:@" "] : nil;
 }
 
 - (NSString *)accessibilityLabelForCoopting
