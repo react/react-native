@@ -265,7 +265,37 @@ function LastLineClippingExample(): React.Node {
   );
 }
 
+function PaddedTextBaselineExample(): React.Node {
+  const [leftY, setLeftY] = useState<?number>(null);
+  const [rightY, setRightY] = useState<?number>(null);
+  return (
+    <View>
+      <View style={{flexDirection: 'row', alignItems: 'baseline'}}>
+        <Text
+          onLayout={event => setLeftY(event.nativeEvent.layout.y)}
+          style={{paddingBottom: 8}}>
+          Aa
+        </Text>
+        <Text
+          onLayout={event => setRightY(event.nativeEvent.layout.y)}
+          style={{paddingTop: 20, borderTopWidth: 4}}>
+          Aa
+        </Text>
+      </View>
+      {leftY != null && rightY != null && (
+        <Text>Top edge difference: {Math.round(leftY - rightY)} dp</Text>
+      )}
+    </View>
+  );
+}
+
 export default [
+  {
+    title: 'Baseline alignment with padding and border',
+    name: 'paddedTextBaseline',
+    description: 'The text should line up despite the different top edges.',
+    render: PaddedTextBaselineExample,
+  },
   {
     title: 'Empty Text',
     name: 'emptyText',
