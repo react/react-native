@@ -9,6 +9,7 @@ package com.facebook.react.utils
 
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import com.android.build.api.variant.ResValue
 import com.facebook.react.ReactExtension
 import com.facebook.react.utils.ProjectUtils.isEdgeToEdgeEnabled
 import com.facebook.react.utils.ProjectUtils.isHermesEnabled
@@ -82,27 +83,40 @@ internal object AgpConfiguratorUtils {
   }
 
   fun configureDevServerLocation(project: Project) {
-    val devServerIp = project.properties["reactNativeDevServerIp"]?.toString() ?: getHostIpAddress()
+    val explicitDevServerIp = project.properties["reactNativeDevServerIp"]?.toString()
     val devServerPort =
         project.properties["reactNativeDevServerPort"]?.toString() ?: DEFAULT_DEV_SERVER_PORT
 
     val action =
         Action<AppliedPlugin> {
-          project.extensions
-              .getByType(ApplicationAndroidComponentsExtension::class.java)
-              .finalizeDsl { ext ->
-                ext.buildFeatures.resValues = true
-                ext.defaultConfig.resValue(
-                    "string",
-                    "react_native_dev_server_ip",
-                    devServerIp,
+          val androidComponents =
+              project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
+          androidComponents.finalizeDsl { ext ->
+            ext.buildFeatures.resValues = true
+            if (explicitDevServerIp != null) {
+              ext.defaultConfig.resValue(
+                  "string",
+                  "react_native_dev_server_ip",
+                  explicitDevServerIp,
+              )
+            }
+            ext.defaultConfig.resValue("integer", "react_native_dev_server_port", devServerPort)
+          }
+
+          if (explicitDevServerIp == null) {
+            val devServerIp by lazy { getHostIpAddress() }
+            androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+              if (variant.debuggable) {
+                variant.resValues.put(
+                    variant.makeResValueKey("string", "react_native_dev_server_ip"),
+                    ResValue(devServerIp),
                 )
-                ext.defaultConfig.resValue("integer", "react_native_dev_server_port", devServerPort)
               }
+            }
+          }
         }
 
     project.pluginManager.withPlugin("com.android.application", action)
-    project.pluginManager.withPlugin("com.android.library", action)
   }
 
   fun configureNamespaceForLibraries(project: Project) {
