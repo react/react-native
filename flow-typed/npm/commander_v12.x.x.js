@@ -32,7 +32,7 @@ declare module 'commander' {
      */
     constructor(exitCode: number, code: string, message: string): this;
   }
-  declare export class InvalidArgumentError mixins CommanderError {
+  declare export class InvalidArgumentError extends CommanderError {
     /**
      * Constructs the InvalidArgumentError class
      * @param message - explanation of why argument is invalid
