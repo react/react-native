@@ -31,12 +31,20 @@ export type FormDataPart =
     };
 
 /**
- * Encode a FormData filename compliant with RFC 2183
+ * Encode a FormData filename for the `filename` parameter of the
+ * `content-disposition` header. `/` is replaced with `_` and, as browsers do,
+ * only `"`, CR and LF are escaped so they cannot end the quoted string or the
+ * header line. Other characters, non-ASCII ones included, are kept as is: the
+ * native networking modules write part headers as UTF-8.
  *
- * https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Disposition#directives
+ * https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#multipart-form-data
  */
 function encodeFilename(filename: string): string {
-  return encodeURIComponent(filename.replace(/\//g, '_'));
+  return filename
+    .replace(/\//g, '_')
+    .replace(/\n/g, '%0A')
+    .replace(/\r/g, '%0D')
+    .replace(/"/g, '%22');
 }
 
 /**
