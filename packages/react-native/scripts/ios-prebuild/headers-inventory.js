@@ -32,7 +32,7 @@
 
 const {getHeaderFilesFromPodspecs} = require('./headers');
 // headers-spec.js requires only fs/path, so this cannot cycle.
-const {DEPS_NAMESPACES} = require('./headers-spec');
+const {DEPS_NAMESPACES, planFromInventory} = require('./headers-spec');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -624,10 +624,41 @@ function computeInventory(rootFolder) {
   };
 }
 
+/**
+ * Computes the spec plan from the live source tree. Throws on collisions
+ * (R8) — a collision means the spec and the source tree disagree and the
+ * artifact must not be produced.
+ *
+ * @type {(rnRoot: string) => import('./types').HeadersSpecPlan}
+ */
+function computeSpecPlan(rnRoot) {
+  const inventory = computeInventory(rnRoot);
+  // R8, part 1: two distinct sources mapping to the same natural Headers/ path.
+  // addIdentity merges these and planFromInventory keeps only identities[0], so
+  // the second source would be silently dropped. Fail closed instead.
+  if (inventory.collisions.length > 0) {
+    const detail = inventory.collisions
+      .map(c => `${c.naturalPath} <- ${c.sources.join(', ')}`)
+      .join('\n  ');
+    throw new Error(
+      `header-inventory natural-path collisions (R8):\n  ${detail}`,
+    );
+  }
+  const plan = planFromInventory(inventory, rnRoot);
+  // R8, part 2: two natural paths colliding on the same xcframework destination.
+  if (plan.collisions.length > 0) {
+    throw new Error(
+      `headers-spec collisions (R8):\n  ${plan.collisions.join('\n  ')}`,
+    );
+  }
+  return plan;
+}
+
 module.exports = {
   buildInventory,
   classifyEntries,
   computeInventory,
+  computeSpecPlan,
   scanHeader,
   THIRD_PARTY_LIBS,
   META_INTERNAL_RE,

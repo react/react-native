@@ -117,4 +117,41 @@ export type StubSlice = {
   targets: Array<string>, // clang -target triples (lipo'd when > 1)
 };
 
+export type TreeEntry =
+  | {readonly kind: 'symlink', readonly target: string}
+  | {readonly kind: 'copy', readonly source: string}
+  | {readonly kind: 'contents', readonly contents: string};
+
+// Keyed by path relative to the tree root, with `/` separators.
+export type TreeEntries = Map<string, TreeEntry>;
+
+export type SyncStats = {
+  readonly written: number,
+  readonly removed: number,
+  readonly unchanged: number,
+};
+
+export type StageMode = 'symlink' | 'copy';
+
+export type EntryOptions = {
+  readonly mode: StageMode,
+  // Built header tree whose stamped ReactNativeVersion.h replaces the
+  // source tree's.
+  readonly overlayDir?: ?string,
+};
+
+export type InternalHeaderSource = {
+  // Folder relative to the react-native package root.
+  readonly source: string,
+  // Include prefix the folder's headers, subfolders included, are flattened
+  // into. Without one, each folder keeps its source path.
+  readonly namespace?: string,
+};
+
+export type HeaderFolder = {
+  readonly source: string, // absolute
+  readonly target: string, // relative to the header tree root
+  readonly headers: ReadonlyArray<string>,
+};
+
 module.exports = {};
