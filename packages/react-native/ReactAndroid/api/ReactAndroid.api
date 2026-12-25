@@ -404,6 +404,7 @@ public class com/facebook/react/ReactRootView : android/widget/FrameLayout, com/
 	public fun onStage (I)V
 	public fun onTouchEvent (Landroid/view/MotionEvent;)Z
 	public fun onViewAdded (Landroid/view/View;)V
+	public fun onViewRemoved (Landroid/view/View;)V
 	public fun requestChildFocus (Landroid/view/View;Landroid/view/View;)V
 	public fun requestDisallowInterceptTouchEvent (Z)V
 	public fun runApplication ()V

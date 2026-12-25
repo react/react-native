@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a7cd3a725655c021a667354f6c51cae2>>
+ * @generated SignedSource<<99e52b7dbc9fa6b91b7891d8818ac98a>>
  */
 
 /**
@@ -171,6 +171,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableBridgelessArchitecture();
+  }
+
+  bool enableClipChildrenWhenPaintFitsAndroid() override {
+    auto value = values_["enableClipChildrenWhenPaintFitsAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableClipChildrenWhenPaintFitsAndroid();
   }
 
   bool enableCppPropsIteratorSetter() override {

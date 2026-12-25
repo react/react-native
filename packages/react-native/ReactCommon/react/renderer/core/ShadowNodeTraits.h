@@ -99,6 +99,11 @@ class ShadowNodeTraits {
 
     // Scroll container for descendant views, independent of user scrolling.
     FormsScrollContainer = 1 << 16,
+
+    // The component paints nothing outside its frame beyond what its
+    // `ViewProps` describe (box shadows, outlines, filters, elevation), so
+    // `LayoutMetrics::paintsWithinBounds` can be computed for it.
+    PaintDescribedByProps = 1 << 17,
   };
 
   /*

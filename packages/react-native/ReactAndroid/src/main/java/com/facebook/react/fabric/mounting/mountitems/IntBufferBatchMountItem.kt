@@ -14,8 +14,10 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.fabric.FabricUIManager
 import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.MountingManager
+import com.facebook.react.fabric.mounting.SurfaceMountingManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.StateWrapper
+import com.facebook.react.views.view.ClipChildrenWhenPaintFits
 import com.facebook.systrace.Systrace
 import java.util.Locale
 
@@ -86,6 +88,21 @@ internal class IntBufferBatchMountItem(
     }
 
     beginMarkers("mountViews")
+    val clipChildrenWhenPaintFits = ClipChildrenWhenPaintFits.isEnabled()
+    if (clipChildrenWhenPaintFits) {
+      ClipChildrenWhenPaintFits.beginBatch()
+    }
+    try {
+      executeInstructions(surfaceMountingManager)
+    } finally {
+      if (clipChildrenWhenPaintFits) {
+        ClipChildrenWhenPaintFits.endBatch()
+      }
+    }
+    endMarkers()
+  }
+
+  private fun executeInstructions(surfaceMountingManager: SurfaceMountingManager) {
     var i = 0
     var j = 0
     while (i < intBufferLen) {
@@ -161,6 +178,7 @@ internal class IntBufferBatchMountItem(
             val overflowInsetTop = intBuffer[i++]
             val overflowInsetRight = intBuffer[i++]
             val overflowInsetBottom = intBuffer[i++]
+            val paintsWithinBounds = intBuffer[i++] != 0
 
             surfaceMountingManager.updateOverflowInset(
                 reactTag,
@@ -169,6 +187,7 @@ internal class IntBufferBatchMountItem(
                 overflowInsetRight,
                 overflowInsetBottom,
             )
+            surfaceMountingManager.updatePaintsWithinBounds(reactTag, paintsWithinBounds)
           }
           INSTRUCTION_UPDATE_EVENT_EMITTER -> {
             val eventEmitterWrapper = objBuffer[j++] as EventEmitterWrapper?
@@ -185,7 +204,6 @@ internal class IntBufferBatchMountItem(
       }
       Systrace.endSection(Systrace.TRACE_TAG_REACT)
     }
-    endMarkers()
   }
 
   override fun getSurfaceId(): Int = surfaceId
@@ -301,7 +319,8 @@ internal class IntBufferBatchMountItem(
                 s.append(
                     String.format(
                         Locale.ROOT,
-                        "UPDATE OVERFLOWINSET [%d]: left:%d top:%d right:%d bottom:%d\n",
+                        "UPDATE OVERFLOWINSET [%d]: left:%d top:%d right:%d bottom:%d paintsWithinBounds:%d\n",
+                        intBuffer[i++],
                         intBuffer[i++],
                         intBuffer[i++],
                         intBuffer[i++],

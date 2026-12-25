@@ -31,6 +31,7 @@ class ScrollViewShadowNode final
   {
     auto traits = ConcreteViewShadowNode::BaseTraits();
     traits.set(ShadowNodeTraits::Trait::FormsScrollContainer);
+    traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
     return traits;
   }
 

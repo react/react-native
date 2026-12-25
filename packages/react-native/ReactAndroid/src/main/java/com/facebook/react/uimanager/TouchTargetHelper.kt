@@ -17,6 +17,8 @@ import com.facebook.react.R
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.touch.ReactHitSlopView
+import com.facebook.react.views.view.ClipChildrenWhenPaintFits
+import com.facebook.react.views.view.ReactViewGroup
 import java.util.EnumSet
 
 /**
@@ -203,8 +205,12 @@ public object TouchTargetHelper {
         }
 
         // We don't allow touches on views that are outside the bounds and has clipChildren set to
-        // true.
-        if (viewGroup.clipChildren) {
+        // true. A ReactViewGroup clips its children only when they paint inside their own bounds,
+        // which says nothing about where they are, so it relies on the overflow checks above.
+        if (
+            viewGroup.clipChildren &&
+                !(viewGroup is ReactViewGroup && ClipChildrenWhenPaintFits.isEnabled(viewGroup))
+        ) {
           return null
         }
       }

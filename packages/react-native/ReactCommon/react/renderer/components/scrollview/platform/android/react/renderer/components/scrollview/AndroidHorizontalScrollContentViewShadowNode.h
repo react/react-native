@@ -26,6 +26,14 @@ class AndroidHorizontalScrollContentViewShadowNode final
           ScrollViewState> {
  public:
   using ConcreteViewShadowNode::ConcreteViewShadowNode;
+
+  static constexpr ShadowNodeTraits BaseTraits()
+  {
+    auto traits = ConcreteViewShadowNode::BaseTraits();
+    traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
+    return traits;
+  }
+
   void layout(LayoutContext layoutContext) override;
 };
 

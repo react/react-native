@@ -34,6 +34,7 @@ class ImageShadowNode final
   {
     auto traits = ConcreteViewShadowNode::BaseTraits();
     traits.set(ShadowNodeTraits::Trait::LeafYogaNode);
+    traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
     return traits;
   }
 

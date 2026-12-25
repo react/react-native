@@ -146,8 +146,22 @@ YogaLayoutableShadowNode::YogaLayoutableShadowNode(
             .yogaTreeHasBeenConfigured_;
   }
 
+  const auto& sourceYogaLayoutableShadowNode =
+      static_cast<const YogaLayoutableShadowNode&>(sourceShadowNode);
+  paintOutset_ = sourceYogaLayoutableShadowNode.paintOutset_;
+
   if (fragment.props) {
     updateYogaProps();
+
+    // Box shadows, outlines and transforms do not affect the Yoga style, so
+    // the node must be dirtied for its ancestors to recompute
+    // `paintsWithinBounds` in the next layout.
+    if (ReactNativeFeatureFlags::enableClipChildrenWhenPaintFitsAndroid() &&
+        !YGNodeIsDirty(&yogaNode_) &&
+        (ownPaintOutset() != sourceYogaLayoutableShadowNode.ownPaintOutset() ||
+         hasTransform() != sourceYogaLayoutableShadowNode.hasTransform())) {
+      yogaNode_.setDirty(true);
+    }
   }
 
   if (fragment.children) {
@@ -463,6 +477,142 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   } else {
     ShadowNode::traits_.unset(ShadowNodeTraits::ForceFlattenView);
   }
+}
+
+namespace {
+
+constexpr Float kUnknownPaintOutset = std::numeric_limits<Float>::infinity();
+
+// Painting that reaches less than this far outside a frame still counts as
+// inside it, to absorb floating point error.
+constexpr Float kPaintOutsetTolerance = 0.001;
+
+EdgeInsets unknownPaintOutset() {
+  return EdgeInsets{
+      kUnknownPaintOutset,
+      kUnknownPaintOutset,
+      kUnknownPaintOutset,
+      kUnknownPaintOutset};
+}
+
+void growPaintOutset(
+    EdgeInsets& outset,
+    Float left,
+    Float top,
+    Float right,
+    Float bottom) {
+  outset.left = std::max(outset.left, left);
+  outset.top = std::max(outset.top, top);
+  outset.right = std::max(outset.right, right);
+  outset.bottom = std::max(outset.bottom, bottom);
+}
+
+bool isPaintOutsetEmpty(const EdgeInsets& outset) {
+  // Written so that NaN counts as not empty.
+  return outset.left <= kPaintOutsetTolerance &&
+      outset.top <= kPaintOutsetTolerance &&
+      outset.right <= kPaintOutsetTolerance &&
+      outset.bottom <= kPaintOutsetTolerance;
+}
+
+} // namespace
+
+bool YogaLayoutableShadowNode::hasTransform() const {
+  return getTraits().check(ShadowNodeTraits::Trait::ViewKind) &&
+      static_cast<const ViewProps&>(*props_).transform != Transform::Identity();
+}
+
+EdgeInsets YogaLayoutableShadowNode::ownPaintOutset() const {
+  if (!getTraits().check(ShadowNodeTraits::Trait::PaintDescribedByProps) ||
+      !getTraits().check(ShadowNodeTraits::Trait::ViewKind)) {
+    return unknownPaintOutset();
+  }
+
+  const auto& viewProps = static_cast<const ViewProps&>(*props_);
+  auto outset = EdgeInsets{};
+
+  for (const auto& boxShadow : viewProps.boxShadow) {
+    if (boxShadow.inset) {
+      continue;
+    }
+    // Android draws the shadow with a blur sigma of half the blur radius,
+    // which fades out within about three sigmas.
+    auto extent = boxShadow.spreadDistance +
+        Float{1.5} * std::max(boxShadow.blurRadius, Float{0});
+    growPaintOutset(
+        outset,
+        extent - boxShadow.offsetX,
+        extent - boxShadow.offsetY,
+        extent + boxShadow.offsetX,
+        extent + boxShadow.offsetY);
+  }
+
+  if (viewProps.outlineWidth > 0) {
+    auto extent = viewProps.outlineWidth + viewProps.outlineOffset;
+    growPaintOutset(outset, extent, extent, extent, extent);
+  }
+
+  for (const auto& filterFunction : viewProps.filter) {
+    if (filterFunction.type == FilterType::Blur ||
+        filterFunction.type == FilterType::DropShadow) {
+      return unknownPaintOutset();
+    }
+  }
+
+#ifdef ANDROID
+  // The parent draws the elevation shadow around the view.
+  auto hasBorderlessRipple = [](const std::optional<NativeDrawable>& drawable) {
+    return drawable.has_value() &&
+        drawable->kind == NativeDrawable::Kind::Ripple &&
+        drawable->ripple.borderless;
+  };
+  if (viewProps.elevation != 0 ||
+      hasBorderlessRipple(viewProps.nativeBackground) ||
+      hasBorderlessRipple(viewProps.nativeForeground)) {
+    return unknownPaintOutset();
+  }
+#endif
+
+  return outset;
+}
+
+void YogaLayoutableShadowNode::updatePaintsWithinBounds() {
+  if (!ReactNativeFeatureFlags::enableClipChildrenWhenPaintFitsAndroid()) {
+    return;
+  }
+
+  auto paintOutset =
+      mayPaintOutsideOwnFrame() ? unknownPaintOutset() : ownPaintOutset();
+
+  // Children painting outside the node are cut by the node's own clip.
+  if (!getTraits().check(ShadowNodeTraits::Trait::FormsContentClip)) {
+    const auto& size = layoutMetrics_.frame.size;
+    for (auto childYogaNode : yogaNode_.getChildren()) {
+      auto& childNode = shadowNodeFromContext(childYogaNode);
+      const auto& childLayoutMetrics = childNode.getLayoutMetrics();
+      if (childLayoutMetrics.displayType == DisplayType::None) {
+        continue;
+      }
+      // A transform moves the child's painting by an amount not tracked here.
+      if (childNode.hasTransform()) {
+        paintOutset = unknownPaintOutset();
+        break;
+      }
+      const auto& childFrame = childLayoutMetrics.frame;
+      const auto& childPaintOutset = childNode.paintOutset_;
+      growPaintOutset(
+          paintOutset,
+          childPaintOutset.left - childFrame.origin.x,
+          childPaintOutset.top - childFrame.origin.y,
+          childFrame.origin.x + childFrame.size.width + childPaintOutset.right -
+              size.width,
+          childFrame.origin.y + childFrame.size.height +
+              childPaintOutset.bottom - size.height);
+    }
+  }
+
+  paintOutset_ = paintOutset;
+  layoutMetrics_.paintsWithinBounds = isPaintOutsetEmpty(paintOutset);
 }
 
 /*static*/ yoga::Style YogaLayoutableShadowNode::applyAliasedProps(
@@ -880,6 +1030,9 @@ void YogaLayoutableShadowNode::layout(LayoutContext layoutContext) {
       }
 
       childNode.setLayoutMetrics(newLayoutMetrics);
+      // Unknown until the child's `layout` computes it, which a subclass that
+      // overrides `layout` may not do.
+      childNode.paintOutset_ = unknownPaintOutset();
 
       if (newLayoutMetrics.displayType != DisplayType::None) {
         childNode.layout(layoutContext);
@@ -902,6 +1055,8 @@ void YogaLayoutableShadowNode::layout(LayoutContext layoutContext) {
   } else {
     layoutMetrics_.overflowInset = {};
   }
+
+  updatePaintsWithinBounds();
 }
 
 Rect YogaLayoutableShadowNode::getContentBounds() const {
