@@ -311,7 +311,7 @@ jni::local_ref<jobject> getProps(
     const ShadowView& oldShadowView,
     const ShadowView& newShadowView) {
   // We calculate the diffing between the props of the last mounted ShadowTree
-  // and the Props of the latest commited ShadowTree). ONLY for <View>
+  // and the Props of the latest committed ShadowTree). ONLY for <View>
   // components when the "enablePropsUpdateReconciliationAndroid" feature flag
   // is enabled.
   auto* oldProps = oldShadowView.props.get();
