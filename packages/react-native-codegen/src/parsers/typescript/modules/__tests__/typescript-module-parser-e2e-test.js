@@ -105,6 +105,34 @@ describe('TypeScript Module Parser', () => {
       expect(parser).toThrow(UnnamedFunctionParamParserError);
     });
 
+    it('should properly parse negative number literals', () => {
+      const parser = () =>
+        parseModule(`
+          import type {TurboModule} from 'RCTExport';
+          import * as TurboModuleRegistry from 'TurboModuleRegistry';
+          export interface Spec extends TurboModule {
+            useArg(arg: -1 | 0 | 1, single: -2.5): void;
+          }
+          export default TurboModuleRegistry.get<Spec>('Foo');
+        `);
+
+      expect(parser).not.toThrow();
+      const params = unwrapNullable(parser().spec.methods[0].typeAnnotation)[0]
+        .params;
+      expect(params[0].typeAnnotation).toEqual({
+        type: 'UnionTypeAnnotation',
+        types: [
+          {type: 'NumberLiteralTypeAnnotation', value: -1},
+          {type: 'NumberLiteralTypeAnnotation', value: 0},
+          {type: 'NumberLiteralTypeAnnotation', value: 1},
+        ],
+      });
+      expect(params[1].typeAnnotation).toEqual({
+        type: 'NumberLiteralTypeAnnotation',
+        value: -2.5,
+      });
+    });
+
     it('should properly parse negative enums', () => {
       const parser = () =>
         parseModule(`

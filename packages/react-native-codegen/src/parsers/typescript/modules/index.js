@@ -450,6 +450,21 @@ function translateTypeAnnotation(
         case 'BooleanLiteral': {
           return emitBooleanLiteral(nullable, literal.value);
         }
+        case 'UnaryExpression': {
+          // A negative number literal, e.g. `-1`, is a unary minus applied to
+          // a numeric literal.
+          if (
+            literal.operator === '-' &&
+            literal.argument.type === 'NumericLiteral'
+          ) {
+            return emitNumberLiteral(nullable, -literal.argument.value);
+          }
+          throw new UnsupportedTypeAnnotationParserError(
+            hasteModuleName,
+            typeAnnotation,
+            parser.language(),
+          );
+        }
         default: {
           throw new UnsupportedTypeAnnotationParserError(
             hasteModuleName,
