@@ -12,6 +12,9 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Message
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ClickableSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
@@ -58,6 +61,19 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
         }
       }
   private val accessibilityActionsMap = HashMap<Int, String?>()
+
+  /**
+   * TalkBack only treats a node as a link (for links navigation and the Links menu) when its text
+   * contains a [ClickableSpan]. Android finds the span again by its id when TalkBack activates it,
+   * so the same instance is reused every time the node info is built.
+   */
+  private val linkSpan: ClickableSpan by lazy {
+    object : ClickableSpan() {
+      override fun onClick(widget: View) {
+        hostView.performClick()
+      }
+    }
+  }
 
   init {
     // We need to reset these two properties, as ExploreByTouchHelper sets focusable to "true" and
@@ -191,6 +207,25 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
     if (missingTextAndDescription && hasContentToAnnounce) {
       info.contentDescription = getTalkbackDescription(host, info)
     }
+    if (accessibilityRole == AccessibilityRole.LINK) {
+      exposeLinkToTalkBack(info)
+    }
+  }
+
+  /**
+   * Puts the node's description in its text, inside [linkSpan], so TalkBack can find the link.
+   * TalkBack still speaks the content description, so what users hear doesn't change. Nodes that
+   * already have text (such as a [android.widget.TextView]) are left alone.
+   */
+  private fun exposeLinkToTalkBack(info: AccessibilityNodeInfoCompat) {
+    val description = info.contentDescription
+    if (!info.text.isNullOrEmpty() || description.isNullOrEmpty()) {
+      return
+    }
+    info.text =
+        SpannableString(description).apply {
+          setSpan(linkSpan, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
   }
 
   override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
