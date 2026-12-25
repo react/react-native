@@ -14,7 +14,9 @@ import com.facebook.react.R
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.ImportantForInteractionHelper
 import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactPointerEventsView
 import com.facebook.react.uimanager.style.Overflow
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -88,5 +90,22 @@ class ImportantForInteractionHelperTest {
 
     rvg.pointerEvents = PointerEvents.AUTO
     assertThat(tag()).isEqualTo(auto)
+  }
+
+  @Test
+  fun defaultTagsViewsWithoutPointerEventsAsAuto() {
+    fun defaultTag(view: View): Any? {
+      ImportantForInteractionHelper.setDefaultImportantForInteraction(view)
+      return view.getTag(R.id.important_for_interaction)
+    }
+    val taggedView = View(context).apply { setTag(R.id.important_for_interaction, no) }
+    val pointerEventsView =
+        object : View(context), ReactPointerEventsView {
+          override val pointerEvents: PointerEvents = PointerEvents.BOX_NONE
+        }
+
+    assertThat(defaultTag(View(context))).isEqualTo(auto)
+    assertThat(defaultTag(taggedView)).isEqualTo(no)
+    assertThat(defaultTag(pointerEventsView)).isNull()
   }
 }

@@ -24,6 +24,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsProvider
 import com.facebook.react.touch.JSResponderHandler
 import com.facebook.react.views.scroll.ReactHorizontalScrollViewManager
 import com.facebook.react.views.scroll.ReactNestedScrollViewManager
@@ -32,6 +33,7 @@ import com.facebook.react.views.scroll.ReactScrollViewManager
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.testutils.shadows.ShadowArguments
+import java.lang.reflect.Proxy
 import java.util.Locale
 import org.assertj.core.api.Assertions
 import org.junit.After
@@ -239,6 +241,52 @@ class BaseViewManagerTest {
     viewManager.setViewState(view, JavaOnlyMap.of("expanded", true))
     viewManager.setViewState(view, JavaOnlyMap())
     Assertions.assertThat(view.getTag(R.id.accessibility_state_expanded)).isNull()
+  }
+
+  @Test
+  fun testFilterKeepsTheOverflowClipOffTheOutline() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    val filter = JavaOnlyArray.of(JavaOnlyMap.of("brightness", 0.5))
+    val roundedView =
+        createView(JavaOnlyMap.of("borderRadius", 8.0, "overflow", "hidden", "filter", filter))
+    Assertions.assertThat(roundedView.clipToOutline).isFalse()
+
+    viewManager.updateProperties(
+        roundedView,
+        ReactStylesDiffMap(JavaOnlyMap().apply { putNull("filter") }),
+    )
+    Assertions.assertThat(roundedView.clipToOutline).isTrue()
+
+    viewManager.updateProperties(roundedView, ReactStylesDiffMap(JavaOnlyMap.of("filter", filter)))
+    Assertions.assertThat(roundedView.clipToOutline).isFalse()
+  }
+
+  @Test
+  fun testUpdatingAPlainViewReadsNoFeatureFlags() {
+    // View managers outside React Native are unit tested without feature flags set up.
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        Proxy.newProxyInstance(
+            ReactNativeFeatureFlagsProvider::class.java.classLoader,
+            arrayOf(ReactNativeFeatureFlagsProvider::class.java),
+        ) { _, method, _ ->
+          throw AssertionError("Read the ${method.name} feature flag")
+        } as ReactNativeFeatureFlagsProvider
+    )
+    val plainView = View(themedReactContext)
+
+    PlainViewManager()
+        .updateProperties(
+            plainView,
+            ReactStylesDiffMap(JavaOnlyMap.of(ViewProps.OPACITY, 0.5)),
+        )
+
+    Assertions.assertThat(plainView.alpha).isEqualTo(0.5f)
   }
 
   @Test
@@ -543,4 +591,10 @@ class BaseViewManagerTest {
           null,
           JSResponderHandler(),
       )
+}
+
+private class PlainViewManager : SimpleViewManager<View>() {
+  override fun getName(): String = "PlainView"
+
+  override fun createViewInstance(reactContext: ThemedReactContext): View = View(reactContext)
 }
