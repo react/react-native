@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<29ea461a3eea5b8d5c10033f766d6842>>
+ * @generated SignedSource<<99353d627999995708563a0ce859a79e>>
  * @flow strict
  * @noformat
  */
@@ -49,6 +49,7 @@ export interface Spec extends TurboModule {
   readonly enableFabricCommitBranching?: () => boolean;
   readonly enableFabricCommitBranchingMergeOnMainThread?: () => boolean;
   readonly enableFabricLogs?: () => boolean;
+  readonly enableFabricScrollPreDiff?: () => boolean;
   readonly enableFlexItemPercentMinMaxAgainstContainerInStrictMode?: () => boolean;
   readonly enableFlexboxAutoMinSizeInStrictMode?: () => boolean;
   readonly enableFlushSync?: () => boolean;

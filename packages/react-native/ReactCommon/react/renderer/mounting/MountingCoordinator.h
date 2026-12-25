@@ -9,8 +9,10 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <optional>
 
 #include <React/RendererCore.h>
@@ -41,10 +43,52 @@ class MountingCoordinator final {
    */
   MountingCoordinator(const ShadowTreeRevision &baseRevision);
 
+  enum class PreDiffStatus : uint8_t {
+    Computed,
+    AlreadyPrepared,
+    Obsolete,
+    NothingToDiff,
+  };
+
   /*
    * Returns the id of the surface that the coordinator belongs to.
    */
   SurfaceId getSurfaceId() const;
+
+  /*
+   * Records recent scroll activity on this surface so the mounting layer can
+   * adaptively offload heavy diffs onto a background worker during scrolling.
+   */
+  void noteScrollActivity() const;
+
+  /*
+   * Returns whether this surface has observed recent scroll activity.
+   */
+  bool isScrollActive() const;
+
+  /*
+   * Returns whether this coordinator should speculatively pre-diff on a
+   * background worker (requires active scrolling and a recent non-trivial
+   * diff cost, avoiding thread-hop overhead on trivial commits).
+   */
+  bool shouldPreDiff() const;
+
+  /*
+   * Single-flight gate: returns true at most once until `precomputeMutations`
+   * snapshots the latest revision (or `revoke` runs), coalescing burst pushes.
+   */
+  bool trySchedulePreDiff() const;
+
+  /*
+   * Returns whether a background pre-diff worker is currently scheduled.
+   */
+  bool hasPreDiffScheduled() const;
+
+  /*
+   * Computes shadow-view mutations for the latest pending revision off the
+   * main thread and caches them for the next `pullTransaction` call.
+   */
+  PreDiffStatus precomputeMutations() const;
 
   /*
    * Computes a consequent mounting transaction and returns it.
@@ -123,7 +167,23 @@ class MountingCoordinator final {
    */
   void revoke() const;
 
+  struct PreparedMutations {
+    RootShadowNode::Shared baseRoot;
+    RootShadowNode::Shared targetRoot;
+    ShadowViewMutation::List mutations;
+  };
+
   const SurfaceId surfaceId_;
+
+  // Per-surface scroll activity and adaptive heavy-diff windows (steady_clock ms).
+  mutable std::atomic<int64_t> scrollDeadlineMs_{0};
+  mutable std::atomic<int64_t> heavyDiffDeadlineMs_{0};
+  // Single-flight coalescing flag for background pre-diff workers.
+  mutable std::atomic<bool> preDiffScheduled_{false};
+  // Serializes background reads of shadow nodes with surface teardown (`revoke`).
+  mutable std::mutex preDiffMutex_;
+  // Protected by `mutex_`. Valid only for an exact `(baseRoot, targetRoot)` match.
+  mutable std::optional<PreparedMutations> preparedMutations_;
 
   // Protects access to `baseRevision_`, `lastRevision_` and
   // `mountingOverrideDelegate_`.
