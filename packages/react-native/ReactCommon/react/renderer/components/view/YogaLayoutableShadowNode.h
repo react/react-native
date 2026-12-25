@@ -89,6 +89,11 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
 
   Rect getContentBounds() const;
 
+  /*
+   * The margins this node was given in its last layout, by physical edge.
+   */
+  EdgeInsets getLayoutMargins() const;
+
  protected:
   /**
    * Subclasses which provide MeasurableYogaNode may override to signal that a
