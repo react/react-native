@@ -157,6 +157,7 @@ Scheduler::Scheduler(
           componentDescriptorRegistry_));
 
   delegate_ = delegate;
+  delegateRef_->store(delegate);
   commitHooks_ = schedulerToolbox.commitHooks;
 
   // Layout events (`onLayout`) are emitted as a standalone consumer of the
@@ -198,6 +199,10 @@ Scheduler::~Scheduler() {
   if (runtimeScheduler) {
     runtimeScheduler->setEventTimingDelegate(nullptr);
   }
+
+  // Rendering updates that are still queued must not call into the delegate
+  // once this `Scheduler` is gone.
+  delegateRef_->store(nullptr);
 
   for (auto& commitHook : commitHooks_) {
     uiManager_->unregisterCommitHook(*commitHook);
@@ -279,6 +284,7 @@ Scheduler::findComponentDescriptorByHandle_DO_NOT_USE_THIS_IS_BROKEN(
 
 void Scheduler::setDelegate(SchedulerDelegate* delegate) {
   delegate_ = delegate;
+  delegateRef_->store(delegate);
 }
 
 SchedulerDelegate* Scheduler::getDelegate() const {
@@ -311,9 +317,11 @@ void Scheduler::uiManagerDidFinishTransaction(
 
       runtimeScheduler_->scheduleRenderingUpdate(
           surfaceId,
-          [delegate = delegate_,
+          [delegateRef = delegateRef_,
            mountingCoordinator = std::move(mountingCoordinator)]() {
-            delegate->schedulerShouldRenderTransactions(mountingCoordinator);
+            if (auto delegate = delegateRef->load()) {
+              delegate->schedulerShouldRenderTransactions(mountingCoordinator);
+            }
           });
     } else {
       delegate_->schedulerShouldRenderTransactions(mountingCoordinator);
@@ -337,11 +345,14 @@ void Scheduler::uiManagerDidDispatchCommand(
     auto shadowView = ShadowView(*shadowNode);
     runtimeScheduler_->scheduleRenderingUpdate(
         shadowNode->getSurfaceId(),
-        [delegate = delegate_,
+        [delegateRef = delegateRef_,
          shadowView = std::move(shadowView),
          commandName,
          args]() {
-          delegate->schedulerDidDispatchCommand(shadowView, commandName, args);
+          if (auto delegate = delegateRef->load()) {
+            delegate->schedulerDidDispatchCommand(
+                shadowView, commandName, args);
+          }
         });
   }
 }
@@ -430,7 +441,8 @@ void Scheduler::uiManagerDidFinishReactCommit(const ShadowTree& shadowTree) {
 
   auto surfaceId = shadowTree.getSurfaceId();
   runtimeScheduler_->scheduleRenderingUpdate(
-      surfaceId, [surfaceId, uiManager = uiManager_, delegate = delegate_]() {
+      surfaceId,
+      [surfaceId, uiManager = uiManager_, delegateRef = delegateRef_]() {
         bool promoted = false;
 
         uiManager->getShadowTreeRegistry().visit(
@@ -439,7 +451,9 @@ void Scheduler::uiManagerDidFinishReactCommit(const ShadowTree& shadowTree) {
             });
 
         if (promoted) {
-          delegate->schedulerShouldMergeReactRevision(surfaceId);
+          if (auto delegate = delegateRef->load()) {
+            delegate->schedulerShouldMergeReactRevision(surfaceId);
+          }
         }
       });
 }

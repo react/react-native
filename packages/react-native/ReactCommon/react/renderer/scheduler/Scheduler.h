@@ -125,6 +125,15 @@ class Scheduler final : public UIManagerDelegate {
   friend class SurfaceHandler;
 
   SchedulerDelegate *delegate_;
+  /*
+   * The delegate as seen by work queued with `scheduleRenderingUpdate`.
+   * That work runs later, on the JS thread, and can outlive both the delegate
+   * (cleared via `setDelegate(nullptr)` right before it is destroyed) and this
+   * `Scheduler`, so it reads the delegate when it runs instead of capturing
+   * the raw pointer when it is queued.
+   */
+  std::shared_ptr<std::atomic<SchedulerDelegate *>> delegateRef_{
+      std::make_shared<std::atomic<SchedulerDelegate *>>(nullptr)};
   SharedComponentDescriptorRegistry componentDescriptorRegistry_;
   RuntimeExecutor runtimeExecutor_;
   std::shared_ptr<UIManager> uiManager_;
