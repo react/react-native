@@ -46,6 +46,40 @@ class UtilsTests < Test::Unit::TestCase
         $RN_PLATFORMS = nil
     end
 
+    # ========================= #
+    # TEST - Batch Project Save #
+    # ========================= #
+
+    def test_batchProjectSaves_savesEachProjectOnceWhenTheBlockEnds
+        first = PodsProjectMock.new
+        second = PodsProjectMock.new
+
+        ReactNativePodsUtils.batch_project_saves do
+            2.times { ReactNativePodsUtils.save_project(first) }
+            ReactNativePodsUtils.batch_project_saves do
+                ReactNativePodsUtils.save_project(second)
+            end
+            assert_equal([0, 0], [first, second].map(&:save_invocation_count))
+        end
+
+        assert_equal([1, 1], [first, second].map(&:save_invocation_count))
+    end
+
+    def test_batchProjectSaves_whenTheBlockRaises_savesNothingAndEndsTheBatch
+        project = PodsProjectMock.new
+
+        assert_raise(RuntimeError) do
+            ReactNativePodsUtils.batch_project_saves do
+                ReactNativePodsUtils.save_project(project)
+                raise "error"
+            end
+        end
+        assert_equal(0, project.save_invocation_count)
+
+        ReactNativePodsUtils.save_project(project)
+        assert_equal(1, project.save_invocation_count)
+    end
+
     # ===================== #
     # TEST - localFileUri   #
     # ===================== #
