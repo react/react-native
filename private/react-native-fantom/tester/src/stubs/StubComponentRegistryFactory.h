@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "FantomCardElement.h"
 #include "FantomTextInput.h"
 
 #include <react/renderer/componentregistry/ComponentDescriptorFactory.h>
@@ -18,6 +19,7 @@
 #include <react/renderer/components/text/RawTextComponentDescriptor.h>
 #include <react/renderer/components/text/SelectableParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/TextComponentDescriptor.h>
+#include <react/renderer/components/view/ElementComponentDescriptor.h>
 #include <react/renderer/components/view/LayoutConformanceComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 
@@ -31,6 +33,8 @@ inline ComponentRegistryFactory getDefaultComponentRegistryFactory(std::shared_p
     contextContainer->insert("TextLayoutManager", textLayoutManager);
     static const auto providerRegistry = []() {
       auto providerRegistry = std::make_shared<ComponentDescriptorProviderRegistry>();
+      providerRegistry->add(concreteComponentDescriptorProvider<ElementComponentDescriptor>());
+      providerRegistry->add(concreteComponentDescriptorProvider<FantomCardElementComponentDescriptor>());
       providerRegistry->add(concreteComponentDescriptorProvider<ImageComponentDescriptor>());
       providerRegistry->add(concreteComponentDescriptorProvider<LayoutConformanceComponentDescriptor>());
       providerRegistry->add(concreteComponentDescriptorProvider<ParagraphComponentDescriptor>());

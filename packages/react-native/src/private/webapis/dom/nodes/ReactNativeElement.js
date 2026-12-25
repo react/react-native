@@ -44,6 +44,7 @@ import {
   setInstanceHandle,
   setOwnerDocument,
 } from './internals/NodeInternals';
+import {getViewConfigTagName} from './internals/ViewConfigTagNames';
 import ReadOnlyElement, {getBoundingClientRect} from './ReadOnlyElement';
 import NativeDOM from './specs/NativeDOM';
 
@@ -92,6 +93,15 @@ class ReactNativeElement extends ReadOnlyElementBase {
     this.__nativeTag = tag;
     this.__internalInstanceHandle = instanceHandle;
     this.__viewConfig = viewConfig;
+  }
+
+  // $FlowFixMe[unsafe-getters-setters]
+  get tagName(): string {
+    const tagName = getViewConfigTagName(this.__viewConfig);
+    if (tagName != null && getNativeElementReference(this) != null) {
+      return tagName;
+    }
+    return super.tagName;
   }
 
   // $FlowFixMe[unsafe-getters-setters]
