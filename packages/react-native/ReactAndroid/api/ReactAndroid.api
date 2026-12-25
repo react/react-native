@@ -6267,6 +6267,7 @@ public abstract interface class com/facebook/react/views/textinput/ContentSizeWa
 public class com/facebook/react/views/textinput/ReactEditText : androidx/appcompat/widget/AppCompatEditText {
 	public static final field Companion Lcom/facebook/react/views/textinput/ReactEditText$Companion;
 	public fun <init> (Landroid/content/Context;)V
+	public fun addFocusables (Ljava/util/ArrayList;II)V
 	public fun addTextChangedListener (Landroid/text/TextWatcher;)V
 	protected final fun applyTextAttributes ()V
 	public final fun canUpdateWithEventCount (I)Z
@@ -6299,6 +6300,7 @@ public class com/facebook/react/views/textinput/ReactEditText : androidx/appcomp
 	public fun onTextContextMenuItem (I)Z
 	public fun onTouchEvent (Landroid/view/MotionEvent;)Z
 	public fun removeTextChangedListener (Landroid/text/TextWatcher;)V
+	public fun requestFocus (ILandroid/graphics/Rect;)Z
 	public final fun requestFocusFromJS ()V
 	public final fun setAllowFontScaling (Z)V
 	public final fun setAutoFocus (Z)V
@@ -6390,6 +6392,7 @@ public class com/facebook/react/views/textinput/ReactTextInputManager : com/face
 	public final fun setCursorColor (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/Integer;)V
 	public final fun setDisableFullscreenUI (Lcom/facebook/react/views/textinput/ReactEditText;Z)V
 	public final fun setEditable (Lcom/facebook/react/views/textinput/ReactEditText;Z)V
+	public final fun setFocusable (Lcom/facebook/react/views/textinput/ReactEditText;Z)V
 	public final fun setFontFamily (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/String;)V
 	public final fun setFontSize (Lcom/facebook/react/views/textinput/ReactEditText;F)V
 	public final fun setFontStyle (Lcom/facebook/react/views/textinput/ReactEditText;Ljava/lang/String;)V

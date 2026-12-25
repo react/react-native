@@ -614,6 +614,12 @@ public open class ReactTextInputManager public constructor() :
     view.compoundDrawablePadding = padding
   }
 
+  @ReactProp(name = "focusable", defaultBoolean = true)
+  public fun setFocusable(view: ReactEditText, focusable: Boolean) {
+    // Not view.isFocusable, which would also block focus from touch and from JS.
+    view.excludedFromKeyboardFocus = !focusable
+  }
+
   @ReactProp(name = "editable", defaultBoolean = true)
   public fun setEditable(view: ReactEditText, editable: Boolean) {
     view.isEnabled = editable
