@@ -37,6 +37,7 @@ import com.facebook.react.uimanager.ReferenceStateWrapper
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewDefaults
+import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
@@ -81,6 +82,18 @@ public constructor(
   }
 
   override fun getName(): String = REACT_CLASS
+
+  // Subclasses keep the reflective delegate, which also finds the props they declare.
+  // SelectableTextViewManager declares no props and is final.
+  override fun getDelegate(): ViewManagerDelegate<ReactTextView> =
+      if (
+          javaClass == ReactTextViewManager::class.java ||
+              javaClass == SelectableTextViewManager::class.java
+      ) {
+        ReactTextViewManagerDelegate(this)
+      } else {
+        super.getDelegate()
+      }
 
   override fun updateViewAccessibility(view: ReactTextView) {
     ReactTextViewAccessibilityDelegate.setDelegate(

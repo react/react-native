@@ -23,6 +23,7 @@ import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.ViewProps
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.annotations.ReactPropGroup
@@ -99,6 +100,8 @@ public constructor(
   }
 
   public override fun getName(): String = REACT_CLASS
+
+  override fun getDelegate(): ViewManagerDelegate<ReactImageView> = ReactImageManagerDelegate(this)
 
   @ReactProp(name = "accessible")
   public fun setAccessible(view: ReactImageView, accessible: Boolean) {

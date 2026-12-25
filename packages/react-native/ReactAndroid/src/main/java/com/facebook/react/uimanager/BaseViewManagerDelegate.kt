@@ -164,6 +164,8 @@ public abstract class BaseViewManagerDelegate<
       ViewProps.ON_CLICK_CAPTURE -> mViewManager.setClickCapture(view, value as Boolean? ?: false)
       ViewProps.ON_SAFE_AREA_INSETS_CHANGE ->
           mViewManager.setOnSafeAreaInsetsChange(view, value as Boolean? ?: false)
+      "onStartShouldSetResponder" ->
+          mViewManager.setStartShouldSetResponder(view, value as Boolean? ?: false)
     }
   }
 
