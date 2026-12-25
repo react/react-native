@@ -10,6 +10,7 @@ package com.facebook.react.views.switchview
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
@@ -30,7 +31,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.mockConstruction
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
@@ -144,18 +144,34 @@ class ReactSwitchManagerTest {
 
   @Test
   fun measureBuildsOneSwitchPerConfiguration() {
-    val context = themedContext()
-    val denser = denserContext(context)
+    val context = CountingContext(RuntimeEnvironment.getApplication())
 
-    mockConstruction(ReactSwitch::class.java).use { constructed ->
-      measure(context)
-      measure(context, width = 10f, widthMode = YogaMeasureMode.EXACTLY)
-      measure(context)
-      assertThat(constructed.constructed()).hasSize(1)
+    measure(context)
+    val themeCalls = context.themeCalls
+    assertThat(themeCalls).isGreaterThan(0)
+    measure(context, width = 10f, widthMode = YogaMeasureMode.EXACTLY)
+    measure(context)
+    assertThat(context.themeCalls).isEqualTo(themeCalls)
 
-      measure(denser)
-      assertThat(constructed.constructed()).hasSize(2)
-    }
+    // Same context, new configuration, as after a font scale or density change.
+    context.resources.configuration.densityDpi *= 2
+    measure(context)
+    assertThat(context.themeCalls).isGreaterThan(themeCalls)
+  }
+
+  @Test
+  fun measureBuildsOneSwitchPerContext() {
+    val first = CountingContext(RuntimeEnvironment.getApplication())
+    val second = CountingContext(RuntimeEnvironment.getApplication())
+
+    measure(first)
+    val firstThemeCalls = first.themeCalls
+    measure(second)
+    assertThat(second.themeCalls).isGreaterThan(0)
+
+    // Measuring the second context keeps the first context's size.
+    measure(first)
+    assertThat(first.themeCalls).isEqualTo(firstThemeCalls)
   }
 
   @Test
@@ -187,6 +203,20 @@ class ReactSwitchManagerTest {
           ),
           androidx.appcompat.R.style.Theme_AppCompat,
       )
+
+  /** Counts theme lookups, which building a switch makes and a cached measure does not. */
+  private class CountingContext(base: Context) :
+      ContextThemeWrapper(
+          base.createConfigurationContext(Configuration(base.resources.configuration)),
+          androidx.appcompat.R.style.Theme_AppCompat,
+      ) {
+    var themeCalls = 0
+
+    override fun getTheme(): Resources.Theme {
+      themeCalls++
+      return super.getTheme()
+    }
+  }
 
   private fun themedContext(): Context =
       ContextThemeWrapper(
