@@ -152,7 +152,7 @@ Pod::Spec.new do |spec|
       Pod::Executable::which!('cmake')
       resolve_cmake_binary = <<~'SH'.chomp
         if [ -z "${CMAKE_BINARY:-}" ]; then
-          CMAKE_BINARY=$(PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/Applications/CMake.app/Contents/bin" command -v cmake || true)
+          CMAKE_BINARY=$(command -v cmake || true)
         fi
         if [ -z "${CMAKE_BINARY:-}" ]; then
           echo "error: cmake not found. Install cmake or set CMAKE_BINARY in .xcode.env." >&2

@@ -3,8 +3,10 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
+require "digest"
 require "fileutils"
 require "json"
+require "open3"
 require "test/unit"
 require "tmpdir"
 
@@ -16,31 +18,23 @@ class HermesPodspecTest < Test::Unit::TestCase
     VERSION_PROPERTIES_PATH = File.join(HERMES_ENGINE_DIR, "version.properties")
     PACKAGE_JSON_PATH = File.expand_path("../../../package.json", __dir__)
 
-    def capture_command(env, *cmd, stdin_data: nil)
-        out_r, out_w = IO.pipe
-        err_r, err_w = IO.pipe
-        opts = {out: out_w, err: err_w}
-        if stdin_data
-            in_r, in_w = IO.pipe
-            opts[:in] = in_r
-        end
-        pid = Process.spawn(env, *cmd, opts)
-        out_w.close
-        err_w.close
-        if stdin_data
-            in_r.close
-            in_w.write(stdin_data)
-            in_w.close
-        end
-        stdout = out_r.read
-        stderr = err_r.read
-        out_r.close
-        err_r.close
-        _, status = Process.wait2(pid)
-        return [stdout, stderr, status]
+    CLEARED_HERMES_ENV = {
+        "REACT_NATIVE_OVERRIDE_HERMES_DIR" => nil,
+        "HERMES_ENGINE_TARBALL_PATH" => nil,
+        "HERMES_COMMIT" => nil,
+        "HERMES_OVERRIDE_HERMESC_PATH" => nil,
+        "RCT_BUILD_HERMES_FROM_SOURCE" => nil,
+    }.freeze
+
+    def create_fake_cmake(bin_dir)
+        FileUtils.mkdir_p(bin_dir)
+        cmake_path = File.join(bin_dir, "cmake")
+        File.write(cmake_path, "#!/bin/sh\nexit 0\n")
+        File.chmod(0755, cmake_path)
+        return cmake_path
     end
 
-    def evaluate_podspec_in_checkout(checkout_root, cmake_path:, define_executable: true)
+    def evaluate_podspec_in_checkout(checkout_root, cmake_bin_dir:, define_executable: true)
         podspec_dir = File.join(checkout_root, "sdks", "hermes-engine")
         FileUtils.mkdir_p(File.join(podspec_dir, "utils"))
         FileUtils.cp(PODSPEC_RELATIVE_PATH, File.join(podspec_dir, "hermes-engine.podspec"))
@@ -48,135 +42,56 @@ class HermesPodspecTest < Test::Unit::TestCase
         FileUtils.cp(VERSION_PROPERTIES_PATH, File.join(podspec_dir, "version.properties"))
         FileUtils.cp(CREATE_DUMMY_SCRIPT_PATH, File.join(podspec_dir, "utils", "create-dummy-hermes-xcframework.sh"))
         FileUtils.cp(PACKAGE_JSON_PATH, File.join(checkout_root, "package.json"))
+        File.write(File.join(checkout_root, "index.js"), "")
 
         runner = <<~'RUBY'
-            require "json"
+            require "logger"
+            require "cocoapods"
+            require "pathname"
 
-            module Pod
-                class Spec
-                    attr_accessor :name, :version, :summary, :description, :homepage, :license, :author, :source, :platforms
-                    attr_accessor :preserve_paths, :source_files, :pod_target_xcconfig, :user_target_xcconfig
-                    attr_accessor :prepare_command, :script_phases, :script_phase
-                    attr_reader :ios, :tvos, :osx, :visionos, :subspecs
-
-                    PlatformMock = Struct.new(:vendored_frameworks)
-                    SubspecMock = Struct.new(
-                        :name,
-                        :source_files,
-                        :public_header_files,
-                        :header_dir,
-                        :preserve_paths,
-                        :header_mappings_dir,
-                        :ios,
-                        :visionos,
-                        :tvos,
-                        :osx
-                    )
-
-                    def initialize
-                        @ios = PlatformMock.new
-                        @tvos = PlatformMock.new
-                        @osx = PlatformMock.new
-                        @visionos = PlatformMock.new
-                        @subspecs = []
-                        yield self if block_given?
-                    end
-
-                    def subspec(name)
-                        ss = SubspecMock.new(
-                            name,
-                            nil,
-                            nil,
-                            nil,
-                            nil,
-                            nil,
-                            PlatformMock.new,
-                            PlatformMock.new,
-                            PlatformMock.new,
-                            PlatformMock.new
-                        )
-                        yield ss
-                        @subspecs << ss
-                    end
-
-                    def to_h
-                        {
-                            "name" => @name,
-                            "version" => @version,
-                            "source" => @source,
-                            "platforms" => @platforms,
-                            "preserve_paths" => @preserve_paths,
-                            "source_files" => @source_files,
-                            "pod_target_xcconfig" => @pod_target_xcconfig,
-                            "user_target_xcconfig" => @user_target_xcconfig,
-                            "prepare_command" => @prepare_command,
-                            "script_phases" => @script_phases,
-                            "ios_vendored_frameworks" => @ios.vendored_frameworks,
-                            "tvos_vendored_frameworks" => @tvos.vendored_frameworks,
-                            "osx_vendored_frameworks" => @osx.vendored_frameworks,
-                            "visionos_vendored_frameworks" => @visionos.vendored_frameworks,
-                            "subspecs" => @subspecs.map(&:to_h),
-                        }
-                    end
-                end
+            Pod::Config.instance.installation_root = Pathname.new(ENV["TEST_CHECKOUT_ROOT"])
+            if ENV["TEST_DEFINE_EXECUTABLE"] != "1"
+                Pod.send(:remove_const, :Executable)
             end
 
-            if ENV["TEST_DEFINE_EXECUTABLE"] == "1"
-                module Pod
-                    class Executable
-                        def self.execute_command(command, arguments)
-                            if command == "node"
-                                return File.join(ENV["TEST_CHECKOUT_ROOT"], "package.json")
-                            end
-                            raise "Unexpected command: #{command}"
-                        end
-
-                        def self.which!(binary)
-                            raise "Unexpected binary: #{binary}" unless binary == "cmake"
-                            ENV["TEST_CMAKE_PATH"]
-                        end
-                    end
-                end
+            podspec_path = File.join(ENV["TEST_CHECKOUT_ROOT"], "sdks", "hermes-engine", "hermes-engine.podspec")
+            Dir.chdir(File.dirname(podspec_path)) do
+                spec = Pod::Specification.from_file(podspec_path)
+                File.write(ENV["TEST_OUTPUT_PATH"], spec.to_pretty_json)
             end
-
-            evaluated_spec = nil
-            orig_new = Pod::Spec.method(:new)
-            Pod::Spec.define_singleton_method(:new) do |&block|
-                evaluated_spec = orig_new.call(&block)
-                evaluated_spec
-            end
-
-            Dir.chdir(File.join(ENV["TEST_CHECKOUT_ROOT"], "sdks", "hermes-engine")) do
-                load File.expand_path("hermes-engine.podspec")
-            end
-
-            puts JSON.generate(evaluated_spec.to_h)
         RUBY
 
-        env = {
+        output_path = File.join(checkout_root, "hermes-engine.podspec.json")
+        env = CLEARED_HERMES_ENV.merge(
             "RCT_BUILD_HERMES_FROM_SOURCE" => "true",
             "HERMES_COMMIT" => "0123456789abcdef0123456789abcdef01234567",
+            "PATH" => "#{cmake_bin_dir}:#{ENV['PATH']}",
             "TEST_CHECKOUT_ROOT" => checkout_root,
-            "TEST_CMAKE_PATH" => cmake_path,
             "TEST_DEFINE_EXECUTABLE" => define_executable ? "1" : "0",
-        }
-        stdout, stderr, status = capture_command(env, "ruby", "-e", runner)
+            "TEST_OUTPUT_PATH" => output_path,
+        )
+        _, stderr, status = Open3.capture3(env, "ruby", "-e", runner)
         assert(status.success?, "Podspec evaluation failed:\n#{stderr}")
-        return JSON.parse(stdout)
+        return File.read(output_path)
     end
 
     def test_fromSourceSpecIsDeterministicAcrossCheckoutsAndCmakePaths
         Dir.mktmpdir do |tmpdir|
             checkout_a = File.join(tmpdir, "developer_a", "app", "node_modules", "react-native")
             checkout_b = File.join(tmpdir, "ci_runner", "workspace", "node_modules", "react-native")
-            cmake_a = "/opt/homebrew/bin/cmake"
-            cmake_b = "/usr/local/bin/cmake"
+            cmake_bin_a = File.join(tmpdir, "cmake_a", "bin")
+            cmake_bin_b = File.join(tmpdir, "cmake_b", "bin")
+            cmake_a = create_fake_cmake(cmake_bin_a)
+            cmake_b = create_fake_cmake(cmake_bin_b)
 
-            spec_a = evaluate_podspec_in_checkout(checkout_a, cmake_path: cmake_a)
-            spec_b = evaluate_podspec_in_checkout(checkout_b, cmake_path: cmake_b)
+            json_a = evaluate_podspec_in_checkout(checkout_a, cmake_bin_dir: cmake_bin_a)
+            json_b = evaluate_podspec_in_checkout(checkout_b, cmake_bin_dir: cmake_bin_b)
 
-            assert_equal(spec_a, spec_b)
-            assert_equal(File.read(CREATE_DUMMY_SCRIPT_PATH), spec_a["prepare_command"])
+            assert_equal(json_a, json_b)
+            assert_equal(Digest::SHA1.hexdigest(json_a), Digest::SHA1.hexdigest(json_b))
+
+            spec_a = JSON.parse(json_a)
+            assert_equal(File.read(CREATE_DUMMY_SCRIPT_PATH).chomp, spec_a["prepare_command"])
             refute_includes(spec_a["prepare_command"], checkout_a)
             refute_includes(spec_a["prepare_command"], checkout_b)
 
@@ -188,33 +103,30 @@ class HermesPodspecTest < Test::Unit::TestCase
                 refute_includes(script, checkout_a)
                 refute_includes(script, checkout_b)
 
-                _, stderr, status = capture_command({}, "/bin/bash", "-n", stdin_data: script)
+                _, stderr, status = Open3.capture3("/bin/bash", "-n", stdin_data: script)
                 assert(status.success?, "Generated script failed bash syntax check:\n#{stderr}\n#{script}")
             end
         end
     end
 
-    def test_fromSourceCmakeResolutionRespectsXcodeEnvAndHomebrewFallback
+    def test_fromSourceCmakeResolutionRespectsEnvAndPathFallback
         Dir.mktmpdir do |tmpdir|
             checkout = File.join(tmpdir, "node_modules", "react-native")
-            spec = evaluate_podspec_in_checkout(checkout, cmake_path: "/opt/homebrew/bin/cmake")
+            fake_bin = File.join(tmpdir, "fake_bin")
+            fake_cmake = create_fake_cmake(fake_bin)
+
+            spec = JSON.parse(evaluate_podspec_in_checkout(checkout, cmake_bin_dir: fake_bin))
             first_script = spec["script_phases"].first["script"]
-            # Extract lines up to `export CMAKE_BINARY` (before sourcing build-hermesc-xcode.sh)
             resolution_snippet = first_script.lines.take_while { |line| !line.include?("build-hermesc-xcode.sh") }.join
 
             fake_react_native = File.join(tmpdir, "fake_rn")
             FileUtils.mkdir_p(File.join(fake_react_native, "scripts", "xcode"))
             File.write(File.join(fake_react_native, "scripts", "xcode", "with-environment.sh"), "")
 
-            fake_bin = File.join(tmpdir, "fake_bin")
-            FileUtils.mkdir_p(fake_bin)
-            fake_cmake = File.join(fake_bin, "cmake")
-            File.write(fake_cmake, "#!/bin/sh\nexit 0\n")
-            File.chmod(0755, fake_cmake)
-
-            # 1. Existing CMAKE_BINARY (e.g. from .xcode.env) is preserved
             probe = "#{resolution_snippet}\nprintf '%s' \"$CMAKE_BINARY\"\n"
-            out, err, st = capture_command(
+
+            # 1. Existing CMAKE_BINARY (e.g. from Pods.xcodeproj or .xcode.env) is preserved
+            out, err, st = Open3.capture3(
                 {"REACT_NATIVE_PATH" => fake_react_native, "CMAKE_BINARY" => "/custom/cmake"},
                 "/bin/bash", "-c", probe
             )
@@ -222,46 +134,32 @@ class HermesPodspecTest < Test::Unit::TestCase
             assert_equal("/custom/cmake", out)
 
             # 2. Resolves cmake from PATH when CMAKE_BINARY is unset
-            out, err, st = capture_command(
+            out, err, st = Open3.capture3(
                 {"REACT_NATIVE_PATH" => fake_react_native, "CMAKE_BINARY" => nil, "PATH" => "#{fake_bin}:/usr/bin:/bin"},
                 "/bin/bash", "-c", probe
             )
             assert(st.success?, err)
             assert_equal(fake_cmake, out)
 
-            # 3. Resolves cmake from standard macOS fallback locations when stripped from PATH (e.g. Xcode GUI)
-            standard_fallbacks = %w[
-                /opt/homebrew/bin/cmake
-                /usr/local/bin/cmake
-                /opt/local/bin/cmake
-                /Applications/CMake.app/Contents/bin/cmake
-            ]
-            expected_fallback = standard_fallbacks.find { |path| File.executable?(path) }
-            if expected_fallback
-                out, err, st = capture_command(
-                    {"REACT_NATIVE_PATH" => fake_react_native, "CMAKE_BINARY" => nil, "PATH" => "/usr/bin:/bin"},
-                    "/bin/bash", "-c", probe
-                )
-                assert(st.success?, err)
-                assert_equal(expected_fallback, out)
-            else
-                # 4. Fails clearly when cmake is not available anywhere
-                _, err, st = capture_command(
-                    {"REACT_NATIVE_PATH" => fake_react_native, "CMAKE_BINARY" => nil, "PATH" => "/nonexistent"},
-                    "/bin/bash", "-c", probe
-                )
-                refute(st.success?)
-                assert_includes(err, "cmake not found")
-            end
+            # 3. Fails clearly when CMAKE_BINARY is unset and cmake is not on PATH
+            _, err, st = Open3.capture3(
+                {"REACT_NATIVE_PATH" => fake_react_native, "CMAKE_BINARY" => nil, "PATH" => ""},
+                "/bin/bash", "-c", probe
+            )
+            refute(st.success?)
+            assert_includes(err, "cmake not found")
         end
     end
 
     def test_fromSourceEvaluatesWithoutPodExecutable
         Dir.mktmpdir do |tmpdir|
             checkout = File.join(tmpdir, "node_modules", "react-native")
-            spec = evaluate_podspec_in_checkout(checkout, cmake_path: "/opt/homebrew/bin/cmake", define_executable: false)
+            fake_bin = File.join(tmpdir, "fake_bin")
+            create_fake_cmake(fake_bin)
+
+            spec = JSON.parse(evaluate_podspec_in_checkout(checkout, cmake_bin_dir: fake_bin, define_executable: false))
             assert_nil(spec["script_phases"])
-            assert_equal(File.read(CREATE_DUMMY_SCRIPT_PATH), spec["prepare_command"])
+            assert_equal(File.read(CREATE_DUMMY_SCRIPT_PATH).chomp, spec["prepare_command"])
         end
     end
 end

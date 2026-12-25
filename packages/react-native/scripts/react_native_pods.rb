@@ -625,6 +625,7 @@ def react_native_post_install(
     config.build_settings['PODFILE_DIR'] = '$(SRCROOT)/..'
   end
   installer.pods_project.save
+  ReactNativePodsUtils.set_hermes_cmake_binary_build_setting(installer)
   ReactNativePodsUtils.set_build_setting(installer, build_setting: "SWIFT_ACTIVE_COMPILATION_CONDITIONS", value: ['$(inherited)', 'DEBUG'], config_name: "Debug")
 
   if (ENV['RCT_REMOVE_LEGACY_ARCH'] == '1')

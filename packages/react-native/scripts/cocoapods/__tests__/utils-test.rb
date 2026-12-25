@@ -1374,6 +1374,85 @@ class UtilsTests < Test::Unit::TestCase
         assert_equal("$(inherited) -DNDEBUG", custom_release_config2.build_settings["OTHER_CPLUSPLUSFLAGS"])
         assert_equal("$(inherited) -DNDEBUG", custom_release_config3.build_settings["OTHER_CPLUSPLUSFLAGS"])
     end
+
+    # ============================================= #
+    # Test - set_hermes_cmake_binary_build_setting  #
+    # ============================================= #
+
+    def test_setHermesCmakeBinaryBuildSetting_whenFromSource_setsBuildSettingAndSaves
+        phase_struct = Struct.new(:name)
+        hermes_target = TargetMock.new("hermes-engine")
+        hermes_target.define_singleton_method(:shell_script_build_phases) do
+            [
+                phase_struct.new("[CP-User] [RN] [1] Build Hermesc"),
+                phase_struct.new("[CP-User] [RN] [2] Build Hermes"),
+            ]
+        end
+
+        debug_config = BuildConfigurationMock.new("Debug", {}, is_debug: true)
+        release_config = BuildConfigurationMock.new("Release", {}, is_debug: false)
+        pods_project = PodsProjectMock.new([], {}, "test/path-pod.xcodeproj", [debug_config, release_config])
+        installer = InstallerMock.new(
+            pods_project,
+            [],
+            :pod_target_installation_results => {
+                "hermes-engine" => TargetInstallationResultMock.new(hermes_target, hermes_target),
+            }
+        )
+
+        which_called_with = nil
+        Pod::Executable.define_singleton_method(:which!) do |binary|
+            which_called_with = binary
+            "/custom/mise/bin/cmake"
+        end
+
+        begin
+            ReactNativePodsUtils.set_hermes_cmake_binary_build_setting(installer)
+        ensure
+            Pod::Executable.singleton_class.remove_method(:which!)
+        end
+
+        assert_equal("cmake", which_called_with)
+        assert_equal("/custom/mise/bin/cmake", debug_config.build_settings["CMAKE_BINARY"])
+        assert_equal("/custom/mise/bin/cmake", release_config.build_settings["CMAKE_BINARY"])
+        assert_equal(1, pods_project.save_invocation_count)
+    end
+
+    def test_setHermesCmakeBinaryBuildSetting_whenPrebuilt_clearsStaleBuildSetting
+        phase_struct = Struct.new(:name)
+        hermes_target = TargetMock.new("hermes-engine")
+        hermes_target.define_singleton_method(:shell_script_build_phases) do
+            [phase_struct.new("[CP-User] [Hermes] Replace Hermes for the right configuration, if needed")]
+        end
+
+        debug_config = BuildConfigurationMock.new("Debug", {"CMAKE_BINARY" => "/old/cmake"}, is_debug: true)
+        release_config = BuildConfigurationMock.new("Release", {"CMAKE_BINARY" => "/old/cmake"}, is_debug: false)
+        pods_project = PodsProjectMock.new([], {}, "test/path-pod.xcodeproj", [debug_config, release_config])
+        installer = InstallerMock.new(
+            pods_project,
+            [],
+            :pod_target_installation_results => {
+                "hermes-engine" => TargetInstallationResultMock.new(hermes_target, hermes_target),
+            }
+        )
+
+        ReactNativePodsUtils.set_hermes_cmake_binary_build_setting(installer)
+
+        assert_false(debug_config.build_settings.key?("CMAKE_BINARY"))
+        assert_false(release_config.build_settings.key?("CMAKE_BINARY"))
+        assert_equal(1, pods_project.save_invocation_count)
+    end
+
+    def test_setHermesCmakeBinaryBuildSetting_whenHermesMissingAndUnset_doesNotSave
+        debug_config = BuildConfigurationMock.new("Debug", {}, is_debug: true)
+        pods_project = PodsProjectMock.new([], {}, "test/path-pod.xcodeproj", [debug_config])
+        installer = InstallerMock.new(pods_project, [])
+
+        ReactNativePodsUtils.set_hermes_cmake_binary_build_setting(installer)
+
+        assert_false(debug_config.build_settings.key?("CMAKE_BINARY"))
+        assert_equal(0, pods_project.save_invocation_count)
+    end
 end
 
 # ===== #

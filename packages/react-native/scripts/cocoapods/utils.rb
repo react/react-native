@@ -171,6 +171,38 @@ class ReactNativePodsUtils
         end
     end
 
+    def self.set_hermes_cmake_binary_build_setting(installer)
+        hermes_target = nil
+        installer.target_installation_results.pod_target_installation_results.each do |pod_name, target_installation_result|
+            if pod_name.to_s == 'hermes-engine'
+                hermes_target = target_installation_result.native_target
+                break
+            end
+        end
+
+        building_from_source = hermes_target&.respond_to?(:shell_script_build_phases) &&
+            hermes_target.shell_script_build_phases.any? do |phase|
+                phase.name&.include?('[RN] [1] Build Hermesc') || phase.name&.include?('[RN] [2] Build Hermes')
+            end
+
+        if building_from_source
+            cmake_path = Pod::Executable.which!('cmake')
+            installer.pods_project.build_configurations.each do |config|
+                config.build_settings['CMAKE_BINARY'] = cmake_path
+            end
+            installer.pods_project.save
+        else
+            changed = false
+            installer.pods_project.build_configurations.each do |config|
+                if config.build_settings.key?('CMAKE_BINARY')
+                    config.build_settings.delete('CMAKE_BINARY')
+                    changed = true
+                end
+            end
+            installer.pods_project.save if changed
+        end
+    end
+
     def self.set_ccache_compiler_and_linker_build_settings(installer, react_native_path, ccache_enabled)
         projects = self.extract_projects(installer)
 
