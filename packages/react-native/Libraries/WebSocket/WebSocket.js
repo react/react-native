@@ -24,10 +24,10 @@ import CloseEvent from '../../src/private/webapis/websockets/events/CloseEvent';
 import Blob from '../Blob/Blob';
 import BlobManager from '../Blob/BlobManager';
 import NativeEventEmitter from '../EventEmitter/NativeEventEmitter';
+import base64ToArrayBuffer from '../Utilities/base64ToArrayBuffer';
 import binaryToBase64 from '../Utilities/binaryToBase64';
 import Platform from '../Utilities/Platform';
 import NativeWebSocketModule from './NativeWebSocketModule';
-import base64 from 'base64-js';
 import invariant from 'invariant';
 
 type ArrayBufferView =
@@ -249,7 +249,7 @@ class WebSocket extends EventTarget {
         switch (ev.type) {
           case 'binary':
             // $FlowFixMe[incompatible-type]
-            data = base64.toByteArray(ev.data).buffer;
+            data = base64ToArrayBuffer(ev.data);
             break;
           case 'blob':
             data = BlobManager.createFromOptions(ev.data);
