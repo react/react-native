@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe48ce9adcd4762a4be791af67d86007>>
+ * @generated SignedSource<<359151b7e32cd4333de2fd4fbc458a5a>>
  */
 
 /**
@@ -48,6 +48,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
+  private var enableFabricScrollPreDiffCache: Boolean? = null
   private var enableFlexItemPercentMinMaxAgainstContainerInStrictModeCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
   private var enableFlushSyncCache: Boolean? = null
@@ -372,6 +373,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableFabricLogs()
       accessedFeatureFlags.add("enableFabricLogs")
       enableFabricLogsCache = cached
+    }
+    return cached
+  }
+
+  override fun enableFabricScrollPreDiff(): Boolean {
+    var cached = enableFabricScrollPreDiffCache
+    if (cached == null) {
+      cached = currentProvider.enableFabricScrollPreDiff()
+      accessedFeatureFlags.add("enableFabricScrollPreDiff")
+      enableFabricScrollPreDiffCache = cached
     }
     return cached
   }
