@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<61680bacc6de25d774aa8c906f0c4f8e>>
+ * @generated SignedSource<<dfdd2f75b893070e2aa5fc619b785671>>
  */
 
 /**
@@ -335,6 +335,11 @@ class ReactNativeFeatureFlags {
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.
    */
   RN_EXPORT static bool enableSwiftUIBasedFilters();
+
+  /**
+   * When the text of a TextInput update matches the native text and only appearance spans (color, background, decorations) differ, swap the spans in place instead of replacing the text on Android.
+   */
+  RN_EXPORT static bool enableTextInputStyleOnlyUpdatesAndroid();
 
   /**
    * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.

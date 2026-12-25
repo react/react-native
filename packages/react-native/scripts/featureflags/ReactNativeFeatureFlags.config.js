@@ -684,6 +684,18 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
+    enableTextInputStyleOnlyUpdatesAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-24',
+        description:
+          'When the text of a TextInput update matches the native text and only appearance spans (color, background, decorations) differ, swap the spans in place instead of replacing the text on Android.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
+    },
     enableTimerSleepAndroid: {
       defaultValue: false,
       metadata: {
