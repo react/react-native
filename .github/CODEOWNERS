@@ -12,6 +12,8 @@
 /packages/react-native/ReactCommon/ @react/native-runtime @react/native-apple @react/native-android
 /packages/react-native/ReactCxxPlatform/ @react/native-testing
 /packages/react-native/sdks/ @react/native-build-release
+/packages/react-native/scripts/spm/ @react/native-apple
+/packages/react-native/scripts/xcode/ @react/native-apple
 
 /packages/react-native-codegen/ @react/native-modules-codegen
 /packages/babel-plugin-codegen/ @react/native-modules-codegen
