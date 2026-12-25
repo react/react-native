@@ -19,6 +19,7 @@
 #include <react/renderer/graphics/Transform.h>
 
 #include <optional>
+#include <string>
 
 namespace facebook::react {
 
@@ -45,6 +46,7 @@ class HostPlatformViewProps : public BaseViewProps {
   bool renderToHardwareTextureAndroid{false};
   Float removeClippedSubviewsMargin{0};
   bool screenReaderFocusable{false};
+  std::string touchDelegateTarget{};
 
   std::optional<int> nextFocusDown{};
   std::optional<int> nextFocusForward{};

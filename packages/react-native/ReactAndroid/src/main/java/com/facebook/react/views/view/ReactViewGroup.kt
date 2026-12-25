@@ -21,6 +21,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.MotionEvent
+import android.view.TouchDelegate
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStructure
@@ -68,6 +69,7 @@ import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.react.uimanager.style.Overflow
+import com.facebook.react.uimanager.util.ReactFindViewUtil
 import com.facebook.react.views.view.CanvasUtil.enableZ
 import java.util.ArrayList
 import kotlin.concurrent.Volatile
@@ -167,6 +169,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
   public var axOrderList: MutableList<String>? = null
 
+  private var touchDelegateTargetNativeId: String? = null
+  private var touchDelegateTarget: View? = null
+
   private var childrenLayoutChangeListener: ChildrenLayoutChangeListener? = null
   private var onInterceptTouchEventListener: OnInterceptTouchEventListener? = null
   private var needsOffscreenAlphaCompositing = false
@@ -224,6 +229,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
     accessibilityHoverSource = null
     nativeBackgroundMap = null
     nativeForegroundMap = null
+    touchDelegateTargetNativeId = null
+    touchDelegateTarget = null
+    touchDelegate = null
   }
 
   internal open fun recycleView() {
@@ -763,6 +771,65 @@ public open class ReactViewGroup public constructor(context: Context?) :
     if (_removeClippedSubviews) {
       updateClippingRect()
     }
+    if (touchDelegateTargetNativeId != null) {
+      updateTouchDelegate()
+    }
+  }
+
+  /**
+   * Sets the `nativeID` of the descendant that this view's [TouchDelegate] points at, covering the
+   * whole view, or null or empty for no delegate.
+   */
+  internal fun setTouchDelegateTargetNativeId(nativeId: String?) {
+    val targetNativeId = nativeId?.ifEmpty { null }
+    if (targetNativeId == touchDelegateTargetNativeId) {
+      return
+    }
+    touchDelegateTargetNativeId = targetNativeId
+    updateTouchDelegate()
+  }
+
+  /**
+   * Returns this view's [TouchDelegate], first looking its `touchDelegateTarget` up again if the
+   * target was mounted after this view, or replaced.
+   */
+  override fun getTouchDelegate(): TouchDelegate? {
+    val nativeId = touchDelegateTargetNativeId
+    if (nativeId != null && !isTouchDelegateTarget(touchDelegateTarget, nativeId)) {
+      updateTouchDelegate()
+    }
+    return super.getTouchDelegate()
+  }
+
+  private fun updateTouchDelegate() {
+    val nativeId = touchDelegateTargetNativeId
+    val target = if (nativeId == null) null else findTouchDelegateTarget(nativeId)
+    touchDelegateTarget = target
+    touchDelegate = if (target == null) null else TouchDelegate(Rect(0, 0, width, height), target)
+  }
+
+  private fun findTouchDelegateTarget(nativeId: String): View? {
+    for (i in 0..<childCount) {
+      val target = ReactFindViewUtil.findView(getChildAt(i), nativeId)
+      if (target != null) {
+        return target
+      }
+    }
+    return null
+  }
+
+  private fun isTouchDelegateTarget(view: View?, nativeId: String): Boolean {
+    if (view == null || view.getTag(R.id.view_tag_native_id) != nativeId) {
+      return false
+    }
+    var parent = view.parent
+    while (parent != null) {
+      if (parent === this) {
+        return true
+      }
+      parent = parent.parent
+    }
+    return false
   }
 
   override fun onAttachedToWindow() {
@@ -774,6 +841,10 @@ public open class ReactViewGroup public constructor(context: Context?) :
     if (focusOnAttach) {
       requestFocusFromJS()
       focusOnAttach = false
+    }
+
+    if (touchDelegateTargetNativeId != null) {
+      updateTouchDelegate()
     }
   }
 

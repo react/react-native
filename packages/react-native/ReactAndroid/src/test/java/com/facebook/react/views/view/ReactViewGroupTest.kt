@@ -517,6 +517,122 @@ class ReactViewGroupTest {
     assertThat(root.invalidatedTargets).isEmpty()
   }
 
+  @Test
+  fun `touchDelegateTarget - touches anywhere on the view go to the descendant`() {
+    val host = touchDelegateHost(width = 200, height = 50)
+    val target = touchRecordingView("input")
+    host.addView(ReactViewGroup(context).apply { addView(target) })
+
+    host.setTouchDelegateTargetNativeId("input")
+
+    assertThat(touchDelegateTakes(host, 1f, 1f)).isTrue()
+    assertThat(touchDelegateTakes(host, 199f, 49f)).isTrue()
+    assertThat(touchDelegateTakes(host, 201f, 25f)).isFalse()
+    assertThat(target.touchCount).isEqualTo(2)
+  }
+
+  @Test
+  fun `touchDelegateTarget - the delegate follows the view's size`() {
+    val host = touchDelegateHost(width = 100, height = 50)
+    host.addView(touchRecordingView("input"))
+    host.setTouchDelegateTargetNativeId("input")
+
+    host.layout(0, 0, 300, 50)
+
+    assertThat(touchDelegateTakes(host, 250f, 25f)).isTrue()
+  }
+
+  @Test
+  fun `touchDelegateTarget - finds a target mounted after the prop is set`() {
+    val host = touchDelegateHost(width = 200, height = 50)
+    host.setTouchDelegateTargetNativeId("input")
+    assertThat(host.touchDelegate).isNull()
+
+    val target = touchRecordingView("input")
+    host.addView(target)
+
+    assertThat(touchDelegateTakes(host, 10f, 10f)).isTrue()
+    assertThat(target.touchCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `touchDelegateTarget - follows a replaced target`() {
+    val host = touchDelegateHost(width = 200, height = 50)
+    val oldTarget = touchRecordingView("input")
+    host.addView(oldTarget)
+    host.setTouchDelegateTargetNativeId("input")
+
+    host.removeView(oldTarget)
+    val newTarget = touchRecordingView("input")
+    host.addView(newTarget)
+
+    assertThat(touchDelegateTakes(host, 10f, 10f)).isTrue()
+    assertThat(oldTarget.touchCount).isEqualTo(0)
+    assertThat(newTarget.touchCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `touchDelegateTarget - no delegate without a matching descendant or after it is cleared`() {
+    val host = touchDelegateHost(width = 200, height = 50)
+    host.addView(touchRecordingView("input"))
+    host.setTouchDelegateTargetNativeId("missing")
+    assertThat(host.touchDelegate).isNull()
+
+    host.setTouchDelegateTargetNativeId("input")
+    assertThat(host.touchDelegate).isNotNull()
+
+    host.setTouchDelegateTargetNativeId("")
+    assertThat(host.touchDelegate).isNull()
+
+    host.setTouchDelegateTargetNativeId("input")
+    host.setTouchDelegateTargetNativeId(null)
+    assertThat(host.touchDelegate).isNull()
+  }
+
+  @Test
+  fun `touchDelegateTarget - never points at the view itself`() {
+    val host = touchDelegateHost(width = 200, height = 50)
+    host.setTag(R.id.view_tag_native_id, "input")
+
+    host.setTouchDelegateTargetNativeId("input")
+
+    assertThat(host.touchDelegate).isNull()
+  }
+
+  @Test
+  fun `touchDelegateTarget - recycling the view clears it`() {
+    val host = touchDelegateHost(width = 200, height = 50)
+    val target = touchRecordingView("input")
+    host.addView(target)
+    host.setTouchDelegateTargetNativeId("input")
+
+    host.removeView(target)
+    host.recycleView()
+    host.addView(target)
+
+    assertThat(host.touchDelegate).isNull()
+  }
+
+  private fun touchDelegateHost(width: Int, height: Int): ReactViewGroup =
+      ReactViewGroup(context).apply { layout(0, 0, width, height) }
+
+  private fun touchRecordingView(nativeId: String): TouchRecordingView =
+      TouchRecordingView(context).apply { setTag(R.id.view_tag_native_id, nativeId) }
+
+  private fun touchDelegateTakes(host: ReactViewGroup, x: Float, y: Float): Boolean {
+    val delegate = checkNotNull(host.touchDelegate)
+    val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, y, 0)
+    val up = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, x, y, 0)
+    try {
+      val handled = delegate.onTouchEvent(down)
+      delegate.onTouchEvent(up)
+      return handled
+    } finally {
+      down.recycle()
+      up.recycle()
+    }
+  }
+
   private fun attachedInvalidationRecordingRoot(): DescendantInvalidationRecordingLayout {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val root = DescendantInvalidationRecordingLayout(activity)
@@ -629,6 +745,17 @@ class TestView(context: Context, yPos: Int) : View(context) {
 
 class TestParent(context: Context) : ViewGroup(context) {
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = Unit
+}
+
+private class TouchRecordingView(context: Context) : View(context) {
+  var touchCount = 0
+
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+      touchCount++
+    }
+    return true
+  }
 }
 
 private class BlendModeReadCountingView(context: Context) : View(context) {

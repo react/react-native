@@ -1343,6 +1343,7 @@ class facebook::react::HostPlatformViewProps : public facebook::react::BaseViewP
   public std::optional<int> nextFocusLeft;
   public std::optional<int> nextFocusRight;
   public std::optional<int> nextFocusUp;
+  public std::string touchDelegateTarget;
   public virtual facebook::react::ComponentName getDiffPropsImplementationTarget() const override;
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
   public void setProp(const facebook::react::PropsParserContext& context, facebook::react::RawPropsPropNameHash hash, const char* propName, const facebook::react::RawValue& value);
