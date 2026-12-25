@@ -8,6 +8,7 @@
 #import <React/RCTFabricModalHostViewController.h>
 #import <React/RCTModalHostViewComponentView.h>
 #import <XCTest/XCTest.h>
+#import <objc/runtime.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/FBReactNativeSpec/Props.h>
@@ -350,6 +351,117 @@ static void RCTUpdateModalVisible(RCTModalHostViewComponentView *modal, BOOL vis
 
   XCTAssertEqual(modalA.presentCallCount, 1);
   XCTAssertEqual(modalB.presentCallCount, 1);
+}
+
+@end
+
+#pragma mark - Dismissal snapshot
+
+// Counts snapshots of one view, the modal's content.
+static __weak UIView *RCTSnapshotTrackedView = nil;
+static NSInteger RCTSnapshotCallCount = 0;
+
+@implementation UIView (RCTModalSnapshotCounting)
+
+- (UIView *)rct_countingSnapshotViewAfterScreenUpdates:(BOOL)afterUpdates
+{
+  if (self == RCTSnapshotTrackedView) {
+    RCTSnapshotCallCount++;
+    // UIKit returns nil for a view that is not on screen, so stand in for the snapshot.
+    return [[UIView alloc] initWithFrame:self.bounds];
+  }
+  // Swapped with the original, so this calls UIKit's implementation.
+  return [self rct_countingSnapshotViewAfterScreenUpdates:afterUpdates];
+}
+
+@end
+
+@interface RCTModalHostViewDismissalSnapshotTests : XCTestCase
+@end
+
+@implementation RCTModalHostViewDismissalSnapshotTests {
+  Method _original;
+  Method _counting;
+}
+
+- (void)setUp
+{
+  [super setUp];
+  _original = class_getInstanceMethod([UIView class], @selector(snapshotViewAfterScreenUpdates:));
+  _counting = class_getInstanceMethod([UIView class], @selector(rct_countingSnapshotViewAfterScreenUpdates:));
+  method_exchangeImplementations(_original, _counting);
+  RCTSnapshotTrackedView = nil;
+  RCTSnapshotCallCount = 0;
+}
+
+- (void)tearDown
+{
+  method_exchangeImplementations(_original, _counting);
+  ReactNativeFeatureFlags::dangerouslyReset();
+  [super tearDown];
+}
+
+- (RCTTestableModalHostViewComponentView *)presentedModalInPresenter:(RCTFakePresentingViewController *)presenter
+{
+  RCTTestableModalHostViewComponentView *modal =
+      [[RCTTestableModalHostViewComponentView alloc] initWithFrame:CGRectZero];
+  modal.fakePresenter = presenter;
+  [presenter.view addSubview:modal];
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(modal.presentCallCount, 1);
+  RCTSnapshotTrackedView = presenter.trackedPresentedViewController.view;
+  XCTAssertNotNil(RCTSnapshotTrackedView);
+  return modal;
+}
+
+- (void)assertHidingThroughVisibleDoesNotSnapshotWithSerialization:(BOOL)serialize
+{
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(serialize));
+  __attribute__((objc_precise_lifetime)) UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *presenter = [RCTFakePresentingViewController new];
+  [window addSubview:presenter.view];
+  RCTTestableModalHostViewComponentView *modal = [self presentedModalInPresenter:presenter];
+
+  RCTUpdateModalVisible(modal, NO);
+
+  XCTAssertEqual(modal.dismissCallCount, 1);
+  // The content stays mounted while the modal is dismissed, so nothing needs to stand in for it.
+  XCTAssertEqual(RCTSnapshotCallCount, 0);
+}
+
+- (void)testHidingThroughVisibleDoesNotSnapshotTheContent
+{
+  [self assertHidingThroughVisibleDoesNotSnapshotWithSerialization:NO];
+}
+
+- (void)testHidingThroughVisibleDoesNotSnapshotTheContentWithSerializedPresentation
+{
+  [self assertHidingThroughVisibleDoesNotSnapshotWithSerialization:YES];
+}
+
+- (void)testRemovingAPresentedModalShowsASnapshotUntilTheDismissalEnds
+{
+  __attribute__((objc_precise_lifetime)) UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *presenter = [RCTFakePresentingViewController new];
+  presenter.deferDismissCompletion = YES;
+  [window addSubview:presenter.view];
+  RCTTestableModalHostViewComponentView *modal = [self presentedModalInPresenter:presenter];
+  UIView *content = RCTSnapshotTrackedView;
+  NSUInteger subviewsBefore = content.subviews.count;
+
+  [modal removeFromSuperview];
+
+  // The content is unmounted before the dismissal finishes, so a snapshot shows it until then.
+  XCTAssertEqual(modal.dismissCallCount, 1);
+  XCTAssertEqual(RCTSnapshotCallCount, 1);
+  XCTAssertEqual(content.subviews.count, subviewsBefore + 1);
+
+  XCTAssertNotNil(presenter.pendingDismissCompletion);
+  presenter.pendingDismissCompletion();
+  presenter.pendingDismissCompletion = nil;
+
+  XCTAssertEqual(content.subviews.count, subviewsBefore);
 }
 
 @end
