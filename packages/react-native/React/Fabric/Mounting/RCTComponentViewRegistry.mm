@@ -21,6 +21,24 @@ using namespace facebook::react;
 
 const NSInteger RCTComponentViewRegistryRecyclePoolMaxSize = 1024;
 
+static const NSUInteger RCTComponentViewRegistryRecycledViewsReleaseBatchSize = 32;
+
+// Deallocating a full recycle pool at once (e.g. hundreds of text inputs) can block the main thread
+// long enough for the watchdog to kill the app, so views are released in batches across run loop turns.
+static void RCTReleaseRecycledViewsInBatches(NSMutableArray<UIView *> *views)
+{
+  @autoreleasepool {
+    NSUInteger count = MIN(views.count, RCTComponentViewRegistryRecycledViewsReleaseBatchSize);
+    [views removeObjectsInRange:NSMakeRange(views.count - count, count)];
+  }
+
+  if (views.count > 0) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      RCTReleaseRecycledViewsInBatches(views);
+    });
+  }
+}
+
 @implementation RCTComponentViewRegistry {
   std::unordered_map<Tag, RCTComponentViewDescriptor> _registry;
   std::unordered_map<ComponentHandle, std::vector<RCTComponentViewDescriptor>> _recyclePool;
@@ -131,7 +149,19 @@ const NSInteger RCTComponentViewRegistryRecyclePoolMaxSize = 1024;
 
 - (void)handleApplicationDidReceiveMemoryWarningNotification
 {
+  RCTAssertMainQueue();
+
+  NSMutableArray<UIView *> *recycledViews = [NSMutableArray new];
+  for (const auto &entry : _recyclePool) {
+    for (const auto &componentViewDescriptor : entry.second) {
+      [recycledViews addObject:componentViewDescriptor.view];
+    }
+  }
   _recyclePool.clear();
+
+  if (recycledViews.count > 0) {
+    RCTReleaseRecycledViewsInBatches(recycledViews);
+  }
 }
 
 @end
