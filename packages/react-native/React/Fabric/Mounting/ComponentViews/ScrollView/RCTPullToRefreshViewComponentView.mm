@@ -47,6 +47,10 @@ using namespace facebook::react;
   // However, when recycling, we are keeping around the old _props. The flag is used to force the application
   // of the current props to the newly created UIRefreshControl the first time that updateProps is called.
   BOOL _recycled;
+  // tintColor and progressViewOffset are only written once _refreshControl is in the scroll view. Before that, a
+  // tintColor write disables its haptic (iOS 17.4+) and the progressViewOffset bounds shift gets cancelled out.
+  BOOL _needsTintColorUpdate;
+  BOOL _needsProgressViewOffsetUpdate;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -79,6 +83,12 @@ using namespace facebook::react;
   return concreteComponentDescriptorProvider<PullToRefreshViewComponentDescriptor>();
 }
 
+// Recycling force-applies the props to a new UIRefreshControl before it is attached, which disables its haptic.
++ (BOOL)shouldBeRecycled
+{
+  return NO;
+}
+
 - (void)prepareForRecycle
 {
   [super prepareForRecycle];
@@ -93,11 +103,11 @@ using namespace facebook::react;
   const auto &newConcreteProps = static_cast<const PullToRefreshViewProps &>(*props);
 
   if (_recycled || newConcreteProps.tintColor != oldConcreteProps.tintColor) {
-    _refreshControl.tintColor = RCTUIColorFromSharedColor(newConcreteProps.tintColor);
+    _needsTintColorUpdate = YES;
   }
 
   if (_recycled || newConcreteProps.progressViewOffset != oldConcreteProps.progressViewOffset) {
-    [self _updateProgressViewOffset:newConcreteProps.progressViewOffset];
+    _needsProgressViewOffsetUpdate = YES;
   }
 
   BOOL needsUpdateTitle = NO;
@@ -111,6 +121,8 @@ using namespace facebook::react;
   }
 
   [super updateProps:props oldProps:oldProps];
+
+  [self _applyPendingProps];
 
   if (_recycled || needsUpdateTitle) {
     [self _updateTitle];
@@ -137,6 +149,25 @@ using namespace facebook::react;
 - (void)handleUIControlEventValueChanged
 {
   static_cast<const PullToRefreshViewEventEmitter &>(*_eventEmitter).onRefresh({});
+}
+
+- (void)_applyPendingProps
+{
+  if (!_scrollViewComponentView) {
+    return;
+  }
+
+  const auto &concreteProps = static_cast<const PullToRefreshViewProps &>(*_props);
+
+  if (_needsTintColorUpdate) {
+    _refreshControl.tintColor = RCTUIColorFromSharedColor(concreteProps.tintColor);
+    _needsTintColorUpdate = NO;
+  }
+
+  if (_needsProgressViewOffsetUpdate) {
+    [self _updateProgressViewOffset:concreteProps.progressViewOffset];
+    _needsProgressViewOffsetUpdate = NO;
+  }
 }
 
 - (void)_updateProgressViewOffset:(Float)progressViewOffset
@@ -206,6 +237,7 @@ using namespace facebook::react;
 
   if (@available(macCatalyst 13.1, *)) {
     _scrollViewComponentView.scrollView.refreshControl = _refreshControl;
+    [self _applyPendingProps];
 
     // This ensures that layoutSubviews is called. Without this, recycled instances won't refresh on mount
     [self setNeedsLayout];
