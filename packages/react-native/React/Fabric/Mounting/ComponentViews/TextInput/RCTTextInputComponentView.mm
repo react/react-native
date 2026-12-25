@@ -427,10 +427,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   _backedTextInputView.textContainerInset =
       RCTUIEdgeInsetsFromEdgeInsets(layoutMetrics.contentInsets - layoutMetrics.borderWidth);
 
-  if (!CGSizeEqualToSize(_previousContentSize, _backedTextInputView.contentSize) && _eventEmitter) {
-    _previousContentSize = _backedTextInputView.contentSize;
-    static_cast<const TextInputEventEmitter &>(*_eventEmitter).onContentSizeChange([self _textInputMetrics]);
-  }
+  [self _emitContentSizeChangeIfNeeded];
 }
 
 - (void)prepareForRecycle
@@ -447,6 +444,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   _backedTextInputView.inputAccessoryViewID = nil;
   _backedTextInputView.inputAccessoryView = nil;
   _hasInputAccessoryView = false;
+  _previousContentSize = CGSizeZero;
   [_backedTextInputView resignFirstResponder];
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
   if (@available(iOS 18.4, *)) {
@@ -603,6 +601,8 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
     const auto &textInputEventEmitter = static_cast<const TextInputEventEmitter &>(*_eventEmitter);
     textInputEventEmitter.onChange([self _textInputMetrics]);
   }
+
+  [self _emitContentSizeChangeAfterTextChange];
 }
 
 - (void)textInputDidChangeSelection
@@ -878,6 +878,30 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   };
 }
 
+- (void)_emitContentSizeChangeAfterTextChange
+{
+  if (![self _hasEmittedContentSize]) {
+    return;
+  }
+  [_backedTextInputView layoutIfNeeded];
+  [self _emitContentSizeChangeIfNeeded];
+}
+
+- (BOOL)_hasEmittedContentSize
+{
+  return !CGSizeEqualToSize(_previousContentSize, CGSizeZero);
+}
+
+- (void)_emitContentSizeChangeIfNeeded
+{
+  CGSize contentSize = _backedTextInputView.contentSize;
+  if (CGSizeEqualToSize(_previousContentSize, contentSize) || !_eventEmitter) {
+    return;
+  }
+  _previousContentSize = contentSize;
+  static_cast<const TextInputEventEmitter &>(*_eventEmitter).onContentSizeChange([self _textInputMetrics]);
+}
+
 - (void)_updateState
 {
   if (!_state) {
@@ -957,6 +981,7 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
   [self _restoreTextSelectionAndIgnoreCaretChange:YES];
   [self _updateTypingAttributes];
   _lastStringStateWasUpdatedWith = attributedString;
+  [self _emitContentSizeChangeAfterTextChange];
 }
 
 // Ensure that newly typed text will inherit any custom attributes. We follow the logic of RN Android, where attributes
