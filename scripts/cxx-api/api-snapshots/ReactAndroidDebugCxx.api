@@ -4344,6 +4344,12 @@ class facebook::react::NativeAppearanceCxxSpec : public facebook::react::TurboMo
 }
 
 template <typename T>
+class facebook::react::NativeBase64CxxSpec : public facebook::react::TurboModule {
+  protected NativeBase64CxxSpec(std::shared_ptr<facebook::react::CallInvoker> jsInvoker);
+  public static constexpr std::string_view kModuleName;
+}
+
+template <typename T>
 class facebook::react::NativeBlobModuleCxxSpec : public facebook::react::TurboModule {
   protected NativeBlobModuleCxxSpec(std::shared_ptr<facebook::react::CallInvoker> jsInvoker);
   public static constexpr std::string_view kModuleName;
