@@ -20,19 +20,6 @@ add_react_common_subdir(react/networking)
 add_react_common_subdir(react/renderer/animations)
 add_react_common_subdir(react/renderer/element)
 
-# rrc_textinput compiles the Android platform sources, which need the Android
-# text layout; the tests only use the cross-platform base.
-file(GLOB react_common_tests_textinput_SRC CONFIGURE_DEPENDS
-  ${REACT_COMMON_DIR}/react/renderer/components/textinput/*.cpp)
-add_library(react_common_tests_textinput OBJECT ${react_common_tests_textinput_SRC})
-target_link_libraries(react_common_tests_textinput
-  PUBLIC
-    react_renderer_attributedstring
-    react_renderer_core
-    rrc_text
-    rrc_view)
-target_compile_reactnative_options(react_common_tests_textinput PRIVATE)
-
 # The folly executors some tests use, and what they pull in, which
 # folly_runtime leaves out.
 set(folly_DIR ${FANTOM_THIRD_PARTY_DIR}/folly/folly)
@@ -111,7 +98,6 @@ foreach(test_dir ${react_common_tests_DIRS})
     PRIVATE
       ${react_common_tests_LIBS}
       react_common_tests_folly
-      react_common_tests_textinput
       react_networking
       react_renderer_animations
       react_renderer_element
