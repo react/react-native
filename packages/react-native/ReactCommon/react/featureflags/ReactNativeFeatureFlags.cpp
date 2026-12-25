@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b5e2c6af0efb00fcdd595eb364d1210e>>
+ * @generated SignedSource<<5338e9f160118790b1b192bee18be1ea>>
  */
 
 /**
@@ -400,6 +400,10 @@ bool ReactNativeFeatureFlags::skipNativePropsForViewManagerWithDelegateAndroid()
 
 bool ReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator() {
   return getAccessor().skipUnchangedChildrenInDifferentiator();
+}
+
+bool ReactNativeFeatureFlags::skipUnchangedYogaChildrenOnClone() {
+  return getAccessor().skipUnchangedYogaChildrenOnClone();
 }
 
 bool ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid() {
