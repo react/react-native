@@ -7540,6 +7540,7 @@ struct facebook::yoga::LayoutResults {
   public YG_EXPORT bool operator==(facebook::yoga::LayoutResults layout) const;
   public bool computedAutoMinMainSizeResolved() const;
   public bool hadOverflow() const;
+  public bool holdsEarlierPassMeasurements;
   public bool minContentResolvesAgainstOwnerWidth(facebook::yoga::Dimension axis) const;
   public facebook::yoga::CachedMeasurement cachedLayout;
   public facebook::yoga::Direction direction() const;
@@ -7555,14 +7556,18 @@ struct facebook::yoga::LayoutResults {
   public float position(facebook::yoga::PhysicalEdge physicalEdge) const;
   public float rawDimension(facebook::yoga::Dimension axis) const;
   public static constexpr int32_t MaxCachedMeasurements;
+  public static constexpr int32_t MaxOverflowMeasurements;
   public std::array<facebook::yoga::CachedMeasurement, facebook::yoga::LayoutResults::MaxCachedMeasurements> cachedMeasurements;
   public std::array<float, 2> minContent;
   public std::array<float, 2> minContentOwnerWidth;
   public std::array<uint32_t, 2> minContentGeneration;
+  public std::vector<facebook::yoga::CachedMeasurement> overflowMeasurements;
+  public uint32_t cachedMeasurementsCount() const;
   public uint32_t computedFlexBasisGeneration;
   public uint32_t configVersion;
   public uint32_t generationCount;
   public uint32_t nextCachedMeasurementsIndex;
+  public void clearCachedMeasurements();
   public void setBorder(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setComputedAutoMinMainSizeResolved(bool resolved);
   public void setDimension(facebook::yoga::Dimension axis, float dimension);
@@ -7575,6 +7580,10 @@ struct facebook::yoga::LayoutResults {
   public void setPadding(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setPosition(facebook::yoga::PhysicalEdge physicalEdge, float dimension);
   public void setRawDimension(facebook::yoga::Dimension axis, float dimension);
+  template <typename PredicateT>
+  public facebook::yoga::CachedMeasurement& addCachedMeasurement(PredicateT canOverflow);
+  template <typename PredicateT>
+  public facebook::yoga::CachedMeasurement* findCachedMeasurement(PredicateT matches);
 }
 
 struct facebook::yoga::LinePlacement {
