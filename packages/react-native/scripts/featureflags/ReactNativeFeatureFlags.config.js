@@ -673,6 +673,19 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'canary',
     },
+    enableSharedIdenticalProps: {
+      dangerouslyExposeInPublicCppHeaders: true,
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-03',
+        description:
+          'Share Props on new Fabric nodes with identical primitive props.',
+        expectedReleaseValue: false,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
+    },
     enableSwiftUIBasedFilters: {
       defaultValue: true,
       metadata: {

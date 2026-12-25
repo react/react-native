@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<571d4f35aacf5086c088bdc8dd1abd33>>
+ * @generated SignedSource<<871cf423b344f5d290ed7bf8e8cfb3fd>>
  */
 
 /**
@@ -61,6 +61,11 @@ class ReactNativeFeatureFlags_DO_NOT_USE {
    * When enabled, Android will receive prop updates based on the differences between the last rendered shadow node and the last committed shadow node.
    */
   RN_EXPORT static bool enablePropsUpdateReconciliationAndroid();
+
+  /**
+   * Share Props on new Fabric nodes with identical primitive props.
+   */
+  RN_EXPORT static bool enableSharedIdenticalProps();
 
   /**
    * Use shared animation backend in C++ Animated
