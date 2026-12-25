@@ -1025,6 +1025,15 @@ public class FabricUIManager
     return mViewTransitionSnapshotManager;
   }
 
+  /** Called from C++ while resolving Fabric component descriptors. */
+  @SuppressLint("NotInvokedPrivateMethod")
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
+  private boolean hasViewManager(String componentName) {
+    return mViewManagerRegistry.getViewManagerIfExists(componentName) != null;
+  }
+
   @SuppressLint("NotInvokedPrivateMethod")
   @SuppressWarnings("unused")
   @AnyThread

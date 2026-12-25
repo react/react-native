@@ -19,6 +19,8 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
+import com.facebook.react.views.unimplementedview.ReactUnimplementedView
+import com.facebook.react.views.unimplementedview.ReactUnimplementedViewManager
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
@@ -57,7 +59,9 @@ class SurfaceMountingManagerTest {
     themedReactContext = ThemedReactContext(reactContext, reactContext, null, -1)
     mountingManager =
         MountingManager(
-            ViewManagerRegistry(listOf<ViewManager<*, *>>(ReactViewManager())),
+            ViewManagerRegistry(
+                listOf<ViewManager<*, *>>(ReactViewManager(), ReactUnimplementedViewManager())
+            ),
             MountItemExecutor {},
         )
   }
@@ -73,6 +77,26 @@ class SurfaceMountingManagerTest {
     val smm = startSurface()
     smm.preallocateView("RCTView", 42, JavaOnlyMap.of(), null, true)
     assertThat(smm.getViewExists(42)).isTrue()
+  }
+
+  @Test
+  fun unimplementedViewManager_rendersFallbackView() {
+    val smm = startSurface()
+
+    smm.preallocateView(
+        "UnimplementedNativeView",
+        42,
+        JavaOnlyMap.of("name", "MissingNativeView"),
+        null,
+        true,
+    )
+
+    assertThat(smm.getView(42)).isInstanceOf(ReactUnimplementedView::class.java)
+
+    // The C++ fallback descriptor supplies the component name on creation. Later mount updates
+    // replace only the changed props, so the placeholder remains mounted.
+    smm.updateProps(42, JavaOnlyMap.of("opacity", 0.5))
+    assertThat(smm.getView(42)).isInstanceOf(ReactUnimplementedView::class.java)
   }
 
   @Test

@@ -44,31 +44,12 @@ public class ViewManagerRegistry : ComponentCallbacks2 {
    */
   @Synchronized
   public fun get(className: String): ViewManager<*, *> {
-    // 1. Try to get the manager without the prefix.
-    viewManagersMap[className]?.let {
-      return it
-    }
-
-    // 2. Try to get the manager with the RCT prefix.
-    val rctViewManagerName = "RCT$className"
-    viewManagersMap[rctViewManagerName]?.let {
+    getViewManagerIfExists(className)?.let {
       return it
     }
 
     if (viewManagerResolver != null) {
-
-      // 1. Try to get the manager without the prefix.
-      val resolvedManager = getViewManagerFromResolver(className)
-      if (resolvedManager != null) {
-        return resolvedManager
-      }
-
-      // 2. Try to get the manager with the RCT prefix.
-      val rctResolvedManager = getViewManagerFromResolver(rctViewManagerName)
-      if (rctResolvedManager != null) {
-        return rctResolvedManager
-      }
-
+      val rctViewManagerName = "RCT$className"
       throw IllegalViewOperationException(
           "Can't find ViewManager '$className' nor '$rctViewManagerName' in ViewManagerRegistry, " +
               "existing names are: ${viewManagerResolver.getViewManagerNames()}",
@@ -96,7 +77,22 @@ public class ViewManagerRegistry : ComponentCallbacks2 {
     viewManagersMap[className]?.let {
       return it
     }
-    return viewManagerResolver?.let { getViewManagerFromResolver(className) }
+
+    val rctViewManagerName = "RCT$className"
+    viewManagersMap[rctViewManagerName]?.let {
+      return it
+    }
+
+    viewManagerResolver?.let {
+      getViewManagerFromResolver(className)?.let { viewManager ->
+        return viewManager
+      }
+      getViewManagerFromResolver(rctViewManagerName)?.let { viewManager ->
+        return viewManager
+      }
+    }
+
+    return null
   }
 
   /** Send lifecycle signal to all ViewManagers that StopSurface has been called. */
