@@ -30,6 +30,35 @@ let _assertNativeAnimatedModule: ?() => void = () => {
   _assertNativeAnimatedModule = null;
 };
 
+const nodesByObservedTag: Map<number, AnimatedNode> = new Map();
+let valueUpdateSubscription: ?EventSubscription = null;
+
+function subscribeToValueUpdates(
+  nativeTag: number,
+  node: AnimatedNode,
+): EventSubscription {
+  nodesByObservedTag.set(nativeTag, node);
+  const previousSubscription = valueUpdateSubscription;
+  valueUpdateSubscription = NativeAnimatedHelper.nativeEventEmitter.addListener(
+    'onAnimatedValueUpdate',
+    data => {
+      nodesByObservedTag
+        .get(data.tag)
+        ?.__onAnimatedValueUpdateReceived(data.value, data.offset);
+    },
+  );
+  previousSubscription?.remove();
+  return {
+    remove: () => {
+      nodesByObservedTag.delete(nativeTag);
+      if (nodesByObservedTag.size === 0) {
+        valueUpdateSubscription?.remove();
+        valueUpdateSubscription = null;
+      }
+    },
+  };
+}
+
 export default class AnimatedNode {
   _listeners: Map<string, ValueListenerCallback>;
 
@@ -164,15 +193,7 @@ export default class AnimatedNode {
     }
     const nativeTag = this.__getNativeTag();
     NativeAnimatedHelper.API.startListeningToAnimatedNodeValue(nativeTag);
-    const subscription: EventSubscription =
-      NativeAnimatedHelper.nativeEventEmitter.addListener(
-        'onAnimatedValueUpdate',
-        data => {
-          if (data.tag === nativeTag) {
-            this.__onAnimatedValueUpdateReceived(data.value, data.offset);
-          }
-        },
-      );
+    const subscription = subscribeToValueUpdates(nativeTag, this);
 
     this.__updateSubscription = {
       remove: () => {
