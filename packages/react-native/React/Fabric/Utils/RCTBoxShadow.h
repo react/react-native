@@ -29,3 +29,10 @@ RCT_EXTERN CALayer *RCTGetBoxShadowLayerWithCornerCurve(
     UIEdgeInsets edgeInsets,
     CGSize layerSize,
     CALayerCornerCurve cornerCurve);
+
+/**
+ * Sets the layer's own shadow properties to an outset box shadow, with no mask. Only for a layer whose opaque
+ * background hides the part of the shadow under it.
+ */
+RCT_EXTERN void
+RCTApplyOutsetBoxShadowToLayer(const facebook::react::BoxShadow &shadow, RCTCornerRadii cornerRadii, CALayer *layer);
