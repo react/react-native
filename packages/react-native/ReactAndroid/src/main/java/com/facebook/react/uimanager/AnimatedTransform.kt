@@ -75,6 +75,7 @@ internal class AnimatedTransform {
         SCALE -> {
           MatrixMathHelper.applyScaleX(helper, value)
           MatrixMathHelper.applyScaleY(helper, value)
+          MatrixMathHelper.applyScaleZ(helper, value)
         }
         SCALE_X -> MatrixMathHelper.applyScaleX(helper, value)
         SCALE_Y -> MatrixMathHelper.applyScaleY(helper, value)
