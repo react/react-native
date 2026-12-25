@@ -779,6 +779,24 @@ static id RCTPropChecker(NSString *prop, NSNumber *value)
   [_surfacePresenter verify];
 }
 
+- (void)testNativeAnimatedEventConstantValueDoUpdate
+{
+  NSNumber *viewTag = @1002;
+  [self createSimpleAnimatedView:viewTag withOpacity:0];
+
+  [_nodesManager addAnimatedEventToView:viewTag
+                              eventName:@"topScroll"
+                           eventMapping:@{
+                             @"animatedValueTag" : @101,
+                             @"nativeEventPath" : @[],
+                             @"constantValue" : @7,
+                           }];
+
+  [[_surfacePresenter expect] synchronouslyUpdateViewOnUIThread:viewTag props:RCTPropChecker(@"opacity", @7)];
+  [_nodesManager handleAnimatedEvent:[self createScrollEventWithTag:viewTag value:10]];
+  [_surfacePresenter verify];
+}
+
 - (void)testNativeAnimatedEventDoNotUpdate
 {
   NSNumber *viewTag = @1002;

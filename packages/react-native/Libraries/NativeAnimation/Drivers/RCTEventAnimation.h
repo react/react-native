@@ -15,6 +15,10 @@
 
 - (instancetype)initWithEventPath:(NSArray<NSString *> *)eventPath valueNode:(RCTValueAnimatedNode *)valueNode;
 
+- (instancetype)initWithEventPath:(NSArray<NSString *> *)eventPath
+                    constantValue:(NSNumber *)constantValue
+                        valueNode:(RCTValueAnimatedNode *)valueNode;
+
 - (void)updateWithEvent:(id<RCTEvent>)event;
 
 @end
