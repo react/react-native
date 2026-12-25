@@ -59,7 +59,9 @@ function getInputFiles(
   const resolvedAppPath = path.resolve(appPath);
 
   const xcodeproj = String(
-    execSync(`find ${resolvedAppPath} -type d -name "*.xcodeproj"`),
+    execSync(
+      `find ${resolvedAppPath} \\( -name node_modules -o -name Pods \\) -prune -o -type d -name "*.xcodeproj" -print -quit`,
+    ),
   )
     .trim()
     .split('\n')
