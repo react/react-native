@@ -8,7 +8,7 @@
  * @format
  */
 
-const FlatList = require('../FlatList').default;
+const {FlatList} = require('../FlatList');
 const React = require('react');
 
 function renderMyListItem(info: {

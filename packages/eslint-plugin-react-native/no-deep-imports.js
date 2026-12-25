@@ -23,6 +23,8 @@ module.exports = {
         "'{{importPath}}' React Native deep imports are deprecated. Please use the top level import instead.",
       useReplacementSource:
         "'{{importPath}}' is deprecated. Please import '{{replacementSource}}' instead.",
+      movedToPackage:
+        "'{{importPath}}' moved to '{{packageName}}'. Please import it from '{{packageName}}' instead.",
     },
     schema: [],
     fixable: 'code',
@@ -41,52 +43,53 @@ module.exports = {
         if (reportReplacementSource(node.source)) {
           return;
         }
+        const mapping = getMapping(node.source);
+        const targetPackage = mapping?.packageName ?? 'react-native';
         if (isDefaultImport(node)) {
-          const reactNativeSource = node.source.value.slice(
-            'react-native/'.length,
-          );
-          const publicAPIDefaultComponent = publicAPIMapping[reactNativeSource];
-          if (publicAPIDefaultComponent && publicAPIDefaultComponent.default) {
+          if (mapping?.default) {
+            const localName = node.specifiers[0].local.name;
+            const specifier =
+              localName === mapping.default
+                ? mapping.default
+                : `${mapping.default} as ${localName}`;
+            // Keep `import type` and `import typeof`, which import only types
+            const kind =
+              node.importKind === 'type' || node.importKind === 'typeof'
+                ? `${node.importKind} `
+                : '';
             context.report({
-              ...getStandardReport(node.source),
+              ...getReport(node.source, mapping),
               fix(fixer) {
                 return fixer.replaceText(
                   node,
-                  `import {${publicAPIDefaultComponent.default}} from 'react-native';`,
+                  `import ${kind}{${specifier}} from '${targetPackage}';`,
                 );
               },
             });
           } else {
-            context.report(getStandardReport(node.source));
+            context.report(getReport(node.source, mapping));
           }
         } else if (isTypeImport(node)) {
-          const reactNativeSource = node.source.value.slice(
-            'react-native/'.length,
-          );
-          const publicAPIDefaultComponent = publicAPIMapping[reactNativeSource];
-          if (publicAPIDefaultComponent && publicAPIDefaultComponent.types) {
-            const typeNames = [];
-            for (const specifier of node.specifiers) {
-              const importedName = specifier.imported.name;
-              if (!publicAPIDefaultComponent.types.includes(importedName)) {
-                context.report(getStandardReport(node.source));
-                return;
-              }
-              typeNames.push(importedName);
-            }
-
+          const importsOnlyPublicTypes =
+            mapping?.types != null &&
+            node.specifiers.every(
+              specifier =>
+                specifier.type === 'ImportSpecifier' &&
+                mapping.types.includes(specifier.imported.name),
+            );
+          if (importsOnlyPublicTypes) {
+            // Replace only the source, which keeps any aliases
             context.report({
-              ...getStandardReport(node.source),
+              ...getReport(node.source, mapping),
               fix(fixer) {
-                return fixer.replaceText(
-                  node,
-                  `import type {${typeNames.join(', ')}} from 'react-native';`,
-                );
+                return fixer.replaceText(node.source, `'${targetPackage}'`);
               },
             });
+          } else if (mapping?.types != null || mapping?.packageName != null) {
+            context.report(getReport(node.source, mapping));
           }
         } else {
-          context.report(getStandardReport(node.source));
+          context.report(getReport(node.source, mapping));
         }
       },
       CallExpression(node) {
@@ -98,41 +101,40 @@ module.exports = {
           return;
         }
 
-        if (reportReplacementSource(node.arguments[0])) {
+        const source = node.arguments[0];
+        if (reportReplacementSource(source)) {
           return;
         }
 
         const parent = node.parent;
-        const importPath = node.arguments[0].value;
+        const mapping = getMapping(source);
 
         if (
           parent.type === 'VariableDeclarator' &&
-          parent.id.type === 'Identifier'
+          parent.id.type === 'Identifier' &&
+          mapping?.default &&
+          // Report moved modules without a fix: each exported its component as
+          // `default`, so code that required it may read `.default` from the
+          // result
+          mapping.packageName == null
         ) {
-          const reactNativeSource = importPath.slice('react-native/'.length);
-          const publicAPIDefaultComponent = publicAPIMapping[reactNativeSource];
-          if (publicAPIDefaultComponent && publicAPIDefaultComponent.default) {
-            context.report({
-              ...getStandardReport(node.arguments[0]),
-              fix(fixer) {
-                return fixer.replaceText(
-                  parent,
-                  `{${publicAPIDefaultComponent.default}} = require('react-native')`,
-                );
-              },
-            });
-          } else {
-            context.report(getStandardReport(node.arguments[0]));
-          }
+          context.report({
+            ...getReport(source, mapping),
+            fix(fixer) {
+              return fixer.replaceText(
+                parent,
+                `{${mapping.default}} = require('react-native')`,
+              );
+            },
+          });
         } else {
-          context.report(getStandardReport(node.arguments[0]));
+          context.report(getReport(source, mapping));
         }
       },
     };
 
     function reportReplacementSource(source) {
-      const reactNativeSource = source.value.slice('react-native/'.length);
-      const mapping = publicAPIMapping[reactNativeSource];
+      const mapping = getMapping(source);
       if (!mapping || !mapping.replacementSource) {
         return false;
       }
@@ -150,7 +152,21 @@ module.exports = {
       return true;
     }
 
-    function getStandardReport(source) {
+    function getMapping(source) {
+      return publicAPIMapping[source.value.slice('react-native/'.length)];
+    }
+
+    function getReport(source, mapping) {
+      if (mapping?.packageName != null) {
+        return {
+          node: source,
+          messageId: 'movedToPackage',
+          data: {
+            importPath: source.value,
+            packageName: mapping.packageName,
+          },
+        };
+      }
       return {
         node: source,
         messageId: 'deepImport',

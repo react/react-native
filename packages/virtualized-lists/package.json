@@ -40,11 +40,13 @@
     "Utilities",
     "!**/__docs__/**",
     "!**/__fixtures__/**",
+    "!**/__flowtests__/**",
     "!**/__mocks__/**",
     "!**/__tests__/**"
   ],
   "dependencies": {
     "invariant": "^2.2.4",
+    "memoize-one": "^6.0.0",
     "nullthrows": "^1.1.1"
   },
   "devDependencies": {

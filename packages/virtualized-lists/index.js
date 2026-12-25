@@ -38,6 +38,28 @@ export type {
   SectionData,
 } from './Lists/VirtualizedSectionList';
 export type {FillRateInfo} from './Lists/FillRateHelper';
+export type {VirtualizedListInstance} from './Lists/VirtualizedList';
+export type {VirtualizedSectionListInstance} from './Lists/VirtualizedSectionList';
+export type {FlatListInstance, FlatListProps} from './Lists/FlatList';
+export type {
+  SectionListData,
+  SectionListInstance,
+  SectionListProps,
+  SectionListRenderItem,
+  SectionListRenderItemInfo,
+  SectionListScrollParams,
+} from './Lists/SectionList';
+
+// Re-export by name, not as `default`, so each module loads on first use: with
+// inline requires, Metro defers a named re-export, while a default re-export
+// goes through an interop helper and loads with this file
+export {AnimatedFlatList} from './Lists/AnimatedFlatList';
+export {AnimatedSectionList} from './Lists/AnimatedSectionList';
+export {FlatList} from './Lists/FlatList';
+export {SectionList} from './Lists/SectionList';
+export {VirtualizedList} from './Lists/VirtualizedList';
+export {VirtualizedListContextResetter} from './Lists/VirtualizedListContext';
+export {VirtualizedSectionList} from './Lists/VirtualizedSectionList';
 
 export default {
   keyExtractor,

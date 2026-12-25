@@ -8,20 +8,4 @@
  * @format
  */
 
-import type {AnimatedProps} from '../createAnimatedComponent';
-
-import SectionList, {type SectionListProps} from '../../Lists/SectionList';
-import createAnimatedComponent from '../createAnimatedComponent';
-import * as React from 'react';
-
-const AnimatedSectionList: component<
-  // $FlowExpectedError[unclear-type]
-  ItemT = any,
-  // $FlowExpectedError[unclear-type]
-  SectionT = any,
->(
-  ref?: React.RefSetter<SectionList<ItemT, SectionT>>,
-  ...props: AnimatedProps<SectionListProps<ItemT, SectionT>>
-) = createAnimatedComponent(SectionList) as $FlowFixMe;
-
-export default AnimatedSectionList;
+export {AnimatedSectionList as default} from '@react-native/virtualized-lists';

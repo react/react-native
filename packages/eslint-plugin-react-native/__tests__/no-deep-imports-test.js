@@ -155,5 +155,129 @@ eslintTester.run('../no-deep-imports', rule, {
       ],
       output: "require('react-native/setup-env');",
     },
+    {
+      code: "import FlatList from 'react-native/Libraries/Lists/FlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/FlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output: "import {FlatList} from '@react-native/virtualized-lists';",
+    },
+    {
+      code: "import List from 'react-native/Libraries/Lists/FlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/FlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output:
+        "import {FlatList as List} from '@react-native/virtualized-lists';",
+    },
+    {
+      code: "import type FeedList from 'react-native/Libraries/Lists/FlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/FlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output:
+        "import type {FlatList as FeedList} from '@react-native/virtualized-lists';",
+    },
+    {
+      code: "import typeof FeedList from 'react-native/Libraries/Lists/FlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/FlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output:
+        "import typeof {FlatList as FeedList} from '@react-native/virtualized-lists';",
+    },
+    {
+      code: "const SectionList = require('react-native/Libraries/Lists/SectionList');",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/SectionList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output: null,
+    },
+    {
+      code: "import type {SectionBase, SectionListProps} from 'react-native/Libraries/Lists/SectionList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/SectionList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output:
+        "import type {SectionBase, SectionListProps} from '@react-native/virtualized-lists';",
+    },
+    {
+      code: "import type {FlatListProps as FeedProps} from 'react-native/Libraries/Lists/FlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/FlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output:
+        "import type {FlatListProps as FeedProps} from '@react-native/virtualized-lists';",
+    },
+    {
+      code: "import type {Foo} from 'react-native/Libraries/Lists/FlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath: 'react-native/Libraries/Lists/FlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output: null,
+    },
+    {
+      code: "import AnimatedFlatList from 'react-native/Libraries/Animated/components/AnimatedFlatList';",
+      errors: [
+        {
+          messageId: 'movedToPackage',
+          data: {
+            importPath:
+              'react-native/Libraries/Animated/components/AnimatedFlatList',
+            packageName: '@react-native/virtualized-lists',
+          },
+        },
+      ],
+      output:
+        "import {AnimatedFlatList} from '@react-native/virtualized-lists';",
+    },
   ],
 });

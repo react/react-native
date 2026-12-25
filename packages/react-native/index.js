@@ -69,9 +69,13 @@ module.exports = {
   get EventEmitter() {
     return require('./Libraries/vendor/emitter/EventEmitter').default;
   },
+  /**
+   * @deprecated Import `FlatList` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get FlatList() {
-    return require('./Libraries/Lists/FlatList').default;
+    return require('@react-native/virtualized-lists').FlatList;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get Image() {
@@ -162,9 +166,13 @@ module.exports = {
   get ScrollView() {
     return require('./Libraries/Components/ScrollView/ScrollView').default;
   },
+  /**
+   * @deprecated Import `SectionList` from `@react-native/virtualized-lists`. No
+   * other changes are needed.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get SectionList() {
-    return require('./Libraries/Lists/SectionList').default;
+    return require('@react-native/virtualized-lists').SectionList;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get StatusBar() {
@@ -229,13 +237,21 @@ module.exports = {
   get View() {
     return require('./Libraries/Components/View/View').default;
   },
+  /**
+   * @deprecated Import `VirtualizedList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get VirtualizedList() {
-    return require('./Libraries/Lists/VirtualizedList').default;
+    return require('@react-native/virtualized-lists').VirtualizedList;
   },
+  /**
+   * @deprecated Import `VirtualizedSectionList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get VirtualizedSectionList() {
-    return require('./Libraries/Lists/VirtualizedSectionList').default;
+    return require('@react-native/virtualized-lists').VirtualizedSectionList;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get unstable_VirtualView() {
@@ -299,9 +315,13 @@ module.exports = {
   get Animated() {
     return require('./Libraries/Animated/Animated').default;
   },
+  /**
+   * @deprecated Import `AnimatedFlatList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get AnimatedFlatList() {
-    return require('./Libraries/Animated/components/AnimatedFlatList').default;
+    return require('@react-native/virtualized-lists').AnimatedFlatList;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get AnimatedImage() {
@@ -312,10 +332,13 @@ module.exports = {
     return require('./Libraries/Animated/components/AnimatedScrollView')
       .default;
   },
+  /**
+   * @deprecated Import `AnimatedSectionList` from
+   * `@react-native/virtualized-lists`. No other changes are needed.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get AnimatedSectionList() {
-    return require('./Libraries/Animated/components/AnimatedSectionList')
-      .default;
+    return require('@react-native/virtualized-lists').AnimatedSectionList;
   },
   // $FlowFixMe[unsafe-getters-setters]
   get AnimatedText() {
