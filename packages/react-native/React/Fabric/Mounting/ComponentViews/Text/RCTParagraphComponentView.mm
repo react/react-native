@@ -44,14 +44,11 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   return NO;
 }
 
-// ParagraphTextView is an auxiliary view we set as contentView so the drawing
-// can happen on top of the layers manipulated by RCTViewComponentView (the parent view)
+// Keep a separate drawing surface when text needs to sit above decorations
+// or draw outside the paragraph's bounds.
 @interface RCTParagraphTextView : UIView
 
-@property (nonatomic) ParagraphShadowNode::ConcreteState::Shared state;
-@property (nonatomic) ParagraphAttributes paragraphAttributes;
-@property (nonatomic) LayoutMetrics layoutMetrics;
-@property (nonatomic) CGRect drawingFrame;
+@property (nonatomic, weak) RCTParagraphComponentView *paragraph;
 
 @end
 
@@ -67,10 +64,12 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 #endif
 
 @implementation RCTParagraphComponentView {
+  ParagraphShadowNode::ConcreteState::Shared _state;
   ParagraphAttributes _paragraphAttributes;
+  CAShapeLayer *_highlightLayer;
   RCTParagraphComponentAccessibilityProvider *_accessibilityProvider;
   UILongPressGestureRecognizer *_longPressGestureRecognizer;
-  RCTParagraphTextView *_textView;
+  BOOL _hasAttachments;
   CGRect _textLayoutFrame;
 }
 
@@ -80,10 +79,6 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
     _props = ParagraphShadowNode::defaultSharedProps();
 
     self.opaque = NO;
-    _textView = [RCTParagraphTextView new];
-    _textView.backgroundColor = UIColor.clearColor;
-    _textView.drawingFrame = self.bounds;
-    self.contentView = _textView;
   }
 
   return self;
@@ -103,11 +98,11 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 - (NSAttributedString *_Nullable)attributedText
 {
-  if (!_textView.state) {
+  if (!_state) {
     return nil;
   }
 
-  return RCTNSAttributedStringFromAttributedString(_textView.state->getData().attributedString);
+  return RCTNSAttributedStringFromAttributedString(_state->getData().attributedString);
 }
 
 #pragma mark - RCTComponentViewProtocol
@@ -130,7 +125,6 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   const auto &newParagraphProps = static_cast<const ParagraphProps &>(*props);
 
   _paragraphAttributes = newParagraphProps.paragraphAttributes;
-  _textView.paragraphAttributes = _paragraphAttributes;
 
   if (newParagraphProps.isSelectable != oldParagraphProps.isSelectable) {
     if (newParagraphProps.isSelectable) {
@@ -149,18 +143,18 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   // A relayout yields a new state even for unchanged text (the attributed
   // string records fragment layout metrics); redraw only when content or
   // paragraph attributes changed. Attachments are sized from those metrics.
+  _hasAttachments = newState && RCTAttributedStringHasAttachments(newState->getData().attributedString);
   BOOL needsDisplay = YES;
-  if (newState && _textView.state) {
+  if (newState && _state) {
     const auto &newData = newState->getData();
     // Compare with the state the view last drew, which recycling can make differ from `oldState`.
-    const auto &oldData = _textView.state->getData();
+    const auto &oldData = _state->getData();
     needsDisplay = !newData.attributedString.isContentEqual(oldData.attributedString) ||
-        newData.paragraphAttributes != oldData.paragraphAttributes ||
-        RCTAttributedStringHasAttachments(newData.attributedString);
+        newData.paragraphAttributes != oldData.paragraphAttributes || _hasAttachments;
   }
-  _textView.state = newState;
+  _state = newState;
   if (needsDisplay) {
-    [_textView setNeedsDisplay];
+    [(self.contentView ?: self) setNeedsDisplay];
   }
 
   // If the attributed string has changed, we need to notify the accessibility system that something changed,
@@ -194,16 +188,17 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   // Using stored `_layoutMetrics` as `oldLayoutMetrics` here to avoid
   // re-applying individual sub-values which weren't changed.
   [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:_layoutMetrics];
-  _textView.layoutMetrics = _layoutMetrics;
   if (needsDisplay) {
-    [_textView setNeedsDisplay];
+    [(self.contentView ?: self) setNeedsDisplay];
   }
 }
 
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
-  if ((updateMask & (RNComponentViewUpdateMaskState | RNComponentViewUpdateMaskLayoutMetrics)) != 0) {
+  if ((updateMask &
+       (RNComponentViewUpdateMaskProps | RNComponentViewUpdateMaskState | RNComponentViewUpdateMaskLayoutMetrics)) !=
+      0) {
     [self _updateTextViewFrame];
   }
 }
@@ -211,8 +206,24 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 - (void)prepareForRecycle
 {
   [super prepareForRecycle];
-  _textView.state = nullptr;
+  _state = nullptr;
+  _textLayoutFrame = CGRectZero;
+  [_highlightLayer removeFromSuperlayer];
+  _highlightLayer = nil;
+  _hasAttachments = NO;
+  // Keep the drawing surface for reuse. Invalidate the old glyphs even if the
+  // next paragraph has the same bounds or no text.
+  [(self.contentView ?: self) setNeedsDisplay];
   _accessibilityProvider = nil;
+}
+
+- (BOOL)_needsDedicatedTextViewWithFrame:(CGRect)textViewFrame
+{
+  const auto &props = static_cast<const ParagraphProps &>(*_props);
+  return !ReactNativeFeatureFlags::enableIOSParagraphViewFlattening() ||
+      !CGRectEqualToRect(textViewFrame, self.bounds) || _layoutMetrics.borderWidth != EdgeInsets{} ||
+      props.backgroundColor || props.outlineWidth != 0 || !props.backgroundImage.empty() || !props.boxShadow.empty() ||
+      !props.filter.empty() || _hasAttachments;
 }
 
 - (void)_updateTextViewFrame
@@ -223,13 +234,12 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   // Lay out the text in the size the paragraph has in the shadow tree rather than in the current frame, which
   // LayoutAnimation interpolates. Otherwise, line breaks change on every frame and words jump between lines.
   // The text view clips the text to the current bounds.
-  if (_textView.state) {
-    drawingFrame.size = RCTCGSizeFromSize(_textView.state->getData().layoutSize);
+  if (_state) {
+    drawingFrame.size = RCTCGSizeFromSize(_state->getData().layoutSize);
   }
 
-  if (ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() && _textView.state &&
-      drawingFrame.size.height > 0) {
-    const auto &stateData = _textView.state->getData();
+  if (ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() && _state && drawingFrame.size.height > 0) {
+    const auto &stateData = _state->getData();
     auto textLayoutManager = stateData.layoutManager.lock();
     if (textLayoutManager) {
       RCTTextLayoutManager *nativeTextLayoutManager =
@@ -243,9 +253,69 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
     }
   }
 
+  BOOL createdTextView = NO;
+  if (!self.contentView && [self _needsDedicatedTextViewWithFrame:textViewFrame]) {
+    [_highlightLayer removeFromSuperlayer];
+    _highlightLayer = nil;
+    self.layer.contents = nil;
+    RCTParagraphTextView *textView = [RCTParagraphTextView new];
+    textView.paragraph = self;
+    textView.backgroundColor = UIColor.clearColor;
+    self.contentView = textView;
+    createdTextView = YES;
+  }
+
+  self.contentView.frame = textViewFrame;
+  if (createdTextView || !CGRectEqualToRect(_textLayoutFrame, drawingFrame)) {
+    [(self.contentView ?: self) setNeedsDisplay];
+  }
   _textLayoutFrame = drawingFrame;
-  _textView.frame = textViewFrame;
-  _textView.drawingFrame = CGRectOffset(drawingFrame, -textViewFrame.origin.x, -textViewFrame.origin.y);
+}
+
+#pragma mark - Drawing
+
+- (void)drawRect:(CGRect)rect
+{
+  if (!self.contentView) {
+    [self drawTextInView:self];
+  }
+}
+
+- (void)drawTextInView:(UIView *)view
+{
+  if (!_state || (view != self && view != self.contentView)) {
+    return;
+  }
+
+  const auto &stateData = _state->getData();
+  auto textLayoutManager = stateData.layoutManager.lock();
+  if (!textLayoutManager) {
+    return;
+  }
+
+  RCTTextLayoutManager *nativeTextLayoutManager =
+      (RCTTextLayoutManager *)unwrapManagedObject(textLayoutManager->getNativeTextLayoutManager());
+
+  CGRect frame =
+      view == self ? _textLayoutFrame : CGRectOffset(_textLayoutFrame, -view.frame.origin.x, -view.frame.origin.y);
+
+  [nativeTextLayoutManager drawAttributedString:stateData.attributedString
+                            paragraphAttributes:_paragraphAttributes
+                                          frame:frame
+                              drawHighlightPath:^(UIBezierPath *highlightPath) {
+                                if (highlightPath) {
+                                  if (!self->_highlightLayer) {
+                                    self->_highlightLayer = [CAShapeLayer layer];
+                                    self->_highlightLayer.fillColor = [UIColor colorWithWhite:0 alpha:0.25].CGColor;
+                                    [view.layer addSublayer:self->_highlightLayer];
+                                  }
+                                  self->_highlightLayer.position = frame.origin;
+                                  self->_highlightLayer.path = highlightPath.CGPath;
+                                } else {
+                                  [self->_highlightLayer removeFromSuperlayer];
+                                  self->_highlightLayer = nil;
+                                }
+                              }];
 }
 
 #pragma mark - Accessibility
@@ -279,11 +349,11 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   // If the component is not `accessible`, we return an empty array.
   // We do this because logically all nested <Text> components represent the content of the <Paragraph> component;
   // in other words, all nested <Text> components individually have no sense without the <Paragraph>.
-  if (!_textView.state || !paragraphProps.accessible) {
+  if (!_state || !paragraphProps.accessible) {
     return [NSArray new];
   }
 
-  auto &data = _textView.state->getData();
+  auto &data = _state->getData();
 
   if (![_accessibilityProvider isUpToDate:data.attributedString]) {
     auto textLayoutManager = data.layoutManager.lock();
@@ -350,7 +420,7 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 - (SharedTouchEventEmitter)touchEventEmitterAtPoint:(CGPoint)point
 {
-  const auto &state = _textView.state;
+  const auto &state = _state;
   if (!state) {
     return _eventEmitter;
   }
@@ -476,9 +546,7 @@ Class<RCTComponentViewProtocol> RCTParagraphCls(void)
   return RCTParagraphComponentView.class;
 }
 
-@implementation RCTParagraphTextView {
-  CAShapeLayer *_highlightLayer;
-}
+@implementation RCTParagraphTextView
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
 {
@@ -487,38 +555,7 @@ Class<RCTComponentViewProtocol> RCTParagraphCls(void)
 
 - (void)drawRect:(CGRect)rect
 {
-  if (!_state) {
-    return;
-  }
-
-  const auto &stateData = _state->getData();
-  auto textLayoutManager = stateData.layoutManager.lock();
-  if (!textLayoutManager) {
-    return;
-  }
-
-  RCTTextLayoutManager *nativeTextLayoutManager =
-      (RCTTextLayoutManager *)unwrapManagedObject(textLayoutManager->getNativeTextLayoutManager());
-
-  CGRect frame = _drawingFrame;
-
-  [nativeTextLayoutManager drawAttributedString:stateData.attributedString
-                            paragraphAttributes:_paragraphAttributes
-                                          frame:frame
-                              drawHighlightPath:^(UIBezierPath *highlightPath) {
-                                if (highlightPath) {
-                                  if (!self->_highlightLayer) {
-                                    self->_highlightLayer = [CAShapeLayer layer];
-                                    self->_highlightLayer.fillColor = [UIColor colorWithWhite:0 alpha:0.25].CGColor;
-                                    [self.layer addSublayer:self->_highlightLayer];
-                                  }
-                                  self->_highlightLayer.position = frame.origin;
-                                  self->_highlightLayer.path = highlightPath.CGPath;
-                                } else {
-                                  [self->_highlightLayer removeFromSuperlayer];
-                                  self->_highlightLayer = nil;
-                                }
-                              }];
+  [_paragraph drawTextInView:self];
 }
 
 @end

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<61680bacc6de25d774aa8c906f0c4f8e>>
+ * @generated SignedSource<<ea2e9c35070d2b1cb14a3ec16273f846>>
  */
 
 /**
@@ -185,6 +185,11 @@ class ReactNativeFeatureFlags {
    * Adjusts iOS Text drawing frames for compressed explicit line heights.
    */
   RN_EXPORT static bool enableIOSCompressedTextFrameAdjustment();
+
+  /**
+   * Draws plain iOS Fabric paragraphs directly on the paragraph view without allocating a separate child text view.
+   */
+  RN_EXPORT static bool enableIOSParagraphViewFlattening();
 
   /**
    * Applies base offset for each line of text separately on iOS.

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<00e0d64aec78af73ba881e8ad18f7a10>>
+ * @generated SignedSource<<a3d820c43aec5f2f77c7ba0496e71be6>>
  * @flow strict
  * @noformat
  */
@@ -79,6 +79,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFlushSync: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
+  enableIOSParagraphViewFlattening: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSTextStorageWithoutNotifications: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
@@ -357,6 +358,10 @@ export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNat
  * Adjusts iOS Text drawing frames for compressed explicit line heights.
  */
 export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNativeFlagGetter('enableIOSCompressedTextFrameAdjustment', false);
+/**
+ * Draws plain iOS Fabric paragraphs directly on the paragraph view without allocating a separate child text view.
+ */
+export const enableIOSParagraphViewFlattening: Getter<boolean> = createNativeFlagGetter('enableIOSParagraphViewFlattening', false);
 /**
  * Applies base offset for each line of text separately on iOS.
  */

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe48ce9adcd4762a4be791af67d86007>>
+ * @generated SignedSource<<047a2acbc8752379828c4e48f333e6ab>>
  */
 
 /**
@@ -53,6 +53,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFlushSyncCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
+  private var enableIOSParagraphViewFlatteningCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
   private var enableIOSTextStorageWithoutNotificationsCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
@@ -422,6 +423,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSCompressedTextFrameAdjustment()
       accessedFeatureFlags.add("enableIOSCompressedTextFrameAdjustment")
       enableIOSCompressedTextFrameAdjustmentCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIOSParagraphViewFlattening(): Boolean {
+    var cached = enableIOSParagraphViewFlatteningCache
+    if (cached == null) {
+      cached = currentProvider.enableIOSParagraphViewFlattening()
+      accessedFeatureFlags.add("enableIOSParagraphViewFlattening")
+      enableIOSParagraphViewFlatteningCache = cached
     }
     return cached
   }
