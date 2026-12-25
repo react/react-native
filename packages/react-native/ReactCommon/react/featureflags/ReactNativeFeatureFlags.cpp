@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b5e2c6af0efb00fcdd595eb364d1210e>>
+ * @generated SignedSource<<500fcb98f0963add63f5649f2beae649>>
  */
 
 /**
@@ -172,6 +172,10 @@ bool ReactNativeFeatureFlags::enableImagePrepareForDisplayIOS() {
 
 bool ReactNativeFeatureFlags::enableImageTransparentTintColor() {
   return getAccessor().enableImageTransparentTintColor();
+}
+
+bool ReactNativeFeatureFlags::enableImmediateTouchEventBeatAndroid() {
+  return getAccessor().enableImmediateTouchEventBeatAndroid();
 }
 
 bool ReactNativeFeatureFlags::enableImmediateUpdateModeForContentOffsetChanges() {

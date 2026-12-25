@@ -7,7 +7,10 @@
 
 package com.facebook.react.fabric.events
 
+import android.os.Looper
+import android.os.MessageQueue
 import android.util.DisplayMetrics
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
@@ -18,9 +21,13 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.queue.MessageQueueThread
 import com.facebook.react.bridge.queue.ReactQueueConfiguration
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.events.BatchEventDispatchedListener
+import com.facebook.react.uimanager.events.Event
 import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.uimanager.events.FabricEventDispatcher
 import com.facebook.react.uimanager.events.TouchEvent
@@ -39,11 +46,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.*
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 
@@ -522,6 +534,7 @@ class TouchEventDispatchTest {
   private lateinit var eventDispatcher: EventDispatcher
   private lateinit var eventEmitter: FabricEventEmitter
   private var reactChoreographerOriginal: ReactChoreographer? = null
+  private lateinit var reactChoreographerMock: ReactChoreographer
 
   @Before
   fun setUp() {
@@ -546,13 +559,14 @@ class TouchEventDispatchTest {
     eventDispatcher = FabricEventDispatcher(reactContext, eventEmitter)
 
     // Ignore scheduled choreographer work
-    val reactChoreographerMock: ReactChoreographer = mock()
+    reactChoreographerMock = mock()
     reactChoreographerOriginal = ReactChoreographer.overrideInstanceForTest(reactChoreographerMock)
   }
 
   @After
   fun tearDown() {
     ReactChoreographer.overrideInstanceForTest(reactChoreographerOriginal)
+    ReactNativeFeatureFlags.dangerouslyReset()
   }
 
   @Test
@@ -593,6 +607,209 @@ class TouchEventDispatchTest {
             anyLong(),
         )
     assertThat(startMoveCancelExpectedSequence).isEqualTo(argument.payloads())
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_flushesAfterStartAndEnd() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    // START, MOVE, MOVE, END. The Choreographer is mocked, so frame callbacks never run and every
+    // notification below comes from the posted flush.
+    eventDispatcher.dispatchEvent(startMoveEndSequence[0])
+    // The flush runs after the current UI-thread message, not inside dispatchEvent.
+    verify(listener, never()).onBatchEventDispatched()
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+
+    eventDispatcher.dispatchEvent(startMoveEndSequence[1])
+    eventDispatcher.dispatchEvent(startMoveEndSequence[2])
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+
+    eventDispatcher.dispatchEvent(startMoveEndSequence[3])
+    idleMainLooper()
+    verify(listener, times(2)).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_flushesAfterCancel() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    // START, POINTER_DOWN (a START), MOVE, CANCEL.
+    eventDispatcher.dispatchEvent(startMoveCancelSequence[0])
+    eventDispatcher.dispatchEvent(startMoveCancelSequence[1])
+    // Events dispatched in the same UI-thread message share one flush.
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+
+    eventDispatcher.dispatchEvent(startMoveCancelSequence[2])
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+
+    eventDispatcher.dispatchEvent(startMoveCancelSequence[3])
+    idleMainLooper()
+    verify(listener, times(2)).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_ignoresOtherEvents() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    eventDispatcher.dispatchEvent(OtherEvent())
+    idleMainLooper()
+    verify(listener, never()).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_offByDefault() {
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    for (event in startMoveEndSequence) {
+      eventDispatcher.dispatchEvent(event)
+    }
+    idleMainLooper()
+    verify(listener, never()).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_sharesFlushWithEventsOfTheSameMessage() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    // A touch start and the events dispatched after it for the same MotionEvent (for example its
+    // pointer events) reach JS in one flush.
+    eventDispatcher.dispatchEvent(startMoveEndSequence[0])
+    eventDispatcher.dispatchEvent(OtherEvent())
+    eventDispatcher.dispatchEvent(OtherEvent())
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_ignoresDispatchOffTheUiThread() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    // reactContext is a mock, so the frame callback that dispatchEvent schedules through
+    // runOnUiQueueThread never runs here; only an immediate flush could notify the listener.
+    val thread = Thread { eventDispatcher.dispatchEvent(startMoveEndSequence[0]) }
+    thread.start()
+    thread.join()
+    idleMainLooper()
+    verify(listener, never()).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_skipsFlushWhilePaused() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    (eventDispatcher as FabricEventDispatcher).onHostPause()
+    eventDispatcher.dispatchEvent(startMoveEndSequence[0])
+    idleMainLooper()
+    verify(listener, never()).onBatchEventDispatched()
+
+    (eventDispatcher as FabricEventDispatcher).onHostResume()
+    eventDispatcher.dispatchEvent(startMoveEndSequence[3])
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_recoversFromThrowingListener() {
+    enableImmediateTouchEventBeat()
+    var calls = 0
+    eventDispatcher.addBatchEventDispatchedListener(
+        BatchEventDispatchedListener {
+          calls++
+          if (calls == 1) {
+            throw IllegalStateException("listener failed")
+          }
+        }
+    )
+
+    eventDispatcher.dispatchEvent(startMoveEndSequence[0])
+    try {
+      idleMainLooper()
+    } catch (e: IllegalStateException) {
+      // The first flush throws; the next touch must still schedule a flush.
+    }
+    assertThat(calls).isEqualTo(1)
+    eventDispatcher.dispatchEvent(startMoveEndSequence[3])
+    idleMainLooper()
+    assertThat(calls).isEqualTo(2)
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_worksWithIdleFrameCallbackFlag() {
+    enableImmediateTouchEventBeat(disableIdleRearm = true)
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    eventDispatcher.dispatchEvent(startMoveEndSequence[0])
+    idleMainLooper()
+    verify(listener, times(1)).onBatchEventDispatched()
+
+    // The one-shot frame callback that dispatchEvent armed still runs, and a later touch still
+    // gets its own flush.
+    val callback = argumentCaptor<Choreographer.FrameCallback>()
+    verify(reactChoreographerMock, atLeastOnce())
+        .postFrameCallback(eq(ReactChoreographer.CallbackType.TIMERS_EVENTS), callback.capture())
+    callback.lastValue.doFrame(0)
+    verify(listener, times(2)).onBatchEventDispatched()
+    eventDispatcher.dispatchEvent(startMoveEndSequence[3])
+    idleMainLooper()
+    verify(listener, times(3)).onBatchEventDispatched()
+  }
+
+  @Test
+  fun testFabric_immediateTouchEventBeat_passesTheTraversalSyncBarrier() {
+    enableImmediateTouchEventBeat()
+    val listener: BatchEventDispatchedListener = mock()
+    eventDispatcher.addBatchEventDispatchedListener(listener)
+
+    // A scheduled traversal holds a sync barrier on the UI thread until the frame runs. Only
+    // asynchronous messages get past it, and the flush has to, or it would run after the frame.
+    val queue = Looper.getMainLooper().queue
+    val token = MessageQueue::class.java.getMethod("postSyncBarrier").invoke(queue) as Int
+    try {
+      eventDispatcher.dispatchEvent(startMoveEndSequence[0])
+      idleMainLooper()
+      verify(listener, times(1)).onBatchEventDispatched()
+    } finally {
+      MessageQueue::class
+          .java
+          .getMethod("removeSyncBarrier", Int::class.javaPrimitiveType)
+          .invoke(queue, token)
+    }
+  }
+
+  private fun enableImmediateTouchEventBeat(disableIdleRearm: Boolean = false) {
+    // setUp() already read other flags, so a plain override() would throw.
+    ReactNativeFeatureFlags.dangerouslyForceOverride(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun enableImmediateTouchEventBeatAndroid(): Boolean = true
+
+          override fun disableIdleEventDispatchFrameCallbackRearmAndroid(): Boolean =
+              disableIdleRearm
+        }
+    )
+  }
+
+  private fun idleMainLooper() = shadowOf(Looper.getMainLooper()).idle()
+
+  private class OtherEvent : Event<OtherEvent>(SURFACE_ID, TARGET_VIEW_ID) {
+    override fun getEventName(): String = "topOther"
   }
 
   @Test
