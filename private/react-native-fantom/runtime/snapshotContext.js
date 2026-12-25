@@ -79,7 +79,6 @@ function stripAddedIndentation(inlineSnapshot: string): string {
 }
 
 type SnapshotState = {
-  callCount: number,
   testFullName: string,
   snapshotResults: TestSnapshotResults,
   inlineSnapshotResults: TestInlineSnapshotResults,
@@ -87,10 +86,16 @@ type SnapshotState = {
 
 class SnapshotContext {
   #snapshotState: ?SnapshotState = null;
+  // Like Jest, count `toMatchSnapshot` calls per test full name across the
+  // whole test file, so tests that share a full name get distinct keys.
+  #callCounts: Map<string, number> = new Map();
+
+  resetCallCounts() {
+    this.#callCounts = new Map();
+  }
 
   setTargetTest(testFullName: string) {
     this.#snapshotState = {
-      callCount: 0,
       testFullName,
       snapshotResults: {},
       inlineSnapshotResults: [],
@@ -114,7 +119,10 @@ class SnapshotContext {
         'Snapshot config is not set. Did you forget to call `setupSnapshotConfig`?',
       );
     }
-    const key = `${snapshotState.testFullName}${label != null ? `: ${label}` : ''} ${++snapshotState.callCount}`;
+    const callCount =
+      (this.#callCounts.get(snapshotState.testFullName) ?? 0) + 1;
+    this.#callCounts.set(snapshotState.testFullName, callCount);
+    const key = `${snapshotState.testFullName}${label != null ? `: ${label}` : ''} ${callCount}`;
     const snapshot = config.data[key];
     const isNew = snapshot == null;
     let pass = snapshot === received;
@@ -232,5 +240,6 @@ export const snapshotContext: SnapshotContext = new SnapshotContext();
 
 export function setupSnapshotConfig(config: SnapshotConfig) {
   snapshotConfig = config;
+  snapshotContext.resetCallCounts();
   screenshotContext.configure(config.screenshots);
 }
