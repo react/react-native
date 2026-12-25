@@ -994,4 +994,78 @@ describe('Responder System', () => {
       category: Fantom.NativeEventCategory.Discrete,
     });
   });
+
+  it('negotiates capture from root to leaf and bubble from leaf to root across deep trees', () => {
+    const root = Fantom.createRoot();
+    const leafRef = React.createRef<React.ElementRef<typeof View>>();
+    const order: Array<string> = [];
+
+    Fantom.runTask(() => {
+      root.render(
+        <View
+          collapsable={false}
+          onStartShouldSetResponderCapture={() => {
+            order.push('root-capture');
+            return false;
+          }}
+          onStartShouldSetResponder={() => {
+            order.push('root-bubble');
+            return false;
+          }}>
+          <View
+            collapsable={false}
+            onStartShouldSetResponderCapture={() => {
+              order.push('mid1-capture');
+              return false;
+            }}
+            onStartShouldSetResponder={() => {
+              order.push('mid1-bubble');
+              return false;
+            }}>
+            <View
+              collapsable={false}
+              onStartShouldSetResponderCapture={() => {
+                order.push('mid2-capture');
+                return false;
+              }}
+              onStartShouldSetResponder={() => {
+                order.push('mid2-bubble');
+                return false;
+              }}>
+              <View
+                ref={leafRef}
+                collapsable={false}
+                onStartShouldSetResponderCapture={() => {
+                  order.push('leaf-capture');
+                  return false;
+                }}
+                onStartShouldSetResponder={() => {
+                  order.push('leaf-bubble');
+                  return false;
+                }}
+              />
+            </View>
+          </View>
+        </View>,
+      );
+    });
+
+    Fantom.dispatchNativeEvent(leafRef, 'onTouchStart', touchStart(), {
+      category: Fantom.NativeEventCategory.Discrete,
+    });
+    Fantom.dispatchNativeEvent(leafRef, 'onTouchEnd', touchEnd(), {
+      category: Fantom.NativeEventCategory.Discrete,
+    });
+
+    expect(order).toEqual([
+      'root-capture',
+      'mid1-capture',
+      'mid2-capture',
+      'leaf-capture',
+      'leaf-bubble',
+      'mid2-bubble',
+      'mid1-bubble',
+      'root-bubble',
+    ]);
+  });
 });

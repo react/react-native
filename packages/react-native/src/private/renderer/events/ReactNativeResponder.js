@@ -287,11 +287,11 @@ function negotiateResponder(
     return null;
   }
 
-  // Build ancestor path (root to dispatch node)
+  // Build the ancestor path from the dispatch node to the root
   const path: Array<ReadOnlyElement> = [];
   let node: ?ReadOnlyElement = dispatchNode;
   while (node != null) {
-    path.unshift(node);
+    path.push(node);
     node = getResponderParentElement(node);
   }
 
@@ -314,7 +314,7 @@ function negotiateResponder(
   const capturePropName = phasedRegistrationNames.captured;
 
   // Capture phase: root → target
-  for (let i = 0; i < path.length; i++) {
+  for (let i = path.length - 1; i >= 0; i--) {
     const currentNode = path[i];
     const handler = getHandler(currentNode, capturePropName);
     if (handler != null) {
@@ -327,7 +327,7 @@ function negotiateResponder(
   }
 
   // Bubble phase: target → root
-  for (let i = path.length - 1; i >= 0; i--) {
+  for (let i = 0; i < path.length; i++) {
     const currentNode = path[i];
     const handler = getHandler(currentNode, bubblePropName);
     if (handler != null) {
