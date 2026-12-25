@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<b58ac37143e697c26f0cf48848038837>>
  */
 
 /**
@@ -230,6 +230,11 @@ class ReactNativeFeatureFlags {
    * When enabled, Image `tintColor` is handled as a true optional: any defined color is applied as a tint — including `transparent` (alpha 0), which renders the image invisible — and an unset value clears a previously applied tint. When disabled, the prior behavior is preserved, where a transparent `tintColor` is treated as unassigned and the image renders untinted.
    */
   RN_EXPORT static bool enableImageTransparentTintColor();
+
+  /**
+   * On Android, flush queued events to JS right after a touch starts, ends or is canceled, instead of at the next frame callback.
+   */
+  RN_EXPORT static bool enableImmediateTouchEventBeatAndroid();
 
   /**
    * Dispatches state updates for content offset changes synchronously on the main thread.

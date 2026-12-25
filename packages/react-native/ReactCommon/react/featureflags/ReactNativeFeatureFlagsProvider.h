@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d8c687b7e866c21574516a30a0e6aa4a>>
+ * @generated SignedSource<<33212b00de9bd89471460e80471ed638>>
  */
 
 /**
@@ -65,6 +65,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableImagePrefetchingAndroid() = 0;
   virtual bool enableImagePrepareForDisplayIOS() = 0;
   virtual bool enableImageTransparentTintColor() = 0;
+  virtual bool enableImmediateTouchEventBeatAndroid() = 0;
   virtual bool enableImmediateUpdateModeForContentOffsetChanges() = 0;
   virtual bool enableImmediateUpdateModeForScrollContentView() = 0;
   virtual bool enableImperativeEvents() = 0;

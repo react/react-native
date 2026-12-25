@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<acbe0655ea4f2516469ef331dc271018>>
+ * @generated SignedSource<<a24379f1ba2eace2ac8336c12f859de3>>
  */
 
 /**
@@ -103,6 +103,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enableImagePrepareForDisplayIOS(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableImageTransparentTintColor(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enableImmediateTouchEventBeatAndroid(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableImmediateUpdateModeForContentOffsetChanges(): Boolean
 
