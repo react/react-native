@@ -316,14 +316,44 @@ class ReactNativePodsUtils
             system("echo 'export NODE_BINARY=$(command -v node)' > #{file_path}")
         end
 
-        if !file_manager.exist?("#{file_path}.local")
-            # When installing pods with a yarn alias, yarn creates a fake yarn and node executables
-            # in a temporary folder.
-            # Using `node --print "process.argv[0]";` we are able to retrieve the actual path from which node is running.
-            # see https://github.com/facebook/react-native/issues/43285 for more info. We've tweaked this slightly.
-            node_binary = Shellwords.escape(`node --print "process.argv[0]"`.strip)
-            system("echo 'export NODE_BINARY=#{node_binary}' > #{file_path}.local")
+        local_file_path = "#{file_path}.local"
+        if file_manager.exist?(local_file_path)
+            self.replace_missing_node_binary(local_file_path, file_manager)
+        else
+            system("echo 'export NODE_BINARY=#{self.current_node_binary}' > #{local_file_path}")
         end
+    end
+
+    def self.current_node_binary
+        # When installing pods with a yarn alias, yarn creates a fake yarn and node executables
+        # in a temporary folder.
+        # Using `node --print "process.argv[0]";` we are able to retrieve the actual path from which node is running.
+        # see https://github.com/facebook/react-native/issues/43285 for more info. We've tweaked this slightly.
+        return Shellwords.escape(`node --print "process.argv[0]"`.strip)
+    end
+
+    # A Node version manager can remove the version that `.xcode.env.local` points to.
+    def self.replace_missing_node_binary(local_file_path, file_manager)
+        content = file_manager.read(local_file_path).to_s
+        updated_content = content.gsub(/^(export NODE_BINARY=)(.*)$/) do |line|
+            prefix, value = $1, $2
+            self.is_node_binary_missing(value, file_manager) ? "#{prefix}#{self.current_node_binary}" : line
+        end
+
+        if updated_content != content
+            file_manager.open(local_file_path, 'w') { |file| file.write(updated_content) }
+        end
+    end
+
+    def self.is_node_binary_missing(value, file_manager)
+        path = Shellwords.split(value).first.to_s
+        return true if path.empty?
+
+        # Only the shell can resolve a command or a variable, so leave those alone.
+        return path.start_with?("/") && !path.include?("$") && !file_manager.exist?(path)
+    rescue ArgumentError
+        # The quotes are not balanced.
+        return false
     end
 
     # Stops `pod install` on an app that `npx react-native spm add` converted to
