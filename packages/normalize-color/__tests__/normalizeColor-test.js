@@ -33,6 +33,12 @@ it('temporarilys accept floating point values for rgb', () => {
   expect(normalizeColor('rgba(1.1, 2.1, 3.1, 1.0)')).toBe(0x010203ff);
 });
 
+it('rounds fractional rgb channels to the nearest integer', () => {
+  expect(normalizeColor('rgb(127.5, 0, 0)')).toBe(0x800000ff);
+  expect(normalizeColor('rgb(1.9, 2.5, 3.4)')).toBe(0x020303ff);
+  expect(normalizeColor('rgb(254.6, 255.4, -0.4)')).toBe(0xffff00ff);
+});
+
 it('refuses non-spec compliant colors', () => {
   expect(normalizeColor('#00gg00')).toBe(null);
   expect(normalizeColor('rgb(1, 2, 3,)')).toBe(null);
