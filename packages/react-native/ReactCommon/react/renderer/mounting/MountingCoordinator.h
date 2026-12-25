@@ -50,6 +50,11 @@ class MountingCoordinator final {
     NothingToDiff,
   };
 
+  enum class PreDiffGate : uint8_t {
+    HeavyDiff,
+    LayoutDirty,
+  };
+
   /*
    * Returns the id of the surface that the coordinator belongs to.
    */
@@ -68,10 +73,10 @@ class MountingCoordinator final {
 
   /*
    * Returns whether this coordinator should speculatively pre-diff on a
-   * background worker (requires active scrolling and a recent non-trivial
-   * diff cost, avoiding thread-hop overhead on trivial commits).
+   * background worker (requires `enableFabricScrollPreDiff`, active scrolling,
+   * and either a recent heavy diff or a pending layout-affecting commit).
    */
-  bool shouldPreDiff() const;
+  bool shouldPreDiff(PreDiffGate gate = PreDiffGate::HeavyDiff) const;
 
   /*
    * Single-flight gate: returns true at most once until `precomputeMutations`
@@ -87,8 +92,10 @@ class MountingCoordinator final {
   /*
    * Computes shadow-view mutations for the latest pending revision off the
    * main thread and caches them for the next `pullTransaction` call.
+   * When `enableCancellation` is true, traversal aborts early if a newer push,
+   * a UI-thread pull, or `revoke()` invalidates the in-flight snapshot.
    */
-  PreDiffStatus precomputeMutations() const;
+  PreDiffStatus precomputeMutations(bool enableCancellation = false) const;
 
   /*
    * Computes a consequent mounting transaction and returns it.
@@ -175,9 +182,12 @@ class MountingCoordinator final {
 
   const SurfaceId surfaceId_;
 
-  // Per-surface scroll activity and adaptive heavy-diff windows (steady_clock ms).
+  // Per-surface scroll activity, heavy-diff window, layout-dirty gate, and
+  // cooperative cancellation token for in-flight background pre-diff work.
   mutable std::atomic<int64_t> scrollDeadlineMs_{0};
   mutable std::atomic<int64_t> heavyDiffDeadlineMs_{0};
+  mutable std::atomic<bool> pendingLayout_{false};
+  mutable std::atomic<bool> cancelPreDiff_{false};
   // Single-flight coalescing flag for background pre-diff workers.
   mutable std::atomic<bool> preDiffScheduled_{false};
   // Serializes background reads of shadow nodes with surface teardown (`revoke`).

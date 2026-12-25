@@ -65,7 +65,11 @@ void MountingCoordinator::push(ShadowTreeRevision revision) const {
         !lastRevision_.has_value() || revision.number != lastRevision_->number);
 
     if (!lastRevision_.has_value() || lastRevision_->number < revision.number) {
+      cancelPreDiff_.store(true, std::memory_order_release);
       preparedMutations_.reset();
+      if (revision.telemetry.getAffectedLayoutNodesCount() > 0) {
+        pendingLayout_.store(true, std::memory_order_relaxed);
+      }
       lastRevision_ = std::move(revision);
     }
   }
@@ -83,7 +87,7 @@ bool MountingCoordinator::isScrollActive() const {
   return deadline != 0 && monotonicNowMs() < deadline;
 }
 
-bool MountingCoordinator::shouldPreDiff() const {
+bool MountingCoordinator::shouldPreDiff(PreDiffGate gate) const {
   if (!ReactNativeFeatureFlags::enableFabricScrollPreDiff()) {
     return false;
   }
@@ -91,6 +95,9 @@ bool MountingCoordinator::shouldPreDiff() const {
   const auto scrollDeadline = scrollDeadlineMs_.load(std::memory_order_relaxed);
   if (scrollDeadline == 0 || now >= scrollDeadline) {
     return false;
+  }
+  if (gate == PreDiffGate::LayoutDirty) {
+    return pendingLayout_.load(std::memory_order_relaxed);
   }
   const auto heavyDeadline =
       heavyDiffDeadlineMs_.load(std::memory_order_relaxed);
@@ -105,8 +112,8 @@ bool MountingCoordinator::hasPreDiffScheduled() const {
   return preDiffScheduled_.load(std::memory_order_acquire);
 }
 
-MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations()
-    const {
+MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations(
+    bool enableCancellation) const {
   std::lock_guard lifetimeLock(preDiffMutex_);
   RootShadowNode::Shared base;
   RootShadowNode::Shared target;
@@ -123,13 +130,22 @@ MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations()
         preparedMutations_->targetRoot == lastRevision_->rootShadowNode) {
       return PreDiffStatus::AlreadyPrepared;
     }
+    if (enableCancellation) {
+      // `preDiffMutex_` serializes workers, so only the start of a new
+      // pre-diff traversal clears the cooperative cancellation token.
+      cancelPreDiff_.store(false, std::memory_order_release);
+    }
     base = baseRevision_.rootShadowNode;
     target = lastRevision_->rootShadowNode;
   }
 
   TraceSection section("MountingCoordinator::precomputeMutations");
   const auto diffStart = std::chrono::steady_clock::now();
-  auto mutations = calculateShadowViewMutations(*base, *target);
+  auto mutations = calculateShadowViewMutations(
+      *base, *target, enableCancellation ? &cancelPreDiff_ : nullptr);
+  if (enableCancellation && cancelPreDiff_.load(std::memory_order_acquire)) {
+    return PreDiffStatus::Obsolete;
+  }
   const auto diffUs = std::chrono::duration_cast<std::chrono::microseconds>(
                           std::chrono::steady_clock::now() - diffStart)
                           .count();
@@ -139,6 +155,9 @@ MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations()
   }
 
   std::lock_guard lock(mutex_);
+  if (enableCancellation && cancelPreDiff_.load(std::memory_order_acquire)) {
+    return PreDiffStatus::Obsolete;
+  }
   if (baseRevision_.rootShadowNode == base && lastRevision_ &&
       lastRevision_->rootShadowNode == target) {
     preparedMutations_ = PreparedMutations{
@@ -149,9 +168,11 @@ MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations()
 }
 
 void MountingCoordinator::revoke() const {
+  cancelPreDiff_.store(true, std::memory_order_release);
   std::lock_guard lifetimeLock(preDiffMutex_);
   scrollDeadlineMs_.store(0, std::memory_order_relaxed);
   heavyDiffDeadlineMs_.store(0, std::memory_order_relaxed);
+  pendingLayout_.store(false, std::memory_order_relaxed);
   preDiffScheduled_.store(false, std::memory_order_release);
   std::scoped_lock lock(mutex_);
   preparedMutations_.reset();
@@ -180,6 +201,8 @@ std::optional<MountingTransaction> MountingCoordinator::pullTransaction(
 
   // Base case
   if (lastRevision_.has_value()) {
+    cancelPreDiff_.store(true, std::memory_order_release);
+    pendingLayout_.store(false, std::memory_order_relaxed);
     number_++;
 
     auto telemetry = lastRevision_->telemetry;

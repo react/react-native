@@ -240,6 +240,7 @@ static_assert(
     "`ShadowViewNodePair` must be `move assignable`.");
 
 void calculateShadowViewMutations(
+    const std::atomic<bool>* cancellationToken,
     ViewNodePairScope& scope,
     ShadowViewMutation::List& mutations,
     Tag parentTag,
@@ -259,6 +260,7 @@ struct OrderedMutationInstructionContainer {
 };
 
 void calculateShadowViewMutationsFlattener(
+    const std::atomic<bool>* cancellationToken,
     ViewNodePairScope& scope,
     ReparentMode reparentMode,
     OrderedMutationInstructionContainer& mutationContainer,
@@ -280,6 +282,7 @@ void calculateShadowViewMutationsFlattener(
  * the ViewNodePairScope used within.
  */
 void updateMatchedPairSubtrees(
+    const std::atomic<bool>* cancellationToken,
     ViewNodePairScope& scope,
     OrderedMutationInstructionContainer& mutationContainer,
     TagMap<ShadowViewNodePair*>& newRemainingPairs,
@@ -316,6 +319,7 @@ void updateMatchedPairSubtrees(
       // children are visited, so we reuse the `newRemainingPairs`
       // map.
       calculateShadowViewMutationsFlattener(
+          cancellationToken,
           scope,
           ReparentMode::Flatten,
           mutationContainer,
@@ -354,6 +358,7 @@ void updateMatchedPairSubtrees(
 
       // Unflatten old list into new tree
       calculateShadowViewMutationsFlattener(
+          cancellationToken,
           scope,
           ReparentMode::Unflatten,
           mutationContainer,
@@ -412,6 +417,7 @@ void updateMatchedPairSubtrees(
     const size_t newGrandChildPairsSize = newGrandChildPairs.size();
 
     calculateShadowViewMutations(
+        cancellationToken,
         scope,
         *(newGrandChildPairsSize != 0u
               ? &mutationContainer.downwardMutations
@@ -526,6 +532,7 @@ void updateMatchedPair(
  *    used for update mutations
  */
 void calculateShadowViewMutationsFlattener(
+    const std::atomic<bool>* cancellationToken,
     ViewNodePairScope& scope,
     ReparentMode reparentMode,
     OrderedMutationInstructionContainer& mutationContainer,
@@ -537,6 +544,9 @@ void calculateShadowViewMutationsFlattener(
     TagMap<ShadowViewNodePair*>* parentSubVisitedOtherOldNodes,
     const CullingContext& cullingContextForUnvisitedOtherNodes,
     const CullingContext& cullingContext) {
+  if (cancellationToken && cancellationToken->load(std::memory_order_relaxed)) {
+    return;
+  }
   // Step 1: iterate through entire tree
   std::vector<ShadowViewNodePair*> treeChildren =
       sliceChildShadowNodeViewPairsFromViewNodePair(
@@ -755,6 +765,7 @@ void calculateShadowViewMutationsFlattener(
                   newTreeNodePair, scope, false, adjustedNewCullingContext);
 
           calculateShadowViewMutations(
+              cancellationToken,
               scope,
               mutationContainer.downwardMutations,
               newTreeNodePair.shadowView.tag,
@@ -774,6 +785,7 @@ void calculateShadowViewMutationsFlattener(
         // This is a flatten-flatten, or unflatten-unflatten.
         if (childReparentMode == reparentMode) {
           calculateShadowViewMutationsFlattener(
+              cancellationToken,
               scope,
               childReparentMode,
               mutationContainer,
@@ -825,6 +837,7 @@ void calculateShadowViewMutationsFlattener(
             // At the end of this loop we still want to know which of these
             // children are visited, so we reuse the `newRemainingPairs` map.
             calculateShadowViewMutationsFlattener(
+                cancellationToken,
                 scope,
                 ReparentMode::Flatten,
                 mutationContainer,
@@ -842,6 +855,7 @@ void calculateShadowViewMutationsFlattener(
             // Unflatten old list into new tree
             auto fixedParentTagForUpdate = parentTagForUpdate;
             calculateShadowViewMutationsFlattener(
+                cancellationToken,
                 scope,
                 /* reparentMode */ ReparentMode::Unflatten,
                 mutationContainer,
@@ -948,6 +962,7 @@ void calculateShadowViewMutationsFlattener(
       if (!treeChildPair.flattened) {
         ScopedViewNodePairMark scopeMark{scope};
         calculateShadowViewMutations(
+            cancellationToken,
             scope,
             mutationContainer.destructiveDownwardMutations,
             treeChildPair.shadowView.tag,
@@ -964,6 +979,7 @@ void calculateShadowViewMutationsFlattener(
       if (!treeChildPair.flattened) {
         ScopedViewNodePairMark scopeMark{scope};
         calculateShadowViewMutations(
+            cancellationToken,
             scope,
             mutationContainer.downwardMutations,
             treeChildPair.shadowView.tag,
@@ -980,12 +996,16 @@ void calculateShadowViewMutationsFlattener(
 // Consumes `childPairs`: moves the view of each concrete pair into the
 // mutations, so callers must not read those pairs afterwards
 void emitSubtreeMutations(
+    const std::atomic<bool>* cancellationToken,
     ViewNodePairScope& scope,
     ShadowViewMutation::List& mutations,
     Tag parentTag,
     std::vector<ShadowViewNodePair*>&& childPairs,
     const CullingContext& cullingContext,
     bool isMounting) {
+  if (cancellationToken && cancellationToken->load(std::memory_order_relaxed)) {
+    return;
+  }
   if (isMounting) {
     for (const auto* childPair : childPairs) {
       if (childPair->isConcreteView) {
@@ -1009,6 +1029,7 @@ void emitSubtreeMutations(
         *childPair, scope, false, childCullingContext);
     if (!grandchildPairs.empty()) {
       emitSubtreeMutations(
+          cancellationToken,
           scope,
           mutations,
           childPair->shadowView.tag,
@@ -1052,6 +1073,7 @@ void emitSubtreeMutations(
 }
 
 void calculateShadowViewMutations(
+    const std::atomic<bool>* cancellationToken,
     ViewNodePairScope& scope,
     ShadowViewMutation::List& mutations,
     Tag parentTag,
@@ -1059,6 +1081,9 @@ void calculateShadowViewMutations(
     std::vector<ShadowViewNodePair*>&& newChildPairs,
     const CullingContext& oldCullingContext,
     const CullingContext& newCullingContext) {
+  if (cancellationToken && cancellationToken->load(std::memory_order_relaxed)) {
+    return;
+  }
   if (oldChildPairs.empty() && newChildPairs.empty()) {
     return;
   }
@@ -1066,6 +1091,7 @@ void calculateShadowViewMutations(
   if (ReactNativeFeatureFlags::enableDirectSubtreeMutations()) {
     if (oldChildPairs.empty()) {
       emitSubtreeMutations(
+          cancellationToken,
           scope,
           mutations,
           parentTag,
@@ -1076,6 +1102,7 @@ void calculateShadowViewMutations(
     }
     if (newChildPairs.empty()) {
       emitSubtreeMutations(
+          cancellationToken,
           scope,
           mutations,
           parentTag,
@@ -1103,6 +1130,10 @@ void calculateShadowViewMutations(
   // Stage 1: Collecting `Update` mutations
   for (index = 0; index < oldChildPairs.size() && index < newChildPairs.size();
        index++) {
+    if (cancellationToken &&
+        cancellationToken->load(std::memory_order_relaxed)) {
+      return;
+    }
     auto& oldChildPair = *oldChildPairs[index];
     auto& newChildPair = *newChildPairs[index];
 
@@ -1172,6 +1203,7 @@ void calculateShadowViewMutations(
       const size_t newGrandChildPairsSize = newGrandChildPairs.size();
 
       calculateShadowViewMutations(
+          cancellationToken,
           scope,
           *(newGrandChildPairsSize != 0u
                 ? &mutationContainer.downwardMutations
@@ -1218,6 +1250,7 @@ void calculateShadowViewMutations(
       // subtree starting from the removed view.
       ScopedViewNodePairMark scopeMark{scope};
       calculateShadowViewMutations(
+          cancellationToken,
           scope,
           mutationContainer.destructiveDownwardMutations,
           oldChildPair.shadowView.tag,
@@ -1257,6 +1290,7 @@ void calculateShadowViewMutations(
 
       ScopedViewNodePairMark scopeMark{scope};
       calculateShadowViewMutations(
+          cancellationToken,
           scope,
           mutationContainer.downwardMutations,
           newChildPair.shadowView.tag,
@@ -1322,6 +1356,7 @@ void calculateShadowViewMutations(
               newChildPair);
 
           updateMatchedPairSubtrees(
+              cancellationToken,
               scope,
               mutationContainer,
               newRemainingPairs,
@@ -1368,6 +1403,7 @@ void calculateShadowViewMutations(
               newChildPair);
 
           updateMatchedPairSubtrees(
+              cancellationToken,
               scope,
               mutationContainer,
               newRemainingPairs,
@@ -1506,6 +1542,7 @@ void calculateShadowViewMutations(
         auto newGrandChildPairs = sliceChildShadowNodeViewPairsFromViewNodePair(
             oldChildPair, scope, false, oldCullingContextCopy);
         calculateShadowViewMutations(
+            cancellationToken,
             scope,
             mutationContainer.destructiveDownwardMutations,
             oldChildPair.shadowView.tag,
@@ -1546,6 +1583,7 @@ void calculateShadowViewMutations(
       ScopedViewNodePairMark scopeMark{scope};
 
       calculateShadowViewMutations(
+          cancellationToken,
           scope,
           mutationContainer.downwardMutations,
           newChildPair.shadowView.tag,
@@ -1617,6 +1655,14 @@ void calculateShadowViewMutations(
 ShadowViewMutation::List calculateShadowViewMutations(
     const ShadowNode& oldRootShadowNode,
     const ShadowNode& newRootShadowNode) {
+  return calculateShadowViewMutations(
+      oldRootShadowNode, newRootShadowNode, nullptr);
+}
+
+ShadowViewMutation::List calculateShadowViewMutations(
+    const ShadowNode& oldRootShadowNode,
+    const ShadowNode& newRootShadowNode,
+    const std::atomic<bool>* cancellationToken) {
   TraceSection s("calculateShadowViewMutations");
 
   // Root shadow nodes must be belong the same family.
@@ -1651,6 +1697,7 @@ ShadowViewMutation::List calculateShadowViewMutations(
   if (!sliceOne.empty() || !sliceTwo.empty()) {
     mutations.reserve(256);
     calculateShadowViewMutations(
+        cancellationToken,
         viewNodePairScope,
         mutations,
         oldRootShadowNode.getTag(),
