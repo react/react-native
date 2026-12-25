@@ -69,18 +69,21 @@ runs:
             --init-script
             "$GITHUB_WORKSPACE/.github/workflow-scripts/legacy-jni-packaging.gradle"
           )
-          TASKS="publishAllToMavenTempLocal build"
+          TASKS="publishAllToMavenTempLocal"
         elif [[ "${{ inputs.release-type }}" == "nightly" ]]; then
           # nightly: we set isSnapshot to true so artifacts are sent to the right repository on Maven Central.
           export ORG_GRADLE_PROJECT_isSnapshot="true"
           export HERMES_PREBUILT_FLAG="ORG_GRADLE_PROJECT_react.internal.useHermesNightly=true"
-          TASKS="publishAllToMavenTempLocal publishAndroidToSonatype build"
+          TASKS="publishAllToMavenTempLocal publishAndroidToSonatype"
         else
           # release: build all archs and close the repository so that Sonatype can validate it.
           # Releasing to Maven Central happens only after the Apple builds succeed.
           export HERMES_PREBUILT_FLAG="ORG_GRADLE_PROJECT_react.internal.useHermesStable=true"
-          TASKS="publishAllToMavenTempLocal publishAndroidToSonatype closeSonatypeStagingRepository build"
+          TASKS="publishAllToMavenTempLocal publishAndroidToSonatype closeSonatypeStagingRepository"
         fi
+        # Finish build, tests and lint before publishing. The build can recover
+        # from the intermittent Kotlin analyzer crash without repeating uploads.
+        env "$HERMES_PREBUILT_FLAG" bash .github/workflow-scripts/build-android-with-lint-retry.sh "${GRADLE_ARGS[@]}" build -PenableWarningsAsErrors=true
         env "$HERMES_PREBUILT_FLAG" ./gradlew "${GRADLE_ARGS[@]}" $TASKS -PenableWarningsAsErrors=true
     - name: Save Android ccache
       if: ${{ inputs.release-type != 'release' && (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/0.') && endsWith(github.ref, '-stable') && !contains(github.ref_name, '/'))) && steps.restore-android-ccache.outputs.cache-hit != 'true' }}
