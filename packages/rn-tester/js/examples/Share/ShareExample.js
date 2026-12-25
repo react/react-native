@@ -60,6 +60,34 @@ const ShareMessageWithoutTitle = () => {
         behavior changes from new releases of Android and iOS.
       </RNTesterText>
       <Button title="SHARE" onPress={shareMessage} />
+      <Button
+        title="TMP URL ONLY"
+        onPress={() => Share.share({url: 'https://reactnative.dev'})}
+      />
+      <Button
+        title="TMP DATA URL"
+        onPress={() =>
+          Share.share({
+            message: 'Hello',
+            url: 'data:text/plain;base64,SGVsbG8gZGF0YQ==',
+          })
+        }
+      />
+      <Button
+        title="TMP NO SUBJECT"
+        onPress={() =>
+          Share.share({message: 'Hello', url: 'https://reactnative.dev'})
+        }
+      />
+      <Button
+        title="TMP SUBJECT"
+        onPress={() =>
+          Share.share(
+            {message: 'Hello', url: 'https://reactnative.dev'},
+            {subject: 'My subject'},
+          )
+        }
+      />
     </View>
   );
 };

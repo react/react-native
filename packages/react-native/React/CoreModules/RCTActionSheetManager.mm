@@ -24,22 +24,20 @@ using namespace facebook::react;
 
 @interface RCTShareActivityItemSource : NSObject <UIActivityItemSource>
 
-- (instancetype)initWithItem:(id)item pasteboardItem:(nullable id)pasteboardItem subject:(nullable NSString *)subject;
+- (instancetype)initWithItem:(id)item pasteboardItem:(nullable id)pasteboardItem;
 
 @end
 
 @implementation RCTShareActivityItemSource {
   id _item;
   id _pasteboardItem;
-  NSString *_subject;
 }
 
-- (instancetype)initWithItem:(id)item pasteboardItem:(nullable id)pasteboardItem subject:(nullable NSString *)subject
+- (instancetype)initWithItem:(id)item pasteboardItem:(nullable id)pasteboardItem
 {
   if (self = [super init]) {
     _item = item;
     _pasteboardItem = pasteboardItem;
-    _subject = subject;
   }
   return self;
 }
@@ -53,20 +51,6 @@ using namespace facebook::react;
                   itemForActivityType:(nullable UIActivityType)activityType
 {
   return [activityType isEqualToString:UIActivityTypeCopyToPasteboard] ? _pasteboardItem : _item;
-}
-
-- (BOOL)respondsToSelector:(SEL)selector
-{
-  if (selector == @selector(activityViewController:subjectForActivityType:)) {
-    return _subject != nil;
-  }
-  return [super respondsToSelector:selector];
-}
-
-- (NSString *)activityViewController:(UIActivityViewController *)activityViewController
-              subjectForActivityType:(nullable UIActivityType)activityType
-{
-  return _subject;
 }
 
 @end
@@ -301,9 +285,8 @@ RCT_EXPORT_MODULE()
   UIColor *tintColor = [RCTConvert UIColor:options.tintColor() ? @(*options.tintColor()) : nil];
 
   dispatch_async(dispatch_get_main_queue(), ^{
-    if (message != nullptr) {
-      [items addObject:message];
-    }
+    id messageItem = message;
+    id urlItem = nil;
     if (URL != nullptr) {
       if ([URL.scheme.lowercaseString isEqualToString:@"data"]) {
         NSError *error;
@@ -312,18 +295,22 @@ RCT_EXPORT_MODULE()
           failureCallback(@[ RCTJSErrorFromNSError(error) ]);
           return;
         }
-        [items addObject:data];
+        urlItem = data;
       } else if (message != nullptr && !URL.fileURL) {
         // On Copy, UIKit writes each activity item to its own pasteboard item, and a plain-text
         // paste (including through Universal Clipboard) only reads the first one.
         NSString *pasteboardText = [NSString stringWithFormat:@"%@ %@", message, URL.absoluteString];
-        items[0] = [[RCTShareActivityItemSource alloc] initWithItem:message
-                                                     pasteboardItem:pasteboardText
-                                                            subject:subject];
-        [items addObject:[[RCTShareActivityItemSource alloc] initWithItem:URL pasteboardItem:nil subject:subject]];
+        messageItem = [[RCTShareActivityItemSource alloc] initWithItem:message pasteboardItem:pasteboardText];
+        urlItem = [[RCTShareActivityItemSource alloc] initWithItem:URL pasteboardItem:nil];
       } else {
-        [items addObject:URL];
+        urlItem = URL;
       }
+    }
+    if (messageItem != nullptr) {
+      [items addObject:messageItem];
+    }
+    if (urlItem != nullptr) {
+      [items addObject:urlItem];
     }
     if (items.count == 0) {
       RCTLogError(@"No `url` or `message` to share");
