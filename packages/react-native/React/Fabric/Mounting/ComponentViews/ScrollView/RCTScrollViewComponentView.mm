@@ -115,6 +115,7 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
   BOOL _automaticallyAdjustKeyboardInsets;
 
   CGPoint _contentOffsetWhenClipped;
+  BOOL _needsRemountChildren;
 
   __weak UIView *_contentView;
 
@@ -928,6 +929,8 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   if (!self.window) {
     // The view is being removed, ensure that the scroll end event is dispatched
     [self _handleScrollEndIfNeeded];
+  } else if (_needsRemountChildren) {
+    [self setNeedsLayout];
   }
   [self _updateContentViewSafeAreaPadding];
 }
@@ -944,6 +947,9 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   // Moving or resizing the view changes its insets without `safeAreaInsetsDidChange` firing; that only reports
   // window-level changes.
   [self _updateContentViewSafeAreaPadding];
+  if (_needsRemountChildren) {
+    [self _remountChildren];
+  }
 }
 
 - (void)scrollViewDidChangeAdjustedContentInset:(UIScrollView *)scrollView
@@ -1153,6 +1159,14 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 - (void)_remountChildren
 {
   if (ReactNativeFeatureFlags::enableViewCulling()) {
+    return;
+  }
+
+  // Outside a window nothing is displayed, so wait for `didMoveToWindow`. The exception is
+  // `maintainVisibleContentPosition`, which picks its anchor among the attached children.
+  const auto &props = static_cast<const ScrollViewProps &>(*_props);
+  _needsRemountChildren = !self.window && !(props.removeClippedSubviews && props.maintainVisibleContentPosition);
+  if (_needsRemountChildren) {
     return;
   }
 
