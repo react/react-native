@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<66aaf543604d8655ee8801a948754d0e>>
+ * @generated SignedSource<<ffd16d018134c40db6c6d3e650cb44ca>>
  */
 
 /**
@@ -554,6 +554,9 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
       if (onScrollDispatchHelper.onScrollChanged(x, y)) {
         if (_removeClippedSubviews) {
           updateClippingRect()
+          // Clipping re-attaches children now, but View.scrollTo only posts our own redraw to the
+          // next animation frame. Invalidate so this frame draws them at the new scroll offset.
+          invalidate()
         }
         ReactScrollViewHelper.updateStateOnScrollChanged(
             this,

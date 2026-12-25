@@ -658,6 +658,9 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
       if (onScrollDispatchHelper.onScrollChanged(x, y)) {
         if (_removeClippedSubviews) {
           updateClippingRect()
+          // Clipping re-attaches children now, but View.scrollTo only posts our own redraw to the
+          // next animation frame. Invalidate so this frame draws them at the new scroll offset.
+          invalidate()
         }
         ReactScrollViewHelper.updateStateOnScrollChanged(
             this,
