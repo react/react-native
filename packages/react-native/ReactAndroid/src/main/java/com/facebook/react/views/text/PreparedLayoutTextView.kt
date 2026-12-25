@@ -463,6 +463,11 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
   // label of its own, or a newly opened window, has no text from this view to announce.
   override fun onPopulateAccessibilityEvent(event: AccessibilityEvent) {
     super.onPopulateAccessibilityEvent(event)
+    // The offsets in this event index the content description when there is one, not this text.
+    // ReactTextViewAccessibilityDelegate sends its own event, with the text, when there is none.
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {
+      return
+    }
     // Like TextView, keep text this view withholds out of events from services that may not see it.
     if (
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
