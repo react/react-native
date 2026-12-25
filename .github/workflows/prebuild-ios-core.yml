@@ -220,11 +220,17 @@ jobs:
         run: |
           cd packages/react-native
           node scripts/ios-prebuild -c -f "${{ matrix.flavor }}" ${{ inputs.version-type != '' && '--require-hermes' || '' }}
+      - name: Resolve signing identity
+        id: signing-identity
+        if: ${{ steps.restore-ios-xcframework.outputs.cache-hit != 'true' && env.REACT_ORG_CODE_SIGNING_P12_CERT != '' }}
+        run: node .github/workflow-scripts/resolveAppleSigningIdentity.js
       - name: Create and Sign XCFramework
         if: ${{ steps.restore-ios-xcframework.outputs.cache-hit != 'true' && env.REACT_ORG_CODE_SIGNING_P12_CERT != '' }}
+        env:
+          SIGNING_IDENTITY: ${{ steps.signing-identity.outputs.identity }}
         run: |
           cd packages/react-native
-          node scripts/ios-prebuild -c -f "${{ matrix.flavor }}" -i "React Org" ${{ inputs.version-type != '' && '--require-hermes' || '' }}
+          node scripts/ios-prebuild -c -f "${{ matrix.flavor }}" -i "$SIGNING_IDENTITY" ${{ inputs.version-type != '' && '--require-hermes' || '' }}
       - name: Verify composed headers
         if: steps.restore-ios-xcframework.outputs.cache-hit != 'true'
         run: |
