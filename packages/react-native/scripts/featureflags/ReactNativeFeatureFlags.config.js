@@ -308,6 +308,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFabricScrollPreDiff: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-24',
+        description:
+          'When enabled, Fabric pre-computes heavy ShadowTree mutations on a background serial queue during active scrolling.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFlexItemPercentMinMaxAgainstContainerInStrictMode: {
       defaultValue: false,
       metadata: {

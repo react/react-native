@@ -12,6 +12,7 @@
 #include <react/renderer/core/EventQueue.h>
 #include <react/renderer/mapbuffer/MapBuffer.h>
 #include <react/renderer/mapbuffer/MapBufferBuilder.h>
+#include "AndroidScrollPreDiff.h"
 
 using namespace facebook::jni;
 
@@ -48,6 +49,12 @@ void StateWrapperImpl::updateStateImpl(NativeMap* map, jint updateMode) {
   if (state_) {
     // Get folly::dynamic from map
     auto dynamicMap = map->consume();
+    if (ReactNativeFeatureFlags::enableFabricScrollPreDiff() &&
+        ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid() &&
+        dynamicMap.isObject() && dynamicMap.count("contentOffsetTop") &&
+        dynamicMap.count("contentOffsetLeft")) {
+      noteAndroidSurfaceScrollActivity(state_->getSurfaceId());
+    }
     // Set state
     state_->updateState(
         std::move(dynamicMap), static_cast<EventQueue::UpdateMode>(updateMode));

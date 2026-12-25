@@ -22,6 +22,20 @@
 
 namespace facebook::react {
 
+namespace {
+
+constexpr int64_t kScrollActiveWindowMs = 450;
+constexpr int64_t kHeavyDiffWindowMs = 2000;
+constexpr int64_t kHeavyDiffThresholdUs = 400;
+
+int64_t monotonicNowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+} // namespace
+
 MountingCoordinator::MountingCoordinator(const ShadowTreeRevision& baseRevision)
     : surfaceId_(baseRevision.rootShadowNode->getSurfaceId()),
       baseRevision_(baseRevision),
@@ -51,6 +65,11 @@ void MountingCoordinator::push(ShadowTreeRevision revision) const {
         !lastRevision_.has_value() || revision.number != lastRevision_->number);
 
     if (!lastRevision_.has_value() || lastRevision_->number < revision.number) {
+      cancelPreDiff_.store(true, std::memory_order_release);
+      preparedMutations_.reset();
+      if (revision.telemetry.getAffectedLayoutNodesCount() > 0) {
+        pendingLayout_.store(true, std::memory_order_relaxed);
+      }
       lastRevision_ = std::move(revision);
     }
   }
@@ -58,8 +77,105 @@ void MountingCoordinator::push(ShadowTreeRevision revision) const {
   signal_.notify_all();
 }
 
+void MountingCoordinator::noteScrollActivity() const {
+  scrollDeadlineMs_.store(
+      monotonicNowMs() + kScrollActiveWindowMs, std::memory_order_relaxed);
+}
+
+bool MountingCoordinator::isScrollActive() const {
+  const auto deadline = scrollDeadlineMs_.load(std::memory_order_relaxed);
+  return deadline != 0 && monotonicNowMs() < deadline;
+}
+
+bool MountingCoordinator::shouldPreDiff(PreDiffGate gate) const {
+  if (!ReactNativeFeatureFlags::enableFabricScrollPreDiff()) {
+    return false;
+  }
+  const auto now = monotonicNowMs();
+  const auto scrollDeadline = scrollDeadlineMs_.load(std::memory_order_relaxed);
+  if (scrollDeadline == 0 || now >= scrollDeadline) {
+    return false;
+  }
+  if (gate == PreDiffGate::LayoutDirty) {
+    return pendingLayout_.load(std::memory_order_relaxed);
+  }
+  const auto heavyDeadline =
+      heavyDiffDeadlineMs_.load(std::memory_order_relaxed);
+  return heavyDeadline != 0 && now < heavyDeadline;
+}
+
+bool MountingCoordinator::trySchedulePreDiff() const {
+  return !preDiffScheduled_.exchange(true, std::memory_order_acq_rel);
+}
+
+bool MountingCoordinator::hasPreDiffScheduled() const {
+  return preDiffScheduled_.load(std::memory_order_acquire);
+}
+
+MountingCoordinator::PreDiffStatus MountingCoordinator::precomputeMutations(
+    bool enableCancellation) const {
+  std::lock_guard lifetimeLock(preDiffMutex_);
+  RootShadowNode::Shared base;
+  RootShadowNode::Shared target;
+  {
+    std::lock_guard lock(mutex_);
+    // Clear the single-flight flag before snapshotting `lastRevision_` so any
+    // push arriving after this point can arm a follow-up worker.
+    preDiffScheduled_.store(false, std::memory_order_release);
+    if (!lastRevision_ || !baseRevision_.rootShadowNode) {
+      return PreDiffStatus::NothingToDiff;
+    }
+    if (preparedMutations_ &&
+        preparedMutations_->baseRoot == baseRevision_.rootShadowNode &&
+        preparedMutations_->targetRoot == lastRevision_->rootShadowNode) {
+      return PreDiffStatus::AlreadyPrepared;
+    }
+    if (enableCancellation) {
+      // `preDiffMutex_` serializes workers, so only the start of a new
+      // pre-diff traversal clears the cooperative cancellation token.
+      cancelPreDiff_.store(false, std::memory_order_release);
+    }
+    base = baseRevision_.rootShadowNode;
+    target = lastRevision_->rootShadowNode;
+  }
+
+  TraceSection section("MountingCoordinator::precomputeMutations");
+  const auto diffStart = std::chrono::steady_clock::now();
+  auto mutations = calculateShadowViewMutations(
+      *base, *target, enableCancellation ? &cancelPreDiff_ : nullptr);
+  if (enableCancellation && cancelPreDiff_.load(std::memory_order_acquire)) {
+    return PreDiffStatus::Obsolete;
+  }
+  const auto diffUs = std::chrono::duration_cast<std::chrono::microseconds>(
+                          std::chrono::steady_clock::now() - diffStart)
+                          .count();
+  if (diffUs >= kHeavyDiffThresholdUs) {
+    heavyDiffDeadlineMs_.store(
+        monotonicNowMs() + kHeavyDiffWindowMs, std::memory_order_relaxed);
+  }
+
+  std::lock_guard lock(mutex_);
+  if (enableCancellation && cancelPreDiff_.load(std::memory_order_acquire)) {
+    return PreDiffStatus::Obsolete;
+  }
+  if (baseRevision_.rootShadowNode == base && lastRevision_ &&
+      lastRevision_->rootShadowNode == target) {
+    preparedMutations_ = PreparedMutations{
+        std::move(base), std::move(target), std::move(mutations)};
+    return PreDiffStatus::Computed;
+  }
+  return PreDiffStatus::Obsolete;
+}
+
 void MountingCoordinator::revoke() const {
+  cancelPreDiff_.store(true, std::memory_order_release);
+  std::lock_guard lifetimeLock(preDiffMutex_);
+  scrollDeadlineMs_.store(0, std::memory_order_relaxed);
+  heavyDiffDeadlineMs_.store(0, std::memory_order_relaxed);
+  pendingLayout_.store(false, std::memory_order_relaxed);
+  preDiffScheduled_.store(false, std::memory_order_release);
   std::scoped_lock lock(mutex_);
+  preparedMutations_.reset();
   // We have two goals here.
   // 1. We need to stop retaining `ShadowNode`s to not prolong their lifetime
   // to prevent them from overliving `ComponentDescriptor`s.
@@ -85,14 +201,39 @@ std::optional<MountingTransaction> MountingCoordinator::pullTransaction(
 
   // Base case
   if (lastRevision_.has_value()) {
+    cancelPreDiff_.store(true, std::memory_order_release);
+    pendingLayout_.store(false, std::memory_order_relaxed);
     number_++;
 
     auto telemetry = lastRevision_->telemetry;
 
     telemetry.willDiff();
 
-    auto mutations = calculateShadowViewMutations(
-        *baseRevision_.rootShadowNode, *lastRevision_->rootShadowNode);
+    ShadowViewMutation::List mutations;
+    if (preparedMutations_.has_value() &&
+        preparedMutations_->baseRoot == baseRevision_.rootShadowNode &&
+        preparedMutations_->targetRoot == lastRevision_->rootShadowNode) {
+      mutations = std::move(preparedMutations_->mutations);
+    } else {
+      const bool trackHeavyDiff =
+          ReactNativeFeatureFlags::enableFabricScrollPreDiff();
+      const auto diffStart = trackHeavyDiff
+          ? std::chrono::steady_clock::now()
+          : std::chrono::steady_clock::time_point{};
+      mutations = calculateShadowViewMutations(
+          *baseRevision_.rootShadowNode, *lastRevision_->rootShadowNode);
+      if (trackHeavyDiff) {
+        const auto diffUs =
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - diffStart)
+                .count();
+        if (diffUs >= kHeavyDiffThresholdUs) {
+          heavyDiffDeadlineMs_.store(
+              monotonicNowMs() + kHeavyDiffWindowMs, std::memory_order_relaxed);
+        }
+      }
+    }
+    preparedMutations_.reset();
 
     telemetry.didDiff();
 

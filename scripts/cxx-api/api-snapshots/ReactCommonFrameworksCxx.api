@@ -333,6 +333,7 @@ facebook::react::Rect facebook::react::outsetBy(const facebook::react::Rect& rec
 facebook::react::ScriptTag facebook::react::parseTypeFromHeader(const facebook::react::BundleHeader& header);
 facebook::react::ShadowView facebook::react::shadowViewFromShadowNode(const facebook::react::ShadowNode& shadowNode);
 facebook::react::ShadowViewMutation::List facebook::react::calculateShadowViewMutations(const facebook::react::ShadowNode& oldRootShadowNode, const facebook::react::ShadowNode& newRootShadowNode);
+facebook::react::ShadowViewMutation::List facebook::react::calculateShadowViewMutations(const facebook::react::ShadowNode& oldRootShadowNode, const facebook::react::ShadowNode& newRootShadowNode, const std::atomic<bool>* cancellationToken);
 facebook::react::SharedColor facebook::react::blackColor();
 facebook::react::SharedColor facebook::react::clearColor();
 facebook::react::SharedColor facebook::react::colorFromComponents(facebook::react::ColorComponents components);
@@ -1671,13 +1672,31 @@ class facebook::react::ModalHostViewState {
 class facebook::react::MountingCoordinator {
   public MountingCoordinator(const facebook::react::ShadowTreeRevision& baseRevision);
   public bool hasPendingTransactions() const;
+  public bool hasPreDiffScheduled() const;
+  public bool isScrollActive() const;
+  public bool shouldPreDiff(facebook::react::MountingCoordinator::PreDiffGate gate = facebook::react::MountingCoordinator::PreDiffGate::HeavyDiff) const;
+  public bool trySchedulePreDiff() const;
   public bool waitForTransaction(std::chrono::duration<double> timeout) const;
   public const facebook::react::TelemetryController& getTelemetryController() const;
+  public facebook::react::MountingCoordinator::PreDiffStatus precomputeMutations(bool enableCancellation = false) const;
   public facebook::react::ShadowTreeRevision getBaseRevision() const;
   public facebook::react::SurfaceId getSurfaceId() const;
   public std::optional<facebook::react::MountingTransaction> pullTransaction(bool willPerformAsynchronously = false) const;
   public void didPerformAsyncTransactions() const;
+  public void noteScrollActivity() const;
   public void setMountingOverrideDelegate(std::weak_ptr<const facebook::react::MountingOverrideDelegate> delegate) const;
+}
+
+enum facebook::react::MountingCoordinator::PreDiffGate : uint8_t {
+  HeavyDiff,
+  LayoutDirty,
+}
+
+enum facebook::react::MountingCoordinator::PreDiffStatus : uint8_t {
+  AlreadyPrepared,
+  Computed,
+  NothingToDiff,
+  Obsolete,
 }
 
 class facebook::react::MountingOverrideDelegate {
@@ -2388,6 +2407,7 @@ class facebook::react::State {
   public facebook::react::State& operator=(const facebook::react::State& other);
   public facebook::react::State::Shared getMostRecentState() const;
   public facebook::react::State::Shared getMostRecentStateIfObsolete() const;
+  public facebook::react::SurfaceId getSurfaceId() const noexcept;
   public size_t getRevision() const;
   public static constexpr size_t initialRevisionValue;
   public using Shared = std::shared_ptr<const facebook::react::State>;
