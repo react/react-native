@@ -339,33 +339,50 @@ public class NativeAnimatedNodesManager(
 
   @UiThread
   public fun connectAnimatedNodes(parentNodeTag: Int, childNodeTag: Int) {
-    val parentNode =
-        animatedNodes.get(parentNodeTag)
-            ?: throw JSApplicationIllegalArgumentException(
-                ("connectAnimatedNodes: Animated node with tag (parent) [${parentNodeTag}] does not exist"),
-            )
-    val childNode =
-        animatedNodes.get(childNodeTag)
-            ?: throw JSApplicationIllegalArgumentException(
-                ("connectAnimatedNodes: Animated node with tag (child) [${childNodeTag}] does not exist"),
-            )
+    // A node can be dropped while an operation that names it is still queued, for example when a
+    // component unmounts during a navigation transition. Skip the operation instead of crashing,
+    // like iOS and the C++ Animated backend do: a connection to a node that no longer exists
+    // could not have animated anything.
+    val parentNode = animatedNodes.get(parentNodeTag)
+    if (parentNode == null) {
+      logMissingNode(
+          "connectAnimatedNodes: Animated node with tag (parent) [$parentNodeTag] does not exist"
+      )
+      return
+    }
+    val childNode = animatedNodes.get(childNodeTag)
+    if (childNode == null) {
+      logMissingNode(
+          "connectAnimatedNodes: Animated node with tag (child) [$childNodeTag] does not exist"
+      )
+      return
+    }
     parentNode.addChild(childNode)
     updatedNodes.put(childNodeTag, childNode)
   }
 
   public fun disconnectAnimatedNodes(parentNodeTag: Int, childNodeTag: Int) {
-    val parentNode =
-        animatedNodes.get(parentNodeTag)
-            ?: throw JSApplicationIllegalArgumentException(
-                ("disconnectAnimatedNodes: Animated node with tag (parent) [${parentNodeTag}] does not exist"),
-            )
-    val childNode =
-        animatedNodes.get(childNodeTag)
-            ?: throw JSApplicationIllegalArgumentException(
-                ("disconnectAnimatedNodes: Animated node with tag (child) [${childNodeTag}] does not exist"),
-            )
+    // See connectAnimatedNodes: skip an operation on a node that has already been dropped.
+    val parentNode = animatedNodes.get(parentNodeTag)
+    if (parentNode == null) {
+      logMissingNode(
+          "disconnectAnimatedNodes: Animated node with tag (parent) [$parentNodeTag] does not exist"
+      )
+      return
+    }
+    val childNode = animatedNodes.get(childNodeTag)
+    if (childNode == null) {
+      logMissingNode(
+          "disconnectAnimatedNodes: Animated node with tag (child) [$childNodeTag] does not exist"
+      )
+      return
+    }
     parentNode.removeChild(childNode)
     updatedNodes.put(childNodeTag, childNode)
+  }
+
+  private fun logMissingNode(message: String) {
+    ReactSoftExceptionLogger.logSoftException(TAG, ReactNoCrashSoftException(message))
   }
 
   @UiThread

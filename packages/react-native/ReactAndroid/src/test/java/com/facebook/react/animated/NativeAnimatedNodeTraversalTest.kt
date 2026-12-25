@@ -184,6 +184,43 @@ class NativeAnimatedNodeTraversalTest {
   }
 
   @Test
+  fun testConnectAnimatedNodesSkipsMissingNode() {
+    // Regression test for #37267: a connect can reach native naming a node that was already
+    // dropped (e.g. its component unmounted during a navigation transition) or never created.
+    // connectAnimatedNodes() must skip it instead of throwing "Animated node with tag (child) [N]
+    // does not exist", and leave the rest of the graph working.
+    createSimpleAnimatedViewWithOpacity()
+
+    nativeAnimatedNodesManager.connectAnimatedNodes(1, 4) // Child node 4 does not exist.
+    nativeAnimatedNodesManager.connectAnimatedNodes(4, 3) // Parent node 4 does not exist.
+
+    assertThat(nativeAnimatedNodesManager.getNodeById(1)?.children?.map { it.tag })
+        .containsExactly(2)
+
+    nativeAnimatedNodesManager.setAnimatedNodeValue(1, 0.5)
+
+    val stylesCaptor: ArgumentCaptor<ReadableMap> = ArgumentCaptor.forClass(ReadableMap::class.java)
+    reset(uiManagerMock)
+    nativeAnimatedNodesManager.runUpdates(nextFrameTime())
+    verify(uiManagerMock).synchronouslyUpdateViewOnUIThread(eq(1000), capture(stylesCaptor))
+    assertThat(stylesCaptor.value.getDouble("opacity")).isEqualTo(0.5)
+  }
+
+  @Test
+  fun testDisconnectAnimatedNodesSkipsDroppedNode() {
+    // The teardown side of testConnectAnimatedNodesSkipsMissingNode: a disconnect queued before a
+    // node was dropped reaches native after it. disconnectAnimatedNodes() must skip it instead of
+    // throwing "Animated node with tag (parent) [N] does not exist".
+    createSimpleAnimatedViewWithOpacity()
+
+    nativeAnimatedNodesManager.dropAnimatedNode(2)
+
+    // Both calls name the dropped style node (id 2) and complete without throwing.
+    nativeAnimatedNodesManager.disconnectAnimatedNodes(1, 2)
+    nativeAnimatedNodesManager.disconnectAnimatedNodes(2, 3)
+  }
+
+  @Test
   fun testFramesAnimationWithFinalFrameBeingDifferentFromToValue() {
     createSimpleAnimatedViewWithOpacity()
 
