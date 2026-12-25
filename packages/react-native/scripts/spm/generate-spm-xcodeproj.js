@@ -2352,9 +2352,13 @@ function addPreActionToScheme(xml, targetUuid, syncScript) {
 
 /**
  * Ensure the app target's shared scheme runs the sync pre-action before each
- * build. Updates the scheme that builds the target if one exists,
- * otherwise creates a fresh shared scheme. Returns 'updated' | 'created' |
- * 'unchanged'.
+ * build. Prefers the app target's same-named shared scheme when it references
+ * the target, falling back to another shared scheme that references the target
+ * (for custom scheme names), or creating a fresh shared scheme. If a
+ * same-named scheme already exists on disk without referencing the target and
+ * no other shared scheme matches, leaves it untouched and warns rather than
+ * overwriting a user-owned scheme. Returns 'updated' | 'created' | 'unchanged'
+ * | 'skipped'.
  */
 /**
  * @type {(
@@ -2365,10 +2369,13 @@ function addPreActionToScheme(xml, targetUuid, syncScript) {
  *     projName: string,
  *     syncScript: string,
  *   },
- * ) => {status: 'updated' | 'unchanged' | 'created', file: string}}
+ * ) =>
+ *   | {status: 'updated' | 'unchanged' | 'created', file: string}
+ *   | {status: 'skipped', file: null}}
  */
 function injectOrCreateScheme(xcodeprojDir, opts) {
   const schemesDir = path.join(xcodeprojDir, 'xcshareddata', 'xcschemes');
+  const preferredFile = `${opts.appName}.xcscheme`;
   /** @type {Array<string>} */
   let schemeFiles = [];
   try {
@@ -2378,9 +2385,18 @@ function injectOrCreateScheme(xcodeprojDir, opts) {
   } catch {
     /* no shared schemes dir yet */
   }
-  for (const f of schemeFiles) {
+  const orderedSchemeFiles = schemeFiles.includes(preferredFile)
+    ? [preferredFile, ...schemeFiles.filter(f => f !== preferredFile)]
+    : schemeFiles;
+  for (const f of orderedSchemeFiles) {
     const p = path.join(schemesDir, f);
-    const xml = fs.readFileSync(p, 'utf8');
+    /** @type {string} */
+    let xml = '';
+    try {
+      xml = fs.readFileSync(p, 'utf8');
+    } catch {
+      continue;
+    }
     if (xml.includes(`BlueprintIdentifier = "${opts.targetUuid}"`)) {
       const updated = addPreActionToScheme(
         xml,
@@ -2393,15 +2409,30 @@ function injectOrCreateScheme(xcodeprojDir, opts) {
       };
     }
   }
-  const file = `${opts.appName}.xcscheme`;
+  const preferredPath = path.join(schemesDir, preferredFile);
+  let preferredExists = false;
+  try {
+    fs.lstatSync(preferredPath);
+    preferredExists = true;
+  } catch {
+    /* preferred scheme path does not exist yet */
+  }
+  if (preferredExists) {
+    warn(
+      `Shared scheme ${preferredFile} already exists and does not reference ` +
+        `target ${opts.appName}; skipping scheme pre-action (the Sync SPM ` +
+        'Autolinking build phase still runs).',
+    );
+    return {status: 'skipped', file: null};
+  }
   const xml = generateXcscheme(
     opts.appName,
     opts.targetUuid,
     opts.projName,
     opts.syncScript,
   );
-  writeIfChanged(path.join(schemesDir, file), xml);
-  return {status: 'created', file};
+  writeIfChanged(preferredPath, xml);
+  return {status: 'created', file: preferredFile};
 }
 
 /**
@@ -3139,6 +3170,44 @@ function injectSpmIntoExistingXcodeproj(opts) {
   });
   log(`Scheme sync pre-action: ${schemeResult.status}`);
 
+  // When an upgrade (or scheme rename) moves the pre-action to a different
+  // scheme file — or skips scheme creation — strip the stale pre-action from
+  // the previously recorded scheme so `deinit` does not leave it behind.
+  const prevSchemeFile = prevMarker?.scheme?.file;
+  let sameSchemeOnDisk = false;
+  if (
+    typeof prevSchemeFile === 'string' &&
+    prevSchemeFile !== '' &&
+    path.basename(prevSchemeFile) === prevSchemeFile &&
+    prevSchemeFile !== schemeResult.file
+  ) {
+    const schemesDir = path.join(xcodeprojPath, 'xcshareddata', 'xcschemes');
+    const prevSchemePath = path.join(schemesDir, prevSchemeFile);
+    try {
+      const prevStat = fs.statSync(prevSchemePath);
+      if (prevStat.isFile()) {
+        if (schemeResult.file != null) {
+          try {
+            const currentStat = fs.statSync(
+              path.join(schemesDir, schemeResult.file),
+            );
+            sameSchemeOnDisk =
+              prevStat.dev === currentStat.dev &&
+              prevStat.ino === currentStat.ino;
+          } catch {
+            /* current scheme cannot be stat'd */
+          }
+        }
+        if (!sameSchemeOnDisk) {
+          const prevXml = fs.readFileSync(prevSchemePath, 'utf8');
+          writeIfChanged(prevSchemePath, removePreActionFromScheme(prevXml));
+        }
+      }
+    } catch {
+      /* previous scheme was already deleted or is unreadable */
+    }
+  }
+
   // The RN version this app's xcframework artifact-cache slot should be
   // pinned to, when `add`/`update` was given an EXPLICIT `--version` — SETS
   // the pin. Omitting `--version` (opts.artifactsVersionOverride is null)
@@ -3218,11 +3287,13 @@ function injectSpmIntoExistingXcodeproj(opts) {
         cxxApiDefines: opts.cxxApiDefines ?? [],
         scheme: {
           file: schemeResult.file,
-          // Sticky — see mergeCreatedArrayFields for why a later sync cannot
-          // observe this for itself.
+          // Sticky for the same scheme file — see mergeCreatedArrayFields for
+          // why a later sync cannot observe this for itself.
           created:
             schemeResult.status === 'created' ||
-            prevMarker?.scheme?.created === true,
+            (schemeResult.file != null &&
+              (prevSchemeFile === schemeResult.file || sameSchemeOnDisk) &&
+              prevMarker?.scheme?.created === true),
         },
         gitignore,
       },
@@ -3596,6 +3667,7 @@ module.exports = {
   cleanupLeftoverPodsGroup,
   cleanupDanglingJavaScriptCoreRef,
   addPreActionToScheme,
+  injectOrCreateScheme,
   removePreActionFromScheme,
   findInjectedXcodeproj,
   readMarker,
