@@ -10,8 +10,11 @@
 'use strict';
 
 const {
+  DEFAULT_MODELS,
   assessPullRequest,
+  isModelAvailabilityFailure,
   parseModelDecision,
+  resolveModels,
   sensitivePaths,
 } = require('../metaImportRisk');
 
@@ -53,7 +56,7 @@ function modelResponse(requiresMetaImport, evidenceFiles = []) {
   };
 }
 
-function assess(files, fetchImpl, overrideContext = context) {
+function assess(files, fetchImpl, overrideContext = context, model) {
   return assessPullRequest({
     github: {
       rest: {pulls: {listFiles: jest.fn()}},
@@ -61,6 +64,7 @@ function assess(files, fetchImpl, overrideContext = context) {
     },
     context: overrideContext,
     apiKey: 'test-key',
+    model,
     fetchImpl,
   });
 }
@@ -135,7 +139,7 @@ describe('assessPullRequest', () => {
       status: 'low',
       aiComplete: true,
       trace: {
-        model: 'muse-spark-1.2',
+        model: 'muse-spark-1.3',
         forcedBy: [],
         decision: {
           requiresMetaImport: false,
@@ -321,5 +325,255 @@ describe('assessPullRequest', () => {
       trace: {failure: 'missing_or_incomplete_patch'},
     });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  test('falls back from muse-spark-1.3 to muse-spark-1.2 on HTTP 404', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => ({
+          error: {
+            code: 'model_not_found',
+            message: 'secret server detail should not be logged',
+          },
+        }),
+      })
+      .mockResolvedValueOnce(modelResponse(false));
+    const result = await assess([file('src/example.js')], fetchImpl);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).model).toBe(
+      'muse-spark-1.3',
+    );
+    expect(JSON.parse(fetchImpl.mock.calls[1][1].body).model).toBe(
+      'muse-spark-1.2',
+    );
+    expect(result).toMatchObject({
+      status: 'low',
+      aiComplete: true,
+      trace: {
+        model: 'muse-spark-1.2',
+        attempts: [
+          {
+            model: 'muse-spark-1.3',
+            failure: 'model_http_404',
+            errorCode: 'model_not_found',
+          },
+        ],
+        decision: {requiresMetaImport: false},
+      },
+    });
+    expect(JSON.stringify(result.trace)).not.toContain('secret server detail');
+  });
+
+  test('records sanitized error codes and all attempts when both default models return 404', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => ({
+          error: {code: 'model_not_found', message: 'raw error 1'},
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => ({
+          error: {code: 'model_not_found', message: 'raw error 2'},
+        }),
+      });
+    const result = await assess([file('src/example.js')], fetchImpl);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      status: 'unknown',
+      aiComplete: false,
+      trace: {
+        model: 'muse-spark-1.2',
+        failure: 'model_http_404',
+        errorCode: 'model_not_found',
+        attempts: [
+          {
+            model: 'muse-spark-1.3',
+            failure: 'model_http_404',
+            errorCode: 'model_not_found',
+          },
+          {
+            model: 'muse-spark-1.2',
+            failure: 'model_http_404',
+            errorCode: 'model_not_found',
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(result.trace)).not.toContain('raw error');
+  });
+
+  test('omits unsafe or non-JSON error codes from the trace', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => ({
+          error: {code: 'bad code with spaces!', message: 'nope'},
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => {
+          throw new SyntaxError('Unexpected end of JSON input');
+        },
+      });
+    const result = await assess([file('src/example.js')], fetchImpl);
+    expect(result.trace.errorCode).toBeUndefined();
+    expect(result.trace.attempts).toEqual([
+      {model: 'muse-spark-1.3', failure: 'model_http_404'},
+      {model: 'muse-spark-1.2', failure: 'model_http_404'},
+    ]);
+  });
+
+  test('does not fall back on non-404 HTTP errors', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({error: {code: 'rate_limit_exceeded'}}),
+    });
+    const result = await assess([file('src/example.js')], fetchImpl);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      status: 'unknown',
+      aiComplete: false,
+      trace: {
+        model: 'muse-spark-1.3',
+        failure: 'model_http_429',
+        errorCode: 'rate_limit_exceeded',
+      },
+    });
+    expect(result.trace.attempts).toBeUndefined();
+  });
+
+  test('records both attempts when fallback fails with a network error', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => ({error: {code: 'model_not_found'}}),
+      })
+      .mockRejectedValueOnce(new Error('Network down'));
+    const result = await assess([file('src/example.js')], fetchImpl);
+    expect(result).toMatchObject({
+      status: 'unknown',
+      aiComplete: false,
+      trace: {
+        model: 'muse-spark-1.2',
+        failure: 'model_request_failed',
+        attempts: [
+          {
+            model: 'muse-spark-1.3',
+            failure: 'model_http_404',
+            errorCode: 'model_not_found',
+          },
+          {
+            model: 'muse-spark-1.2',
+            failure: 'model_request_failed',
+          },
+        ],
+      },
+    });
+  });
+
+  test('pins to an explicit model override without cross-model fallback', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({error: {code: 'model_not_found'}}),
+    });
+    const result = await assess(
+      [file('src/example.js')],
+      fetchImpl,
+      context,
+      ' muse-spark-1.1 ',
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).model).toBe(
+      'muse-spark-1.1',
+    );
+    expect(result).toMatchObject({
+      status: 'unknown',
+      aiComplete: false,
+      trace: {
+        model: 'muse-spark-1.1',
+        failure: 'model_http_404',
+        errorCode: 'model_not_found',
+      },
+    });
+    expect(result.trace.attempts).toBeUndefined();
+  });
+
+  test('fails closed on invalid model override without calling fetch', async () => {
+    const fetchImpl = jest.fn();
+    const result = await assess(
+      [file('src/example.js')],
+      fetchImpl,
+      context,
+      'invalid model!',
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      status: 'unknown',
+      aiComplete: false,
+      trace: {
+        model: 'muse-spark-1.3',
+        failure: 'invalid_model_config',
+      },
+    });
+  });
+});
+
+describe('resolveModels', () => {
+  test('uses default order when unset or blank', () => {
+    expect(resolveModels(undefined)).toEqual(DEFAULT_MODELS);
+    expect(resolveModels('')).toEqual(DEFAULT_MODELS);
+    expect(resolveModels('   ')).toEqual(DEFAULT_MODELS);
+  });
+
+  test('accepts a trimmed model identifier and rejects invalid values', () => {
+    expect(resolveModels(' muse-spark-1.2 ')).toEqual(['muse-spark-1.2']);
+    expect(resolveModels('bad model')).toBeNull();
+    expect(resolveModels(123)).toBeNull();
+  });
+});
+
+describe('isModelAvailabilityFailure', () => {
+  test('distinguishes Muse availability failures from config and diff failures', () => {
+    for (const failure of [
+      'model_request_failed',
+      'model_http_404',
+      'model_http_408',
+      'model_http_429',
+      'model_http_500',
+      'model_http_503',
+    ]) {
+      expect(isModelAvailabilityFailure(failure)).toBe(true);
+    }
+    for (const failure of [
+      'model_http_400',
+      'model_http_401',
+      'model_http_402',
+      'model_http_403',
+      'invalid_model_decision',
+      'invalid_model_config',
+      'model_key_missing',
+      'diff_too_large',
+      'missing_or_incomplete_patch',
+      'file_list_unavailable',
+      undefined,
+    ]) {
+      expect(isModelAvailabilityFailure(failure)).toBe(false);
+    }
   });
 });
