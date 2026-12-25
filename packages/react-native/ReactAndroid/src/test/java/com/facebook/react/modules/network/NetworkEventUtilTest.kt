@@ -19,6 +19,8 @@ import com.facebook.testutils.shadows.ShadowArguments
 import com.facebook.testutils.shadows.ShadowInspectorNetworkReporter
 import com.facebook.testutils.shadows.ShadowSoLoader
 import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import okhttp3.MediaType
 import okhttp3.MultipartBody
@@ -267,6 +269,61 @@ class NetworkEventUtilTest {
     assertThat(args.getInt(0)).isEqualTo(requestId)
     assertThat(args.getString(1)).isEqualTo(error)
     assertThat(args.getBoolean(2)).isTrue
+  }
+
+  @Test
+  fun testOnRequestErrorWithCallTimeout() {
+    val requestId = 1
+    val error = "timeout"
+    val e: Throwable = InterruptedIOException("timeout")
+
+    NetworkEventUtil.onRequestError(
+        reactContext,
+        requestId,
+        "test_devtools_request_$requestId",
+        error,
+        e,
+    )
+
+    val eventNameCaptor = ArgumentCaptor.forClass(String::class.java)
+    val eventArgumentsCaptor = ArgumentCaptor.forClass(WritableArray::class.java)
+
+    verify(reactContext).emitDeviceEvent(eventNameCaptor.capture(), eventArgumentsCaptor.capture())
+
+    assertThat(eventNameCaptor.value).isEqualTo("didCompleteNetworkResponse")
+
+    val args = eventArgumentsCaptor.value
+    assertThat(args.size()).isEqualTo(3)
+    assertThat(args.getInt(0)).isEqualTo(requestId)
+    assertThat(args.getString(1)).isEqualTo(error)
+    assertThat(args.getBoolean(2)).isTrue
+  }
+
+  @Test
+  fun testOnRequestErrorWithCanceledRequest() {
+    val requestId = 1
+    val error = "Canceled"
+    val e: Throwable = IOException("Canceled")
+
+    NetworkEventUtil.onRequestError(
+        reactContext,
+        requestId,
+        "test_devtools_request_$requestId",
+        error,
+        e,
+    )
+
+    val eventNameCaptor = ArgumentCaptor.forClass(String::class.java)
+    val eventArgumentsCaptor = ArgumentCaptor.forClass(WritableArray::class.java)
+
+    verify(reactContext).emitDeviceEvent(eventNameCaptor.capture(), eventArgumentsCaptor.capture())
+
+    assertThat(eventNameCaptor.value).isEqualTo("didCompleteNetworkResponse")
+
+    val args = eventArgumentsCaptor.value
+    assertThat(args.size()).isEqualTo(2)
+    assertThat(args.getInt(0)).isEqualTo(requestId)
+    assertThat(args.getString(1)).isEqualTo(error)
   }
 
   @Test
