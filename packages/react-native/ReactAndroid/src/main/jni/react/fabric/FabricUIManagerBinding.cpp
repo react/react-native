@@ -6,6 +6,7 @@
  */
 
 #include "FabricUIManagerBinding.h"
+#include "AndroidScrollPreDiff.h"
 
 #include "AndroidAnimationChoreographer.h"
 #include "AndroidEventBeat.h"
@@ -32,7 +33,189 @@
 #include <react/renderer/uimanager/primitives.h>
 #include <react/utils/ContextContainer.h>
 
+#include <pthread.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <thread>
+
 namespace facebook::react {
+
+namespace {
+
+constexpr int64_t kAndroidScrollActiveWindowMs = 450;
+
+struct SurfaceScrollSlot {
+  std::atomic<SurfaceId> surfaceId{-1};
+  std::atomic<int64_t> deadlineMs{0};
+};
+
+// Lock-free per-surface active scroll table so concurrent surfaces do not
+// trigger background pre-diff on non-scrolling surfaces.
+std::array<SurfaceScrollSlot, 8> gAndroidScrollSlots{};
+std::atomic<uint32_t> gAndroidScrollSlotCursor{0};
+
+int64_t androidMonotonicNowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+bool isAndroidSurfaceScrollActive(SurfaceId surfaceId) {
+  if (surfaceId <= 0) {
+    return false;
+  }
+  const auto now = androidMonotonicNowMs();
+  for (const auto& slot : gAndroidScrollSlots) {
+    if (slot.surfaceId.load(std::memory_order_relaxed) == surfaceId) {
+      const auto deadline = slot.deadlineMs.load(std::memory_order_relaxed);
+      if (deadline != 0 && now < deadline) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+class AndroidScrollPreDiffWorker {
+ public:
+  static AndroidScrollPreDiffWorker& instance() {
+    static auto* worker = new AndroidScrollPreDiffWorker();
+    return *worker;
+  }
+
+  void enqueue(
+      std::shared_ptr<const MountingCoordinator> coordinator,
+      std::weak_ptr<FabricMountingManager> mountingManager) {
+    if (!coordinator) {
+      return;
+    }
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      for (const auto& pending : queue_) {
+        if (pending.coordinator.get() == coordinator.get()) {
+          return;
+        }
+      }
+      queue_.push_back(
+          PreDiffTask{std::move(coordinator), std::move(mountingManager)});
+    }
+    cv_.notify_one();
+  }
+
+ private:
+  struct PreDiffTask {
+    std::shared_ptr<const MountingCoordinator> coordinator;
+    std::weak_ptr<FabricMountingManager> mountingManager;
+  };
+
+  AndroidScrollPreDiffWorker() {
+    worker_ = std::thread([this]() {
+      // Linux/Bionic TASK_COMM_LEN is 16 bytes including NUL (max 15 chars).
+      pthread_setname_np(pthread_self(), "rn-pre-diff");
+      // Match android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY (-8).
+      setpriority(PRIO_PROCESS, 0, -8);
+      jni::ThreadScope::WithClassLoader([this]() { run(); });
+    });
+    worker_.detach();
+  }
+
+  void run() {
+    for (;;) {
+      PreDiffTask task;
+      {
+        std::unique_lock<std::mutex> lock(mutex_);
+        cv_.wait(lock, [this]() { return !queue_.empty(); });
+        task = std::move(queue_.front());
+        queue_.pop_front();
+      }
+      if (task.coordinator) {
+        auto mm = task.mountingManager.lock();
+        if (mm) {
+          task.coordinator->precomputeMutations(
+              /* enableCancellation = */ true,
+              [mm = std::move(mm)](
+                  SurfaceId surfaceId,
+                  int revisionNumber,
+                  const ShadowViewMutation::List& mutations,
+                  const std::atomic<bool>* cancelToken) {
+                AndroidScrollPreDiffAccess::prepackMountBatch(
+                    *mm, surfaceId, revisionNumber, mutations, cancelToken);
+              });
+        } else {
+          task.coordinator->precomputeMutations(
+              /* enableCancellation = */ true);
+        }
+      }
+    }
+  }
+
+  std::mutex mutex_;
+  std::condition_variable cv_;
+  std::deque<PreDiffTask> queue_;
+  std::thread worker_;
+};
+
+void maybeScheduleAndroidPreDiff(
+    const std::shared_ptr<const MountingCoordinator>& mountingCoordinator,
+    std::weak_ptr<FabricMountingManager> mountingManager) {
+  if (!mountingCoordinator ||
+      !ReactNativeFeatureFlags::enableFabricScrollPreDiff()) {
+    return;
+  }
+  // On Android/Bionic, `gettid() == getpid()` identifies the main UI thread.
+  // `FabricUIManager.onTransactionAvailable` drains UI-thread commits inline,
+  // so scheduling a background worker from the UI thread would always lose.
+  if (gettid() == getpid()) {
+    return;
+  }
+  if (isAndroidSurfaceScrollActive(mountingCoordinator->getSurfaceId())) {
+    mountingCoordinator->noteScrollActivity();
+  }
+  if (mountingCoordinator->shouldPreDiff(
+          MountingCoordinator::PreDiffGate::LayoutDirty) &&
+      mountingCoordinator->trySchedulePreDiff()) {
+    AndroidScrollPreDiffWorker::instance().enqueue(
+        mountingCoordinator, std::move(mountingManager));
+  }
+}
+
+} // namespace
+
+void noteAndroidSurfaceScrollActivity(SurfaceId surfaceId) {
+  if (surfaceId <= 0) {
+    return;
+  }
+  const auto now = androidMonotonicNowMs();
+  const auto deadline = now + kAndroidScrollActiveWindowMs;
+  for (auto& slot : gAndroidScrollSlots) {
+    if (slot.surfaceId.load(std::memory_order_relaxed) == surfaceId) {
+      slot.deadlineMs.store(deadline, std::memory_order_relaxed);
+      return;
+    }
+  }
+  for (auto& slot : gAndroidScrollSlots) {
+    const auto existingId = slot.surfaceId.load(std::memory_order_relaxed);
+    const auto existingDeadline =
+        slot.deadlineMs.load(std::memory_order_relaxed);
+    if (existingId <= 0 || existingDeadline <= now) {
+      slot.surfaceId.store(surfaceId, std::memory_order_relaxed);
+      slot.deadlineMs.store(deadline, std::memory_order_relaxed);
+      return;
+    }
+  }
+  const auto idx =
+      gAndroidScrollSlotCursor.fetch_add(1, std::memory_order_relaxed) %
+      gAndroidScrollSlots.size();
+  gAndroidScrollSlots[idx].surfaceId.store(
+      surfaceId, std::memory_order_relaxed);
+  gAndroidScrollSlots[idx].deadlineMs.store(
+      deadline, std::memory_order_relaxed);
+}
 
 void FabricUIManagerBinding::initHybrid(jni::alias_ref<jhybridobject> jobj) {
   setCxxInstance(jobj);
@@ -667,6 +850,12 @@ void FabricUIManagerBinding::schedulerDidFinishTransaction(
   if (ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid()) {
     // We don't do anything here. We will pull the transaction in
     // `schedulerShouldRenderTransactions`.
+    if (ReactNativeFeatureFlags::enableFabricScrollPreDiff() &&
+        ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid()) {
+      maybeScheduleAndroidPreDiff(
+          mountingCoordinator,
+          getMountingManager("schedulerDidFinishTransaction"));
+    }
   } else {
     // We shouldn't be pulling the transaction here (which triggers diffing of
     // the trees to determine the mutations to run on the host platform),
@@ -731,6 +920,7 @@ void FabricUIManagerBinding::schedulerShouldRenderTransactions(
       }
       pullable = mountingCoordinator;
     }
+    maybeScheduleAndroidPreDiff(mountingCoordinator, mountingManager);
     mountingManager->onTransactionAvailable(surfaceId);
   } else if (ReactNativeFeatureFlags::
                  enableAccumulatedUpdatesInRawPropsAndroid()) {

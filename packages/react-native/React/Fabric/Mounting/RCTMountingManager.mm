@@ -12,11 +12,13 @@
 #import <React/RCTAssert.h>
 #import <React/RCTComponent.h>
 #import <React/RCTLog.h>
+#import <React/RCTScrollViewComponentView.h>
 #import <React/RCTUtils.h>
 #import <cxxreact/TraceSection.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/components/image/ImageComponentDescriptor.h>
 #import <react/renderer/components/root/RootShadowNode.h>
+#import <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #import <react/renderer/core/LayoutableShadowNode.h>
 #import <react/renderer/core/RawProps.h>
 #import <react/renderer/mounting/TelemetryController.h>
@@ -28,6 +30,10 @@
 #import <React/RCTMountingTransactionObserverCoordinator.h>
 
 using namespace facebook::react;
+
+@interface RCTScrollViewComponentView (ScrollActivity)
+- (void)setScrollCoordinator:(const std::shared_ptr<const MountingCoordinator> &)coordinator;
+@end
 
 static SurfaceId RCTSurfaceIdForView(UIView *view)
 {
@@ -45,7 +51,8 @@ static void RCTPerformMountInstructions(
     const ShadowViewMutationList &mutations,
     RCTComponentViewRegistry *registry,
     RCTMountingTransactionObserverCoordinator &observerCoordinator,
-    SurfaceId surfaceId)
+    SurfaceId surfaceId,
+    const std::shared_ptr<const MountingCoordinator> &coordinator)
 {
   TraceSection s("RCTPerformMountInstructions");
 
@@ -56,6 +63,10 @@ static void RCTPerformMountInstructions(
         auto &newChildViewDescriptor =
             [registry dequeueComponentViewWithComponentHandle:newChildShadowView.componentHandle
                                                           tag:newChildShadowView.tag];
+        if (newChildShadowView.componentHandle == ScrollViewShadowNode::Handle() &&
+            ReactNativeFeatureFlags::enableFabricScrollPreDiff()) {
+          [(RCTScrollViewComponentView *)newChildViewDescriptor.view setScrollCoordinator:coordinator];
+        }
         observerCoordinator.registerViewComponentDescriptor(newChildViewDescriptor, surfaceId);
         break;
       }
@@ -143,6 +154,12 @@ static void RCTPerformMountInstructions(
 
 @implementation RCTMountingManager {
   RCTMountingTransactionObserverCoordinator _observerCoordinator;
+  dispatch_once_t _preDiffQueueOnce;
+  dispatch_queue_t _preDiffQueue;
+  std::atomic<unsigned> _pendingDispatches;
+  std::atomic<unsigned> _pendingBarrierCommands;
+  // Accessed only on `_preDiffQueue` to bound skipped wakes under continuous pushes.
+  unsigned _consecutiveSkips;
   BOOL _transactionInFlight;
   BOOL _followUpTransactionRequired;
   std::shared_ptr<const ContextContainer> _contextContainer;
@@ -152,6 +169,9 @@ static void RCTPerformMountInstructions(
 {
   if (self = [super init]) {
     _componentViewRegistry = [RCTComponentViewRegistry new];
+    _pendingDispatches.store(0);
+    _pendingBarrierCommands.store(0);
+    _consecutiveSkips = 0;
   }
 
   return self;
@@ -191,6 +211,45 @@ static void RCTPerformMountInstructions(
                                           componentViewDescriptor:rootViewDescriptor];
 }
 
+- (dispatch_queue_t)_preDiffQueue
+{
+  dispatch_once(&_preDiffQueueOnce, ^{
+    self->_preDiffQueue = dispatch_queue_create(
+        "com.facebook.react.fabric.preDiff",
+        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+  });
+  return _preDiffQueue;
+}
+
+- (void)_schedulePreDiffOnBackgroundQueue:(std::shared_ptr<const MountingCoordinator>)mountingCoordinator
+{
+  if (!mountingCoordinator->trySchedulePreDiff()) {
+    // A worker is already queued for this coordinator and will pick up the
+    // latest revision once it snapshots `lastRevision_`.
+    return;
+  }
+  _pendingDispatches.fetch_add(1, std::memory_order_acq_rel);
+  dispatch_async([self _preDiffQueue], ^{
+    const auto status = mountingCoordinator->precomputeMutations();
+    if (status == MountingCoordinator::PreDiffStatus::NothingToDiff ||
+        (status == MountingCoordinator::PreDiffStatus::Obsolete && self->_consecutiveSkips < 2 &&
+         self->_pendingBarrierCommands.load(std::memory_order_acquire) == 0 &&
+         mountingCoordinator->hasPreDiffScheduled())) {
+      if (status == MountingCoordinator::PreDiffStatus::Obsolete) {
+        self->_consecutiveSkips++;
+      }
+      self->_pendingDispatches.fetch_sub(1, std::memory_order_acq_rel);
+      return;
+    }
+    self->_consecutiveSkips = 0;
+    RCTExecuteOnMainQueue(^{
+      RCTAssertMainQueue();
+      [self initiateTransaction:mountingCoordinator];
+      self->_pendingDispatches.fetch_sub(1, std::memory_order_acq_rel);
+    });
+  });
+}
+
 - (void)scheduleTransaction:(std::shared_ptr<const MountingCoordinator>)mountingCoordinator
 {
   if (RCTIsMainQueue()) {
@@ -198,13 +257,38 @@ static void RCTPerformMountInstructions(
     // * No need to do a thread jump;
     // * No need to do expensive copy of all mutations;
     // * No need to allocate a block.
-    [self initiateTransaction:*mountingCoordinator];
+    [self initiateTransaction:mountingCoordinator];
+    return;
+  }
+
+  if (mountingCoordinator->shouldPreDiff()) {
+    [self _schedulePreDiffOnBackgroundQueue:std::move(mountingCoordinator)];
     return;
   }
 
   RCTExecuteOnMainQueue(^{
     RCTAssertMainQueue();
-    [self initiateTransaction:*mountingCoordinator];
+    [self initiateTransaction:mountingCoordinator];
+  });
+}
+
+// Off-main commands must not overtake an earlier mount that is still on the
+// worker. Keep subsequent commands ordered until all main blocks are enqueued.
+- (void)_dispatchAfterPendingMounts:(dispatch_block_t)block
+{
+  if (_pendingDispatches.load(std::memory_order_acquire) == 0) {
+    RCTExecuteOnMainQueue(block);
+    return;
+  }
+  _pendingDispatches.fetch_add(1, std::memory_order_acq_rel);
+  _pendingBarrierCommands.fetch_add(1, std::memory_order_acq_rel);
+  dispatch_async([self _preDiffQueue], ^{
+    self->_pendingBarrierCommands.fetch_sub(1, std::memory_order_acq_rel);
+    self->_consecutiveSkips = 2;
+    RCTExecuteOnMainQueue(^{
+      block();
+      self->_pendingDispatches.fetch_sub(1, std::memory_order_acq_rel);
+    });
   });
 }
 
@@ -218,9 +302,9 @@ static void RCTPerformMountInstructions(
     return;
   }
 
-  RCTExecuteOnMainQueue(^{
+  [self _dispatchAfterPendingMounts:^{
     [self synchronouslyDispatchCommandOnUIThread:reactTag commandName:commandName args:args];
-  });
+  }];
 }
 
 - (void)sendAccessibilityEvent:(ReactTag)reactTag eventType:(NSString *)eventType
@@ -233,12 +317,12 @@ static void RCTPerformMountInstructions(
     return;
   }
 
-  RCTExecuteOnMainQueue(^{
+  [self _dispatchAfterPendingMounts:^{
     [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag eventType:eventType];
-  });
+  }];
 }
 
-- (void)initiateTransaction:(const MountingCoordinator &)mountingCoordinator
+- (void)initiateTransaction:(const std::shared_ptr<const MountingCoordinator> &)mountingCoordinator
 {
   TraceSection s("-[RCTMountingManager initiateTransaction:]");
   RCTAssertMainQueue();
@@ -256,21 +340,21 @@ static void RCTPerformMountInstructions(
   } while (_followUpTransactionRequired);
 }
 
-- (void)performTransaction:(const MountingCoordinator &)mountingCoordinator
+- (void)performTransaction:(const std::shared_ptr<const MountingCoordinator> &)mountingCoordinator
 {
   TraceSection s("-[RCTMountingManager performTransaction:]");
   RCTAssertMainQueue();
 
-  auto surfaceId = mountingCoordinator.getSurfaceId();
+  auto surfaceId = mountingCoordinator->getSurfaceId();
 
-  mountingCoordinator.getTelemetryController().pullTransaction(
+  mountingCoordinator->getTelemetryController().pullTransaction(
       [&](const MountingTransaction &transaction, const SurfaceTelemetry &surfaceTelemetry) {
         [self.delegate mountingManager:self willMountComponentsWithRootTag:surfaceId];
         _observerCoordinator.notifyObserversMountingTransactionWillMount(transaction, surfaceTelemetry);
       },
       [&](const MountingTransaction &transaction, const SurfaceTelemetry &surfaceTelemetry) {
         RCTPerformMountInstructions(
-            transaction.getMutations(), _componentViewRegistry, _observerCoordinator, surfaceId);
+            transaction.getMutations(), _componentViewRegistry, _observerCoordinator, surfaceId, mountingCoordinator);
       },
       [&](const MountingTransaction &transaction, const SurfaceTelemetry &surfaceTelemetry) {
         _observerCoordinator.notifyObserversMountingTransactionDidMount(transaction, surfaceTelemetry);

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<825e78a447047b7779c02d03fd179ff6>>
+ * @generated SignedSource<<5735b68df99f90e495d989d301f3d467>>
  */
 
 /**
@@ -180,6 +180,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableFabricLogs() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableFabricLogs");
+    return method(javaProvider_);
+  }
+
+  bool enableFabricScrollPreDiff() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableFabricScrollPreDiff");
     return method(javaProvider_);
   }
 
@@ -829,6 +835,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableFabricLogs(
   return ReactNativeFeatureFlags::enableFabricLogs();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableFabricScrollPreDiff(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableFabricScrollPreDiff();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableFlexItemPercentMinMaxAgainstContainerInStrictMode(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
@@ -1367,6 +1378,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableFabricLogs",
         JReactNativeFeatureFlagsCxxInterop::enableFabricLogs),
+      makeNativeMethod(
+        "enableFabricScrollPreDiff",
+        JReactNativeFeatureFlagsCxxInterop::enableFabricScrollPreDiff),
       makeNativeMethod(
         "enableFlexItemPercentMinMaxAgainstContainerInStrictMode",
         JReactNativeFeatureFlagsCxxInterop::enableFlexItemPercentMinMaxAgainstContainerInStrictMode),

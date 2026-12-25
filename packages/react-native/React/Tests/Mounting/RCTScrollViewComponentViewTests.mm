@@ -5,8 +5,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <React/RCTComponentViewFactory.h>
+#import <React/RCTComponentViewRegistry.h>
 #import <React/RCTEnhancedScrollView.h>
 #import <React/RCTLog.h>
+#import <React/RCTMountingManager.h>
+#import <React/RCTMountingManagerDelegate.h>
 #import <React/RCTScrollContentViewComponentView.h>
 #import <React/RCTScrollViewComponentView.h>
 #import <React/RCTSurfaceTouchHandler.h>
@@ -17,14 +21,19 @@
 #import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #import <react/renderer/components/scrollview/ScrollContentViewState.h>
+#import <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
 #import <react/renderer/components/scrollview/ScrollViewProps.h>
 #import <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #import <react/renderer/components/view/TouchEventEmitter.h>
+#import <react/renderer/components/view/ViewComponentDescriptor.h>
 #import <react/renderer/core/EventBeat.h>
 #import <react/renderer/core/EventDispatcher.h>
 #import <react/renderer/core/EventListener.h>
 #import <react/renderer/core/EventQueueProcessor.h>
 #import <react/renderer/core/StateUpdate.h>
+#import <react/renderer/mounting/MountingCoordinator.h>
+#import <react/renderer/mounting/ShadowTree.h>
+#import <react/renderer/mounting/ShadowTreeDelegate.h>
 #import <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #import <react/utils/ContextContainer.h>
 
@@ -93,6 +102,50 @@ class ScopedScrollContentFeatureFlags {
   {
     ReactNativeFeatureFlags::dangerouslyReset();
   }
+};
+
+class ScrollPreDiffFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableFabricScrollPreDiff() override
+  {
+    return true;
+  }
+};
+
+class ScopedScrollPreDiffFeatureFlags {
+ public:
+  explicit ScopedScrollPreDiffFeatureFlags(bool enabled)
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    if (enabled) {
+      ReactNativeFeatureFlags::override(std::make_unique<ScrollPreDiffFeatureFlags>());
+    }
+  }
+
+  ~ScopedScrollPreDiffFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+class NoOpShadowTreeDelegate final : public facebook::react::ShadowTreeDelegate {
+ public:
+  facebook::react::RootShadowNode::Unshared shadowTreeWillCommit(
+      const facebook::react::ShadowTree & /*shadowTree*/,
+      const facebook::react::RootShadowNode::Shared & /*oldRootShadowNode*/,
+      const facebook::react::RootShadowNode::Unshared &newRootShadowNode,
+      const facebook::react::ShadowTreeCommitOptions & /*commitOptions*/) const override
+  {
+    return newRootShadowNode;
+  }
+
+  void shadowTreeDidFinishTransaction(
+      std::shared_ptr<const facebook::react::MountingCoordinator> /*mountingCoordinator*/,
+      bool /*mountSynchronously*/) const override
+  {
+  }
+
+  void shadowTreeDidFinishReactCommit(const facebook::react::ShadowTree & /*shadowTree*/) const override {}
 };
 
 class ScrollContentStateDispatch {
@@ -284,6 +337,34 @@ class TouchEventRecorder {
 - (void)_keyboardWillChangeFrame:(NSNotification *)notification;
 - (void)_prepareForMaintainVisibleScrollPosition;
 - (void)_adjustForMaintainVisibleContentPosition;
+- (void)setScrollCoordinator:(const std::shared_ptr<const facebook::react::MountingCoordinator> &)coordinator;
+@end
+
+@interface RCTPreDiffOrderTestDelegate : NSObject <RCTMountingManagerDelegate>
+@property (nonatomic, assign) facebook::react::Tag scrollViewTag;
+@property (nonatomic, assign) BOOL didMountScrollView;
+@property (nonatomic, assign) CGFloat scrollOffsetAtFirstMount;
+@end
+
+@implementation RCTPreDiffOrderTestDelegate
+
+- (void)mountingManager:(RCTMountingManager *)mountingManager willMountComponentsWithRootTag:(ReactTag)rootTag
+{
+}
+
+- (void)mountingManager:(RCTMountingManager *)mountingManager didMountComponentsWithRootTag:(ReactTag)rootTag
+{
+  if (_didMountScrollView) {
+    return;
+  }
+  UIView<RCTComponentViewProtocol> *componentView =
+      [mountingManager.componentViewRegistry findComponentViewWithTag:_scrollViewTag];
+  if ([componentView isKindOfClass:[RCTScrollViewComponentView class]]) {
+    _didMountScrollView = YES;
+    _scrollOffsetAtFirstMount = ((RCTScrollViewComponentView *)componentView).scrollView.contentOffset.y;
+  }
+}
+
 @end
 
 @interface RCTInsetTestScrollView : RCTEnhancedScrollView
@@ -703,6 +784,190 @@ class TouchEventRecorder {
   XCTAssertEqual(stateDispatch.nativeStateChanges, 1u);
   XCTAssertEqual(stateDispatch.unrelatedStateChanges, 1u);
   XCTAssertEqual(stateDispatch.latestUnrelatedData.safeAreaPadding.top, 99);
+}
+
+- (void)testScrollPreDiffIgnoresInitialSafeAreaInsetAndTracksRealScroll
+{
+  ScopedScrollPreDiffFeatureFlags flags(true);
+  NoOpShadowTreeDelegate shadowTreeDelegate;
+  ContextContainer contextContainer;
+  facebook::react::ShadowTree firstTree(11, {}, {}, shadowTreeDelegate, contextContainer);
+  facebook::react::ShadowTree secondTree(21, {}, {}, shadowTreeDelegate, contextContainer);
+  auto firstCoordinator = firstTree.getMountingCoordinator();
+  auto secondCoordinator = secondTree.getMountingCoordinator();
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:window.bounds];
+  [window addSubview:view];
+  [view setScrollCoordinator:firstCoordinator];
+
+  // Rest offset matching `-adjustedContentInset.top` (including @3x 1/3 pt rounding) must not arm scroll Pre-Diff.
+  view.scrollView.contentInset = UIEdgeInsetsMake(44.0, 0, 0, 0);
+  view.scrollView.contentOffset = CGPointMake(0, -44.0 + (1.0 / 3.0));
+  XCTAssertFalse(firstCoordinator->isScrollActive());
+
+  // Real scrolling past the 0.5pt deadzone marks scroll activity on the bound surface coordinator.
+  view.scrollView.contentOffset = CGPointMake(0, 48.0);
+  XCTAssertTrue(firstCoordinator->isScrollActive());
+
+  // Recycling clears `_scrollCoordinator` so subsequent scroll callbacks cannot leak across surfaces.
+  [view setScrollCoordinator:secondCoordinator];
+  [view prepareForRecycle];
+  view.scrollView.contentOffset = CGPointMake(0, 96.0);
+  XCTAssertFalse(secondCoordinator->isScrollActive());
+}
+
+- (void)testMountingManagerOrdersCommandsBehindPendingPreDiff
+{
+  ScopedScrollPreDiffFeatureFlags flags(true);
+  constexpr facebook::react::SurfaceId kSurfaceId = 11;
+  constexpr facebook::react::Tag kScrollViewTag = 100;
+  constexpr facebook::react::Tag kTrailingViewTag = 102;
+
+  RuntimeScheduler runtimeScheduler([](std::function<void(facebook::jsi::Runtime &)> && /*callback*/) {});
+  StatePipe statePipe = [](const StateUpdate & /*update*/) {};
+  auto ownerBox = std::make_shared<EventBeat::OwnerBox>();
+  auto dispatcher = std::make_shared<EventDispatcher>(
+      EventQueueProcessor({}, {}, statePipe, {}),
+      std::make_unique<EventBeat>(ownerBox, runtimeScheduler),
+      statePipe,
+      std::weak_ptr<EventLogger>{});
+  ownerBox->owner = dispatcher;
+  auto contextContainer = std::make_shared<ContextContainer>();
+  ComponentDescriptorParameters descriptorParams{
+      .eventDispatcher = dispatcher, .contextContainer = contextContainer, .flavor = nullptr};
+  facebook::react::ViewComponentDescriptor viewDescriptor(descriptorParams);
+  facebook::react::ScrollViewComponentDescriptor scrollDescriptor(descriptorParams);
+
+  NoOpShadowTreeDelegate shadowTreeDelegate;
+  facebook::react::ShadowTree shadowTree(kSurfaceId, {}, {}, shadowTreeDelegate, *contextContainer);
+  auto coordinator = shadowTree.getMountingCoordinator();
+
+  RCTMountingManager *mountingManager = [RCTMountingManager new];
+  [mountingManager.componentViewRegistry.componentViewFactory registerComponentViewClass:[RCTViewComponentView class]];
+  [mountingManager.componentViewRegistry.componentViewFactory
+      registerComponentViewClass:[RCTScrollViewComponentView class]];
+  RCTPreDiffOrderTestDelegate *delegate = [RCTPreDiffOrderTestDelegate new];
+  delegate.scrollViewTag = kScrollViewTag;
+  mountingManager.delegate = delegate;
+
+  UIView *hostView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  [mountingManager attachSurfaceToView:hostView surfaceId:kSurfaceId];
+
+  using ChildList = std::vector<std::shared_ptr<const facebook::react::ShadowNode>>;
+  auto viewProps = std::make_shared<facebook::react::ViewProps>();
+  viewProps->collapsable = false;
+  auto *viewDescriptorPtr = &viewDescriptor;
+  auto makeViewChildren = [viewDescriptorPtr, viewProps, kSurfaceId](int count, facebook::react::Tag baseTag) {
+    auto list = std::make_shared<ChildList>();
+    list->reserve(static_cast<size_t>(count) + 2);
+    for (int i = 0; i < count; ++i) {
+      auto family = viewDescriptorPtr->createFamily(
+          {.tag = baseTag + static_cast<facebook::react::Tag>(i * 2),
+           .surfaceId = kSurfaceId,
+           .instanceHandle = nullptr});
+      auto state = viewDescriptorPtr->createInitialState(viewProps, family);
+      list->push_back(viewDescriptorPtr->createShadowNode(
+          facebook::react::ShadowNodeFragment{.props = viewProps, .state = state}, family));
+    }
+    return list;
+  };
+
+  int heavyCount = 512;
+  facebook::react::Tag nextBaseTag = 200;
+  while (!coordinator->shouldPreDiff() && heavyCount <= 16384) {
+    auto heavyChildren = makeViewChildren(heavyCount, nextBaseTag);
+    nextBaseTag += static_cast<facebook::react::Tag>(heavyCount * 2 + 10);
+    shadowTree.commit(
+        [heavyChildren](const facebook::react::RootShadowNode &oldRoot) {
+          return std::static_pointer_cast<facebook::react::RootShadowNode>(
+              oldRoot.ShadowNode::clone(facebook::react::ShadowNodeFragment{.children = heavyChildren}));
+        },
+        {.enableStateReconciliation = false, .mountSynchronously = true});
+    // Measure pure C++ diff cost without allocating hundreds of UIViews so slow CI runners cannot
+    // expire the 450ms scroll window mid-mount.
+    coordinator->precomputeMutations();
+    coordinator->noteScrollActivity();
+    if (!coordinator->shouldPreDiff()) {
+      heavyCount *= 2;
+    }
+  }
+  XCTAssertTrue(coordinator->shouldPreDiff());
+  shadowTree.commitEmptyTree();
+  [mountingManager scheduleTransaction:coordinator];
+
+  auto scrollProps = std::make_shared<ScrollViewProps>();
+  scrollProps->scrollToOverflowEnabled = true;
+  auto scrollFamily =
+      scrollDescriptor.createFamily({.tag = kScrollViewTag, .surfaceId = kSurfaceId, .instanceHandle = nullptr});
+  auto scrollState = scrollDescriptor.createInitialState(scrollProps, scrollFamily);
+  auto scrollNode = scrollDescriptor.createShadowNode(
+      facebook::react::ShadowNodeFragment{.props = scrollProps, .state = scrollState}, scrollFamily);
+
+  auto trailingFamily =
+      viewDescriptor.createFamily({.tag = kTrailingViewTag, .surfaceId = kSurfaceId, .instanceHandle = nullptr});
+  auto trailingState = viewDescriptor.createInitialState(viewProps, trailingFamily);
+  auto trailingNode = viewDescriptor.createShadowNode(
+      facebook::react::ShadowNodeFragment{.props = viewProps, .state = trailingState}, trailingFamily);
+
+  auto firstChildren = makeViewChildren(32, nextBaseTag);
+  firstChildren->push_back(scrollNode);
+  auto secondChildren = std::make_shared<ChildList>(*firstChildren);
+  secondChildren->push_back(trailingNode);
+
+  auto *shadowTreePtr = &shadowTree;
+  coordinator->noteScrollActivity();
+  dispatch_queue_t bgQueue = dispatch_queue_create("com.facebook.react.tests.prediff", DISPATCH_QUEUE_SERIAL);
+  dispatch_sync(bgQueue, ^{
+    shadowTreePtr->commit(
+        [firstChildren](const facebook::react::RootShadowNode &oldRoot) {
+          return std::static_pointer_cast<facebook::react::RootShadowNode>(
+              oldRoot.ShadowNode::clone(facebook::react::ShadowNodeFragment{.children = firstChildren}));
+        },
+        {.enableStateReconciliation = false, .mountSynchronously = true});
+    [mountingManager scheduleTransaction:coordinator];
+
+    shadowTreePtr->commit(
+        [secondChildren](const facebook::react::RootShadowNode &oldRoot) {
+          return std::static_pointer_cast<facebook::react::RootShadowNode>(
+              oldRoot.ShadowNode::clone(facebook::react::ShadowNodeFragment{.children = secondChildren}));
+        },
+        {.enableStateReconciliation = false, .mountSynchronously = true});
+    [mountingManager dispatchCommand:kScrollViewTag commandName:@"scrollTo" args:@[ @0, @48, @NO ]];
+    [mountingManager scheduleTransaction:coordinator];
+  });
+
+  NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(id _Nullable, NSDictionary<NSString *, id> *_Nullable) {
+    UIView<RCTComponentViewProtocol> *trailingView =
+        [mountingManager.componentViewRegistry findComponentViewWithTag:kTrailingViewTag];
+    RCTScrollViewComponentView *scrollView =
+        (RCTScrollViewComponentView *)[mountingManager.componentViewRegistry findComponentViewWithTag:kScrollViewTag];
+    return trailingView != nil && scrollView != nil && fabs(scrollView.scrollView.contentOffset.y - 48.0) < 0.01;
+  }];
+  XCTNSPredicateExpectation *expectation = [[XCTNSPredicateExpectation alloc] initWithPredicate:settled object:nil];
+  [self waitForExpectations:@[ expectation ] timeout:5];
+
+  RCTScrollViewComponentView *mountedScrollView =
+      (RCTScrollViewComponentView *)[mountingManager.componentViewRegistry findComponentViewWithTag:kScrollViewTag];
+  XCTAssertNotNil(mountedScrollView);
+  XCTAssertTrue(delegate.didMountScrollView);
+  XCTAssertEqualWithAccuracy(delegate.scrollOffsetAtFirstMount, 0.0, 0.01);
+  XCTAssertEqualWithAccuracy(mountedScrollView.scrollView.contentOffset.y, 48.0, 0.01);
+
+  // Drain any trailing coalesced block on `_preDiffQueue` before tearing down the surface.
+  dispatch_sync(bgQueue, ^{
+    [mountingManager dispatchCommand:kScrollViewTag commandName:@"scrollTo" args:@[ @0, @64, @NO ]];
+  });
+  NSPredicate *drained = [NSPredicate predicateWithBlock:^BOOL(id _Nullable, NSDictionary<NSString *, id> *_Nullable) {
+    return fabs(mountedScrollView.scrollView.contentOffset.y - 64.0) < 0.01;
+  }];
+  XCTNSPredicateExpectation *drainExpectation = [[XCTNSPredicateExpectation alloc] initWithPredicate:drained
+                                                                                              object:nil];
+  [self waitForExpectations:@[ drainExpectation ] timeout:5];
+
+  shadowTree.commitEmptyTree();
+  [mountingManager scheduleTransaction:coordinator];
+  [mountingManager detachSurfaceFromView:hostView surfaceId:kSurfaceId];
 }
 // NOLINTEND(cppcoreguidelines-pro-type-vararg, misc-throw-by-value-catch-by-reference)
 

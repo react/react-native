@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<61680bacc6de25d774aa8c906f0c4f8e>>
+ * @generated SignedSource<<6bdd841e9b0f0edd047a22f4147c4469>>
  */
 
 /**
@@ -160,6 +160,11 @@ class ReactNativeFeatureFlags {
    * This feature flag enables logs for Fabric.
    */
   RN_EXPORT static bool enableFabricLogs();
+
+  /**
+   * When enabled, Fabric pre-computes heavy ShadowTree mutations on a background serial queue during active scrolling.
+   */
+  RN_EXPORT static bool enableFabricScrollPreDiff();
 
   /**
    * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
