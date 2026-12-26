@@ -1,0 +1,17 @@
+appId: ${APP_ID} # iOS: com.meta.RNTester.localDevelopment | Android: com.facebook.react.uiapp
+---
+- launchApp
+- stopApp
+- openLink: rntester://example/ViewExample/flattening-in-one-update
+- runFlow: ./helpers/confirm-open-link.yml
+- extendedWaitUntil:
+    visible: 'Old label'
+    timeout: 120000
+# An outdated opacity would hide the label.
+- tapOn: 'Flatten and unflatten'
+- assertVisible: 'Old label'
+# A lost view would keep the old label under the new one.
+- tapOn: 'Flatten'
+- tapOn: 'Replace label'
+- assertVisible: 'New label'
+- assertNotVisible: 'Old label'

@@ -32,6 +32,7 @@
 #include <cmath>
 #include <deque>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace facebook::react {
@@ -604,6 +605,23 @@ jint FabricMountingManager::getPlatformComponentNameId(
   return id;
 }
 
+// Whether a view is deleted and later created again. A single diff never does
+// that, but a transaction merged from several commits can, when a view is
+// flattened and unflattened again.
+static bool recreatesDeletedView(const ShadowViewMutationList& mutations) {
+  std::unordered_set<Tag> deletedTags;
+  for (const auto& mutation : mutations) {
+    if (mutation.type == ShadowViewMutation::Delete) {
+      deletedTags.insert(mutation.oldChildShadowView.tag);
+    } else if (
+        mutation.type == ShadowViewMutation::Create && !deletedTags.empty() &&
+        deletedTags.contains(mutation.newChildShadowView.tag)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void FabricMountingManager::executeMount(
     const MountingTransaction& transaction,
     bool synchronous) {
@@ -618,8 +636,11 @@ void FabricMountingManager::executeMount(
   auto surfaceId = transaction.getSurfaceId();
   auto& mutations = transaction.getMutations();
 
+  // Grouping mount items by type would apply the updates and the delete of the
+  // old view to the view created after it.
   bool maintainMutationOrder =
-      ReactNativeFeatureFlags::disableMountItemReorderingAndroid();
+      ReactNativeFeatureFlags::disableMountItemReorderingAndroid() ||
+      recreatesDeletedView(mutations);
   bool updateViewsOnDensityChange =
       ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange();
 
@@ -1078,12 +1099,10 @@ void FabricMountingManager::executeMount(
   }
 
   // Write deletes last - so that all prop updates, etc, for the tag in the same
-  // batch don't fail. Without additional machinery, moving deletes here
-  // requires that the differ never produces "DELETE...CREATE" in that order for
-  // the same tag. It's nice to be able to batch all similar operations together
-  // for space efficiency.
-  // FIXME: this optimization is incorrect when multiple transactions are
-  // merged together
+  // batch don't fail. This requires that there is no "DELETE...CREATE" in that
+  // order for the same tag, so batches with one maintain the mutation order.
+  // It's nice to be able to batch all similar operations together for space
+  // efficiency.
   if (!cppDeleteMountItems.empty()) {
     writeMountItemPreamble(
         buffer, CppMountItem::Type::Delete, cppDeleteMountItems.size());
