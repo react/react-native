@@ -205,7 +205,11 @@ module.exports = {
             .map(eventEmitter => EventEmitterHeaderTemplate(eventEmitter))
             .join('\n'),
           protocolMethods: methodSerializations
-            .map(({protocolMethod}) => protocolMethod)
+            .map(({protocolMethod, optional}) =>
+              optional
+                ? `@optional\n${protocolMethod}\n@required`
+                : protocolMethod,
+            )
             .join('\n'),
         }),
       );

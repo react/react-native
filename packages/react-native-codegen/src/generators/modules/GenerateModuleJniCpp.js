@@ -60,22 +60,29 @@ const HostFunctionTemplate = ({
 
 const ModuleClassConstructorTemplate = ({
   hasteModuleName,
+  javaSpecName,
   eventEmitters,
   methods,
 }: Readonly<{
   hasteModuleName: string,
+  javaSpecName: string,
   eventEmitters: ReadonlyArray<NativeModuleEventEmitterShape>,
   methods: ReadonlyArray<{
     propertyName: string,
     argCount: number,
+    optional: boolean,
+    jniSignature: string,
   }>,
 }>) => {
   return `
 ${hasteModuleName}SpecJSI::${hasteModuleName}SpecJSI(const JavaTurboModule::InitParams &params)
   : JavaTurboModule(params) {
 ${methods
-  .map(({propertyName, argCount}) => {
-    return `  methodMap_["${propertyName}"] = MethodMetadata {${argCount}, __hostFunction_${hasteModuleName}SpecJSI_${propertyName}};`;
+  .map(({propertyName, argCount, optional, jniSignature}) => {
+    const entry = `methodMap_["${propertyName}"] = MethodMetadata {${argCount}, __hostFunction_${hasteModuleName}SpecJSI_${propertyName}};`;
+    return optional
+      ? `  if (hasOptionalVoidMethod(params.instance, "${javaSpecName}", "${propertyName}", "${jniSignature}")) {\n    ${entry}\n  }`
+      : `  ${entry}`;
   })
   .join('\n')}${
     eventEmitters.length > 0
@@ -104,15 +111,53 @@ const ModuleLookupTemplate = ({
   }`;
 };
 
+const OptionalVoidMethodHelper = `namespace {
+
+// The generated Java class supplies a no-op stub for source compatibility.
+// Expose the optional method only when the module actually implements it.
+bool hasOptionalVoidMethod(
+    jni::alias_ref<jobject> instance,
+    const char* specName,
+    const char* name,
+    const char* signature) {
+  auto* env = jni::Environment::current();
+  auto cls = jni::adopt_local(env->GetObjectClass(instance.get()));
+  auto method = env->GetMethodID(cls.get(), name, signature);
+  if (method == nullptr) {
+    auto pending = env->ExceptionOccurred();
+    env->ExceptionClear();
+    auto exception = jni::adopt_local(pending);
+    static const auto missingMethodClass = jni::findClassStatic("java/lang/NoSuchMethodError");
+    if (exception && !env->IsInstanceOf(exception.get(), missingMethodClass.get())) {
+      env->Throw(exception.get());
+      jni::throwPendingJniExceptionAsCppException();
+    }
+    return false;
+  }
+
+  auto reflectedMethod = jni::adopt_local(env->ToReflectedMethod(cls.get(), method, JNI_FALSE));
+  jni::throwPendingJniExceptionAsCppException();
+  static const auto declaringClassMethod = jni::findClassStatic("java/lang/reflect/Method")
+      ->getMethod<jni::local_ref<jclass>()>("getDeclaringClass");
+  static const auto classNameMethod = jni::findClassStatic("java/lang/Class")
+      ->getMethod<jni::local_ref<jstring>()>("getName");
+  return classNameMethod(declaringClassMethod(reflectedMethod))->toStdString() != specName;
+}
+
+} // namespace
+`;
+
 const FileTemplate = ({
   libraryName,
   include,
   modules,
   moduleLookups,
+  hasOptionalVoidMethods,
 }: Readonly<{
   libraryName: string,
   include: string,
   modules: string,
+  hasOptionalVoidMethods: boolean,
   moduleLookups: ReadonlyArray<{
     hasteModuleName: string,
     moduleName: string,
@@ -131,7 +176,7 @@ const FileTemplate = ({
 #include ${include}
 
 namespace facebook::react {
-
+${hasOptionalVoidMethods ? `\n${OptionalVoidMethodHelper}` : ''}
 ${modules}
 
 std::shared_ptr<TurboModule> ${libraryName}_ModuleProvider(const std::string &moduleName, const JavaTurboModule::InitParams &params) {
@@ -479,6 +524,8 @@ module.exports = {
     headerPrefix?: string,
   ): FilesOutput {
     const nativeModules = getModules(schema);
+    const javaPackage = packageName ?? 'com.facebook.fbreact.specs';
+    let hasOptionalVoidMethods = false;
 
     const modules = Object.keys(nativeModules)
       .filter(hasteModuleName => {
@@ -511,9 +558,11 @@ module.exports = {
           '\n\n' +
           ModuleClassConstructorTemplate({
             hasteModuleName,
+            javaSpecName: `${javaPackage}.${hasteModuleName}Spec`,
             eventEmitters,
             methods: methods
-              .map(({name: propertyName, typeAnnotation}) => {
+              .map(property => {
+                const {name: propertyName, typeAnnotation} = property;
                 const [{returnTypeAnnotation, params}] =
                   unwrapNullable<NativeModuleFunctionTypeAnnotation>(
                     typeAnnotation,
@@ -528,9 +577,17 @@ module.exports = {
                   return null;
                 }
 
+                const optional =
+                  property.optional &&
+                  returnTypeAnnotation.type === 'VoidTypeAnnotation';
+                hasOptionalVoidMethods ||= optional;
                 return {
                   propertyName,
                   argCount: params.length,
+                  optional,
+                  jniSignature: optional
+                    ? translateMethodTypeToJniSignature(property, resolveAlias)
+                    : '',
                 };
               })
               .filter(Boolean),
@@ -568,6 +625,7 @@ module.exports = {
     const fileName = `${libraryName}-generated.cpp`;
     const replacedTemplate = FileTemplate({
       modules: modules,
+      hasOptionalVoidMethods,
       libraryName: libraryName.replace(/-/g, '_'),
       moduleLookups,
       include: `"${libraryName}.h"`,

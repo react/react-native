@@ -220,7 +220,9 @@ protected:
   NativeSampleTurboModuleCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeSampleTurboModuleCxxSpec::kModuleName}, jsInvoker) {
     methodMap_[\\"difficult\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_difficult};
     methodMap_[\\"optionals\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_optionals};
-    methodMap_[\\"optionalMethod\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_optionalMethod};
+    if constexpr (requires { &T::optionalMethod; }) {
+      methodMap_[\\"optionalMethod\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_optionalMethod};
+    }
     methodMap_[\\"getArrays\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_getArrays};
     methodMap_[\\"getNullableObject\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getNullableObject};
     methodMap_[\\"getNullableGenericObject\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_getNullableGenericObject};
@@ -1883,9 +1885,13 @@ protected:
   NativeExceptionsManagerCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeExceptionsManagerCxxSpec::kModuleName}, jsInvoker) {
     methodMap_[\\"reportFatalException\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_reportFatalException};
     methodMap_[\\"reportSoftException\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_reportSoftException};
-    methodMap_[\\"reportException\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_reportException};
+    if constexpr (requires { &T::reportException; }) {
+      methodMap_[\\"reportException\\"] = MethodMetadata {.argCount = 1, .invoker = invoke_reportException};
+    }
     methodMap_[\\"updateExceptionMessage\\"] = MethodMetadata {.argCount = 3, .invoker = invoke_updateExceptionMessage};
-    methodMap_[\\"dismissRedbox\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_dismissRedbox};
+    if constexpr (requires { &T::dismissRedbox; }) {
+      methodMap_[\\"dismissRedbox\\"] = MethodMetadata {.argCount = 0, .invoker = invoke_dismissRedbox};
+    }
   }
   
 private:

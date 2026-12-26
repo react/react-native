@@ -172,7 +172,9 @@ const ModuleSpecClassDeclarationTemplate = ({
   enums: string,
   moduleEventEmitters: EventEmitterCpp[],
   moduleFunctions: string[],
-  methods: ReadonlyArray<Readonly<{methodName: string, paramCount: number}>>,
+  methods: ReadonlyArray<
+    Readonly<{methodName: string, paramCount: number, optional: boolean}>,
+  >,
 }>) => {
   return `${enums}${structs}
 template <typename T>
@@ -183,8 +185,11 @@ public:
 protected:
   ${hasteModuleName}CxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{${hasteModuleName}CxxSpec::kModuleName}, jsInvoker) {
 ${methods
-  .map(({methodName, paramCount}) => {
-    return `    methodMap_["${methodName}"] = MethodMetadata {.argCount = ${paramCount}, .invoker = invoke_${methodName}};`;
+  .map(({methodName, paramCount, optional}) => {
+    const entry = `methodMap_["${methodName}"] = MethodMetadata {.argCount = ${paramCount}, .invoker = invoke_${methodName}};`;
+    return optional
+      ? `    if constexpr (requires { &T::${methodName}; }) {\n      ${entry}\n    }`
+      : `    ${entry}`;
   })
   .join(
     '\n',
@@ -766,11 +771,16 @@ module.exports = {
             );
           }),
           methods: methods.map(
-            ({name: propertyName, typeAnnotation: nullableTypeAnnotation}) => {
+            ({
+              name: propertyName,
+              optional,
+              typeAnnotation: nullableTypeAnnotation,
+            }) => {
               const [{params}] = unwrapNullable(nullableTypeAnnotation);
               return {
                 methodName: propertyName,
                 paramCount: params.length,
+                optional,
               };
             },
           ),

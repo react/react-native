@@ -1062,22 +1062,46 @@ namespace JS {
 }
 @protocol NativeSampleTurboModuleNullableAndOptionalSpec <RCTBridgeModule, RCTTurboModule>
 
+@optional
 - (void)voidFunc;
+@required
+@optional
 - (NSNumber * _Nullable)getBool:(NSNumber *)arg;
+@required
+@optional
 - (NSNumber * _Nullable)getNumber:(NSNumber *)arg;
+@required
+@optional
 - (NSString * _Nullable)getString:(NSString * _Nullable)arg;
+@required
+@optional
 - (NSArray<id<NSObject>> * _Nullable)getArray:(NSArray * _Nullable)arg;
+@required
+@optional
 - (NSDictionary * _Nullable)getObject:(NSDictionary * _Nullable)arg;
+@required
+@optional
 - (NSDictionary *)getObjectShape:(JS::NativeSampleTurboModuleNullableAndOptional::SpecGetObjectShapeArg &)arg;
+@required
+@optional
 - (NSDictionary * _Nullable)getAlias:(JS::NativeSampleTurboModuleNullableAndOptional::Animal &)arg;
+@required
+@optional
 - (NSNumber * _Nullable)getRootTag:(NSNumber *)arg;
+@required
+@optional
 - (NSDictionary * _Nullable)getValue:(NSNumber *)x
                                    y:(NSString * _Nullable)y
                                    z:(NSDictionary * _Nullable)z;
+@required
+@optional
 - (void)getValueWithCallback:(RCTResponseSenderBlock)callback;
+@required
+@optional
 - (void)getValueWithPromise:(NSNumber *)error
                     resolve:(RCTPromiseResolveBlock)resolve
                      reject:(RCTPromiseRejectBlock)reject;
+@required
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleNullableAndOptional::Constants>)constantsToExport;
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleNullableAndOptional::Constants>)getConstants;
 
@@ -1165,22 +1189,46 @@ namespace JS {
 }
 @protocol NativeSampleTurboModuleOptionalSpec <RCTBridgeModule, RCTTurboModule>
 
+@optional
 - (void)voidFunc;
+@required
+@optional
 - (NSNumber *)getBool:(NSNumber *)arg;
+@required
+@optional
 - (NSNumber *)getNumber:(NSNumber *)arg;
+@required
+@optional
 - (NSString *)getString:(NSString *)arg;
+@required
+@optional
 - (NSArray<id<NSObject>> *)getArray:(NSArray *)arg;
+@required
+@optional
 - (NSDictionary *)getObject:(NSDictionary *)arg;
+@required
+@optional
 - (NSDictionary *)getObjectShape:(JS::NativeSampleTurboModuleOptional::SpecGetObjectShapeArg &)arg;
+@required
+@optional
 - (NSDictionary *)getAlias:(JS::NativeSampleTurboModuleOptional::Animal &)arg;
+@required
+@optional
 - (NSNumber *)getRootTag:(NSNumber *)arg;
+@required
+@optional
 - (NSDictionary *)getValue:(NSNumber *)x
                          y:(NSString *)y
                          z:(NSDictionary *)z;
+@required
+@optional
 - (void)getValueWithCallback:(RCTResponseSenderBlock)callback;
+@required
+@optional
 - (void)getValueWithPromise:(NSNumber *)error
                     resolve:(RCTPromiseResolveBlock)resolve
                      reject:(RCTPromiseRejectBlock)reject;
+@required
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleOptional::Constants>)constantsToExport;
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleOptional::Constants>)getConstants;
 
@@ -2617,22 +2665,46 @@ namespace JS {
 }
 @protocol NativeSampleTurboModuleNullableAndOptionalSpec <RCTBridgeModule, RCTTurboModule>
 
+@optional
 - (void)voidFunc;
+@required
+@optional
 - (NSNumber * _Nullable)getBool:(NSNumber *)arg;
+@required
+@optional
 - (NSNumber * _Nullable)getNumber:(NSNumber *)arg;
+@required
+@optional
 - (NSString * _Nullable)getString:(NSString * _Nullable)arg;
+@required
+@optional
 - (NSArray<id<NSObject>> * _Nullable)getArray:(NSArray * _Nullable)arg;
+@required
+@optional
 - (NSDictionary * _Nullable)getObject:(NSDictionary * _Nullable)arg;
+@required
+@optional
 - (NSDictionary *)getObjectShape:(JS::NativeSampleTurboModuleNullableAndOptional::SpecGetObjectShapeArg &)arg;
+@required
+@optional
 - (NSDictionary * _Nullable)getAlias:(JS::NativeSampleTurboModuleNullableAndOptional::Animal &)arg;
+@required
+@optional
 - (NSNumber * _Nullable)getRootTag:(NSNumber *)arg;
+@required
+@optional
 - (NSDictionary * _Nullable)getValue:(NSNumber *)x
                                    y:(NSString * _Nullable)y
                                    z:(NSDictionary * _Nullable)z;
+@required
+@optional
 - (void)getValueWithCallback:(RCTResponseSenderBlock)callback;
+@required
+@optional
 - (void)getValueWithPromise:(NSNumber *)error
                     resolve:(RCTPromiseResolveBlock)resolve
                      reject:(RCTPromiseRejectBlock)reject;
+@required
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleNullableAndOptional::Constants>)constantsToExport;
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleNullableAndOptional::Constants>)getConstants;
 
@@ -2720,22 +2792,46 @@ namespace JS {
 }
 @protocol NativeSampleTurboModuleOptionalSpec <RCTBridgeModule, RCTTurboModule>
 
+@optional
 - (void)voidFunc;
+@required
+@optional
 - (NSNumber *)getBool:(NSNumber *)arg;
+@required
+@optional
 - (NSNumber *)getNumber:(NSNumber *)arg;
+@required
+@optional
 - (NSString *)getString:(NSString *)arg;
+@required
+@optional
 - (NSArray<id<NSObject>> *)getArray:(NSArray *)arg;
+@required
+@optional
 - (NSDictionary *)getObject:(NSDictionary *)arg;
+@required
+@optional
 - (NSDictionary *)getObjectShape:(JS::NativeSampleTurboModuleOptional::SpecGetObjectShapeArg &)arg;
+@required
+@optional
 - (NSDictionary *)getAlias:(JS::NativeSampleTurboModuleOptional::Animal &)arg;
+@required
+@optional
 - (NSNumber *)getRootTag:(NSNumber *)arg;
+@required
+@optional
 - (NSDictionary *)getValue:(NSNumber *)x
                          y:(NSString *)y
                          z:(NSDictionary *)z;
+@required
+@optional
 - (void)getValueWithCallback:(RCTResponseSenderBlock)callback;
+@required
+@optional
 - (void)getValueWithPromise:(NSNumber *)error
                     resolve:(RCTPromiseResolveBlock)resolve
                      reject:(RCTPromiseRejectBlock)reject;
+@required
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleOptional::Constants>)constantsToExport;
 - (facebook::react::ModuleConstants<JS::NativeSampleTurboModuleOptional::Constants>)getConstants;
 
@@ -3991,41 +4087,65 @@ namespace facebook::react {
   NativeSampleTurboModuleNullableAndOptionalSpecJSI::NativeSampleTurboModuleNullableAndOptionalSpecJSI(const ObjCTurboModule::InitParams &params)
     : ObjCTurboModule(params) {
       
+        if ([params.instance respondsToSelector:@selector(voidFunc)]) {
         methodMap_[\\"voidFunc\\"] = MethodMetadata {0, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_voidFunc};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getBool:)]) {
         methodMap_[\\"getBool\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getBool};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getNumber:)]) {
         methodMap_[\\"getNumber\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getNumber};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getString:)]) {
         methodMap_[\\"getString\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getString};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getArray:)]) {
         methodMap_[\\"getArray\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getArray};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getObject:)]) {
         methodMap_[\\"getObject\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getObject};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getObjectShape:)]) {
         methodMap_[\\"getObjectShape\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getObjectShape};
         setMethodArgConversionSelector(@\\"getObjectShape\\", 0, @\\"JS_NativeSampleTurboModuleNullableAndOptional_SpecGetObjectShapeArg:\\");
+        }
         
+        if ([params.instance respondsToSelector:@selector(getAlias:)]) {
         methodMap_[\\"getAlias\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getAlias};
         setMethodArgConversionSelector(@\\"getAlias\\", 0, @\\"JS_NativeSampleTurboModuleNullableAndOptional_Animal:\\");
+        }
         
+        if ([params.instance respondsToSelector:@selector(getRootTag:)]) {
         methodMap_[\\"getRootTag\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getRootTag};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getValue:y:z:)]) {
         methodMap_[\\"getValue\\"] = MethodMetadata {3, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getValue};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getValueWithCallback:)]) {
         methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getValueWithCallback};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getValueWithPromise:resolve:reject:)]) {
         methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getValueWithPromise};
         
+        }
         
         methodMap_[\\"getConstants\\"] = MethodMetadata {0, __hostFunction_NativeSampleTurboModuleNullableAndOptionalSpecJSI_getConstants};
         
@@ -4110,41 +4230,65 @@ namespace facebook::react {
   NativeSampleTurboModuleOptionalSpecJSI::NativeSampleTurboModuleOptionalSpecJSI(const ObjCTurboModule::InitParams &params)
     : ObjCTurboModule(params) {
       
+        if ([params.instance respondsToSelector:@selector(voidFunc)]) {
         methodMap_[\\"voidFunc\\"] = MethodMetadata {0, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_voidFunc};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getBool:)]) {
         methodMap_[\\"getBool\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getBool};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getNumber:)]) {
         methodMap_[\\"getNumber\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getNumber};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getString:)]) {
         methodMap_[\\"getString\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getString};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getArray:)]) {
         methodMap_[\\"getArray\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getArray};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getObject:)]) {
         methodMap_[\\"getObject\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getObject};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getObjectShape:)]) {
         methodMap_[\\"getObjectShape\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getObjectShape};
         setMethodArgConversionSelector(@\\"getObjectShape\\", 0, @\\"JS_NativeSampleTurboModuleOptional_SpecGetObjectShapeArg:\\");
+        }
         
+        if ([params.instance respondsToSelector:@selector(getAlias:)]) {
         methodMap_[\\"getAlias\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getAlias};
         setMethodArgConversionSelector(@\\"getAlias\\", 0, @\\"JS_NativeSampleTurboModuleOptional_Animal:\\");
+        }
         
+        if ([params.instance respondsToSelector:@selector(getRootTag:)]) {
         methodMap_[\\"getRootTag\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getRootTag};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getValue:y:z:)]) {
         methodMap_[\\"getValue\\"] = MethodMetadata {3, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getValue};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getValueWithCallback:)]) {
         methodMap_[\\"getValueWithCallback\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getValueWithCallback};
         
+        }
         
+        if ([params.instance respondsToSelector:@selector(getValueWithPromise:resolve:reject:)]) {
         methodMap_[\\"getValueWithPromise\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getValueWithPromise};
         
+        }
         
         methodMap_[\\"getConstants\\"] = MethodMetadata {0, __hostFunction_NativeSampleTurboModuleOptionalSpecJSI_getConstants};
         
