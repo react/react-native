@@ -6,6 +6,7 @@
  *
  * @flow strict-local
  * @format
+ * @fantom_flags enableCppPropsIteratorSetter:*
  */
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';

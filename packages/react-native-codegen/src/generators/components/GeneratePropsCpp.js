@@ -12,9 +12,11 @@
 
 import type {ComponentShape, SchemaType} from '../../CodegenSchema';
 
+const {getEnumName} = require('../Utils');
 const {
   IncludeTemplate,
   convertDefaultTypeToString,
+  getEnumMaskName,
   getImports,
   getSourceProp,
   isWrappedPropType,
@@ -55,11 +57,13 @@ const ComponentTemplate = ({
   className,
   extendClasses,
   props,
+  setProp,
   diffProps,
 }: {
   className: string,
   extendClasses: string,
   props: string,
+  setProp: string,
   diffProps: string,
 }) =>
   `
@@ -69,9 +73,39 @@ ${className}::${className}(
     const RawProps &rawProps):${extendClasses}
 
     ${props} {}
+
+${setProp}
     ${diffProps}
 
 `.trim();
+
+const SetPropTemplate = ({
+  className,
+  baseSetProps,
+  cases,
+}: {
+  className: string,
+  baseSetProps: string,
+  cases: string,
+}) =>
+  `
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ${className}::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+${baseSetProps}${
+    cases.length > 0
+      ? `
+
+  switch (propNameHash) {
+${cases}
+  }`
+      : ''
+  }
+}
+#endif`.trim();
 
 function generatePropsDiffString(
   className: string,
@@ -259,6 +293,52 @@ function generatePropsString(componentName: string, component: ComponentShape) {
     .join(',\n' + '    ');
 }
 
+// Sets each prop to the value the constructor's `convertRawProp` gives it, so
+// the iterator-setter path (`enableCppPropsIteratorSetter`) builds the same
+// props as the constructor. The parameters are not named `context` or `value`,
+// which are prop names (`Switch` has a `value` prop), and fields are written
+// through `this->` so that a prop named like a parameter still works.
+function generateSetPropString(
+  className: string,
+  componentName: string,
+  component: ComponentShape,
+): string {
+  const baseSetProps = component.extendsProps
+    .map(extendProps => {
+      switch (extendProps.type) {
+        case 'ReactNativeBuiltInType':
+          switch (extendProps.knownTypeName) {
+            case 'ReactNativeCoreViewProps':
+              return '  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);';
+            default:
+              extendProps.knownTypeName as empty;
+              throw new Error('Invalid knownTypeName');
+          }
+        default:
+          extendProps.type as empty;
+          throw new Error('Invalid extended type');
+      }
+    })
+    .join('\n');
+
+  const cases = component.props
+    .map(prop => {
+      const defaultValue = convertDefaultTypeToString(componentName, prop);
+      const field = `this->${prop.name}`;
+      // Same type and default as the constructor's `convertRawProp`.
+      const valueType = isWrappedPropType(prop)
+        ? `${getEnumMaskName(getEnumName(componentName, prop.name))}Wrapped`
+        : `decltype(${field})`;
+      const unwrap = isWrappedPropType(prop) ? '.value' : '';
+      return `    case CONSTEXPR_RAW_PROPS_KEY_HASH("${prop.name}"):
+      ${field} = convertRawPropValue<${valueType}>(propsParserContext, rawValue, "${prop.name}", {${defaultValue}})${unwrap};
+      return;`;
+    })
+    .join('\n');
+
+  return SetPropTemplate({className, baseSetProps, cases});
+}
+
 function generateDebugPropsString(
   componentName: string,
   component: ComponentShape,
@@ -343,6 +423,11 @@ module.exports = {
 
             const propsString = generatePropsString(componentName, component);
             const extendString = getClassExtendString(component);
+            const setPropString = generateSetPropString(
+              newName,
+              componentName,
+              component,
+            );
             const debugProps = includeGetDebugPropsImplementation
               ? generateDebugPropsString(componentName, component)
               : '';
@@ -362,6 +447,7 @@ module.exports = {
               className: newName,
               extendClasses: extendString,
               props: propsString,
+              setProp: setPropString,
               diffProps: diffPropsString,
             });
 
