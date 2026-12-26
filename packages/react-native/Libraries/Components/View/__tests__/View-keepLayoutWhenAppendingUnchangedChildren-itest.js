@@ -215,4 +215,76 @@ describe('keepLayoutWhenAppendingUnchangedChildren', () => {
     root.destroy();
     freshRoot.destroy();
   });
+  it('sends onLayout to a view that gets the handler after it mounted', () => {
+    const onLayout = jest.fn();
+    const root = Fantom.createRoot();
+    const render = (step: number) => (
+      <View style={{padding: 1}}>
+        <View style={{flexDirection: 'row'}}>
+          <View
+            style={{
+              width: 4,
+              height: 4,
+              backgroundColor: step === 0 ? 'red' : 'blue',
+            }}
+          />
+          <View
+            style={{width: 6, height: 6}}
+            onLayout={step === 1 ? onLayout : undefined}
+          />
+        </View>
+      </View>
+    );
+    Fantom.runTask(() => {
+      root.render(render(0));
+    });
+    Fantom.flushAllNativeEvents();
+    Fantom.runTask(() => {
+      root.render(render(1));
+    });
+    Fantom.flushAllNativeEvents();
+
+    expect(onLayout).toHaveBeenCalledTimes(1);
+
+    root.destroy();
+  });
+
+  it('lays out an absolute child after its static parent loses its transform', () => {
+    expectSameLayoutAsFreshRender(
+      (step, refs) => (
+        <View ref={refs[0]} style={{padding: 10}}>
+          <View
+            ref={refs[1]}
+            style={{
+              position: 'static',
+              margin: 5,
+              width: 20,
+              height: 20,
+              transform: step === 0 ? [{translateX: 3}] : [],
+            }}>
+            <View
+              ref={refs[2]}
+              style={{
+                position: 'absolute',
+                left: 1,
+                top: 1,
+                width: 2,
+                height: 2,
+              }}
+            />
+          </View>
+          <View
+            ref={refs[3]}
+            style={{
+              width: 4,
+              height: 4,
+              backgroundColor: step === 0 ? 'red' : 'blue',
+            }}
+          />
+        </View>
+      ),
+      2,
+      4,
+    );
+  });
 });

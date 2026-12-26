@@ -47,6 +47,31 @@ bool keepsParentLayout(const yoga::Node& newChild, const yoga::Node& oldChild) {
       hasSameLayoutResults(newChild, oldChild);
 }
 
+// Whether skipping the layout pass keeps everything it computes from the
+// child's props outside the Yoga style. The pass reads the child's transform,
+// transform origin and hit slop for the parent's overflow inset, its
+// transform and filter for whether it is a containing block, and sends
+// `onLayout` only to nodes it visits. In RTL with left and right swapped, it
+// also swaps the left and right props of every node it configures.
+bool keepsLayoutPassInputs(
+    const YogaLayoutableShadowNode& newChild,
+    const YogaLayoutableShadowNode& oldChild) {
+  if (newChild.getProps() == oldChild.getProps() ||
+      !newChild.getTraits().check(ShadowNodeTraits::Trait::ViewKind)) {
+    return true;
+  }
+  if (oldChild.getLayoutMetrics().wasLeftAndRightSwapped) {
+    return false;
+  }
+  const auto& newProps = static_cast<const ViewProps&>(*newChild.getProps());
+  const auto& oldProps = static_cast<const ViewProps&>(*oldChild.getProps());
+  return newProps.transform == oldProps.transform &&
+      newProps.transformOrigin == oldProps.transformOrigin &&
+      newProps.hitSlop == oldProps.hitSlop &&
+      newProps.filter.empty() == oldProps.filter.empty() &&
+      (!newProps.onLayout || oldProps.onLayout);
+}
+
 } // namespace
 
 static int FabricDefaultYogaLog(
@@ -311,9 +336,11 @@ void YogaLayoutableShadowNode::appendChild(
       bool isHidden = yogaNode_.style().display() == yoga::Display::None;
       bool isSame = index < sourceChildren.size() &&
           (isHidden ||
-           keepsParentLayout(
-               yogaLayoutableChild->yogaNode_,
-               sourceChildren[index]->yogaNode_));
+           (keepsParentLayout(
+                yogaLayoutableChild->yogaNode_,
+                sourceChildren[index]->yogaNode_) &&
+            keepsLayoutPassInputs(
+                *yogaLayoutableChild, *sourceChildren[index])));
       if (!isSame) {
         sourceYogaChildrenForAppend_.reset();
         yogaNode_.setDirty(true);
@@ -454,6 +481,10 @@ void YogaLayoutableShadowNode::updateYogaChildren() {
 
   auto oldYogaChildren = isClean && !isHidden ? yogaNode_.getChildren()
                                               : std::vector<yoga::Node*>{};
+  // With `keepLayoutWhenAppendingUnchangedChildren`, also compare what the
+  // layout pass reads outside the Yoga style, as `appendChild` does.
+  bool comparesLayoutPassInputs =
+      ReactNativeFeatureFlags::keepLayoutWhenAppendingUnchangedChildren();
 
   yogaNode_.setChildren({});
   yogaLayoutableChildren_.clear();
@@ -475,6 +506,11 @@ void YogaLayoutableShadowNode::updateYogaChildren() {
 
         isClean =
             isClean && keepsParentLayout(newYogaChildNode, oldYogaChildNode);
+        if (isClean && comparesLayoutPassInputs) {
+          isClean = keepsLayoutPassInputs(
+              *yogaLayoutableChildren_.at(yogaChildIndex),
+              shadowNodeFromContext(&oldYogaChildNode));
+        }
       }
     }
   }
