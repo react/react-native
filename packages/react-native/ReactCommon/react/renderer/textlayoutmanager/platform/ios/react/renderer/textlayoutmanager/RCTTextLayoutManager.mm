@@ -7,6 +7,8 @@
 
 #import "RCTTextLayoutManager.h"
 
+#import <CoreText/CoreText.h>
+
 #import <array>
 #import <cmath>
 
@@ -119,6 +121,28 @@ using namespace facebook::react;
 
 @interface RCTTextLayoutManager () <NSLayoutManagerDelegate>
 @end
+
+static BOOL RCTLineFragmentIsTruncated(
+    NSLayoutManager *layoutManager,
+    NSTextStorage *textStorage,
+    NSTextContainer *textContainer,
+    NSRange lineGlyphRange,
+    NSRange lineCharacterRange)
+{
+  if ([layoutManager truncatedGlyphRangeInLineFragmentForGlyphAtIndex:lineGlyphRange.location].location != NSNotFound) {
+    return YES;
+  }
+  // TextKit reports a truncated glyph range only for tail truncation.
+  NSLineBreakMode lineBreakMode = textContainer.lineBreakMode;
+  if (lineBreakMode != NSLineBreakByTruncatingHead && lineBreakMode != NSLineBreakByTruncatingMiddle) {
+    return NO;
+  }
+  CTLineRef line = CTLineCreateWithAttributedString(
+      (__bridge CFAttributedStringRef)[textStorage attributedSubstringFromRange:lineCharacterRange]);
+  double naturalWidth = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
+  CFRelease(line);
+  return naturalWidth > textContainer.size.width;
+}
 
 @implementation RCTTextLayoutManager {
   SimpleThreadSafeCache<AttributedString, std::shared_ptr<void>, 256> _cache;
@@ -738,6 +762,7 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
 
   NSRange glyphRange = [layoutManager glyphRangeForTextContainer:textContainer];
   __block BOOL textDidWrap = NO;
+  __block BOOL textDidTruncate = NO;
   __block NSUInteger linesEnumerated = 0;
   __block CGFloat enumeratedLinesHeight = 0;
   [layoutManager
@@ -756,6 +781,11 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                                  if (!endsWithNewLine && textStorage.string.length > lastCharacterIndex + 1) {
                                    textDidWrap = YES;
                                  }
+                                 if (!textDidWrap && !textDidTruncate &&
+                                     linesEnumerated < paragraphAttributes.maximumNumberOfLines) {
+                                   textDidTruncate = RCTLineFragmentIsTruncated(
+                                       layoutManager, textStorage, usedTextContainer, lineGlyphRange, range);
+                                 }
                                  if (linesEnumerated++ < paragraphAttributes.maximumNumberOfLines) {
                                    enumeratedLinesHeight = usedRect.origin.y + usedRect.size.height;
                                  }
@@ -769,7 +799,7 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
   CGRect usedBounds = [layoutManager usedRectForTextContainer:textContainer];
   CGSize size = usedBounds.size;
 
-  if (textDidWrap && paragraphAttributes.textWidthMode == TextWidthMode::Auto) {
+  if ((textDidWrap || textDidTruncate) && paragraphAttributes.textWidthMode == TextWidthMode::Auto) {
     size.width = textContainer.size.width;
   }
 

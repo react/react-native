@@ -1403,6 +1403,46 @@ const examples = [
     },
   },
   {
+    title: 'Truncated text in shrink-to-fit container',
+    name: 'truncatedTextWidth',
+    description:
+      'Truncated text reports the available width, so each box fills its row.',
+    render: function (): React.Node {
+      const ellipsizeModes: Array<'tail' | 'head' | 'middle' | 'clip'> = [
+        'tail',
+        'head',
+        'middle',
+        'clip',
+      ];
+      return (
+        <View testID="truncated-text-width" style={{gap: 8}}>
+          {ellipsizeModes.map(mode => (
+            <View
+              key={mode}
+              style={{
+                alignSelf: 'flex-start',
+                backgroundColor: '#eee',
+                maxWidth: '100%',
+              }}>
+              <RNTesterText ellipsizeMode={mode} numberOfLines={1}>
+                {mode}: this very long text is truncated, and its box should
+                span the full width of the row.
+              </RNTesterText>
+            </View>
+          ))}
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              backgroundColor: '#eee',
+              maxWidth: '100%',
+            }}>
+            <RNTesterText numberOfLines={1}>Short text hugs</RNTesterText>
+          </View>
+        </View>
+      );
+    },
+  },
+  {
     title: 'Ellipsize mode',
     name: 'ellipsizeMode',
     render: function (): React.Node {
