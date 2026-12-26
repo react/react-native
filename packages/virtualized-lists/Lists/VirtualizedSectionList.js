@@ -25,7 +25,7 @@ type DefaultVirtualizedSectionT = {
 export type SectionData<SectionItemT, SectionT = DefaultVirtualizedSectionT> =
   | (Readonly<SectionBase<SectionItemT, SectionT>> & SectionT)
   | (SectionBase<SectionItemT, SectionT> & SectionT)
-  | SectionT;
+  | (Readonly<{data: ReadonlyArray<SectionItemT>, ...}> & SectionT);
 
 export type SectionBase<SectionItemT, SectionT = DefaultVirtualizedSectionT> = {
   /**

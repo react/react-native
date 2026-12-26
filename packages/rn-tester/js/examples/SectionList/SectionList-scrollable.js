@@ -317,6 +317,7 @@ export component SectionList_scrollable() {
           )
         }
         onEndReachedThreshold={0}
+        // $FlowFixMe[incompatible-type]
         sections={filteredSectionData}
         style={styles.list}
         viewabilityConfig={VIEWABILITY_CONFIG}
