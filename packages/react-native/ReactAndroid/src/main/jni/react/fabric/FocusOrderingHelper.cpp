@@ -203,11 +203,16 @@ void FocusOrderingHelper::traverseAndUpdateNextFocusableElement(
     std::shared_ptr<const ShadowNode>& nextNode) {
   const auto* props =
       dynamic_cast<const ViewProps*>(currNode->getProps().get());
+  const bool isDisabled = props != nullptr &&
+      props->accessibilityState.has_value() &&
+      props->accessibilityState->disabled;
 
   // We only care about focusable elements since only they can be both
   // focused and present in the hierarchy
-  if (currNode->getTraits().check(ShadowNodeTraits::Trait::KeyboardFocusable) ||
-      (props != nullptr && (props->focusable || props->accessible))) {
+  if (!isDisabled &&
+      (currNode->getTraits().check(
+           ShadowNodeTraits::Trait::KeyboardFocusable) ||
+       (props != nullptr && (props->focusable || props->accessible)))) {
     LayoutMetrics nodeLayoutMetrics = uimanager.getRelativeLayoutMetrics(
         *currNode, parentShadowNode.get(), {.includeTransform = true});
 
