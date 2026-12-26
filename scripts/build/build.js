@@ -167,6 +167,14 @@ async function buildFile(
 ) {
   const {silent = false} = options;
   const packageName = getPackageName(file);
+
+  // Match paths relative to the package source directory so hidden checkout
+  // directory names do not prevent JavaScript files from being transformed.
+  const relativeFile = path.relative(
+    path.resolve(PACKAGES_DIR, packageName, SRC_DIR),
+    file,
+  );
+
   const buildPath = getBuildPath(file);
   const {emitFlowDefs, emitTypeScriptDefs} = getBuildOptions(packageName);
 
@@ -181,14 +189,14 @@ async function buildFile(
         (desc != null ? ' (' + desc + ')' : ''),
     );
 
-  if (micromatch.isMatch(file, IGNORE_PATTERN)) {
+  if (micromatch.isMatch(relativeFile, IGNORE_PATTERN)) {
     logResult({copied: false, desc: 'ignore'});
     return;
   }
 
   await fs.mkdir(path.dirname(buildPath), {recursive: true});
 
-  if (!micromatch.isMatch(file, JS_FILES_PATTERN)) {
+  if (!micromatch.isMatch(relativeFile, JS_FILES_PATTERN)) {
     await fs.copyFile(file, buildPath);
     logResult({copied: true, desc: 'copy'});
     return;
@@ -292,7 +300,7 @@ async function getEntryPoints(packageName) {
             `exports["${subpath}"] must be a string target.`,
         );
       }
-      targets.push(targetOrConditionsObject);
+      targets.push(target);
     }
 
     for (const target of targets) {

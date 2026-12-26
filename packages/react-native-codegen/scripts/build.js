@@ -59,18 +59,19 @@ function getBuildPath(file, buildFolder) {
 }
 
 async function buildFile(file, silent) {
+  const relativeFile = path.relative(srcDir, file);
   const destPath = getBuildPath(file, BUILD_DIR);
 
   fs.mkdirSync(path.dirname(destPath), {recursive: true});
 
-  if (micromatch.isMatch(file, IGNORE_PATTERN)) {
+  if (micromatch.isMatch(relativeFile, IGNORE_PATTERN)) {
     silent ||
       process.stdout.write(
         styleText('dim', '  \u2022 ') +
           path.relative(PACKAGE_DIR, file) +
           ' (ignore)\n',
       );
-  } else if (!micromatch.isMatch(file, JS_FILES_PATTERN)) {
+  } else if (!micromatch.isMatch(relativeFile, JS_FILES_PATTERN)) {
     fs.createReadStream(file).pipe(fs.createWriteStream(destPath));
     silent ||
       process.stdout.write(
