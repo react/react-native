@@ -384,6 +384,9 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     if (scroller != null && !scroller.isFinished) {
       scroller.abortAnimation()
     }
+    getFlingAnimator().cancel()
+    // The cancelled target is given up: a later fling must not count from it.
+    reactScrollViewScrollState.isCanceled = false
   }
 
   public open fun setSnapInterval(snapInterval: Int) {
