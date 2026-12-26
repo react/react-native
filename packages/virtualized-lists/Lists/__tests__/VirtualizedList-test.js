@@ -588,6 +588,100 @@ describe('VirtualizedList', () => {
     );
   });
 
+  it('calls the latest onViewableItemsChanged after the prop changes', async () => {
+    const ITEM_HEIGHT = 800;
+    const data = [{key: 'i1'}, {key: 'i2'}, {key: 'i3'}];
+    const nativeEvent = {
+      contentOffset: {y: 0, x: 0},
+      layoutMeasurement: {width: 300, height: 600},
+      contentSize: {width: 300, height: data.length * ITEM_HEIGHT},
+      zoomScale: 1,
+      contentInset: {right: 0, top: 0, left: 0, bottom: 0},
+    };
+    const props = {
+      data,
+      renderItem: ({item}) => <item value={item.key} />,
+      getItem: (items, index) => items[index],
+      getItemCount: items => items.length,
+      getItemLayout: (items, index) => ({
+        length: ITEM_HEIGHT,
+        offset: ITEM_HEIGHT * index,
+        index,
+      }),
+    };
+    const first = jest.fn();
+    const second = jest.fn();
+
+    let component;
+    await act(() => {
+      component = create(
+        <VirtualizedList {...props} onViewableItemsChanged={first} />,
+      );
+    });
+    const instance = component.getInstance();
+    simulateViewportLayout(component, {width: 300, height: 600});
+
+    await act(() => {
+      component.update(
+        <VirtualizedList {...props} onViewableItemsChanged={second} />,
+      );
+    });
+    instance._onScrollBeginDrag({nativeEvent});
+    instance._onScroll({timeStamp: 1000, nativeEvent});
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        viewableItems: [expect.objectContaining({isViewable: true, key: 'i1'})],
+      }),
+    );
+  });
+
+  it('starts reporting viewable items when onViewableItemsChanged is added later', async () => {
+    const ITEM_HEIGHT = 800;
+    const data = [{key: 'i1'}, {key: 'i2'}, {key: 'i3'}];
+    const nativeEvent = {
+      contentOffset: {y: 0, x: 0},
+      layoutMeasurement: {width: 300, height: 600},
+      contentSize: {width: 300, height: data.length * ITEM_HEIGHT},
+      zoomScale: 1,
+      contentInset: {right: 0, top: 0, left: 0, bottom: 0},
+    };
+    const props = {
+      data,
+      renderItem: ({item}) => <item value={item.key} />,
+      getItem: (items, index) => items[index],
+      getItemCount: items => items.length,
+      getItemLayout: (items, index) => ({
+        length: ITEM_HEIGHT,
+        offset: ITEM_HEIGHT * index,
+        index,
+      }),
+    };
+    const onViewableItemsChanged = jest.fn();
+
+    let component;
+    await act(() => {
+      component = create(<VirtualizedList {...props} />);
+    });
+    const instance = component.getInstance();
+    simulateViewportLayout(component, {width: 300, height: 600});
+
+    await act(() => {
+      component.update(
+        <VirtualizedList
+          {...props}
+          onViewableItemsChanged={onViewableItemsChanged}
+        />,
+      );
+    });
+    instance._onScrollBeginDrag({nativeEvent});
+    instance._onScroll({timeStamp: 1000, nativeEvent});
+
+    expect(onViewableItemsChanged).toHaveBeenCalledTimes(1);
+  });
+
   it('does not report viewable items when scroll metrics have an empty cross-axis viewport', async () => {
     const data = [{key: 'i1'}, {key: 'i2'}, {key: 'i3'}];
     const onViewableItemsChanged = jest.fn();
