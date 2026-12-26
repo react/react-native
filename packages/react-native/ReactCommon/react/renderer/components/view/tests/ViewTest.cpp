@@ -6,9 +6,13 @@
  */
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 
 #include <gtest/gtest.h>
+
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/modal/ModalHostViewComponentDescriptor.h>
@@ -22,6 +26,7 @@
 #include <react/renderer/components/view/YogaLayoutableShadowNode.h>
 #include <react/renderer/element/Element.h>
 #include <react/renderer/element/testUtils.h>
+#include <react/renderer/graphics/Filter.h>
 #include <yoga/node/Node.h>
 #include <yoga/numeric/FloatOptional.h>
 
@@ -300,6 +305,338 @@ TEST_F(YogaDirtyFlagTest, reversingListOfChildrenMustDirtyYogaNode) {
                  children)});
       });
 
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+}
+
+class KeepLayoutWhenAppendingFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  explicit KeepLayoutWhenAppendingFlags(bool enabled) : enabled_(enabled) {}
+
+  bool keepLayoutWhenAppendingUnchangedChildren() override {
+    return enabled_;
+  }
+
+ private:
+  bool enabled_;
+};
+
+/*
+ * React rebuilds the children of a node by cloning it without children and
+ * appending the new children one by one.
+ */
+class YogaAppendChildrenTest : public YogaDirtyFlagTest {
+ protected:
+  ~YogaAppendChildrenTest() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+
+  void setKeepLayoutWhenAppending(bool enabled) {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    ReactNativeFeatureFlags::override(
+        std::make_unique<KeepLayoutWhenAppendingFlags>(enabled));
+  }
+
+  /*
+   * Rebuilds the children of the inner node the way React does, appending
+   * what `makeChildren` returns for its current children, and returns whether
+   * the new tree needs a layout pass.
+   */
+  bool appendChildrenAndLayOut(
+      const std::function<std::vector<std::shared_ptr<const ShadowNode>>(
+          const std::vector<std::shared_ptr<const ShadowNode>>&)>&
+          makeChildren) {
+    auto newRootShadowNode = rootShadowNode_->cloneTree(
+        innerShadowNode_->getFamily(), [&](const ShadowNode& oldShadowNode) {
+          return rebuildWithChildren(
+              oldShadowNode, makeChildren(oldShadowNode.getChildren()));
+        });
+    return static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded();
+  }
+
+  /*
+   * Clones `shadowNode` without children and appends `children`, as React
+   * does. The clone is not appended anywhere yet.
+   */
+  static std::shared_ptr<ShadowNode> rebuildWithChildren(
+      const ShadowNode& shadowNode,
+      const std::vector<std::shared_ptr<const ShadowNode>>& children) {
+    auto clone = shadowNode.clone(
+        {.props = ShadowNodeFragment::propsPlaceholder(),
+         .children = ShadowNode::emptySharedShadowNodeSharedList()});
+    for (const auto& child : children) {
+      clone->appendChild(child);
+    }
+    return clone;
+  }
+
+  static std::shared_ptr<ShadowNode> cloneWithProps(
+      const ShadowNode& shadowNode,
+      const std::function<void(ViewProps&)>& update) {
+    auto props = std::make_shared<ViewProps>(
+        static_cast<const ViewProps&>(*shadowNode.getProps()));
+    update(*props);
+    return shadowNode.clone({.props = props});
+  }
+};
+
+TEST_F(YogaAppendChildrenTest, appendingTheSameChildrenDirtiesWithFlagOff) {
+  setKeepLayoutWhenAppending(false);
+  EXPECT_TRUE(
+      appendChildrenAndLayOut([](const auto& children) { return children; }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingTheSameChildrenMustNotDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_FALSE(
+      appendChildrenAndLayOut([](const auto& children) { return children; }));
+}
+
+TEST_F(
+    YogaAppendChildrenTest,
+    appendingChildWithNewNonLayoutPropsMustNotDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_FALSE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(*children[1], [](ViewProps& props) {
+      props.opacity = 0.25;
+      props.backgroundColor = blackColor();
+    });
+    return newChildren;
+  }));
+}
+
+TEST_F(
+    YogaAppendChildrenTest,
+    appendingChildWithNewLayoutPropsMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(*children[1], [](ViewProps& props) {
+      props.yogaStyle.setDimension(
+          yoga::Dimension::Width, yoga::StyleSizeLength::points(42));
+    });
+    return newChildren;
+  }));
+}
+
+/*
+ * The layout pass also reads props outside the Yoga style: a child's
+ * transform, transform origin and hit slop give the parent's overflow inset,
+ * a filter or transform makes the node a containing block for absolute
+ * children, and `onLayout` is only sent for nodes that the pass visits. A
+ * change to any of them must lay out again.
+ */
+TEST_F(YogaAppendChildrenTest, appendingChildWithNewTransformMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(*children[1], [](ViewProps& props) {
+      props.transform = Transform::Translate(0, 100, 0);
+    });
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingChildWithNewTransformOriginMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(
+        *children[1], [](ViewProps& props) { props.transformOrigin.z = 10; });
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingChildWithNewHitSlopMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(*children[1], [](ViewProps& props) {
+      props.hitSlop = EdgeInsets{20, 20, 20, 20};
+    });
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingChildWithNewFilterMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(*children[1], [](ViewProps& props) {
+      props.filter = {
+          FilterFunction{.type = FilterType::Blur, .parameters = 2.0f}};
+    });
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingChildWithAddedOnLayoutMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(
+        *children[1], [](ViewProps& props) { props.onLayout = true; });
+    return newChildren;
+  }));
+}
+
+TEST_F(
+    YogaAppendChildrenTest,
+    appendingChildWithNewBorderColorInSwappedRtlTreeMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  // In RTL with left and right swapped, the layout pass swaps the left and
+  // right props of every node it visits, so a skipped pass leaves new border
+  // colors on the wrong side.
+  ContextContainer contextContainer{};
+  PropsParserContext parserContext{-1, contextContainer};
+  auto layoutConstraints =
+      rootShadowNode_->getConcreteProps().layoutConstraints;
+  layoutConstraints.layoutDirection = LayoutDirection::RightToLeft;
+  auto layoutContext = rootShadowNode_->getConcreteProps().layoutContext;
+  layoutContext.swapLeftAndRightInRTL = true;
+  rootShadowNode_ =
+      rootShadowNode_->clone(parserContext, layoutConstraints, layoutContext);
+  EXPECT_TRUE(rootShadowNode_->layoutIfNeeded());
+  EXPECT_FALSE(rootShadowNode_->layoutIfNeeded());
+
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[1] = cloneWithProps(*children[1], [](ViewProps& props) {
+      props.borderColors.left = blackColor();
+    });
+    return newChildren;
+  }));
+}
+
+TEST_F(
+    YogaAppendChildrenTest,
+    passingChildrenWithNewTransformIntoCloneMustLayOut) {
+  setKeepLayoutWhenAppending(true);
+  auto newRootShadowNode = rootShadowNode_->cloneTree(
+      innerShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+        auto newChildren = oldShadowNode.getChildren();
+        newChildren[1] = cloneWithProps(*newChildren[1], [](ViewProps& props) {
+          props.transform = Transform::Translate(0, 100, 0);
+        });
+        return oldShadowNode.clone(
+            {.props = ShadowNodeFragment::propsPlaceholder(),
+             .children = std::make_shared<
+                 const std::vector<std::shared_ptr<const ShadowNode>>>(
+                 newChildren)});
+      });
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+}
+
+TEST_F(YogaAppendChildrenTest, appendingFewerChildrenMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren.pop_back();
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingNoChildrenMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& /*children*/) {
+    return std::vector<std::shared_ptr<const ShadowNode>>{};
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, appendingMoreChildrenMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren.push_back(children[1]->clone({}));
+    return newChildren;
+  }));
+}
+
+TEST_F(
+    YogaAppendChildrenTest,
+    appendingChildrenInAnotherOrderMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    std::reverse(newChildren.begin(), newChildren.end());
+    return newChildren;
+  }));
+}
+
+TEST_F(
+    YogaAppendChildrenTest,
+    swappingChildrenWithTheSameLayoutMustNotDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  // Both are empty, default-styled views at the same position, so swapping
+  // them leaves every layout as it was, as when the children are passed into
+  // the clone.
+  EXPECT_FALSE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    std::swap(newChildren[1], newChildren[2]);
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, rebuildingNestedNodesKeepsLayout) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_FALSE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[3] =
+        rebuildWithChildren(*children[3], children[3]->getChildren());
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, nestedNodeWithFewerChildrenMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  EXPECT_TRUE(appendChildrenAndLayOut([](const auto& children) {
+    auto newChildren = children;
+    newChildren[3] = rebuildWithChildren(*children[3], {});
+    return newChildren;
+  }));
+}
+
+TEST_F(YogaAppendChildrenTest, cloningNodeWithFewerAppendedChildrenDirtiesIt) {
+  setKeepLayoutWhenAppending(true);
+  // A node can be cloned before it is appended to a parent, e.g. an inline
+  // view that its paragraph lays out.
+  auto rebuilt = rebuildWithChildren(*scrollViewShadowNode_, {});
+  auto clone = rebuilt->clone({});
+  EXPECT_FALSE(
+      static_cast<const YogaLayoutableShadowNode&>(*clone).getIsLayoutClean());
+}
+
+TEST_F(YogaAppendChildrenTest, rootWithoutChildrenMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  // What `UIManager::completeSurface` commits when React renders `null`.
+  auto newRootShadowNode =
+      static_cast<const ShadowNode&>(*rootShadowNode_)
+          .clone(
+              {.props = ShadowNodeFragment::propsPlaceholder(),
+               .children = ShadowNode::emptySharedShadowNodeSharedList()});
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+}
+
+TEST_F(YogaAppendChildrenTest, hiddenNodeWithFewerChildrenMustDirtyYogaNode) {
+  setKeepLayoutWhenAppending(true);
+  auto hiddenRootShadowNode =
+      std::static_pointer_cast<RootShadowNode>(rootShadowNode_->cloneTree(
+          innerShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+            return cloneWithProps(oldShadowNode, [](ViewProps& props) {
+              props.yogaStyle.setDisplay(yoga::Display::None);
+            });
+          }));
+  EXPECT_TRUE(hiddenRootShadowNode->layoutIfNeeded());
+
+  auto newRootShadowNode = hiddenRootShadowNode->cloneTree(
+      innerShadowNode_->getFamily(), [](const ShadowNode& oldShadowNode) {
+        auto children = oldShadowNode.getChildren();
+        children.pop_back();
+        return rebuildWithChildren(oldShadowNode, children);
+      });
   EXPECT_TRUE(
       static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }

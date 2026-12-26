@@ -10,6 +10,7 @@
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include <yoga/node/Node.h>
@@ -219,6 +220,23 @@ class YogaLayoutableShadowNode : public LayoutableShadowNode {
    * Whether the full Yoga subtree of this Node has been configured.
    */
   bool yogaTreeHasBeenConfigured_{false};
+
+  /*
+   * The Yoga children of the clean node that this node was cloned from with an
+   * empty list of children, which is how React rebuilds the children of a
+   * node: it clones the node without children and appends them one by one.
+   * `appendChild` compares each appended child with the source child at the
+   * same index instead of dirtying this node.
+   */
+  mutable std::optional<ListOfShared> sourceYogaChildrenForAppend_;
+
+  /*
+   * Ends that comparison: dirties this node if a different number of children
+   * was appended than the source node had. A parent calls it when it takes
+   * this node as a child, and `getIsLayoutClean()` and `layoutTree()` call it
+   * for a root. A clone of a node that is still pending is dirtied instead.
+   */
+  void finishAppendingChildren() const;
 };
 
 } // namespace facebook::react
