@@ -1455,6 +1455,11 @@ public class FabricUIManager
     return mEventDispatcher;
   }
 
+  /** Returns the registry this instance uses to find the {@link ViewManager} of a component. */
+  public ViewManagerRegistry getViewManagerRegistry() {
+    return mViewManagerRegistry;
+  }
+
   @Override
   public void onHostPause() {
     mDispatchUIFrameCallback.pause();
