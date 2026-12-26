@@ -6,6 +6,7 @@
  */
 
 #import "RCTScrollViewComponentView.h"
+#import "RCTScrollViewComponentView+Internal.h"
 
 #import <React/RCTAssert.h>
 #import <React/RCTConstants.h>
@@ -115,6 +116,10 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
   BOOL _automaticallyAdjustKeyboardInsets;
 
   CGPoint _contentOffsetWhenClipped;
+  // Views with `removeClippedSubviews` on in a window whose nearest ScrollView is this one.
+  // See `_remountChildren`.
+  NSHashTable<UIView *> *_clippingViews;
+  BOOL _needsClippingPass;
 
   __weak UIView *_contentView;
 
@@ -941,6 +946,10 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 - (void)layoutSubviews
 {
   [super layoutSubviews];
+  if (_needsClippingPass) {
+    _needsClippingPass = NO;
+    [self _remountChildren];
+  }
   // Moving or resizing the view changes its insets without `safeAreaInsetsDidChange` firing; that only reports
   // window-level changes.
   [self _updateContentViewSafeAreaPadding];
@@ -1156,8 +1165,38 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     return;
   }
 
+  // The walk below only changes something at a view with `removeClippedSubviews` on, and such
+  // views register with their nearest ScrollView while they are in a window. Outside a window
+  // nothing is shown, so there is nothing to clip: content mounted there is clipped once its
+  // clipping views register, when the ScrollView is shown (see `registerClippingView:`).
+  // Registered views are in a window and so are retained: the weak table holds no dead entries here.
+  if (self.window == nil || _clippingViews.count == 0) {
+    return;
+  }
+
+  _needsClippingPass = NO;
   [_scrollView updateClippedSubviewsWithClipRect:CGRectInset(_scrollView.bounds, -kClippingLeeway, -kClippingLeeway)
                                   relativeToView:_scrollView];
+}
+
+#pragma mark - RCTScrollViewComponentView (Internal)
+
+- (void)registerClippingView:(UIView *)view
+{
+  if (_clippingViews == nil) {
+    _clippingViews = [NSHashTable weakObjectsHashTable];
+  }
+  [_clippingViews addObject:view];
+  // The view may hold children that were mounted while it was outside a window, when no walk ran.
+  // Walk in the next layout pass, before the frame is drawn, once every view that is joining the
+  // window has registered.
+  _needsClippingPass = YES;
+  [self setNeedsLayout];
+}
+
+- (void)unregisterClippingView:(UIView *)view
+{
+  [_clippingViews removeObject:view];
 }
 
 #pragma mark - RCTScrollableProtocol
