@@ -59,8 +59,9 @@ export default function processFilter(
 
     while ((matches = FILTER_FUNCTION_REGEX.exec(normalizedFilter))) {
       let filterName = matches[1].toLowerCase();
+      const filterArgs = matches[2].trim();
       if (filterName === 'drop-shadow') {
-        const dropShadow = parseDropShadow(matches[2]);
+        const dropShadow = parseDropShadow(filterArgs);
         if (dropShadow != null) {
           result.push({dropShadow});
         } else {
@@ -73,7 +74,7 @@ export default function processFilter(
             : filterName === 'hue-rotate'
               ? 'hueRotate'
               : filterName;
-        const amount = _getFilterAmount(camelizedName, matches[2]);
+        const amount = _getFilterAmount(camelizedName, filterArgs);
 
         if (amount != null) {
           const filterFunction = {};
