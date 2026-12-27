@@ -8,6 +8,8 @@
 package com.facebook.react.uimanager.events
 
 import android.view.Choreographer
+import android.view.View
+import androidx.annotation.UiThread
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactSoftExceptionLogger
@@ -37,6 +39,8 @@ internal class FabricEventDispatcher(
   private val listeners = CopyOnWriteArrayList<EventDispatcherListener>()
   private val postEventDispatchListeners = CopyOnWriteArrayList<BatchEventDispatchedListener>()
   private val currentFrameCallback = ScheduleDispatchFrameCallback()
+  private val synchronousEventFlusher = SynchronousEventFlusher(::notifyBatchEventDispatched)
+  private var isNotifyingBatchEventDispatched = false
 
   init {
     reactContext.addLifecycleEventListener(this)
@@ -75,6 +79,10 @@ internal class FabricEventDispatcher(
             true,
             event.timestampMs,
         )
+        // Without this, the event waits for the next frame callback.
+        if (UiThreadUtil.isOnUiThread()) {
+          synchronousEventFlusher.isFlushRequested = true
+        }
       } else {
         ReactSoftExceptionLogger.logSoftException(
             TAG,
@@ -94,6 +102,40 @@ internal class FabricEventDispatcher(
 
   private fun scheduleDispatchOfBatchedEvents() {
     currentFrameCallback.maybeScheduleDispatchOfBatchedEvents()
+  }
+
+  /**
+   * Processes synchronous events that are dispatched during the layout or pre-draw of the window
+   * that contains [rootView] before that window draws. Without this, they wait for the next frame.
+   */
+  @UiThread
+  fun flushSynchronousEventsBeforeDraw(rootView: View) {
+    synchronousEventFlusher.addRootView(rootView)
+  }
+
+  /** Must be called after React mounts views. */
+  @UiThread
+  fun onDidMountItems() {
+    synchronousEventFlusher.moveAfterOtherPreDrawListeners()
+  }
+
+  private fun notifyBatchEventDispatched() {
+    // The listeners process events and mount views. A window that draws from inside that work must
+    // not start it again: EventBeatManager holds a non-recursive lock while it ticks.
+    if (isNotifyingBatchEventDispatched) {
+      return
+    }
+    isNotifyingBatchEventDispatched = true
+    synchronousEventFlusher.isFlushRequested = false
+    Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
+    try {
+      for (listener in postEventDispatchListeners) {
+        listener.onBatchEventDispatched()
+      }
+    } finally {
+      Systrace.endSection(Systrace.TRACE_TAG_REACT)
+      isNotifyingBatchEventDispatched = false
+    }
   }
 
   /** Add a listener to this EventDispatcher. */
@@ -128,7 +170,10 @@ internal class FabricEventDispatcher(
   }
 
   fun invalidate() {
-    UiThreadUtil.runOnUiThread { cancelDispatchOfBatchedEvents() }
+    UiThreadUtil.runOnUiThread {
+      cancelDispatchOfBatchedEvents()
+      synchronousEventFlusher.removeAllRootViews()
+    }
   }
 
   @Deprecated("Private API, should only be used when the concrete implementation is known.")
@@ -162,14 +207,7 @@ internal class FabricEventDispatcher(
         isFrameCallbackDispatchScheduled = false
       }
 
-      Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
-      try {
-        for (listener in postEventDispatchListeners) {
-          listener.onBatchEventDispatched()
-        }
-      } finally {
-        Systrace.endSection(Systrace.TRACE_TAG_REACT)
-      }
+      notifyBatchEventDispatched()
     }
 
     fun stop() {

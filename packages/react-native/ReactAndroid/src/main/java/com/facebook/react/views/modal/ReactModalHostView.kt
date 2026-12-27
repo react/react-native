@@ -53,6 +53,7 @@ import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerModule
 import com.facebook.react.uimanager.events.EventDispatcher
+import com.facebook.react.uimanager.events.FabricEventDispatcher
 import com.facebook.react.views.common.ContextUtils
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.react.views.view.disableEdgeToEdge
@@ -148,6 +149,10 @@ public class ReactModalHostView(context: ThemedReactContext) :
     get() = dialogRootViewGroup.eventDispatcher
     public set(eventDispatcher) {
       dialogRootViewGroup.eventDispatcher = eventDispatcher
+      // The dialog draws in a window of its own.
+      (eventDispatcher as? FabricEventDispatcher)?.flushSynchronousEventsBeforeDraw(
+          dialogRootViewGroup
+      )
     }
 
   private val dialogRootViewGroup: DialogRootViewGroup

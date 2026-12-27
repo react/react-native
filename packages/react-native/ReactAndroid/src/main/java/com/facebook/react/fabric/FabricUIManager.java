@@ -385,6 +385,7 @@ public class FabricUIManager
       FLog.d(TAG, "Starting surface for module: %s and reactTag: %d", moduleName, rootTag);
     }
     mMountingManager.startSurface(rootTag, reactContext, rootView);
+    flushSynchronousEventsBeforeDraw(rootView);
 
     // If startSurface is executed in the UIThread then, it uses the ViewportOffset from the View,
     // Otherwise Fabric relies on calling {@link Binding#setConstraints} method to update the
@@ -422,6 +423,9 @@ public class FabricUIManager
         new ThemedReactContext(
             mReactApplicationContext, context, surfaceHandler.getModuleName(), rootTag);
     mMountingManager.startSurface(rootTag, reactContext, rootView);
+    if (rootView != null) {
+      flushSynchronousEventsBeforeDraw(rootView);
+    }
     Assertions.assertNotNull(mBinding, "Binding in FabricUIManager is null");
     mBinding.startSurfaceWithSurfaceHandler(rootTag, surfaceHandler, rootView != null);
   }
@@ -434,8 +438,18 @@ public class FabricUIManager
             surfaceHandler.getModuleName(),
             surfaceHandler.getSurfaceId());
     mMountingManager.attachRootView(surfaceHandler.getSurfaceId(), rootView, reactContext);
+    flushSynchronousEventsBeforeDraw(rootView);
 
     surfaceHandler.setMountable(true);
+  }
+
+  @AnyThread
+  private void flushSynchronousEventsBeforeDraw(View rootView) {
+    if (UiThreadUtil.isOnUiThread()) {
+      mEventDispatcher.flushSynchronousEventsBeforeDraw(rootView);
+    } else {
+      UiThreadUtil.runOnUiThread(() -> mEventDispatcher.flushSynchronousEventsBeforeDraw(rootView));
+    }
   }
 
   public void stopSurface(final SurfaceHandlerBinding surfaceHandler) {
@@ -1674,6 +1688,7 @@ public class FabricUIManager
       for (UIManagerListener listener : mListeners) {
         listener.didMountItems(FabricUIManager.this);
       }
+      mEventDispatcher.onDidMountItems();
 
       if (mountItems != null) {
         // Collect surface IDs for all the mount items
