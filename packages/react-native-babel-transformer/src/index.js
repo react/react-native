@@ -15,7 +15,11 @@
 
 'use strict';
 
-const {parseSync, transformFromAstSync} = require('@babel/core');
+const {
+  loadPartialConfigSync,
+  parseSync,
+  transformFromAstSync,
+} = require('@babel/core');
 const {getCacheKey: getPresetCacheKey} = require('@react-native/babel-preset');
 const makeHMRConfig = require('@react-native/babel-preset/src/configs/hmr');
 const crypto = require('node:crypto');
@@ -246,11 +250,37 @@ const transform = ({filename, options, src, plugins}) => {
   return {ast: nullthrows(result.ast), metadata: result.metadata};
 };
 
-function getCacheKey() {
-  var key = crypto.createHash('md5');
-  cacheKeyParts.forEach(part => key.update(part));
-  return key.digest('hex');
+/**
+ * Lists the project's Babel config files, including any that they extend.
+ */
+function getProjectBabelConfigFiles(/** @type {string} */ projectRoot) {
+  const partialConfig = loadPartialConfigSync({
+    // Look for .babelrc files even if `enableBabelRCLookup` is false, because
+    // getBabelRC extends the one in the project root either way.
+    babelrc: true,
+    // Project configs may read the caller, as they can in `transform`.
+    caller: {name: 'metro', bundler: 'metro'},
+    cwd: projectRoot,
+    // Babel only looks for .babelrc files when it has a filename. The file
+    // doesn't need to exist.
+    filename: path.join(projectRoot, 'index.js'),
+    root: projectRoot,
+  });
+  return [...(partialConfig?.files ?? [])].sort();
 }
+
+/** @type {NonNullable<import('metro-babel-transformer').BabelTransformer['getCacheKey']>} */
+const getCacheKey = options => {
+  const key = crypto.createHash('md5');
+  cacheKeyParts.forEach(part => key.update(part));
+  if (options?.projectRoot != null) {
+    // Hash contents only, so that the key is the same in every checkout.
+    getProjectBabelConfigFiles(options.projectRoot).forEach(file =>
+      key.update(fs.readFileSync(file)),
+    );
+  }
+  return key.digest('hex');
+};
 
 /** @type {import('metro-babel-transformer').BabelTransformer} */
 const babelTransformer = {
