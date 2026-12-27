@@ -8,7 +8,6 @@
 package com.facebook.react.uimanager.events
 
 import android.view.Choreographer
-import android.view.View
 import androidx.annotation.UiThread
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
@@ -39,8 +38,7 @@ internal class FabricEventDispatcher(
   private val listeners = CopyOnWriteArrayList<EventDispatcherListener>()
   private val postEventDispatchListeners = CopyOnWriteArrayList<BatchEventDispatchedListener>()
   private val currentFrameCallback = ScheduleDispatchFrameCallback()
-  private val synchronousEventFlusher = SynchronousEventFlusher(::notifyBatchEventDispatched)
-  private var isNotifyingBatchEventDispatched = false
+  private var isProcessingEvents = false
 
   init {
     reactContext.addLifecycleEventListener(this)
@@ -79,10 +77,6 @@ internal class FabricEventDispatcher(
             true,
             event.timestampMs,
         )
-        // Without this, the event waits for the next frame callback.
-        if (UiThreadUtil.isOnUiThread()) {
-          synchronousEventFlusher.isFlushRequested = true
-        }
       } else {
         ReactSoftExceptionLogger.logSoftException(
             TAG,
@@ -105,28 +99,17 @@ internal class FabricEventDispatcher(
   }
 
   /**
-   * Processes synchronous events that are dispatched during the layout or pre-draw of the window
-   * that contains [rootView] before that window draws. Without this, they wait for the next frame.
+   * Processes the dispatched events now instead of in the next frame callback. For synchronous
+   * events, this also mounts the resulting update, so it must not be called during a draw.
    */
   @UiThread
-  fun flushSynchronousEventsBeforeDraw(rootView: View) {
-    synchronousEventFlusher.addRootView(rootView)
-  }
-
-  /** Must be called after React mounts views. */
-  @UiThread
-  fun onDidMountItems() {
-    synchronousEventFlusher.moveAfterOtherPreDrawListeners()
-  }
-
-  private fun notifyBatchEventDispatched() {
-    // The listeners process events and mount views. A window that draws from inside that work must
-    // not start it again: EventBeatManager holds a non-recursive lock while it ticks.
-    if (isNotifyingBatchEventDispatched) {
+  fun processEvents() {
+    // Processing events can mount views and re-enter here, but EventBeatManager holds a
+    // non-recursive lock while it ticks. Events dispatched meanwhile wait for the next frame.
+    if (isProcessingEvents) {
       return
     }
-    isNotifyingBatchEventDispatched = true
-    synchronousEventFlusher.isFlushRequested = false
+    isProcessingEvents = true
     Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
     try {
       for (listener in postEventDispatchListeners) {
@@ -134,7 +117,7 @@ internal class FabricEventDispatcher(
       }
     } finally {
       Systrace.endSection(Systrace.TRACE_TAG_REACT)
-      isNotifyingBatchEventDispatched = false
+      isProcessingEvents = false
     }
   }
 
@@ -170,10 +153,7 @@ internal class FabricEventDispatcher(
   }
 
   fun invalidate() {
-    UiThreadUtil.runOnUiThread {
-      cancelDispatchOfBatchedEvents()
-      synchronousEventFlusher.removeAllRootViews()
-    }
+    UiThreadUtil.runOnUiThread { cancelDispatchOfBatchedEvents() }
   }
 
   @Deprecated("Private API, should only be used when the concrete implementation is known.")
@@ -207,7 +187,7 @@ internal class FabricEventDispatcher(
         isFrameCallbackDispatchScheduled = false
       }
 
-      notifyBatchEventDispatched()
+      processEvents()
     }
 
     fun stop() {

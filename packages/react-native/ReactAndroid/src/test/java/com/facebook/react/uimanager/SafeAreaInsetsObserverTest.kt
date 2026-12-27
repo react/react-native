@@ -21,6 +21,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.uimanager.events.EventDispatcherProvider
+import com.facebook.react.uimanager.events.FabricEventDispatcher
 import com.facebook.react.uimanager.events.RCTModernEventEmitter
 import com.facebook.react.uimanager.events.SafeAreaInsetsChangeEvent
 import com.facebook.react.uimanager.internal.SafeAreaInsetsObserver
@@ -34,6 +35,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -48,6 +50,7 @@ import org.robolectric.annotation.GraphicsMode
 class SafeAreaInsetsObserverTest {
   private lateinit var root: FrameLayout
   private val events = mutableListOf<SafeAreaInsetsChangeEvent>()
+  private val dispatcher = mock<FabricEventDispatcher>()
   private var windowInsets = Insets.of(40, 100, 40, 100)
 
   // BridgeReactContext provides a concrete fixture without starting a React runtime.
@@ -57,7 +60,6 @@ class SafeAreaInsetsObserverTest {
   fun setUp() {
     ReactNativeFeatureFlagsForTests.setUp()
     DisplayMetricsHolder.setScreenDisplayMetrics(DisplayMetrics().apply { density = 1f })
-    val dispatcher = mock<EventDispatcher>()
     doAnswer { invocation ->
           events.add(invocation.getArgument(0))
           null
@@ -87,6 +89,21 @@ class SafeAreaInsetsObserverTest {
   @After
   fun tearDown() {
     DisplayMetricsHolder.setScreenDisplayMetrics(null)
+  }
+
+  @Test
+  fun changedInsets_areProcessedBeforeTheDraw() {
+    val view = addView(root, 0, 0, 500, 1000)
+    val observer = observe(view)
+
+    observer.onPreDraw()
+    observer.onPreDraw()
+
+    inOrder(dispatcher) {
+      verify(dispatcher).dispatchEvent(any())
+      verify(dispatcher).processEvents()
+      verifyNoMoreInteractions()
+    }
   }
 
   @Test

@@ -7,7 +7,6 @@
 
 package com.facebook.testutils.shadows
 
-import org.robolectric.annotation.ClassName
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
@@ -35,11 +34,4 @@ class ShadowFabricUIManagerBinding {
   }
 
   @Implementation fun drainPreallocateViewsQueue() = Unit
-
-  @Implementation
-  fun startSurfaceWithSurfaceHandler(
-      surfaceId: Int,
-      @ClassName("com.facebook.react.fabric.SurfaceHandlerBinding") surfaceHandlerBinding: Any,
-      isMountable: Boolean,
-  ) = Unit
 }
