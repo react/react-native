@@ -1023,6 +1023,10 @@ extension Target {
         .unsafeFlags(["-std=c++20"]),
         .define("DEBUG", .when(configuration: .debug)),
         .define("NDEBUG", .when(configuration: .release)),
+        // Xcode's Release default (ENABLE_NS_ASSERTIONS = NO), which source builds get from
+        // CocoaPods. Without it, RCTAssert and NSAssert checks stay compiled into Release.
+        // Defines reach C and Objective-C sources too, not only C++.
+        .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
         .define("USE_HERMES", to: "1"),
         .define("RCT_REMOVE_LEGACY_ARCH", to: "1"),
         .define("HERMES_V1_ENABLED", to: "1"),
