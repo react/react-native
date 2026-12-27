@@ -2442,7 +2442,7 @@ public abstract interface class com/facebook/react/module/model/ReactModuleInfoP
 	public abstract fun getReactModuleInfos ()Ljava/util/Map;
 }
 
-public final class com/facebook/react/modules/appearance/AppearanceModule : com/facebook/fbreact/specs/NativeAppearanceSpec {
+public final class com/facebook/react/modules/appearance/AppearanceModule : com/facebook/fbreact/specs/NativeAppearanceSpec, com/facebook/react/bridge/LifecycleEventListener {
 	public static final field Companion Lcom/facebook/react/modules/appearance/AppearanceModule$Companion;
 	public static final field NAME Ljava/lang/String;
 	public fun <init> (Lcom/facebook/react/bridge/ReactApplicationContext;)V
@@ -2454,6 +2454,9 @@ public final class com/facebook/react/modules/appearance/AppearanceModule : com/
 	public fun invalidate ()V
 	public final fun invalidatePlatformColorCache ()V
 	public final fun onConfigurationChanged (Landroid/content/Context;)V
+	public fun onHostDestroy ()V
+	public fun onHostPause ()V
+	public fun onHostResume ()V
 	public fun removeListeners (D)V
 	public fun setColorScheme (Ljava/lang/String;)V
 }
