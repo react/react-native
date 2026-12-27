@@ -1433,7 +1433,7 @@ class VirtualizedList extends StateSafePureComponent<
     }
   }
 
-  componentDidUpdate(prevProps: VirtualizedListProps) {
+  componentDidUpdate(prevProps: VirtualizedListProps, prevState: State) {
     this._reconcileParentRegistration();
     const {data, extraData, getItemLayout} = this.props;
     if (data !== prevProps.data || extraData !== prevProps.extraData) {
@@ -1460,8 +1460,15 @@ class VirtualizedList extends StateSafePureComponent<
     // We only call `onEndReached` after we render the last cell, but when
     // getItemLayout is present, we can scroll past the last rendered cell, and
     // never trigger a new layout or bounds change, so we need to check again
-    // after rendering more cells.
-    if (getItemLayout != null) {
+    // after rendering more cells. Even without getItemLayout, once cells have
+    // been measured, the render window can catch up to the last row after the
+    // content-size event already ran with no further native event.
+    if (
+      getItemLayout != null ||
+      (this.state.cellsAroundViewport.last !==
+        prevState.cellsAroundViewport.last &&
+        this._listMetrics.getAverageCellLength() > 0)
+    ) {
       this._maybeCallOnEdgeReached();
     }
   }

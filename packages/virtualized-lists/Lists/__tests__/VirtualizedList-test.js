@@ -948,6 +948,68 @@ describe('VirtualizedList', () => {
     expect(onEndReached).toHaveBeenCalled();
   });
 
+  it('calls onEndReached when render window reaches the last row without a native event', async () => {
+    const ITEM_HEIGHT = 50;
+    const layout = {width: 300, height: 100};
+    let data = generateItems(3);
+    const onEndReached = jest.fn();
+    const baseProps = {
+      initialNumToRender: 10,
+      onEndReachedThreshold: 1,
+      windowSize: 21,
+      renderItem: ({item}) => <item value={item.key} />,
+      getItem: (items, index) => items[index],
+      getItemCount: items => items.length,
+      onEndReached,
+    };
+
+    let component;
+    await act(() => {
+      component = create(<VirtualizedList {...baseProps} data={data} />);
+    });
+    const instance = component.getInstance();
+
+    await act(() => {
+      instance._onLayout({nativeEvent: {layout, zoomScale: 1}});
+      for (let i = 0; i < data.length; ++i) {
+        simulateCellLayout(component, data, i, {
+          width: layout.width,
+          height: ITEM_HEIGHT,
+          x: 0,
+          y: i * ITEM_HEIGHT,
+        });
+      }
+      instance._onContentSizeChange(layout.width, data.length * ITEM_HEIGHT);
+      performAllBatches();
+    });
+
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Append one row and commit so props.data has 4 items while
+    // cellsAroundViewport.last is still 2 (the last cell offset equals the
+    // viewport bottom, so _scheduleCellsToRenderUpdate batches instead of
+    // running a high-priority update). Then deliver onContentSizeChange
+    // before the batched window update runs.
+    data = generateItems(4);
+    await act(() => {
+      component.update(<VirtualizedList {...baseProps} data={data} />);
+    });
+    expect(instance.state.cellsAroundViewport.last).toBe(2);
+
+    await act(() => {
+      instance._onContentSizeChange(layout.width, data.length * ITEM_HEIGHT);
+    });
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // Once the render window catches up to the last row with no further
+    // native event, onEndReached should be called again.
+    await act(() => {
+      performAllBatches();
+    });
+    expect(instance.state.cellsAroundViewport.last).toBe(3);
+    expect(onEndReached).toHaveBeenCalledTimes(2);
+  });
+
   it('throws if using scrollToIndex with index less than 0', async () => {
     let component;
     await act(() => {
