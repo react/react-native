@@ -99,6 +99,34 @@ constexpr bool operator==(const AccessibilityValue &lhs, const AccessibilityValu
   return lhs.min == rhs.min && lhs.max == rhs.max && lhs.now == rhs.now && lhs.text == rhs.text;
 }
 
+struct AccessibilityCollection {
+  int itemCount{0};
+  int rowCount{0};
+  int columnCount{0};
+  bool hierarchical{false};
+};
+
+constexpr bool operator==(const AccessibilityCollection &lhs, const AccessibilityCollection &rhs)
+{
+  return lhs.itemCount == rhs.itemCount && lhs.rowCount == rhs.rowCount && lhs.columnCount == rhs.columnCount &&
+      lhs.hierarchical == rhs.hierarchical;
+}
+
+struct AccessibilityCollectionItem {
+  int itemIndex{0};
+  int rowIndex{0};
+  int rowSpan{1};
+  int columnIndex{0};
+  int columnSpan{1};
+  bool heading{false};
+};
+
+constexpr bool operator==(const AccessibilityCollectionItem &lhs, const AccessibilityCollectionItem &rhs)
+{
+  return lhs.itemIndex == rhs.itemIndex && lhs.rowIndex == rhs.rowIndex && lhs.rowSpan == rhs.rowSpan &&
+      lhs.columnIndex == rhs.columnIndex && lhs.columnSpan == rhs.columnSpan && lhs.heading == rhs.heading;
+}
+
 enum class ImportantForAccessibility : uint8_t {
   Auto,
   Yes,

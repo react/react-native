@@ -54,8 +54,9 @@ internal class ReactScrollViewAccessibilityDelegate : AccessibilityDelegateCompa
   private fun onInitializeAccessibilityEventInternal(view: View, event: AccessibilityEvent) {
     val accessibilityCollection =
         view.getTag(R.id.accessibility_collection) as? ReadableMap ?: return
+    val itemCount = accessibilityCollection.optionalInt("itemCount") ?: return
 
-    event.itemCount = accessibilityCollection.getInt("itemCount")
+    event.itemCount = itemCount
 
     val contentView = (view as? ViewGroup)?.getChildAt(0) as? ViewGroup ?: return
 
@@ -70,39 +71,59 @@ internal class ReactScrollViewAccessibilityDelegate : AccessibilityDelegateCompa
           } else {
             return
           }
-      var accessibilityCollectionItem: ReadableMap? =
-          nextChild.getTag(R.id.accessibility_collection_item) as? ReadableMap
+      val accessibilityCollectionItemRange = findAccessibilityCollectionItemRange(nextChild)
 
-      if (nextChild !is ViewGroup) {
-        return
-      }
-
-      // If this child's accessibilityCollectionItem is null, we'll check one more
-      // nested child.
-      // Happens when getItemLayout is not passed in FlatList which adds an additional
-      // View in the hierarchy.
-      if (nextChild.childCount > 0 && accessibilityCollectionItem == null) {
-        val nestedNextChild = nextChild.getChildAt(0)
-        if (nestedNextChild != null) {
-          val nestedChildAccessibility =
-              nestedNextChild.getTag(R.id.accessibility_collection_item) as? ReadableMap
-          if (nestedChildAccessibility != null) {
-            accessibilityCollectionItem = nestedChildAccessibility
-          }
-        }
-      }
-
-      if (isVisible && accessibilityCollectionItem != null) {
+      if (isVisible && accessibilityCollectionItemRange != null) {
         if (firstVisibleIndex == null) {
-          firstVisibleIndex = accessibilityCollectionItem.getInt("itemIndex")
+          firstVisibleIndex = accessibilityCollectionItemRange.first
         }
-        lastVisibleIndex = accessibilityCollectionItem.getInt("itemIndex")
+        lastVisibleIndex = accessibilityCollectionItemRange.second
       }
 
       if (firstVisibleIndex != null && lastVisibleIndex != null) {
         event.fromIndex = firstVisibleIndex
         event.toIndex = lastVisibleIndex
       }
+    }
+  }
+
+  private fun findAccessibilityCollectionItemRange(view: View): Pair<Int, Int>? {
+    if (view is ReactAccessibleScrollView) {
+      return null
+    }
+
+    val itemIndex =
+        (view.getTag(R.id.accessibility_collection_item) as? ReadableMap)?.optionalInt("itemIndex")
+    if (itemIndex != null) {
+      return Pair(itemIndex, itemIndex)
+    }
+
+    if (view !is ViewGroup) {
+      return null
+    }
+
+    var firstItemIndex: Int? = null
+    var lastItemIndex: Int? = null
+    for (index in 0..<view.childCount) {
+      val childItemRange = findAccessibilityCollectionItemRange(view.getChildAt(index)) ?: continue
+      firstItemIndex =
+          if (firstItemIndex == null) {
+            childItemRange.first
+          } else {
+            minOf(firstItemIndex, childItemRange.first)
+          }
+      lastItemIndex =
+          if (lastItemIndex == null) {
+            childItemRange.second
+          } else {
+            maxOf(lastItemIndex, childItemRange.second)
+          }
+    }
+
+    return if (firstItemIndex != null && lastItemIndex != null) {
+      Pair(firstItemIndex, lastItemIndex)
+    } else {
+      null
     }
   }
 
@@ -119,17 +140,22 @@ internal class ReactScrollViewAccessibilityDelegate : AccessibilityDelegateCompa
     val accessibilityCollection = view.getTag(R.id.accessibility_collection) as? ReadableMap
 
     if (accessibilityCollection != null) {
-      val rowCount = accessibilityCollection.getInt("rowCount")
-      val columnCount = accessibilityCollection.getInt("columnCount")
-      val hierarchical = accessibilityCollection.getBoolean("hierarchical")
-
-      val collectionInfoCompat =
-          AccessibilityNodeInfoCompat.CollectionInfoCompat.obtain(
-              rowCount,
-              columnCount,
-              hierarchical,
-          )
-      info.setCollectionInfo(collectionInfoCompat)
+      val rowCount = accessibilityCollection.optionalInt("rowCount")
+      val columnCount = accessibilityCollection.optionalInt("columnCount")
+      if (
+          rowCount != null &&
+              columnCount != null &&
+              accessibilityCollection.hasKey("hierarchical") &&
+              !accessibilityCollection.isNull("hierarchical")
+      ) {
+        val collectionInfoCompat =
+            AccessibilityNodeInfoCompat.CollectionInfoCompat.obtain(
+                rowCount,
+                columnCount,
+                accessibilityCollection.getBoolean("hierarchical"),
+            )
+        info.setCollectionInfo(collectionInfoCompat)
+      }
     }
 
     if (view is ReactAccessibleScrollView) {
@@ -137,3 +163,6 @@ internal class ReactScrollViewAccessibilityDelegate : AccessibilityDelegateCompa
     }
   }
 }
+
+private fun ReadableMap.optionalInt(key: String): Int? =
+    if (hasKey(key) && !isNull(key)) getInt(key) else null

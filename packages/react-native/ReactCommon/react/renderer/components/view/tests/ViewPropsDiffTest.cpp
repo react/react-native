@@ -130,6 +130,40 @@ TEST(ViewPropsDiffTest, emitsTheWholeAccessibilityStateWhenOneMemberChanges) {
   });
 }
 
+TEST(ViewPropsDiffTest, emitsAccessibilityCollection) {
+  expectPayloads({{dynamic::object(
+      "accessibilityCollection",
+      dynamic::object("itemCount", 3)("rowCount", 3)("columnCount", 1)(
+          "hierarchical", false))}});
+}
+
+TEST(ViewPropsDiffTest, removingAccessibilityCollectionEmitsNull) {
+  expectPayloads({
+      {dynamic::object(
+          "accessibilityCollection",
+          dynamic::object("itemCount", 3)("rowCount", 3)("columnCount", 1)(
+              "hierarchical", false))},
+      {dynamic::object("accessibilityCollection", nullptr)},
+  });
+}
+
+TEST(ViewPropsDiffTest, emitsAccessibilityCollectionItem) {
+  expectPayloads({{dynamic::object(
+      "accessibilityCollectionItem",
+      dynamic::object("itemIndex", 2)("rowIndex", 2)("rowSpan", 1)(
+          "columnIndex", 0)("columnSpan", 1)("heading", false))}});
+}
+
+TEST(ViewPropsDiffTest, removingAccessibilityCollectionItemEmitsNull) {
+  expectPayloads({
+      {dynamic::object(
+          "accessibilityCollectionItem",
+          dynamic::object("itemIndex", 2)("rowIndex", 2)("rowSpan", 1)(
+              "columnIndex", 0)("columnSpan", 1)("heading", false))},
+      {dynamic::object("accessibilityCollectionItem", nullptr)},
+  });
+}
+
 // React sends a removed prop as null on top of the previous props.
 // BaseViewManager clears the role only for null, and
 // AccessibilityRole.fromValue("") throws.

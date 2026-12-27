@@ -16,7 +16,7 @@ import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {SectionList, Text} from 'react-native';
+import {SectionList, Text, View} from 'react-native';
 
 type Item = {key: string};
 
@@ -723,6 +723,173 @@ describe('<SectionList>', () => {
       const scrollView = nullthrows(contentContainer.parentNode);
 
       expect(Fantom.getDefinedEventHandlers(scrollView)).toContain('onLayout');
+    });
+  });
+
+  describe('props', () => {
+    describe('accessibilityRole', () => {
+      it('defaults to list', () => {
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <SectionList
+              sections={[{key: 's1', data: [{key: 'i1'}]}]}
+              renderItem={({item}) => <Text>{item.key}</Text>}
+              renderSectionHeader={() => null}
+            />,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityRole']}).toJSX(),
+        ).toEqual(
+          <rn-scrollView accessibilityRole="list">
+            <rn-view>
+              <rn-paragraph>i1</rn-paragraph>
+            </rn-view>
+          </rn-scrollView>,
+        );
+      });
+
+      it('preserves an explicit accessibilityRole', () => {
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <SectionList
+              accessibilityRole="grid"
+              sections={[{key: 's1', data: [{key: 'i1'}]}]}
+              renderItem={({item}) => <Text>{item.key}</Text>}
+              renderSectionHeader={() => null}
+            />,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityRole']}).toJSX(),
+        ).toEqual(
+          <rn-scrollView accessibilityRole="grid">
+            <rn-view>
+              <rn-paragraph>i1</rn-paragraph>
+            </rn-view>
+          </rn-scrollView>,
+        );
+      });
+
+      it('does not override an explicit role', () => {
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <SectionList
+              role="grid"
+              sections={[{key: 's1', data: [{key: 'i1'}]}]}
+              renderItem={({item}) => <Text>{item.key}</Text>}
+              renderSectionHeader={() => null}
+            />,
+          );
+        });
+
+        expect(
+          root.getRenderedOutput({props: ['accessibilityRole']}).toJSX(),
+        ).toEqual(
+          <rn-scrollView>
+            <rn-view>
+              <rn-paragraph>i1</rn-paragraph>
+            </rn-view>
+          </rn-scrollView>,
+        );
+      });
+    });
+
+    describe('accessibilityCollection', () => {
+      it('counts section data items and tags each item', () => {
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <SectionList
+              sections={[
+                {key: 's1', data: [{key: 'i1'}, {key: 'i2'}]},
+                {key: 's2', data: [{key: 'i3'}]},
+              ]}
+              renderItem={({item}) => <Text>{item.key}</Text>}
+              renderSectionHeader={({section}) => (
+                <Text>Header: {String(section.key)}</Text>
+              )}
+              renderSectionFooter={({section}) => (
+                <Text>Footer: {String(section.key)}</Text>
+              )}
+            />,
+          );
+        });
+
+        expect(
+          root
+            .getRenderedOutput({
+              props: [
+                'accessibilityRole',
+                'accessibilityCollection',
+                'accessibilityCollectionItem',
+              ],
+            })
+            .toJSX(),
+        ).toEqual(
+          <rn-scrollView
+            accessibilityRole="list"
+            accessibilityCollection="{itemCount:3,rowCount:3,columnCount:1,hierarchical:false}">
+            <rn-view>
+              <rn-paragraph key="0">Header: s1</rn-paragraph>
+              <rn-paragraph
+                key="1"
+                accessibilityCollectionItem="{itemIndex:0,rowIndex:0,rowSpan:1,columnIndex:0,columnSpan:1,heading:false}">
+                i1
+              </rn-paragraph>
+              <rn-paragraph
+                key="2"
+                accessibilityCollectionItem="{itemIndex:1,rowIndex:1,rowSpan:1,columnIndex:0,columnSpan:1,heading:false}">
+                i2
+              </rn-paragraph>
+              <rn-paragraph key="3">Footer: s1</rn-paragraph>
+              <rn-paragraph key="4">Header: s2</rn-paragraph>
+              <rn-paragraph
+                key="5"
+                accessibilityCollectionItem="{itemIndex:2,rowIndex:2,rowSpan:1,columnIndex:0,columnSpan:1,heading:false}">
+                i3
+              </rn-paragraph>
+              <rn-paragraph key="6">Footer: s2</rn-paragraph>
+            </rn-view>
+          </rn-scrollView>,
+        );
+      });
+
+      it('keeps an unstyled item wrapper mounted', () => {
+        const root = Fantom.createRoot();
+        Fantom.runTask(() => {
+          root.render(
+            <SectionList
+              sections={[{key: 's1', data: [{key: 'i1'}]}]}
+              renderItem={({item}) => (
+                <View>
+                  <Text>{item.key}</Text>
+                </View>
+              )}
+              renderSectionHeader={() => null}
+            />,
+          );
+        });
+
+        expect(
+          root
+            .getRenderedOutput({props: ['accessibilityCollectionItem']})
+            .toJSX(),
+        ).toEqual(
+          <rn-scrollView>
+            <rn-view>
+              <rn-view accessibilityCollectionItem="{itemIndex:0,rowIndex:0,rowSpan:1,columnIndex:0,columnSpan:1,heading:false}">
+                <rn-paragraph>i1</rn-paragraph>
+              </rn-view>
+            </rn-view>
+          </rn-scrollView>,
+        );
+      });
     });
   });
 });
