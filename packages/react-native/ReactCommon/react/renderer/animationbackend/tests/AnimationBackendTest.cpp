@@ -6,6 +6,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/animationbackend/AnimationBackend.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
@@ -20,6 +22,7 @@
 #include <react/renderer/uimanager/UIManager.h>
 #include <react/renderer/uimanager/UIManagerDelegate.h>
 #include <react/utils/ContextContainer.h>
+#include <react/utils/OnScopeExit.h>
 #include <atomic>
 #include <thread>
 
@@ -79,6 +82,13 @@ class RecordingUIManagerDelegate : public UIManagerDelegate {
       Tag /*targetTag*/,
       SurfaceId /*surfaceId*/) override {}
   void uiManagerDidClearPendingSnapshots() override {}
+};
+
+class FabricCommitBranchingFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableFabricCommitBranching() override {
+    return true;
+  }
 };
 
 } // namespace
@@ -660,6 +670,44 @@ TEST_F(
 
 TEST_F(
     AnimatedLegacyNativePropsTest,
+    stateUpdateKeepsAnimatedTransformAfterLaterSetNativeProps) {
+  const auto animatedTransform = Transform::Translate(120, 0, 0);
+  setLegacyNativeProps(
+      folly::dynamic::object("opacity", 0.25)(
+          "transform",
+          folly::dynamic::array(folly::dynamic::object("translateX", 0))));
+
+  backend->pushAnimationMutations([&](AnimationTimestamp /*timestamp*/) {
+    AnimatedPropsBuilder propsBuilder;
+    propsBuilder.setTransform(animatedTransform);
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = kViewTag,
+            .family = viewNode->getFamilyShared(),
+            .props = propsBuilder.get(),
+            .hasLayoutUpdates = false});
+    return mutations;
+  });
+  commitFromReact();
+  ASSERT_EQ(viewProps().transform, animatedTransform);
+
+  setLegacyNativeProps(folly::dynamic::object("zIndex", 7));
+  ASSERT_EQ(viewProps().transform, animatedTransform);
+  ASSERT_TRUE(viewProps().zIndex.has_value());
+  ASSERT_EQ(*viewProps().zIndex, 7);
+  ASSERT_FLOAT_EQ(viewProps().opacity, 0.25f);
+
+  updateScrollViewState();
+
+  EXPECT_EQ(viewProps().transform, animatedTransform);
+  EXPECT_TRUE(viewProps().zIndex.has_value());
+  EXPECT_EQ(*viewProps().zIndex, 7);
+  EXPECT_FLOAT_EQ(viewProps().opacity, 0.25f);
+}
+
+TEST_F(
+    AnimatedLegacyNativePropsTest,
     stateUpdateKeepsAnimatedLayoutPropsAfterSetNativeProps) {
   setLegacyNativeProps(folly::dynamic::object("opacity", 0.25)("width", 10));
   ASSERT_EQ(
@@ -690,6 +738,75 @@ TEST_F(
       viewProps().yogaStyle.dimension(yoga::Dimension::Width),
       yoga::StyleSizeLength::points(100));
   EXPECT_FLOAT_EQ(viewProps().opacity, 0.25f);
+}
+
+TEST_F(
+    AnimatedLegacyNativePropsTest,
+    branchCommitWithEmptyPropsKeepsNativeOverrides) {
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(
+      std::make_unique<FabricCommitBranchingFlags>());
+  auto resetFeatureFlags =
+      OnScopeExit([]() { ReactNativeFeatureFlags::dangerouslyReset(); });
+
+  const auto animatedTransform = Transform::Translate(120, 0, 0);
+
+  auto status = shadowTree->commit(
+      [](const RootShadowNode& oldRootShadowNode) {
+        return std::make_shared<RootShadowNode>(
+            oldRootShadowNode, ShadowNodeFragment{});
+      },
+      {.mountSynchronously = false, .source = ShadowTreeCommitSource::React});
+  ASSERT_EQ(status, ShadowTree::CommitStatus::Succeeded);
+  ASSERT_TRUE(shadowTree->getCurrentReactRevision().has_value());
+
+  setLegacyNativeProps(folly::dynamic::object("zIndex", 7));
+  ASSERT_TRUE(viewProps().zIndex.has_value());
+  ASSERT_EQ(*viewProps().zIndex, 7);
+
+  backend->pushAnimationMutations([&](AnimationTimestamp /*timestamp*/) {
+    AnimatedPropsBuilder propsBuilder;
+    propsBuilder.setTransform(animatedTransform);
+    AnimationMutations mutations;
+    mutations.batch.push_back(
+        AnimationMutation{
+            .tag = kViewTag,
+            .family = viewNode->getFamilyShared(),
+            .props = propsBuilder.get(),
+            .hasLayoutUpdates = false});
+    return mutations;
+  });
+
+  status = shadowTree->commit(
+      [this](const RootShadowNode& oldRootShadowNode) {
+        auto branchView = uiManager->cloneNode(
+            *oldRootShadowNode.getChildren().at(0),
+            nullptr,
+            RawProps(folly::dynamic::object()));
+        auto children =
+            std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+                oldRootShadowNode.getChildren());
+        children->at(0) = std::move(branchView);
+        return std::make_shared<RootShadowNode>(
+            oldRootShadowNode, ShadowNodeFragment{.children = children});
+      },
+      {.mountSynchronously = false, .source = ShadowTreeCommitSource::React});
+  ASSERT_EQ(status, ShadowTree::CommitStatus::Succeeded);
+
+  auto branch = shadowTree->getCurrentReactRevision();
+  ASSERT_TRUE(branch.has_value());
+  const auto& branchProps = static_cast<const ViewProps&>(
+      *branch->rootShadowNode->getChildren().at(0)->getProps());
+  EXPECT_EQ(branchProps.transform, animatedTransform);
+  EXPECT_TRUE(branchProps.zIndex.has_value());
+  EXPECT_EQ(*branchProps.zIndex, 7);
+
+  ASSERT_TRUE(shadowTree->promoteReactRevision());
+  shadowTree->mergeReactRevision();
+
+  EXPECT_EQ(viewProps().transform, animatedTransform);
+  EXPECT_TRUE(viewProps().zIndex.has_value());
+  EXPECT_EQ(*viewProps().zIndex, 7);
 }
 
 } // namespace facebook::react

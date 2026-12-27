@@ -129,9 +129,8 @@ class ShadowNodeFamily final : public jsi::NativeState {
     folly::dynamic props;
 
     /*
-     * The latest props of a shadow node that account for `props`, either
-     * because they include them or because a native animation overrode them,
-     * so that cloning that node doesn't apply `props` again.
+     * The props of a shadow node that already include `props`, so that
+     * cloning that node doesn't apply them again.
      */
     std::shared_ptr<const Props> appliedProps = nullptr;
   };

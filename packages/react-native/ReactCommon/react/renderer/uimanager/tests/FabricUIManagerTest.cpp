@@ -313,4 +313,20 @@ TEST_F(FabricUIManagerTest, CloneAppliesSetNativePropsAfterReactRender) {
   EXPECT_FLOAT_EQ(props.opacity, 0.5);
 }
 
+TEST_F(FabricUIManagerTest, CloneWithExplicitPropsKeepsNativeOverrides) {
+  uiManager_->setNativeProps_DEPRECATED(
+      currentViewNode(), RawProps(folly::dynamic::object("opacity", 0.5)));
+
+  auto explicitProps = std::make_shared<ViewShadowNodeProps>();
+  explicitProps->nativeId = "from-explicit";
+  explicitProps->opacity = 0.75;
+  auto cloned = currentViewNode()->clone({.props = explicitProps});
+  auto& props = static_cast<const ViewProps&>(*cloned->getProps());
+  EXPECT_EQ(props.nativeId, "from-explicit");
+  EXPECT_FLOAT_EQ(props.opacity, 0.5);
+
+  auto next = cloned->clone({});
+  EXPECT_EQ(next->getProps(), cloned->getProps());
+}
+
 } // namespace facebook::react
