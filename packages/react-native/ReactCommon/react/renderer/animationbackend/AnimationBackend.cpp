@@ -19,6 +19,18 @@
 
 namespace facebook::react {
 
+namespace {
+
+void markNativePropsApplied(const ShadowNode& shadowNode) {
+  auto& family = shadowNode.getFamily();
+  std::lock_guard<std::mutex> lock(family.nativePropsMutex);
+  if (family.nativeProps_DEPRECATED != nullptr) {
+    family.nativeProps_DEPRECATED->appliedProps = shadowNode.getProps();
+  }
+}
+
+} // namespace
+
 static inline Props::Shared cloneProps(
     AnimatedProps& animatedProps,
     const ShadowNode& shadowNode) {
@@ -271,10 +283,15 @@ void AnimationBackend::commitUpdates(
                                 shadowNode, fragment, *animatedProps.text);
                           }
                         }
-                        return shadowNode.clone(
+                        auto clonedShadowNode = shadowNode.clone(
                             {.props = newProps,
                              .children = children,
                              .state = shadowNode.getState()});
+                        if (newProps !=
+                            ShadowNodeFragment::propsPlaceholder()) {
+                          markNativePropsApplied(*clonedShadowNode);
+                        }
+                        return clonedShadowNode;
                       }));
             },
             {.mountSynchronously = true});

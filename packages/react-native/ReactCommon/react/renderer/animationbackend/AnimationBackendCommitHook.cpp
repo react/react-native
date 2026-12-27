@@ -12,6 +12,18 @@
 
 namespace facebook::react {
 
+namespace {
+
+void markNativePropsApplied(const ShadowNode& shadowNode) {
+  auto& family = shadowNode.getFamily();
+  std::lock_guard<std::mutex> lock(family.nativePropsMutex);
+  if (family.nativeProps_DEPRECATED != nullptr) {
+    family.nativeProps_DEPRECATED->appliedProps = shadowNode.getProps();
+  }
+}
+
+} // namespace
+
 AnimationBackendCommitHook::AnimationBackendCommitHook(
     UIManager& uiManager,
     std::shared_ptr<AnimatedPropsRegistry> animatedPropsRegistry)
@@ -72,11 +84,15 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                     childrenWithText(shadowNode, fragment, *snapshot->text);
               }
             }
-            return shadowNode.clone(
+            auto clonedShadowNode = shadowNode.clone(
                 {.props = newProps,
                  .children = children,
                  .state = shadowNode.getState(),
                  .runtimeShadowNodeReference = true});
+            if (newProps != ShadowNodeFragment::propsPlaceholder()) {
+              markNativePropsApplied(*clonedShadowNode);
+            }
+            return clonedShadowNode;
           }));
 
   if (clonedRootShadowNode == nullptr) {
