@@ -88,7 +88,6 @@ ImageProps::ImageProps(
           "shouldNotifyLoadEvents",
           sourceProps.shouldNotifyLoadEvents,
           {})),
-#ifdef ANDROID
       onLoadStart(convertRawProp(
           context,
           rawProps,
@@ -115,7 +114,6 @@ ImageProps::ImageProps(
           "onError",
           sourceProps.onError,
           {})),
-#endif
       overlayColor(convertRawProp(
           context,
           rawProps,
@@ -160,13 +158,11 @@ void ImageProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(resizeMethod);
     RAW_SET_PROP_SWITCH_CASE_BASIC(resizeMultiplier);
     RAW_SET_PROP_SWITCH_CASE_BASIC(shouldNotifyLoadEvents);
-#ifdef ANDROID
     RAW_SET_PROP_SWITCH_CASE_BASIC(onLoadStart);
     RAW_SET_PROP_SWITCH_CASE_BASIC(onProgress);
     RAW_SET_PROP_SWITCH_CASE_BASIC(onLoad);
     RAW_SET_PROP_SWITCH_CASE_BASIC(onLoadEnd);
     RAW_SET_PROP_SWITCH_CASE_BASIC(onError);
-#endif
     RAW_SET_PROP_SWITCH_CASE_BASIC(overlayColor);
     RAW_SET_PROP_SWITCH_CASE_BASIC(fadeDuration);
     RAW_SET_PROP_SWITCH_CASE_BASIC(progressiveRenderingEnabled);
