@@ -46,6 +46,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -810,6 +811,14 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   public fun canUpdateWithEventCount(eventCounter: Int): Boolean = eventCounter >= nativeEventCount
 
   private fun maybeSetText(reactTextUpdate: ReactTextUpdate) {
+    if (
+      reactTextUpdate.text.isEmpty() &&
+        text.isEmpty() &&
+        BaseInputConnection.getComposingSpanStart(text) == -1
+    ) {
+      return
+    }
+
     if (isSecureText && TextUtils.equals(text, reactTextUpdate.text)) {
       return
     }

@@ -688,6 +688,23 @@ class ReactTextInputPropertyTest {
   }
 
   @Test
+  fun testEmptyTextUpdateDoesNotReplaceEmptyText() {
+    val initialText = view.text
+
+    view.maybeSetTextFromState(
+        ReactTextUpdate(
+            SpannableString(""),
+            0,
+            view.gravity and Gravity.HORIZONTAL_GRAVITY_MASK,
+            Layout.BREAK_STRATEGY_HIGH_QUALITY,
+            0,
+        ),
+    )
+
+    assertThat(view.text).isSameAs(initialText)
+  }
+
+  @Test
   fun testBorderRadius() {
     // Percentage border radii arrive as strings and must not crash the property updater
     manager.updateProperties(view, buildStyles("borderRadius", "50%"))
