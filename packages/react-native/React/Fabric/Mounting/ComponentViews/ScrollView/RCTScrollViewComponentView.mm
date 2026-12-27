@@ -5,8 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import "RCTScrollViewComponentView.h"
-#import "RCTScrollViewComponentView+Internal.h"
+#import <React/RCTScrollViewComponentView.h>
+
+#import <React/RCTScrollViewComponentView+Internal.h>
 
 #import <React/RCTAssert.h>
 #import <React/RCTConstants.h>
@@ -1168,9 +1169,13 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   // The walk below only changes something at a view with `removeClippedSubviews` on, and such
   // views register with their nearest ScrollView while they are in a window. Outside a window
   // nothing is shown, so there is nothing to clip: content mounted there is clipped once its
-  // clipping views register, when the ScrollView is shown (see `registerClippingView:`).
+  // clipping views register, when the ScrollView is shown (see `registerClippingView:`). The
+  // exception is a list with `maintainVisibleContentPosition`, which picks its anchor among the
+  // attached rows, so they have to be attached outside a window too.
   // Registered views are in a window and so are retained: the weak table holds no dead entries here.
-  if (self.window == nil || _clippingViews.count == 0) {
+  const auto &props = static_cast<const ScrollViewProps &>(*_props);
+  BOOL needsAttachedAnchor = props.removeClippedSubviews && props.maintainVisibleContentPosition;
+  if (!needsAttachedAnchor && (self.window == nil || _clippingViews.count == 0)) {
     return;
   }
 
