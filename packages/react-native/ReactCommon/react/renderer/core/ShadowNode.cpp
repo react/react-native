@@ -161,16 +161,9 @@ std::shared_ptr<ShadowNode> ShadowNode::clone(
               propsParserContext, props_, RawProps(nativeProps->props));
           nativeProps->appliedProps = props;
         }
-      } else if (
-          fragment.props != nullptr &&
-          nativeProps->appliedProps != fragment.props) {
-        // Explicit props still need the native overrides that are not
-        // superseded by that update.
-        auto propsParserContext =
-            PropsParserContext{family_->getSurfaceId(), {}};
-        props = componentDescriptor.cloneProps(
-            propsParserContext, fragment.props, RawProps(nativeProps->props));
-        nativeProps->appliedProps = props;
+      } else {
+        // TODO: We might need to merge fragment.props with
+        // `family.nativeProps_DEPRECATED`.
       }
     }
   }
@@ -180,8 +173,7 @@ std::shared_ptr<ShadowNode> ShadowNode::clone(
         *this,
         {.props = std::move(props),
          .children = fragment.children,
-         .state = fragment.state,
-         .runtimeShadowNodeReference = fragment.runtimeShadowNodeReference});
+         .state = fragment.state});
   }
 
   return componentDescriptor.cloneShadowNode(*this, fragment);

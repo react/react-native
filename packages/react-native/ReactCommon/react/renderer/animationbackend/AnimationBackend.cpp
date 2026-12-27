@@ -313,7 +313,8 @@ void AnimationBackend::commitUpdates(
                                 shadowNode, fragment, *animatedProps.text);
                           }
                         }
-                        return shadowNode.clone(
+                        return animationbackend::cloneWithNativeOverrides(
+                            shadowNode,
                             {.props = newProps,
                              .children = children,
                              .state = shadowNode.getState()});

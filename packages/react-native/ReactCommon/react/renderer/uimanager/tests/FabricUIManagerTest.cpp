@@ -313,20 +313,19 @@ TEST_F(FabricUIManagerTest, CloneAppliesSetNativePropsAfterReactRender) {
   EXPECT_FLOAT_EQ(props.opacity, 0.5);
 }
 
-TEST_F(FabricUIManagerTest, CloneWithExplicitPropsKeepsNativeOverrides) {
+TEST_F(FabricUIManagerTest, UpdateShadowTreeOverridesSetNativeProps) {
   uiManager_->setNativeProps_DEPRECATED(
-      currentViewNode(), RawProps(folly::dynamic::object("opacity", 0.5)));
+      currentViewNode(), RawProps(folly::dynamic::object("width", 10)));
+  EXPECT_EQ(
+      viewPropsInTree().yogaStyle.dimension(yoga::Dimension::Width),
+      yoga::StyleSizeLength::points(10));
 
-  auto explicitProps = std::make_shared<ViewShadowNodeProps>();
-  explicitProps->nativeId = "from-explicit";
-  explicitProps->opacity = 0.75;
-  auto cloned = currentViewNode()->clone({.props = explicitProps});
-  auto& props = static_cast<const ViewProps&>(*cloned->getProps());
-  EXPECT_EQ(props.nativeId, "from-explicit");
-  EXPECT_FLOAT_EQ(props.opacity, 0.5);
+  uiManager_->updateShadowTree(
+      {{viewTag_, folly::dynamic::object("width", 100)}});
 
-  auto next = cloned->clone({});
-  EXPECT_EQ(next->getProps(), cloned->getProps());
+  EXPECT_EQ(
+      viewPropsInTree().yogaStyle.dimension(yoga::Dimension::Width),
+      yoga::StyleSizeLength::points(100));
 }
 
 } // namespace facebook::react

@@ -41,6 +41,42 @@ void removeAnimatedNativeProps(
 
 } // namespace
 
+namespace animationbackend {
+
+std::shared_ptr<ShadowNode> cloneWithNativeOverrides(
+    const ShadowNode& shadowNode,
+    const ShadowNodeFragment& fragment) {
+  const auto& family = shadowNode.getFamily();
+  const auto& componentDescriptor = shadowNode.getComponentDescriptor();
+
+  std::shared_ptr<const Props> props;
+  {
+    std::lock_guard<std::mutex> lock(family.nativePropsMutex);
+    const auto& nativeProps = family.nativeProps_DEPRECATED;
+    if (nativeProps != nullptr && fragment.props != nullptr &&
+        fragment.props != ShadowNodeFragment::propsPlaceholder() &&
+        nativeProps->appliedProps != fragment.props) {
+      auto propsParserContext = PropsParserContext{family.getSurfaceId(), {}};
+      props = componentDescriptor.cloneProps(
+          propsParserContext, fragment.props, RawProps(nativeProps->props));
+      nativeProps->appliedProps = props;
+    }
+  }
+
+  if (props) {
+    return componentDescriptor.cloneShadowNode(
+        shadowNode,
+        {.props = std::move(props),
+         .children = fragment.children,
+         .state = fragment.state,
+         .runtimeShadowNodeReference = fragment.runtimeShadowNodeReference});
+  }
+
+  return shadowNode.clone(fragment);
+}
+
+} // namespace animationbackend
+
 AnimationBackendCommitHook::AnimationBackendCommitHook(
     UIManager& uiManager,
     std::shared_ptr<AnimatedPropsRegistry> animatedPropsRegistry)
@@ -105,7 +141,8 @@ RootShadowNode::Unshared AnimationBackendCommitHook::shadowTreeWillCommit(
                     childrenWithText(shadowNode, fragment, *snapshot->text);
               }
             }
-            return shadowNode.clone(
+            return animationbackend::cloneWithNativeOverrides(
+                shadowNode,
                 {.props = newProps,
                  .children = children,
                  .state = shadowNode.getState(),

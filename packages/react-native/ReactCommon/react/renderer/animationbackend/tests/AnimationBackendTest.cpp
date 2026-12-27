@@ -780,9 +780,7 @@ TEST_F(
   status = shadowTree->commit(
       [this](const RootShadowNode& oldRootShadowNode) {
         auto branchView = uiManager->cloneNode(
-            *oldRootShadowNode.getChildren().at(0),
-            nullptr,
-            RawProps(folly::dynamic::object()));
+            *oldRootShadowNode.getChildren().at(0), nullptr, RawProps{});
         auto children =
             std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
                 oldRootShadowNode.getChildren());
