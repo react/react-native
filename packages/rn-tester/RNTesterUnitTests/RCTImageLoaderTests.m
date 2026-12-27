@@ -7,7 +7,10 @@
 
 #import <XCTest/XCTest.h>
 
+#import <React/RCTBridgeModule.h>
 #import <React/RCTImageLoader.h>
+#import <React/RCTNetworking.h>
+#import <React/RCTURLRequestHandler.h>
 
 unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00,
                             0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0x2c, 0x00, 0x00, 0x00, 0x00,
@@ -96,6 +99,121 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
   [self waitForExpectations:@[ expectation ] timeout:1];
   XCTAssertTrue(imageCache.didMissRequestedSize);
   XCTAssertTrue(imageCache.didHitOriginalSize);
+}
+
+@end
+
+// Records the requests it is asked to send and never completes them.
+@interface RCTImageLoaderTestsStalledHandler : NSObject
+
+@property (nonatomic, readonly) NSMutableArray<NSURL *> *startedURLs;
+@property (nonatomic, strong) XCTestExpectation *fileStarted;
+
+@end
+
+@implementation RCTImageLoaderTestsStalledHandler {
+  // RCTNetworkTask only holds its token weakly, and a task without a token gives up its slot.
+  NSMutableArray<NSUUID *> *_tokens;
+}
+
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _startedURLs = [NSMutableArray new];
+    _tokens = [NSMutableArray new];
+  }
+  return self;
+}
+
+- (BOOL)canHandleRequest:(__unused NSURLRequest *)request
+{
+  return YES;
+}
+
+- (id)sendRequest:(NSURLRequest *)request withDelegate:(__unused id<RCTURLRequestDelegate>)delegate
+{
+  NSUUID *token = [NSUUID UUID];
+  @synchronized(self) {
+    [_startedURLs addObject:request.URL];
+    [_tokens addObject:token];
+  }
+  if (request.URL.fileURL) {
+    [_fileStarted fulfill];
+  }
+  return token;
+}
+
+@end
+
+@interface RCTImageLoaderTestsModuleRegistry : RCTModuleRegistry
+
+@property (nonatomic, strong) RCTNetworking *networking;
+
+@end
+
+@implementation RCTImageLoaderTestsModuleRegistry
+
+- (id)moduleForName:(const char *)moduleName
+{
+  return strcmp(moduleName, "Networking") == 0 ? _networking : nil;
+}
+
+@end
+
+@interface RCTImageLoaderQueueTests : XCTestCase
+
+@end
+
+@implementation RCTImageLoaderQueueTests
+
+- (void)testLocalFileDoesNotWaitForStalledDownloads
+{
+  RCTImageLoaderTestsStalledHandler *handler = [RCTImageLoaderTestsStalledHandler new];
+  handler.fileStarted = [self expectationWithDescription:@"Local file started loading"];
+
+  RCTNetworking *networking = [[RCTNetworking alloc]
+      initWithHandlersProvider:^NSArray<id<RCTURLRequestHandler>> *(__unused RCTModuleRegistry *moduleRegistry) {
+        return @[ (id<RCTURLRequestHandler>)handler ];
+      }];
+  [networking setValue:dispatch_queue_create("RCTImageLoaderQueueTests", DISPATCH_QUEUE_SERIAL) forKey:@"methodQueue"];
+  NS_VALID_UNTIL_END_OF_SCOPE RCTImageLoaderTestsModuleRegistry *moduleRegistry =
+      [RCTImageLoaderTestsModuleRegistry new];
+  moduleRegistry.networking = networking;
+
+  NS_VALID_UNTIL_END_OF_SCOPE RCTImageLoader *imageLoader = [[RCTImageLoader alloc] initWithRedirectDelegate:nil
+      loadersProvider:^NSArray<id<RCTImageURLLoader>> *(__unused RCTModuleRegistry *registry) {
+        return @[];
+      }
+      decodersProvider:^NSArray<id<RCTImageDataDecoder>> *(__unused RCTModuleRegistry *registry) {
+        return @[];
+      }];
+  [imageLoader setValue:moduleRegistry forKey:@"moduleRegistry"];
+  imageLoader.maxConcurrentLoadingTasks = 2;
+
+  // One more download than can run at once, then a local file.
+  NSArray<NSString *> *URLStrings = @[
+    @"https://example.com/1.webp",
+    @"https://example.com/2.webp",
+    @"https://example.com/3.webp",
+    @"file:///image.webp",
+  ];
+  for (NSString *URLString in URLStrings) {
+    [imageLoader loadImageWithURLRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:URLString]]
+                                callback:^(__unused NSError *error, __unused UIImage *image){
+                                }];
+  }
+
+  [self waitForExpectations:@[ handler.fileStarted ] timeout:5];
+
+  // The limit still applies to downloads.
+  NSArray<NSURL *> *expectedURLs = @[
+    [NSURL URLWithString:URLStrings[0]],
+    [NSURL URLWithString:URLStrings[1]],
+    [NSURL URLWithString:URLStrings[3]],
+  ];
+  @synchronized(handler) {
+    XCTAssertEqualObjects(handler.startedURLs, expectedURLs);
+  }
 }
 
 @end

@@ -490,8 +490,10 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
 
     // Start queued tasks
     for (RCTNetworkTask *task in self->_pendingTasks) {
-      if (MAX(self->_activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
-        break;
+      // Local files don't use the network, so they shouldn't wait behind slow downloads.
+      if (!task.request.URL.fileURL &&
+          MAX(self->_activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
+        continue;
       }
       if (task.status == RCTNetworkTaskPending) {
         [task start];
