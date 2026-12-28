@@ -18,6 +18,7 @@
 #include <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
 #include <react/renderer/uimanager/consistency/ShadowTreeRevisionProvider.h>
 #include <react/renderer/uimanager/primitives.h>
+#include "PointerHoverPath.h"
 
 #include <utility>
 
@@ -107,9 +108,16 @@ void UIManagerBinding::dispatchEvent(
         eventTarget->release(runtime);
       }
     };
-    auto targetNode = PointerEventsProcessor::getShadowNodeFromEventTarget(
-        runtime, eventTarget);
-    if (targetNode != nullptr) {
+    const bool hasNativeBoundaries = pointerEvent.nativeHover &&
+        !pointerEvent.nativeHover->deriveBoundariesOnJS;
+    auto targetNode = hasNativeBoundaries
+        ? nullptr
+        : PointerEventsProcessor::getShadowNodeFromEventTarget(
+              runtime, eventTarget);
+    if (targetNode != nullptr || hasNativeBoundaries ||
+        (pointerEvent.nativeHover &&
+         (type == "topPointerUp" || type == "topPointerCancel" ||
+          type == "topPointerLeave"))) {
       pointerEventsProcessor_.interceptPointerEvent(
           targetNode,
           type,

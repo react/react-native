@@ -526,7 +526,8 @@ struct facebook::react::EventBeat::OwnerBox {
 }
 
 class facebook::react::EventDispatcher {
-  public EventDispatcher(const facebook::react::EventQueueProcessor& eventProcessor, std::unique_ptr<facebook::react::EventBeat> eventBeat, facebook::react::StatePipe statePipe, std::weak_ptr<facebook::react::EventLogger> eventLogger);
+  public EventDispatcher(const facebook::react::EventQueueProcessor& eventProcessor, std::unique_ptr<facebook::react::EventBeat> eventBeat, facebook::react::StatePipe statePipe, std::weak_ptr<facebook::react::EventLogger> eventLogger, facebook::react::EventDispatcher::NativeEventPreprocessor preprocessNativeEvent = nullptr);
+  public using NativeEventPreprocessor = std::function<facebook::react::EventDispatcher::NativeEventDerivation(facebook::react::RawEvent&)>;
   public using Shared = std::shared_ptr<const facebook::react::EventDispatcher>;
   public using Weak = std::weak_ptr<const facebook::react::EventDispatcher>;
   public void addListener(std::shared_ptr<const facebook::react::EventListener> listener) const;
