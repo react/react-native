@@ -397,6 +397,10 @@ internal object TextLayoutManager {
             ops.add(SetSpanOperation(start, end, ReactClickableSpan(reactTag)))
           }
         }
+        // The span of an earlier operation is applied later, so opacity goes before the colors.
+        if (!textAttributes.opacity.isNaN()) {
+          ops.add(SetSpanOperation(start, end, ReactOpacitySpan(textAttributes.opacity)))
+        }
         if (textAttributes.isColorSet) {
           textAttributes.color
               ?.let { ReactForegroundColorSpan(it) }
@@ -408,9 +412,6 @@ internal object TextLayoutManager {
               ?.let { ReactBackgroundColorSpan(it) }
               ?.let { SetSpanOperation(start, end, it) }
               ?.let { ops.add(it) }
-        }
-        if (!textAttributes.opacity.isNaN()) {
-          ops.add(SetSpanOperation(start, end, ReactOpacitySpan(textAttributes.opacity)))
         }
         if (!textAttributes.letterSpacing.isNaN()) {
           ops.add(
