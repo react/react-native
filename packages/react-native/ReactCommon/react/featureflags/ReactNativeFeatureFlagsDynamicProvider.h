@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a7cd3a725655c021a667354f6c51cae2>>
+ * @generated SignedSource<<2fd75a4f5f414f0fb42ffebc143e6974>>
  */
 
 /**
@@ -63,6 +63,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::cdpInteractionMetricsEnabled();
+  }
+
+  bool deferModalDialogShowAndroid() override {
+    auto value = values_["deferModalDialogShowAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::deferModalDialogShowAndroid();
   }
 
   bool deferPreparedLayoutReactTagsToMountAndroid() override {

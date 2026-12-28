@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<395e9b9a27296d51539ce95cc63c8c59>>
+ * @generated SignedSource<<f4bcc97b3bac27aa633edaea3a59a79a>>
  */
 
 /**
@@ -26,6 +26,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun commonTestFlag(): Boolean = false
 
   override fun cdpInteractionMetricsEnabled(): Boolean = false
+
+  override fun deferModalDialogShowAndroid(): Boolean = false
 
   override fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = false
 

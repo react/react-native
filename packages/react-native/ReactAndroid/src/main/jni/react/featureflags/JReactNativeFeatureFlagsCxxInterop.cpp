@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<825e78a447047b7779c02d03fd179ff6>>
+ * @generated SignedSource<<0c3ec9604273b6c011c0d365e377b966>>
  */
 
 /**
@@ -48,6 +48,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool cdpInteractionMetricsEnabled() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("cdpInteractionMetricsEnabled");
+    return method(javaProvider_);
+  }
+
+  bool deferModalDialogShowAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("deferModalDialogShowAndroid");
     return method(javaProvider_);
   }
 
@@ -719,6 +725,11 @@ bool JReactNativeFeatureFlagsCxxInterop::cdpInteractionMetricsEnabled(
   return ReactNativeFeatureFlags::cdpInteractionMetricsEnabled();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::deferModalDialogShowAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::deferModalDialogShowAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::deferPreparedLayoutReactTagsToMountAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid();
@@ -1301,6 +1312,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "cdpInteractionMetricsEnabled",
         JReactNativeFeatureFlagsCxxInterop::cdpInteractionMetricsEnabled),
+      makeNativeMethod(
+        "deferModalDialogShowAndroid",
+        JReactNativeFeatureFlagsCxxInterop::deferModalDialogShowAndroid),
       makeNativeMethod(
         "deferPreparedLayoutReactTagsToMountAndroid",
         JReactNativeFeatureFlagsCxxInterop::deferPreparedLayoutReactTagsToMountAndroid),
