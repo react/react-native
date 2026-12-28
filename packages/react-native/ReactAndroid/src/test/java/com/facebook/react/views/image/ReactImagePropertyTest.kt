@@ -43,6 +43,7 @@ import com.facebook.soloader.SoLoader
 import com.facebook.testutils.shadows.ShadowArguments
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -218,6 +219,35 @@ class ReactImagePropertyTest {
     view.maybeUpdateView()
     assertThat(ImageSource.getTransparentBitmapImageSource(view.context))
         .isEqualTo(view.imageSource)
+  }
+
+  @Test
+  fun testMultipleSourcesWithoutDimensions() {
+    val viewManager = ReactImageManager()
+    val view = viewManager.createViewInstance(themeContext)
+    // An `srcSet` with several entries and no `width`/`height` props has no size for any entry.
+    val sources =
+        Arguments.createArray().apply {
+          pushMap(JavaOnlyMap.of("uri", "https://example.com/1x.png", "scale", 1.0))
+          pushMap(
+              JavaOnlyMap.of(
+                  "uri",
+                  "https://example.com/2x.png",
+                  "scale",
+                  2.0,
+                  "width",
+                  null,
+                  "height",
+                  null,
+              )
+          )
+        }
+
+    assertThatCode {
+          viewManager.setSource(view, sources)
+          view.maybeUpdateView()
+        }
+        .doesNotThrowAnyException()
   }
 
   @Test
