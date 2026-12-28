@@ -128,9 +128,10 @@ class Alert {
       // At most three buttons (neutral, negative, positive). Ignore rest.
       // The text 'OK' should be probably localized. iOS Alert does that in native.
       const defaultPositiveText = 'OK';
-      const validButtons: AlertButtons = buttons
-        ? buttons.slice(0, 3)
-        : [{text: defaultPositiveText}];
+      const validButtons: AlertButtons =
+        buttons != null && buttons.length > 0
+          ? buttons.slice(0, 3)
+          : [{text: defaultPositiveText}];
       const buttonPositive = validButtons.pop();
       const buttonNegative = validButtons.pop();
       const buttonNeutral = validButtons.pop();
