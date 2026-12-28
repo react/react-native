@@ -81,7 +81,7 @@ ImageProps::ImageProps(
           rawProps,
           "resizeMultiplier",
           sourceProps.resizeMultiplier,
-          1)),
+          Float{1})),
       shouldNotifyLoadEvents(convertRawProp(
           context,
           rawProps,
