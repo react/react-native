@@ -1401,4 +1401,177 @@ static void updateClippingView(RCTViewComponentView *view, float borderWidth)
   XCTAssertNotNil(imageView.layer.mask);
 }
 
+#pragma mark - corners Core Animation can round
+
+static const CACornerMask kTopCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+static const CACornerMask kAllCorners =
+    kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+
+static void updateCornerView(
+    RCTViewComponentView *view,
+    float topRadius,
+    float bottomRadius,
+    bool clips,
+    bool boxShadow = false,
+    bool continuousCurve = false,
+    float borderWidth = 0)
+{
+  auto props = std::make_shared<ViewProps>();
+  if (continuousCurve) {
+    props->borderCurves.all = BorderCurve::Continuous;
+  }
+  if (borderWidth != 0) {
+    props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(borderWidth));
+    props->borderColors.all = blackColor();
+  }
+  if (boxShadow) {
+    // Clipping with a box shadow moves the children into a separate container view.
+    props->boxShadow = {BoxShadow{.offsetY = 2, .blurRadius = 4, .color = blackColor()}};
+  }
+  props->yogaStyle.setOverflow(clips ? facebook::yoga::Overflow::Hidden : facebook::yoga::Overflow::Visible);
+  props->borderRadii.topLeft = ValueUnit{topRadius, UnitType::Point};
+  props->borderRadii.topRight = ValueUnit{topRadius, UnitType::Point};
+  props->borderRadii.bottomLeft = ValueUnit{bottomRadius, UnitType::Point};
+  props->borderRadii.bottomRight = ValueUnit{bottomRadius, UnitType::Point};
+  props->backgroundColor = whiteColor();
+  LayoutMetrics layout;
+  layout.frame.size = {100, 60};
+  layout.borderWidth = EdgeInsets{borderWidth, borderWidth, borderWidth, borderWidth};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+}
+
+- (void)testTopRoundedBackgroundIsRoundedWithoutMask
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 0, false);
+
+  CALayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNotNil(backgroundColorLayer);
+  XCTAssertNil(backgroundColorLayer.mask);
+  XCTAssertEqual(backgroundColorLayer.cornerRadius, 16);
+  XCTAssertEqual(backgroundColorLayer.maskedCorners, kTopCorners);
+}
+
+- (void)testTopRoundedClippingViewIsRoundedWithoutMask
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 0, true);
+
+  XCTAssertTrue(view.clipsToBounds);
+  XCTAssertNil(view.layer.mask);
+  XCTAssertEqual(view.layer.cornerRadius, 16);
+  XCTAssertEqual(view.layer.maskedCorners, kTopCorners);
+}
+
+- (void)testDifferentNonZeroRadiiAreMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 8, true);
+
+  XCTAssertNotNil(view.layer.mask);
+  XCTAssertNotNil(((CALayer *)[view valueForKey:@"_backgroundColorLayer"]).mask);
+}
+
+- (void)testRadiusLargerThanHalfTheViewIsMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  // Core Animation would limit 40 to half the height, 30; CSS only shrinks it when the top corners overlap.
+  updateCornerView(view, 40, 0, true);
+
+  XCTAssertNotNil(view.layer.mask);
+  XCTAssertNotNil(((CALayer *)[view valueForKey:@"_backgroundColorLayer"]).mask);
+}
+
+- (void)testContainerViewLosesItsCornerRadiusWhenMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 0, true, /* boxShadow */ true);
+  UIView *containerView = [view valueForKey:@"_containerView"];
+  XCTAssertNotNil(containerView);
+  XCTAssertNil(containerView.layer.mask);
+  XCTAssertEqual(containerView.layer.cornerRadius, 16);
+  XCTAssertEqual(containerView.layer.maskedCorners, kTopCorners);
+
+  updateCornerView(view, 8, 4, true, /* boxShadow */ true);
+
+  XCTAssertEqual([view valueForKey:@"_containerView"], containerView);
+  XCTAssertNotNil(containerView.layer.mask);
+  XCTAssertEqual(containerView.layer.cornerRadius, 0);
+  XCTAssertEqual(containerView.layer.maskedCorners, kAllCorners);
+}
+
+- (void)testContainerViewKeepsTheBorderCurveWhenCornersBecomeEven
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 0, true, /* boxShadow */ true, /* continuousCurve */ true);
+  UIView *containerView = [view valueForKey:@"_containerView"];
+  XCTAssertEqualObjects(containerView.layer.cornerCurve, kCACornerCurveCircular);
+
+  updateCornerView(view, 16, 16, true, /* boxShadow */ true, /* continuousCurve */ true);
+
+  XCTAssertEqual([view valueForKey:@"_containerView"], containerView);
+  XCTAssertEqual(containerView.layer.maskedCorners, kAllCorners);
+  XCTAssertEqualObjects(containerView.layer.cornerCurve, kCACornerCurveContinuous);
+}
+
+class ClipToPaddingBoxFeatureFlags : public ReactNativeFeatureFlagsDefaults {
+ public:
+  bool enableIOSViewClipToPaddingBox() override
+  {
+    return true;
+  }
+};
+
+class ScopedClipToPaddingBoxFeatureFlags {
+ public:
+  ScopedClipToPaddingBoxFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+    ReactNativeFeatureFlags::override(std::make_unique<ClipToPaddingBoxFeatureFlags>());
+  }
+
+  ~ScopedClipToPaddingBoxFeatureFlags()
+  {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+};
+
+- (void)testTopRoundedViewWithoutBorderClipsToPaddingBoxWithoutMask
+{
+  ScopedClipToPaddingBoxFeatureFlags flags;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 0, true);
+
+  XCTAssertNil(view.layer.mask);
+  XCTAssertEqual(view.layer.cornerRadius, 16);
+  XCTAssertEqual(view.layer.maskedCorners, kTopCorners);
+}
+
+- (void)testTopRoundedViewWithBorderClipsToPaddingBoxWithMask
+{
+  ScopedClipToPaddingBoxFeatureFlags flags;
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  // The padding box is inset by the border, so its corners differ from the border box's.
+  updateCornerView(view, 16, 0, true, /* boxShadow */ false, /* continuousCurve */ false, /* borderWidth */ 2);
+
+  // Clipping to the padding box with a border moves the children into a separate container view.
+  UIView *containerView = [view valueForKey:@"_containerView"];
+  XCTAssertNotNil(containerView);
+  XCTAssertNotNil(containerView.layer.mask);
+  XCTAssertEqual(containerView.layer.cornerRadius, 0);
+}
+
+- (void)testMaskedCornersAreResetForEvenCorners
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  updateCornerView(view, 16, 0, true);
+  updateCornerView(view, 16, 16, true);
+
+  XCTAssertNil(view.layer.mask);
+  XCTAssertEqual(view.layer.cornerRadius, 16);
+  XCTAssertEqual(view.layer.maskedCorners, kAllCorners);
+}
+
 @end
