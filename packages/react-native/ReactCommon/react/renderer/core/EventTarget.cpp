@@ -70,6 +70,11 @@ jsi::Value EventTarget::getInstanceHandle(jsi::Runtime& runtime) const {
   return jsi::Value(runtime, strongInstanceHandle_);
 }
 
+std::optional<uint64_t> EventTarget::getOpaqueHostNodeId() const {
+  return instanceHandle_ != nullptr ? instanceHandle_->getOpaqueHostNodeId()
+                                    : std::nullopt;
+}
+
 SurfaceId EventTarget::getSurfaceId() const {
   return surfaceId_;
 }

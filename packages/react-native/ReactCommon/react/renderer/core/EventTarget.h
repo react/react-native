@@ -11,7 +11,9 @@
 
 #include <jsi/jsi.h>
 #include <react/renderer/core/InstanceHandle.h>
+#include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace facebook::react {
 
@@ -60,6 +62,12 @@ class EventTarget {
    * Returns `null` if the `instanceHandle` is not retained at this moment.
    */
   jsi::Value getInstanceHandle(jsi::Runtime &runtime) const;
+
+  /*
+   * Returns the opaque host node ID if the underlying `InstanceHandle` was
+   * created via `InstanceHandle::createOpaque`, or `std::nullopt` otherwise.
+   */
+  std::optional<uint64_t> getOpaqueHostNodeId() const;
 
   SurfaceId getSurfaceId() const;
 
