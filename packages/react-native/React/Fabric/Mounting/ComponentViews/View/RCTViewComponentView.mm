@@ -1453,6 +1453,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   CALayer *layer = self.effectiveContentView.layer;
 
   if (CGSizeEqualToSize(layer.bounds.size, CGSizeZero)) {
+    // Unlike a background color, a filled path isn't clipped to the layer's bounds.
+    if ([_backgroundColorLayer isKindOfClass:[CAShapeLayer class]]) {
+      ((CAShapeLayer *)_backgroundColorLayer).path = nil;
+    }
     return;
   }
 
@@ -1577,7 +1581,30 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         }
       }
       [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
-      _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
+      CALayer *mask = _backgroundColorLayer.mask;
+      if ([mask isKindOfClass:[CAShapeLayer class]]) {
+        // Fill the mask's shape instead of masking a filled layer to it: a mask makes Core Animation
+        // render the layer offscreen, in its own render pass. Only these Views get a shape layer.
+        if (![_backgroundColorLayer isKindOfClass:[CAShapeLayer class]]) {
+          CAShapeLayer *shapeLayer = [CAShapeLayer layer];
+          shapeLayer.zPosition = _backgroundColorLayer.zPosition;
+          shapeLayer.frame = _backgroundColorLayer.frame;
+          [_backgroundColorLayer.superlayer replaceSublayer:_backgroundColorLayer with:shapeLayer];
+          _backgroundColorLayer = shapeLayer;
+        }
+        CAShapeLayer *shapeLayer = (CAShapeLayer *)_backgroundColorLayer;
+        shapeLayer.path = ((CAShapeLayer *)mask).path;
+        shapeLayer.mask = nil;
+        shapeLayer.cornerRadius = 0;
+        shapeLayer.backgroundColor = nil;
+        shapeLayer.fillColor = backgroundColor.CGColor;
+      } else {
+        if ([_backgroundColorLayer isKindOfClass:[CAShapeLayer class]]) {
+          ((CAShapeLayer *)_backgroundColorLayer).path = nil;
+          ((CAShapeLayer *)_backgroundColorLayer).fillColor = nil;
+        }
+        _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
+      }
       [_backgroundColorLayer removeAllAnimations];
     }
   }

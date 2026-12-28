@@ -914,9 +914,13 @@ static RCTViewComponentView *makeRoundedBorderView(SharedColor backgroundColor, 
 - (void)testBackgroundColorLayerFollowsTheBackgroundColor
 {
   RCTViewComponentView *view = makeRoundedBorderView(whiteColor(), /* unevenCorners */ true);
-  CALayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  CAShapeLayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
   XCTAssertNotNil(backgroundColorLayer);
-  XCTAssertNotNil(backgroundColorLayer.mask);
+  // Uneven corners are filled as a path, not masked.
+  XCTAssertNil(backgroundColorLayer.mask);
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.path);
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.fillColor);
+  XCTAssertNil((__bridge id)backgroundColorLayer.backgroundColor);
 
   auto oldProps = view.props;
   auto props = std::make_shared<ViewProps>(static_cast<const ViewProps &>(*oldProps));
@@ -933,6 +937,72 @@ static RCTViewComponentView *makeRoundedBorderView(SharedColor backgroundColor, 
   backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
   XCTAssertNotNil(backgroundColorLayer);
   XCTAssertEqual(backgroundColorLayer.superlayer, view.layer);
+}
+
+- (void)testBackgroundColorLayerSwitchesBetweenFillAndBackgroundColor
+{
+  RCTViewComponentView *view = makeRoundedBorderView(whiteColor(), /* unevenCorners */ true);
+  CAShapeLayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.path);
+
+  auto oldProps = view.props;
+  auto props = std::make_shared<ViewProps>(static_cast<const ViewProps &>(*oldProps));
+  props->borderRadii.topLeft = ValueUnit{8, UnitType::Point};
+  [view updateProps:props oldProps:oldProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  XCTAssertEqual([view valueForKey:@"_backgroundColorLayer"], backgroundColorLayer);
+  XCTAssertNil((__bridge id)backgroundColorLayer.path);
+  XCTAssertNil((__bridge id)backgroundColorLayer.fillColor);
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.backgroundColor);
+  XCTAssertEqual(backgroundColorLayer.cornerRadius, 8);
+}
+
+- (void)testUnevenCornersSwitchFromBackgroundColorToFill
+{
+  RCTViewComponentView *view = makeRoundedBorderView(whiteColor());
+  CALayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  // Views that Core Animation can round keep a plain layer.
+  XCTAssertFalse([backgroundColorLayer isKindOfClass:[CAShapeLayer class]]);
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.backgroundColor);
+
+  auto oldProps = view.props;
+  auto props = std::make_shared<ViewProps>(static_cast<const ViewProps &>(*oldProps));
+  props->borderRadii.topLeft = ValueUnit{20, UnitType::Point};
+  [view updateProps:props oldProps:oldProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+
+  CAShapeLayer *shapeLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertTrue([shapeLayer isKindOfClass:[CAShapeLayer class]]);
+  // The shape layer takes the plain layer's place.
+  XCTAssertNil(backgroundColorLayer.superlayer);
+  XCTAssertEqual(shapeLayer.superlayer, view.layer);
+  XCTAssertEqual(shapeLayer.zPosition, backgroundColorLayer.zPosition);
+  XCTAssertNil(shapeLayer.mask);
+  XCTAssertNil((__bridge id)shapeLayer.backgroundColor);
+  XCTAssertNotNil((__bridge id)shapeLayer.fillColor);
+  XCTAssertEqual(shapeLayer.cornerRadius, 0);
+}
+
+- (void)testFilledBackgroundFollowsTheViewSize
+{
+  RCTViewComponentView *view = makeRoundedBorderView(whiteColor(), /* unevenCorners */ true);
+  CAShapeLayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertTrue(CGRectEqualToRect(CGPathGetBoundingBox(backgroundColorLayer.path), CGRectMake(0, 0, 100, 60)));
+
+  LayoutMetrics layout;
+  layout.frame.size = {80, 40};
+  layout.borderWidth = {2, 2, 2, 2};
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+  XCTAssertTrue(CGRectEqualToRect(CGPathGetBoundingBox(backgroundColorLayer.path), CGRectMake(0, 0, 80, 40)));
+
+  // A filled path isn't clipped to the layer, so a view with no size must not keep it.
+  LayoutMetrics emptyLayout;
+  emptyLayout.borderWidth = {2, 2, 2, 2};
+  [view updateLayoutMetrics:emptyLayout oldLayoutMetrics:layout];
+  [view finalizeUpdates:RNComponentViewUpdateMaskLayoutMetrics];
+  XCTAssertNil((__bridge id)backgroundColorLayer.path);
 }
 
 - (void)testDynamicBackgroundTransparentInOneAppearanceGetsALayerInTheOther
@@ -1465,23 +1535,29 @@ static void updateCornerView(
   XCTAssertEqual(view.layer.maskedCorners, kTopCorners);
 }
 
-- (void)testDifferentNonZeroRadiiAreMasked
+- (void)testDifferentNonZeroRadiiClipWithAMask
 {
   RCTViewComponentView *view = [RCTViewComponentView new];
   updateCornerView(view, 16, 8, true);
 
   XCTAssertNotNil(view.layer.mask);
-  XCTAssertNotNil(((CALayer *)[view valueForKey:@"_backgroundColorLayer"]).mask);
+  // The background is filled in the mask's shape instead of being masked.
+  CAShapeLayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNil(backgroundColorLayer.mask);
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.path);
 }
 
-- (void)testRadiusLargerThanHalfTheViewIsMasked
+- (void)testRadiusLargerThanHalfTheViewClipsWithAMask
 {
   RCTViewComponentView *view = [RCTViewComponentView new];
   // Core Animation would limit 40 to half the height, 30; CSS only shrinks it when the top corners overlap.
   updateCornerView(view, 40, 0, true);
 
   XCTAssertNotNil(view.layer.mask);
-  XCTAssertNotNil(((CALayer *)[view valueForKey:@"_backgroundColorLayer"]).mask);
+  // The background is filled in the mask's shape instead of being masked.
+  CAShapeLayer *backgroundColorLayer = [view valueForKey:@"_backgroundColorLayer"];
+  XCTAssertNil(backgroundColorLayer.mask);
+  XCTAssertNotNil((__bridge id)backgroundColorLayer.path);
 }
 
 - (void)testContainerViewLosesItsCornerRadiusWhenMasked
