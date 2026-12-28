@@ -107,7 +107,7 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
 @interface RCTImageLoaderTestsStalledHandler : NSObject
 
 @property (nonatomic, readonly) NSMutableArray<NSURL *> *startedURLs;
-@property (nonatomic, strong) XCTestExpectation *fileStarted;
+@property (nonatomic, strong) XCTestExpectation *filesStarted;
 
 @end
 
@@ -138,7 +138,7 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
     [_tokens addObject:token];
   }
   if (request.URL.fileURL) {
-    [_fileStarted fulfill];
+    [_filesStarted fulfill];
   }
   return token;
 }
@@ -166,10 +166,12 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
 
 @implementation RCTImageLoaderQueueTests
 
-- (void)testLocalFileDoesNotWaitForStalledDownloads
+- (void)testLocalFilesDoNotWaitForStalledDownloads
 {
   RCTImageLoaderTestsStalledHandler *handler = [RCTImageLoaderTestsStalledHandler new];
-  handler.fileStarted = [self expectationWithDescription:@"Local file started loading"];
+  handler.filesStarted = [self expectationWithDescription:@"Local files started loading"];
+  handler.filesStarted.expectedFulfillmentCount = 2;
+  handler.filesStarted.assertForOverFulfill = NO;
 
   RCTNetworking *networking = [[RCTNetworking alloc]
       initWithHandlersProvider:^NSArray<id<RCTURLRequestHandler>> *(__unused RCTModuleRegistry *moduleRegistry) {
@@ -190,12 +192,14 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
   [imageLoader setValue:moduleRegistry forKey:@"moduleRegistry"];
   imageLoader.maxConcurrentLoadingTasks = 2;
 
-  // One more download than can run at once, then a local file.
+  // One more download and one more local file than can run at once.
   NSArray<NSString *> *URLStrings = @[
     @"https://example.com/1.webp",
     @"https://example.com/2.webp",
     @"https://example.com/3.webp",
-    @"file:///image.webp",
+    @"file:///1.webp",
+    @"file:///2.webp",
+    @"file:///3.webp",
   ];
   for (NSString *URLString in URLStrings) {
     [imageLoader loadImageWithURLRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:URLString]]
@@ -203,13 +207,16 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
                                 }];
   }
 
-  [self waitForExpectations:@[ handler.fileStarted ] timeout:5];
+  [self waitForExpectations:@[ handler.filesStarted ] timeout:5];
+  // Give the third file time to start if nothing holds it back.
+  [NSThread sleepForTimeInterval:0.2];
 
-  // The limit still applies to downloads.
+  // The limit applies to downloads and local files separately.
   NSArray<NSURL *> *expectedURLs = @[
     [NSURL URLWithString:URLStrings[0]],
     [NSURL URLWithString:URLStrings[1]],
     [NSURL URLWithString:URLStrings[3]],
+    [NSURL URLWithString:URLStrings[4]],
   ];
   @synchronized(handler) {
     XCTAssertEqualObjects(handler.startedURLs, expectedURLs);

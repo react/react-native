@@ -488,16 +488,27 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
       }
     }
 
+    // Local files get their own limit, so they don't wait behind slow downloads.
+    NSInteger activeFileTasks = 0;
+    for (RCTNetworkTask *task in self->_pendingTasks) {
+      if (task.status == RCTNetworkTaskInProgress && task.request.URL.fileURL) {
+        activeFileTasks++;
+      }
+    }
+
     // Start queued tasks
     for (RCTNetworkTask *task in self->_pendingTasks) {
-      // Local files don't use the network, so they shouldn't wait behind slow downloads.
-      if (!task.request.URL.fileURL &&
-          MAX(self->_activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
+      BOOL isFile = task.request.URL.fileURL;
+      NSInteger activeTasks = isFile ? activeFileTasks : self->_activeTasks;
+      if (MAX(activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
         continue;
       }
       if (task.status == RCTNetworkTaskPending) {
         [task start];
         self->_activeTasks++;
+        if (isFile) {
+          activeFileTasks++;
+        }
       }
     }
   });
