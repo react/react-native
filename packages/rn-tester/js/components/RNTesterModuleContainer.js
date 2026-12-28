@@ -17,7 +17,7 @@ import {maxContentWidthStyle} from './RNTesterLayout';
 import {type RNTesterTheme, RNTesterThemeContext} from './RNTesterTheme';
 import RNTPressableRow from './RNTPressableRow';
 import * as React from 'react';
-import {useContext} from 'react';
+import {useContext, useState} from 'react';
 import {Platform, ScrollView, StyleSheet, Text, View} from 'react-native';
 
 const RNTesterBlock = require('./RNTesterBlock');
@@ -37,6 +37,15 @@ function getExampleTitle(title: $FlowFixMe, platform: $FlowFixMe) {
 export default function RNTesterModuleContainer(props: Props): React.Node {
   const {module, example, onExampleCardPress, bottomInset} = props;
   const theme = useContext(RNTesterThemeContext);
+  const [filterState, setFilterState] = useState<{
+    module: RNTesterModule,
+    filterText: string,
+  }>({
+    module,
+    filterText: '',
+  });
+  const filterText =
+    filterState.module === module ? filterState.filterText : '';
   const renderExample = (e: $FlowFixMe, i: $FlowFixMe) => {
     // Filter platform-specific es
     const {title, description, platform, render: ExampleComponent} = e;
@@ -116,6 +125,10 @@ export default function RNTesterModuleContainer(props: Props): React.Node {
           bottomInset={bottomInset}
           sections={sections}
           filter={filter}
+          filterText={filterText}
+          onFilterTextChange={nextFilterText =>
+            setFilterState({module, filterText: nextFilterText})
+          }
           render={({filteredSections}) =>
             module.showIndividualExamples === true ? (
               <View style={maxContentWidthStyle}>

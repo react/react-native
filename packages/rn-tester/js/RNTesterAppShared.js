@@ -106,7 +106,32 @@ const RNTesterApp = ({
     screen,
     recentlyUsed,
     hadDeepLink,
+    listFilters,
   } = state;
+
+  const activeListScreen: 'components' | 'apis' =
+    screen === Screens.COMPONENTS ? 'components' : 'apis';
+  const activeListFilter = listFilters[activeListScreen];
+
+  const handleFilterTextChange = useCallback(
+    (filterText: string) => {
+      dispatch({
+        type: RNTesterNavigationActionsType.LIST_FILTER_CHANGE,
+        data: {screen: activeListScreen, filterText},
+      });
+    },
+    [dispatch, activeListScreen],
+  );
+
+  const handleCategoryChange = useCallback(
+    (category: string) => {
+      dispatch({
+        type: RNTesterNavigationActionsType.LIST_FILTER_CHANGE,
+        data: {screen: activeListScreen, category},
+      });
+    },
+    [dispatch, activeListScreen],
+  );
 
   const isScreenTiny = useWindowDimensions().height < 600;
 
@@ -327,6 +352,10 @@ const RNTesterApp = ({
           sections={activeExampleList}
           handleModuleCardPress={handleModuleCardPress}
           bottomInset={isIOS ? contentInsets.bottom : 0}
+          filterText={activeListFilter.filterText}
+          onFilterTextChange={handleFilterTextChange}
+          category={activeListFilter.category}
+          onCategoryChange={handleCategoryChange}
         />
       )}
     </View>

@@ -31,6 +31,10 @@ export const initialNavigationState: RNTesterNavigationState = {
   screen: Screens.COMPONENTS,
   recentlyUsed: {components: [], apis: []},
   hadDeepLink: false,
+  listFilters: {
+    components: {filterText: '', category: ''},
+    apis: {filterText: '', category: ''},
+  },
 };
 
 const filterEmptySections = (examplesList: ExamplesList): any => {

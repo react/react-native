@@ -56,6 +56,16 @@ export type ScreenTypes = 'components' | 'apis' | 'playgrounds' | null;
 
 export type ComponentList = null | {components: string[], apis: string[]};
 
+export type ListFilterState = Readonly<{
+  filterText: string,
+  category: string,
+}>;
+
+export type ListFiltersState = Readonly<{
+  components: ListFilterState,
+  apis: ListFilterState,
+}>;
+
 export type RNTesterNavigationState = {
   activeModuleKey: null | string,
   activeModuleTitle: null | string,
@@ -63,6 +73,7 @@ export type RNTesterNavigationState = {
   screen: ScreenTypes,
   recentlyUsed: ComponentList,
   hadDeepLink: boolean,
+  listFilters: ListFiltersState,
 };
 
 export type RNTesterJsStallsState = {
