@@ -1362,6 +1362,21 @@ static void updateClippingView(RCTViewComponentView *view, float borderWidth)
   [view finalizeUpdates:RNComponentViewUpdateMaskAll];
 }
 
+static void updateImageContainer(RCTViewComponentView *view, float radius, float borderWidth, bool clips)
+{
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setOverflow(clips ? facebook::yoga::Overflow::Hidden : facebook::yoga::Overflow::Visible);
+  props->borderRadii.all = ValueUnit(radius, UnitType::Point);
+  props->yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(borderWidth));
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  layout.borderWidth = EdgeInsets{borderWidth, borderWidth, borderWidth, borderWidth};
+
+  [view updateProps:props oldProps:nullptr];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+}
+
 - (void)testImageViewCoveringBorderlessContainerIsNotMasked
 {
   RCTViewComponentView *view = [RCTViewComponentView new];
@@ -1376,20 +1391,109 @@ static void updateClippingView(RCTViewComponentView *view, float borderWidth)
   XCTAssertNil(imageView.layer.mask);
 }
 
-- (void)testImageViewMaskFollowsBorder
+- (void)testImageViewUnderUniformBorderIsRoundedWithoutMask
 {
   RCTViewComponentView *view = [RCTViewComponentView new];
-  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(4, 4, 92, 92)];
   [view addSubview:imageView];
 
   updateClippingView(view, 4);
-  XCTAssertNotNil(imageView.layer.mask);
 
-  updateClippingView(view, 0);
+  // The border's inner edge has the radius less the border width.
   XCTAssertNil(imageView.layer.mask);
+  XCTAssertEqual(imageView.layer.cornerRadius, 16);
+  XCTAssertEqualObjects(imageView.layer.cornerCurve, kCACornerCurveCircular);
+  XCTAssertTrue(imageView.layer.masksToBounds);
+
+  imageView.frame = CGRectMake(0, 0, 100, 100);
+  updateClippingView(view, 0);
+
+  XCTAssertNil(imageView.layer.mask);
+  XCTAssertEqual(imageView.layer.cornerRadius, 0);
 }
 
-- (void)testInsetImageViewIsMasked
+- (void)testImageViewUnderUnevenBorderIsMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(2, 4, 96, 92)];
+  [view addSubview:imageView];
+
+  auto props = std::make_shared<ViewProps>();
+  props->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+  props->borderRadii.all = ValueUnit(20, UnitType::Point);
+  props->yogaStyle.setBorder(facebook::yoga::Edge::Horizontal, facebook::yoga::StyleLength::points(2));
+  props->yogaStyle.setBorder(facebook::yoga::Edge::Vertical, facebook::yoga::StyleLength::points(4));
+  LayoutMetrics layout;
+  layout.frame.size = {100, 100};
+  layout.borderWidth = EdgeInsets{2, 4, 2, 4};
+  [view updateProps:props oldProps:nullptr];
+  [view updateLayoutMetrics:layout oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  // Different widths give the image elliptical corners, which a corner radius can't draw.
+  XCTAssertNotNil(imageView.layer.mask);
+  XCTAssertEqual(imageView.layer.cornerRadius, 0);
+}
+
+- (void)testImageViewCornerRadiusSetElsewhereIsKept
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  imageView.layer.cornerRadius = 5;
+  [view addSubview:imageView];
+
+  updateClippingView(view, 0);
+
+  XCTAssertNil(imageView.layer.mask);
+  XCTAssertEqual(imageView.layer.cornerRadius, 5);
+}
+
+- (void)testRadiusLargerThanHalfTheImageIsMasked
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(20, 20, 60, 60)];
+  [view addSubview:imageView];
+
+  updateImageContainer(view, 50, 0, true);
+
+  // Core Animation would limit a corner radius of 50 to 30 and draw a circle; the mask keeps 50.
+  XCTAssertNotNil(imageView.layer.mask);
+  XCTAssertEqual(imageView.layer.cornerRadius, 0);
+}
+
+- (void)testCornerRadiusOfImageViewIsRestored
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(4, 4, 92, 92)];
+  imageView.layer.cornerRadius = 5;
+  imageView.layer.masksToBounds = NO;
+  [view addSubview:imageView];
+
+  updateImageContainer(view, 20, 4, true);
+  XCTAssertEqual(imageView.layer.cornerRadius, 16);
+  XCTAssertTrue(imageView.layer.masksToBounds);
+
+  imageView.frame = CGRectMake(0, 0, 100, 100);
+  updateImageContainer(view, 20, 0, true);
+  XCTAssertEqual(imageView.layer.cornerRadius, 5);
+  XCTAssertFalse(imageView.layer.masksToBounds);
+}
+
+- (void)testImageViewRoundingIsUndoneWhenContainerStopsClipping
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(4, 4, 92, 92)];
+  [view addSubview:imageView];
+
+  updateImageContainer(view, 20, 4, true);
+  XCTAssertEqual(imageView.layer.cornerRadius, 16);
+
+  updateImageContainer(view, 20, 4, false);
+  XCTAssertEqual(imageView.layer.cornerRadius, 0);
+  XCTAssertFalse(imageView.layer.masksToBounds);
+}
+
+- (void)testInsetImageViewIsRoundedWithoutMask
 {
   RCTViewComponentView *view = [RCTViewComponentView new];
   UIImageView *imageView = [[UIImageView alloc] initWithFrame:CGRectMake(10, 10, 80, 80)];
@@ -1397,8 +1501,10 @@ static void updateClippingView(RCTViewComponentView *view, float borderWidth)
 
   updateClippingView(view, 0);
 
-  // The container doesn't round the corners of an image inset by padding.
-  XCTAssertNotNil(imageView.layer.mask);
+  // The container doesn't round the corners of an image inset by padding; the image view's own
+  // corner radius does.
+  XCTAssertNil(imageView.layer.mask);
+  XCTAssertEqual(imageView.layer.cornerRadius, 20);
 }
 
 #pragma mark - corners Core Animation can round

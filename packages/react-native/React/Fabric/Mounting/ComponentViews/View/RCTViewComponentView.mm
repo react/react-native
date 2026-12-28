@@ -44,6 +44,36 @@ using namespace facebook::react;
 
 const CGFloat BACKGROUND_COLOR_ZPOSITION = -1024.0f;
 
+// The corner radius and masksToBounds an image view had before it was rounded to clip it to its
+// container's shape, kept to restore them.
+static char kRCTImageViewCornerRadiusKey;
+
+static void RCTRoundImageView(UIView *imageView, CGFloat cornerRadius)
+{
+  if (objc_getAssociatedObject(imageView, &kRCTImageViewCornerRadiusKey) == nil) {
+    objc_setAssociatedObject(
+        imageView,
+        &kRCTImageViewCornerRadiusKey,
+        @[ @(imageView.layer.cornerRadius), @(imageView.layer.masksToBounds), imageView.layer.cornerCurve ],
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+  imageView.layer.mask = nil;
+  imageView.layer.cornerRadius = cornerRadius;
+  imageView.layer.cornerCurve = kCACornerCurveCircular;
+  imageView.layer.masksToBounds = YES;
+}
+
+static void RCTRestoreImageViewCornerRadius(UIView *imageView)
+{
+  NSArray *previous = objc_getAssociatedObject(imageView, &kRCTImageViewCornerRadiusKey);
+  if (previous != nil) {
+    imageView.layer.cornerRadius = [previous[0] doubleValue];
+    imageView.layer.masksToBounds = [previous[1] boolValue];
+    imageView.layer.cornerCurve = previous[2];
+    objc_setAssociatedObject(imageView, &kRCTImageViewCornerRadiusKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+}
+
 static const CACornerMask kRCTAllCorners =
     kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 
@@ -219,6 +249,8 @@ static BOOL RCTLayersAreSublayersOf(NSArray<CALayer *> *layers, CALayer *superla
   NSMutableSet<NSString *> *_accessibilityOrderNativeIDs;
   RCTSwiftUIContainerViewWrapper *_swiftUIWrapper;
   BOOL _useSwiftUIWrapper;
+  // Whether an image view subview was rounded to clip it to this view's shape.
+  BOOL _hasRoundedImageViews;
   BOOL _focusable;
   std::shared_ptr<ImageManager> _imageManager;
   RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
@@ -1929,6 +1961,15 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   // clipping
   self.currentContainerView.layer.mask = nil;
+  if (_hasRoundedImageViews && !self.currentContainerView.clipsToBounds) {
+    for (UIView *subview in self.currentContainerView.subviews) {
+      if ([subview isKindOfClass:[UIImageView class]]) {
+        subview.layer.mask = nil;
+        RCTRestoreImageViewCornerRadius(subview);
+      }
+    }
+    _hasRoundedImageViews = NO;
+  }
   if (self.currentContainerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
     // Matches the curve of a border drawn as an image, which is always circular.
@@ -1957,6 +1998,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       }
 
       BOOL hasBorder = !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0;
+      // With one border width and four equal circular corners, the image's shape is a rounded rect
+      // with the radius less the border width. A corner radius clips the image view's contents
+      // without the offscreen render pass a mask takes.
+      BOOL clipsImagesWithCornerRadius =
+          borderMetrics.borderWidths.isUniform() && areBorderRadiiCircular(borderMetrics.borderRadii);
+      CGFloat imageCornerRadius =
+          MAX(0, (CGFloat)borderMetrics.borderRadii.topLeft.horizontal - (CGFloat)borderMetrics.borderWidths.left);
       for (UIView *subview in self.currentContainerView.subviews) {
         if ([subview isKindOfClass:[UIImageView class]]) {
           // Without a border, the container already clips an image view that covers it to this shape.
@@ -1965,8 +2013,19 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           CGRect imageFrame = CGRectInset(subview.frame, -0.01, -0.01);
           if (!hasBorder && CGRectContainsRect(imageFrame, self.currentContainerView.bounds)) {
             subview.layer.mask = nil;
+            RCTRestoreImageViewCornerRadius(subview);
             continue;
           }
+
+          // Core Animation limits a corner radius to half the shorter side, where the mask keeps it,
+          // so a larger one would draw a different shape.
+          CGSize imageSize = subview.bounds.size;
+          if (clipsImagesWithCornerRadius && 2 * imageCornerRadius <= MIN(imageSize.width, imageSize.height) + 0.01) {
+            RCTRoundImageView(subview, imageCornerRadius);
+            _hasRoundedImageViews = YES;
+            continue;
+          }
+          RCTRestoreImageViewCornerRadius(subview);
 
           RCTCornerInsets cornerInsets = RCTGetCornerInsets(
               RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
