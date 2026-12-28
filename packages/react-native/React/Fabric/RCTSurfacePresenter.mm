@@ -74,6 +74,7 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
   std::mutex _schedulerAccessMutex;
   std::mutex _schedulerLifeCycleMutex;
   RCTScheduler *_Nullable _scheduler; // Thread-safe. Pointer is protected by `_schedulerAccessMutex`.
+  RCTScheduler *_Nullable _schedulerKeptForTermination;
   std::shared_ptr<const ContextContainer> _contextContainer; // Protected by `_schedulerLifeCycleMutex`.
   RuntimeExecutor _runtimeExecutor; // Protected by `_schedulerLifeCycleMutex`.
   std::optional<RuntimeExecutor> _bridgelessBindingsExecutor; // Only used for installing bindings.
@@ -343,6 +344,13 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
 
 - (void)_applicationWillTerminate
 {
+  // suspend releases the scheduler immediately. Rendering updates already queued
+  // on the JS thread can still call into it, which crashes with EXC_BAD_ACCESS.
+  // Keep the scheduler alive until the process exits.
+  {
+    std::lock_guard<std::mutex> accessLock(_schedulerAccessMutex);
+    _schedulerKeptForTermination = _scheduler;
+  }
   [self suspend];
 }
 
