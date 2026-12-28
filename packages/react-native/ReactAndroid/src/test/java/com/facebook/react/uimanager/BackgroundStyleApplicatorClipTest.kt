@@ -446,6 +446,30 @@ class BackgroundStyleApplicatorClipTest {
   }
 
   @Test
+  fun `rounded layer initializes background bounds before reading first draw extents`() {
+    setSdkInt(Build.VERSION_CODES.Q)
+    val view = ReactViewGroup(context)
+    val background =
+        object : ColorDrawable() {
+          override fun getDirtyBounds(): Rect = Rect(bounds).apply { inset(-12, -12) }
+        }
+    view.background = background
+    BackgroundStyleApplicator.setBorderRadius(
+        view,
+        BorderRadiusProp.BORDER_RADIUS,
+        LengthPercentage(16f, LengthPercentageType.POINT),
+    )
+    view.setBorderWidth(8, 2f)
+    view.overflow = "hidden"
+    view.layout(0, 0, 200, 200)
+    view.background.setBounds(0, 0, 0, 0)
+    assertThat(background.bounds.isEmpty).isTrue()
+    val canvas = hardwareCanvas()
+    view.draw(canvas)
+    verify(canvas).saveLayer(-12f, -12f, 212f, 212f, null)
+  }
+
+  @Test
   fun `rounded layer preserves native drawable bounds as they expand and shrink`() {
     setSdkInt(Build.VERSION_CODES.Q)
     val view = ReactViewGroup(context)

@@ -582,6 +582,8 @@ public object BackgroundStyleApplicator {
   internal fun expandRoundedClipLayerBounds(view: View, outBounds: RectF) {
     outBounds.union(0f, 0f, view.width.toFloat(), view.height.toFloat())
     val composite = getCompositeBackgroundDrawable(view) ?: return
+    // View.draw initializes background bounds later; dirtyBounds needs them now.
+    composite.setBounds(0, 0, view.width, view.height)
     // Native backgrounds and foregrounds can draw beyond the view's layout bounds.
     // Preserve their reported extents when isolating the entire View.draw call.
     composite.originalBackground?.dirtyBounds?.let { bounds ->
