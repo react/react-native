@@ -382,46 +382,38 @@ class ReactImagePropertyTest {
   @Test
   fun testOnlyLoadEventsWithHandlersAreSent() {
     enableSkipUnhandledImageLoadEvents()
-    assertThat(loadEvents(handlers = listOf("onLoad"))).containsExactly("topLoad")
-    assertThat(loadEvents(handlers = listOf("onLoadStart", "onLoadEnd")))
-        .containsExactly("topLoadStart", "topLoadEnd", "topLoadEnd")
-    assertThat(loadEvents(handlers = listOf("onProgress", "onError")))
+    assertThat(loadEvents(LoadOutcome.SUCCESS, handlers = listOf("onLoad")))
+        .containsExactly("topLoad")
+    assertThat(loadEvents(LoadOutcome.SUCCESS, handlers = listOf("onLoadStart", "onLoadEnd")))
+        .containsExactly("topLoadStart", "topLoadEnd")
+    assertThat(loadEvents(LoadOutcome.FAILURE, handlers = listOf("onProgress", "onError")))
         .containsExactly("topProgress", "topError")
   }
 
   @Test
   fun testLoadEndIsSentAfterAnError() {
     enableSkipUnhandledImageLoadEvents()
-    // The first one ends the load that finishes, and the second one the load that fails.
-    assertThat(loadEvents(handlers = listOf("onError", "onLoadEnd")))
-        .containsExactly("topLoadEnd", "topError", "topLoadEnd")
+    assertThat(loadEvents(LoadOutcome.FAILURE, handlers = listOf("onError", "onLoadEnd")))
+        .containsExactly("topError", "topLoadEnd")
+    assertThat(loadEvents(LoadOutcome.FAILURE, handlers = listOf("onLoadEnd")))
+        .containsExactly("topLoadEnd")
   }
 
   @Test
   fun testAllLoadEventsAreSentWithoutHandlerProps() {
     enableSkipUnhandledImageLoadEvents()
-    assertThat(loadEvents(handlers = emptyList()))
-        .containsExactly(
-            "topLoadStart",
-            "topProgress",
-            "topLoad",
-            "topLoadEnd",
-            "topError",
-            "topLoadEnd",
-        )
+    assertThat(loadEvents(LoadOutcome.SUCCESS, handlers = emptyList()))
+        .containsExactly("topLoadStart", "topProgress", "topLoad", "topLoadEnd")
+    assertThat(loadEvents(LoadOutcome.FAILURE, handlers = emptyList()))
+        .containsExactly("topLoadStart", "topProgress", "topError", "topLoadEnd")
   }
 
   @Test
   fun testAllLoadEventsAreSentWhenTheFlagIsOff() {
-    assertThat(loadEvents(handlers = listOf("onLoad")))
-        .containsExactly(
-            "topLoadStart",
-            "topProgress",
-            "topLoad",
-            "topLoadEnd",
-            "topError",
-            "topLoadEnd",
-        )
+    assertThat(loadEvents(LoadOutcome.SUCCESS, handlers = listOf("onLoad")))
+        .containsExactly("topLoadStart", "topProgress", "topLoad", "topLoadEnd")
+    assertThat(loadEvents(LoadOutcome.FAILURE, handlers = listOf("onLoad")))
+        .containsExactly("topLoadStart", "topProgress", "topError", "topLoadEnd")
   }
 
   @Test
@@ -431,6 +423,7 @@ class ReactImagePropertyTest {
     for (removed in listOf(null, false)) {
       assertThat(
               loadEvents(
+                  LoadOutcome.SUCCESS,
                   handlers = listOf("onLoad", "onLoadEnd"),
                   removedHandlers = listOf("onLoadEnd"),
                   removedValue = removed,
@@ -443,7 +436,13 @@ class ReactImagePropertyTest {
   @Test
   fun testRemovingEveryLoadEventHandlerSendsNoEvents() {
     enableSkipUnhandledImageLoadEvents()
-    assertThat(loadEvents(handlers = listOf("onLoad"), removedHandlers = listOf("onLoad")))
+    assertThat(
+            loadEvents(
+                LoadOutcome.SUCCESS,
+                handlers = listOf("onLoad"),
+                removedHandlers = listOf("onLoad"),
+            ),
+        )
         .isEmpty()
   }
 
@@ -457,11 +456,17 @@ class ReactImagePropertyTest {
     )
   }
 
+  private enum class LoadOutcome {
+    SUCCESS,
+    FAILURE,
+  }
+
   /**
    * Mounts an image with [handlers] (then sets [removedHandlers] to [removedValue]), runs a load
-   * that reports progress, finishes and then fails, and returns the names of the events sent.
+   * that reports progress and ends with [outcome], and returns the names of the events sent.
    */
   private fun loadEvents(
+      outcome: LoadOutcome,
       handlers: List<String>,
       removedHandlers: List<String> = emptyList(),
       removedValue: Boolean? = null,
@@ -489,13 +494,17 @@ class ReactImagePropertyTest {
 
       val listener = argumentCaptor<ControllerListener<ImageInfo>>()
       verify(controllerBuilder).setControllerListener(listener.capture())
-      val imageInfo = mock<ImageInfo>()
-      whenever(imageInfo.width).thenReturn(10)
-      whenever(imageInfo.height).thenReturn(10)
       listener.firstValue.onSubmit("id", null)
       (listener.firstValue as Drawable).level = 5000
-      listener.firstValue.onFinalImageSet("id", imageInfo, null)
-      listener.firstValue.onFailure("id", RuntimeException("failed"))
+      when (outcome) {
+        LoadOutcome.SUCCESS -> {
+          val imageInfo = mock<ImageInfo>()
+          whenever(imageInfo.width).thenReturn(10)
+          whenever(imageInfo.height).thenReturn(10)
+          listener.firstValue.onFinalImageSet("id", imageInfo, null)
+        }
+        LoadOutcome.FAILURE -> listener.firstValue.onFailure("id", RuntimeException("failed"))
+      }
 
       val events = argumentCaptor<Event<*>>()
       verify(eventDispatcher, atLeast(0)).dispatchEvent(events.capture())
