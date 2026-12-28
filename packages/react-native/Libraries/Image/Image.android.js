@@ -175,6 +175,7 @@ let BaseImage: AbstractImageAndroid = ({
   onLoad,
   onLoadEnd,
   onError,
+  onProgress,
   width,
   height,
   resizeMode,
@@ -268,6 +269,11 @@ let BaseImage: AbstractImageAndroid = ({
   if (onError != null) {
     nativeProps.shouldNotifyLoadEvents = true;
     nativeProps.onError = onError;
+  }
+
+  if (onProgress != null) {
+    nativeProps.shouldNotifyLoadEvents = true;
+    nativeProps.onProgress = onProgress;
   }
 
   if (defaultSource_ != null && defaultSource_.uri != null) {
