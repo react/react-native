@@ -570,7 +570,9 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
 {
   NSTextContainer *textContainer = [[NSTextContainer alloc] initWithSize:size];
 
-  textContainer.lineFragmentPadding = 0.0; // Note, the default value is 5.
+  // Not 0 to work around an edge case bug in TextKit 1:
+  // https://developer.apple.com/forums/thread/863239
+  textContainer.lineFragmentPadding = 0.00001; // Note, the default value is 5.
   textContainer.lineBreakMode = paragraphAttributes.maximumNumberOfLines > 0
       ? RCTNSLineBreakModeFromEllipsizeMode(paragraphAttributes.ellipsizeMode)
       : NSLineBreakByClipping;

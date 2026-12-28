@@ -146,7 +146,9 @@ static NSTextStorage *ReferenceTextStorage(
     CGSize size)
 {
   NSTextContainer *textContainer = [[NSTextContainer alloc] initWithSize:size];
-  textContainer.lineFragmentPadding = 0.0;
+  // Not 0 to work around an edge case bug in TextKit 1:
+  // https://developer.apple.com/forums/thread/863239
+  textContainer.lineFragmentPadding = 0.00001;
   textContainer.lineBreakMode =
       paragraphAttributes.maximumNumberOfLines > 0 ? NSLineBreakByTruncatingTail : NSLineBreakByClipping;
   textContainer.maximumNumberOfLines = paragraphAttributes.maximumNumberOfLines;
@@ -463,6 +465,27 @@ static std::vector<std::pair<std::string, TextMeasurement>> Measurements()
     XCTAssertEqual(measurement.size.width, measurementWithTheFlagOff.size.width, @"%s", name.c_str());
     XCTAssertEqual(measurement.size.height, measurementWithTheFlagOff.size.height, @"%s", name.c_str());
   }
+}
+
+- (void)testRightAlignedZeroWidthSpaceMeasuresOneLine
+{
+  RCTTextLayoutManager *textLayoutManager = [RCTTextLayoutManager new];
+  LayoutConstraints layoutConstraints;
+  layoutConstraints.maximumSize = {.width = 200, .height = std::numeric_limits<Float>::infinity()};
+
+  auto measureHeight = [&](std::string string) {
+    auto fragment = Fragment(std::move(string), 14);
+    fragment.textAttributes.alignment = facebook::react::TextAlignment::Right;
+    auto measurement = [textLayoutManager measureAttributedString:Text({std::move(fragment)})
+        paragraphAttributes:ParagraphAttributes {}
+        layoutContext:TextLayoutContext {}
+        layoutConstraints:layoutConstraints];
+    return measurement.size.height;
+  };
+
+  auto singleLineHeight = measureHeight("A");
+  XCTAssertGreaterThan(singleLineHeight, 0);
+  XCTAssertEqual(measureHeight("\u200B"), singleLineHeight);
 }
 
 @end
