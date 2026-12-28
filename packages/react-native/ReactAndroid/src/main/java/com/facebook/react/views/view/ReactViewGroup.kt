@@ -18,6 +18,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.MotionEvent
@@ -40,7 +41,9 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.touch.OnInterceptTouchEventListener
 import com.facebook.react.touch.ReactHitSlopView
 import com.facebook.react.touch.ReactInterceptingViewGroup
+import com.facebook.react.uimanager.BackgroundStyleApplicator.expandRoundedClipLayerBounds
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getPaddingBoxRect
+import com.facebook.react.uimanager.BackgroundStyleApplicator.needsLayerForRoundedClip
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBackgroundColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBorderRadius
@@ -1066,7 +1069,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
   override fun setOverflowInset(left: Int, top: Int, right: Int, bottom: Int) {
     if (
-        needsIsolatedLayer(this) &&
+        (needsIsolatedLayer(this) || needsRoundedClipLayer()) &&
             (overflowInset.left != left ||
                 overflowInset.top != top ||
                 overflowInset.right != right ||
@@ -1086,22 +1089,47 @@ public open class ReactViewGroup public constructor(context: Context?) :
     super.setBackground(drawable)
   }
 
+  private var roundedClipLayerBounds: RectF? = null
+
+  private fun needsRoundedClipLayer(): Boolean =
+      needsLayerForRoundedClip(this, _overflow != Overflow.VISIBLE || getTag(R.id.filter) != null)
+
   override fun draw(canvas: Canvas) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && needsIsolatedLayer(this)) {
+    val isolateRoundedClip = canvas.isHardwareAccelerated && needsRoundedClipLayer()
+    if (
+        isolateRoundedClip ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && needsIsolatedLayer(this))
+    ) {
       // Check if the view is a stacking context and has children, if it does, do the rendering
       // offscreen and then composite back. This follows the idea of group isolation on blending
       // https://www.w3.org/TR/compositing-1/#isolationblending
 
       val overflowInset = overflowInset
-      canvas.saveLayer(
+      // API 29's rounded canvas clip can affect later opaque siblings. Isolate the whole
+      // draw, including the background and border, when outline clipping cannot apply.
+      val layerBounds = roundedClipLayerBounds ?: RectF().also { roundedClipLayerBounds = it }
+      layerBounds.set(
           overflowInset.left.toFloat(),
           overflowInset.top.toFloat(),
-          (width + -overflowInset.right).toFloat(),
-          (height + -overflowInset.bottom).toFloat(),
-          null,
+          (width - overflowInset.right).toFloat(),
+          (height - overflowInset.bottom).toFloat(),
       )
-      super.draw(canvas)
-      canvas.restore()
+      if (isolateRoundedClip) {
+        expandRoundedClipLayerBounds(this, layerBounds)
+      }
+      val saveCount =
+          canvas.saveLayer(
+              layerBounds.left,
+              layerBounds.top,
+              layerBounds.right,
+              layerBounds.bottom,
+              null,
+          )
+      try {
+        super.draw(canvas)
+      } finally {
+        canvas.restoreToCount(saveCount)
+      }
     } else {
       super.draw(canvas)
     }

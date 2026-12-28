@@ -77,6 +77,14 @@ internal class OutsetBoxShadowDrawable(
     }
   }
 
+  /** Includes the spread, offset and three-sigma blur support in an offscreen layer. */
+  internal fun expandDrawingBounds(outBounds: RectF, width: Float, height: Float) {
+    val extent = spread.dpToPx() + kotlin.math.ceil(1.5f * blurRadius.dpToPx()) + 1f
+    val x = offsetX.dpToPx()
+    val y = offsetY.dpToPx()
+    outBounds.union(x - extent, y - extent, width + x + extent, height + y + extent)
+  }
+
   override fun draw(canvas: Canvas) {
     val resolutionWidth = bounds.width().toFloat().pxToDp()
     val resolutionHeight = bounds.height().toFloat().pxToDp()
