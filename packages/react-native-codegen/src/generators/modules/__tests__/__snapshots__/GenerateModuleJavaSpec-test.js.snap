@@ -125,6 +125,7 @@ import com.facebook.react.turbomodule.core.interfaces.TurboModule;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+@DoNotStrip
 public abstract class NativeSampleTurboModuleSpec extends ReactContextBaseJavaModule implements TurboModule {
   public static final String NAME = \\"SampleTurboModule\\";
 
@@ -439,6 +440,7 @@ import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.turbomodule.core.interfaces.TurboModule;
 import javax.annotation.Nonnull;
 
+@DoNotStrip
 public abstract class NativeExceptionsManagerSpec extends ReactContextBaseJavaModule implements TurboModule {
   public static final String NAME = \\"ExceptionsManager\\";
 

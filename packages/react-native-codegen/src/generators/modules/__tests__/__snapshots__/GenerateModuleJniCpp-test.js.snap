@@ -126,6 +126,41 @@ Map {
 
 namespace facebook::react {
 
+namespace {
+
+// The generated Java class supplies a no-op stub for source compatibility.
+// Expose the optional method only when the module actually implements it.
+bool hasOptionalVoidMethod(
+    jni::alias_ref<jobject> instance,
+    const char* specName,
+    const char* name,
+    const char* signature) {
+  auto* env = jni::Environment::current();
+  auto cls = jni::adopt_local(env->GetObjectClass(instance.get()));
+  auto method = env->GetMethodID(cls.get(), name, signature);
+  if (method == nullptr) {
+    auto pending = env->ExceptionOccurred();
+    env->ExceptionClear();
+    auto exception = jni::adopt_local(pending);
+    static const auto missingMethodClass = jni::findClassStatic(\\"java/lang/NoSuchMethodError\\");
+    if (exception && !env->IsInstanceOf(exception.get(), missingMethodClass.get())) {
+      env->Throw(exception.get());
+      jni::throwPendingJniExceptionAsCppException();
+    }
+    return false;
+  }
+
+  auto reflectedMethod = jni::adopt_local(env->ToReflectedMethod(cls.get(), method, JNI_FALSE));
+  jni::throwPendingJniExceptionAsCppException();
+  static const auto declaringClassMethod = jni::findClassStatic(\\"java/lang/reflect/Method\\")
+      ->getMethod<jni::local_ref<jclass>()>(\\"getDeclaringClass\\");
+  static const auto classNameMethod = jni::findClassStatic(\\"java/lang/Class\\")
+      ->getMethod<jni::local_ref<jstring>()>(\\"getName\\");
+  return classNameMethod(declaringClassMethod(reflectedMethod))->toStdString() != specName;
+}
+
+} // namespace
+
 static facebook::jsi::Value __hostFunction_NativeSampleTurboModuleSpecJSI_difficult(facebook::jsi::Runtime& rt, TurboModule &turboModule, const facebook::jsi::Value* args, size_t count) {
   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, \\"difficult\\", \\"(Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;\\", args, count);
 }
@@ -158,7 +193,9 @@ NativeSampleTurboModuleSpecJSI::NativeSampleTurboModuleSpecJSI(const JavaTurboMo
   : JavaTurboModule(params) {
   methodMap_[\\"difficult\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleSpecJSI_difficult};
   methodMap_[\\"optionals\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleSpecJSI_optionals};
-  methodMap_[\\"optionalMethod\\"] = MethodMetadata {3, __hostFunction_NativeSampleTurboModuleSpecJSI_optionalMethod};
+  if (hasOptionalVoidMethod(params.instance, \\"com.facebook.fbreact.specs.NativeSampleTurboModuleSpec\\", \\"optionalMethod\\", \\"(Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/Callback;Lcom/facebook/react/bridge/ReadableArray;)V\\")) {
+    methodMap_[\\"optionalMethod\\"] = MethodMetadata {3, __hostFunction_NativeSampleTurboModuleSpecJSI_optionalMethod};
+  }
   methodMap_[\\"getArrays\\"] = MethodMetadata {1, __hostFunction_NativeSampleTurboModuleSpecJSI_getArrays};
   methodMap_[\\"getNullableObject\\"] = MethodMetadata {0, __hostFunction_NativeSampleTurboModuleSpecJSI_getNullableObject};
   methodMap_[\\"getNullableGenericObject\\"] = MethodMetadata {0, __hostFunction_NativeSampleTurboModuleSpecJSI_getNullableGenericObject};
@@ -342,6 +379,41 @@ Map {
 
 namespace facebook::react {
 
+namespace {
+
+// The generated Java class supplies a no-op stub for source compatibility.
+// Expose the optional method only when the module actually implements it.
+bool hasOptionalVoidMethod(
+    jni::alias_ref<jobject> instance,
+    const char* specName,
+    const char* name,
+    const char* signature) {
+  auto* env = jni::Environment::current();
+  auto cls = jni::adopt_local(env->GetObjectClass(instance.get()));
+  auto method = env->GetMethodID(cls.get(), name, signature);
+  if (method == nullptr) {
+    auto pending = env->ExceptionOccurred();
+    env->ExceptionClear();
+    auto exception = jni::adopt_local(pending);
+    static const auto missingMethodClass = jni::findClassStatic(\\"java/lang/NoSuchMethodError\\");
+    if (exception && !env->IsInstanceOf(exception.get(), missingMethodClass.get())) {
+      env->Throw(exception.get());
+      jni::throwPendingJniExceptionAsCppException();
+    }
+    return false;
+  }
+
+  auto reflectedMethod = jni::adopt_local(env->ToReflectedMethod(cls.get(), method, JNI_FALSE));
+  jni::throwPendingJniExceptionAsCppException();
+  static const auto declaringClassMethod = jni::findClassStatic(\\"java/lang/reflect/Method\\")
+      ->getMethod<jni::local_ref<jclass>()>(\\"getDeclaringClass\\");
+  static const auto classNameMethod = jni::findClassStatic(\\"java/lang/Class\\")
+      ->getMethod<jni::local_ref<jstring>()>(\\"getName\\");
+  return classNameMethod(declaringClassMethod(reflectedMethod))->toStdString() != specName;
+}
+
+} // namespace
+
 
 
 static facebook::jsi::Value __hostFunction_NativeCameraRollManagerSpecJSI_getPhotos(facebook::jsi::Runtime& rt, TurboModule &turboModule, const facebook::jsi::Value* args, size_t count) {
@@ -386,9 +458,13 @@ NativeExceptionsManagerSpecJSI::NativeExceptionsManagerSpecJSI(const JavaTurboMo
   : JavaTurboModule(params) {
   methodMap_[\\"reportFatalException\\"] = MethodMetadata {3, __hostFunction_NativeExceptionsManagerSpecJSI_reportFatalException};
   methodMap_[\\"reportSoftException\\"] = MethodMetadata {3, __hostFunction_NativeExceptionsManagerSpecJSI_reportSoftException};
-  methodMap_[\\"reportException\\"] = MethodMetadata {1, __hostFunction_NativeExceptionsManagerSpecJSI_reportException};
+  if (hasOptionalVoidMethod(params.instance, \\"com.facebook.fbreact.specs.NativeExceptionsManagerSpec\\", \\"reportException\\", \\"(Lcom/facebook/react/bridge/ReadableMap;)V\\")) {
+    methodMap_[\\"reportException\\"] = MethodMetadata {1, __hostFunction_NativeExceptionsManagerSpecJSI_reportException};
+  }
   methodMap_[\\"updateExceptionMessage\\"] = MethodMetadata {3, __hostFunction_NativeExceptionsManagerSpecJSI_updateExceptionMessage};
-  methodMap_[\\"dismissRedbox\\"] = MethodMetadata {0, __hostFunction_NativeExceptionsManagerSpecJSI_dismissRedbox};
+  if (hasOptionalVoidMethod(params.instance, \\"com.facebook.fbreact.specs.NativeExceptionsManagerSpec\\", \\"dismissRedbox\\", \\"()V\\")) {
+    methodMap_[\\"dismissRedbox\\"] = MethodMetadata {0, __hostFunction_NativeExceptionsManagerSpecJSI_dismissRedbox};
+  }
 }
 
 std::shared_ptr<TurboModule> real_module_example_ModuleProvider(const std::string &moduleName, const JavaTurboModule::InitParams &params) {
