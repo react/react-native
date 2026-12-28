@@ -11,6 +11,7 @@ import com.facebook.fbreact.specs.NativeSourceCodeSpec
 import com.facebook.infer.annotation.Assertions
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
+import com.facebook.react.runtime.BridgelessReactContext
 
 /**
  * Module that exposes the URL to the source code map (used for exception stack trace parsing) to JS
@@ -22,7 +23,8 @@ public class SourceCodeModule(reactContext: ReactApplicationContext) :
       mapOf(
           "scriptURL" to
               Assertions.assertNotNull<String>(
-                  reactApplicationContext.getSourceURL(),
+                  (reactApplicationContext as? BridgelessReactContext)?.devServerBundleURL
+                      ?: reactApplicationContext.getSourceURL(),
                   "No source URL loaded, have you initialised the instance?",
               ),
       )

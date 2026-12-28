@@ -9,13 +9,20 @@ package com.facebook.react.devsupport
 
 import android.net.Uri
 import com.facebook.react.devsupport.DevServerHelper.PackagerCommandListener
+import com.facebook.react.devsupport.interfaces.DevBundleDownloadListener
 import com.facebook.react.packagerconnection.PackagerConnectionSettings
 import com.facebook.react.packagerconnection.ReconnectingWebSocket
+import java.io.File
 import java.util.ArrayDeque
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.FutureTask
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.After
@@ -216,5 +223,100 @@ class DevServerHelperTest {
     }
 
     override fun toString(): String = url
+  }
+}
+
+class BundleContentLocationTest {
+  private val url = "http://localhost:8081/app/index.bundle?platform=android"
+
+  @Test
+  fun readsLocationFromPlainResponseAndFinalMultipartChunk() {
+    val canonical = "$url&revision=abc"
+    val plain = download("application/javascript", "bundle", canonical)
+    val multipart =
+        download(
+            "multipart/mixed; boundary=\"part\"",
+            "\r\n--part\r\nContent-Type: application/javascript\r\nContent-Location: $canonical\r\n\r\nbundle\r\n--part--\r\n",
+            null,
+        )
+    for (info in listOf(plain, multipart)) {
+      assertThat(info.url).isEqualTo(url)
+      assertThat(info.contentLocation).isEqualTo(canonical)
+    }
+  }
+
+  @Test
+  fun acceptsSameOriginAbsoluteAndRelativeLocations() {
+    val canonical = "$url&revision=abc"
+    assertThat(BundleDownloader.resolveContentLocation(url, canonical)).isEqualTo(canonical)
+    assertThat(
+            BundleDownloader.resolveContentLocation(
+                url,
+                "index.bundle?platform=android&revision=abc",
+            )
+        )
+        .isEqualTo(canonical)
+    assertThat(BundleDownloader.resolveContentLocation(url, "?platform=android&revision=abc"))
+        .isEqualTo(canonical)
+  }
+
+  @Test
+  fun preservesJscSafeUrls() {
+    val canonical = "http://localhost:8081/app/index.bundle//&platform=android&revision=abc"
+    assertThat(BundleDownloader.resolveContentLocation(url, canonical)).isEqualTo(canonical)
+  }
+
+  @Test
+  fun ignoresMissingInvalidAndCrossOriginLocations() {
+    for (location in
+        listOf(null, "", "bad url", "file:///bundle", "//other/app", "http://localhost:1234/app")) {
+      assertThat(BundleDownloader.resolveContentLocation(url, location)).isNull()
+    }
+  }
+
+  @Suppress("DEPRECATION", "DEPRECATION_ERROR")
+  private fun download(type: String, data: String, location: String?): BundleDownloader.BundleInfo {
+    val client =
+        OkHttpClient.Builder()
+            .addInterceptor { chain ->
+              Response.Builder()
+                  .request(chain.request())
+                  .protocol(Protocol.HTTP_1_1)
+                  .code(200)
+                  .message("OK")
+                  .header("Content-Type", type)
+                  .apply { if (location != null) header("Content-Location", location) }
+                  .body(ResponseBody.create(null, data))
+                  .build()
+            }
+            .build()
+    val file = File.createTempFile("download", ".bundle")
+    val info = BundleDownloader.BundleInfo()
+    val result = CompletableFuture<Unit>()
+    try {
+      BundleDownloader(client)
+          .downloadBundleFromURL(
+              object : DevBundleDownloadListener {
+                override fun onSuccess() {
+                  result.complete(Unit)
+                }
+
+                override fun onFailure(cause: Exception) {
+                  result.completeExceptionally(cause)
+                }
+
+                override fun onProgress(status: String?, done: Int?, total: Int?, percent: Int?) =
+                    Unit
+              },
+              file,
+              url,
+              info,
+          )
+      result.get(10, TimeUnit.SECONDS)
+      assertThat(file.readText()).isEqualTo("bundle")
+      return info
+    } finally {
+      file.delete()
+    }
   }
 }

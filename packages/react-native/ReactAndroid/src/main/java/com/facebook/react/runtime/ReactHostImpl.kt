@@ -50,7 +50,7 @@ import com.facebook.react.devsupport.inspector.InspectorNetworkHelper
 import com.facebook.react.devsupport.inspector.InspectorNetworkRequestListener
 import com.facebook.react.devsupport.inspector.TracingState
 import com.facebook.react.devsupport.inspector.TracingStateListener
-import com.facebook.react.devsupport.interfaces.BundleLoadCallback
+import com.facebook.react.devsupport.interfaces.BundleLoadCallbackWithSourceUrl
 import com.facebook.react.devsupport.interfaces.DevSupportManager
 import com.facebook.react.devsupport.interfaces.DevSupportManager.PausedInDebuggerOverlayCommandListener
 import com.facebook.react.fabric.ComponentFactory
@@ -1029,11 +1029,11 @@ public class ReactHostImpl(
       val creationTask =
           jsBundleLoader.onSuccess(
               { task ->
-                val bundleLoader = checkNotNull(task.getResult())
+                val bundle = checkNotNull(task.getResult())
                 val reactContext =
                     bridgelessReactContextRef.getOrCreate {
                       stateTracker.enterState(method, "Creating BridgelessReactContext")
-                      BridgelessReactContext(context, this)
+                      BridgelessReactContext(context, this, bundle.requestURL)
                     }
                 reactContext.jsExceptionHandler = devSupportManager
 
@@ -1059,7 +1059,7 @@ public class ReactHostImpl(
                 instance.initializeEagerTurboModules()
 
                 stateTracker.enterState(method, "Loading JS Bundle")
-                instance.loadJSBundle(bundleLoader)
+                instance.loadJSBundle(bundle.loader)
 
                 stateTracker.enterState(
                     method,
@@ -1132,14 +1132,18 @@ public class ReactHostImpl(
     }
   }
 
-  private val jsBundleLoader: Task<JSBundleLoader>
+  private class BundleLoad(val loader: JSBundleLoader, val requestURL: String? = null)
+
+  private val jsBundleLoader: Task<BundleLoad>
     get() {
       stateTracker.enterState("getJSBundleLoader()")
 
       if (devSupportManager.bundleFilePath != null) {
         return try {
           Task.forResult(
-              JSBundleLoader.createFileLoader(checkNotNull(devSupportManager.bundleFilePath)),
+              BundleLoad(
+                  JSBundleLoader.createFileLoader(checkNotNull(devSupportManager.bundleFilePath))
+              ),
           )
         } catch (e: Exception) {
           Task.forError(e)
@@ -1154,7 +1158,7 @@ public class ReactHostImpl(
                 // Since metro is running, fetch the JS bundle from the server
                 loadJSBundleFromMetro()
               } else {
-                Task.forResult(reactHostDelegate.jsBundleLoader)
+                Task.forResult(BundleLoad(reactHostDelegate.jsBundleLoader))
               }
             },
             bgExecutor,
@@ -1181,7 +1185,7 @@ public class ReactHostImpl(
          * reporting pipeline.
          */
         return try {
-          Task.forResult(reactHostDelegate.jsBundleLoader)
+          Task.forResult(BundleLoad(reactHostDelegate.jsBundleLoader))
         } catch (e: Exception) {
           Task.forError(e)
         }
@@ -1204,11 +1208,11 @@ public class ReactHostImpl(
       return taskCompletionSource.task
     }
 
-  private fun loadJSBundleFromMetro(): Task<JSBundleLoader> {
+  private fun loadJSBundleFromMetro(): Task<BundleLoad> {
     val method = "loadJSBundleFromMetro()"
     stateTracker.enterState(method)
 
-    val taskCompletionSource = TaskCompletionSource<JSBundleLoader>()
+    val taskCompletionSource = TaskCompletionSource<BundleLoad>()
     val asyncDevSupportManager = devSupportManager as DevSupportManagerBase
     val bundleURL =
         asyncDevSupportManager.devServerHelper.getDevServerBundleURL(
@@ -1217,15 +1221,17 @@ public class ReactHostImpl(
 
     asyncDevSupportManager.reloadJSFromServer(
         bundleURL,
-        object : BundleLoadCallback {
-          override fun onSuccess() {
+        object : BundleLoadCallbackWithSourceUrl {
+          override fun onSuccess() = onSuccess(bundleURL)
+
+          override fun onSuccess(sourceUrl: String) {
             stateTracker.enterState(method, "Creating BundleLoader")
             val bundleLoader =
                 JSBundleLoader.createCachedBundleFromNetworkLoader(
-                    bundleURL,
+                    sourceUrl,
                     asyncDevSupportManager.downloadedJSBundleFile,
                 )
-            taskCompletionSource.setResult(bundleLoader)
+            taskCompletionSource.setResult(BundleLoad(bundleLoader, bundleURL))
           }
 
           override fun onError(cause: Exception) {

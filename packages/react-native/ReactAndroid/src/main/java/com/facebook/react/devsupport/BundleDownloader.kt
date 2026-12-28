@@ -19,6 +19,8 @@ import com.facebook.react.devsupport.MultipartStreamReader.ChunkListener
 import com.facebook.react.devsupport.interfaces.DevBundleDownloadListener
 import java.io.File
 import java.io.IOException
+import java.net.URI
+import java.net.URISyntaxException
 import java.util.regex.Pattern
 import okhttp3.Call
 import okhttp3.Callback
@@ -36,6 +38,7 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
   private var downloadBundleFromURLCall: Call? = null
 
   public class BundleInfo public constructor() {
+    internal var contentLocation: String? = null
     internal var _url: String? = null
     public val url: String
       get() = _url ?: "unknown"
@@ -336,6 +339,7 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
 
     private fun populateBundleInfo(url: String, headers: Headers, bundleInfo: BundleInfo) {
       bundleInfo._url = url
+      bundleInfo.contentLocation = resolveContentLocation(url, headers["Content-Location"])
 
       val filesChangedCountStr = headers["X-Metro-Files-Changed-Count"]
       if (filesChangedCountStr != null) {
@@ -345,6 +349,20 @@ public class BundleDownloader public constructor(private val client: OkHttpClien
           bundleInfo.filesChangedCount = FILES_CHANGED_COUNT_NOT_BUILT_BY_BUNDLER
           FLog.e(TAG, "Can't populate bundle info: ", e)
         }
+      }
+    }
+
+    internal fun resolveContentLocation(url: String, location: String?): String? {
+      if (location.isNullOrBlank()) return null
+      return try {
+        val base = URI(url)
+        val resolved =
+            base.resolve(URI(if (location.startsWith("?")) base.rawPath + location else location))
+        resolved
+            .takeIf { it.scheme == base.scheme && it.rawAuthority == base.rawAuthority }
+            ?.toString()
+      } catch (_: URISyntaxException) {
+        null
       }
     }
 

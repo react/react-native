@@ -44,8 +44,11 @@ import java.util.concurrent.atomic.AtomicReference
  * [com.facebook.react.bridge.ReactContext] that use the [CatalystInstance], which doesn't exist in
  * bridgeless mode.
  */
-internal class BridgelessReactContext(context: Context, private val reactHost: ReactHostImpl) :
-    ReactApplicationContext(context), EventDispatcherProvider {
+internal class BridgelessReactContext(
+    context: Context,
+    private val reactHost: ReactHostImpl,
+    val devServerBundleURL: String? = null,
+) : ReactApplicationContext(context), EventDispatcherProvider {
   private val sourceURLRef = AtomicReference<String>()
   private val TAG: String = this.javaClass.simpleName
 
