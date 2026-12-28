@@ -44,6 +44,42 @@ using namespace facebook::react;
 
 const CGFloat BACKGROUND_COLOR_ZPOSITION = -1024.0f;
 
+static const CACornerMask kRCTAllCorners =
+    kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+
+// Whether Core Animation can draw these corners: each rounded corner is circular with one shared
+// radius, the others are square, and the radius fits, so Core Animation doesn't shrink it.
+static BOOL RCTGetMaskedCorners(const BorderRadii &radii, CGSize size, CGFloat *radius, CACornerMask *corners)
+{
+  const std::array<std::pair<CornerRadii, CACornerMask>, 4> all{{
+      {radii.topLeft, kCALayerMinXMinYCorner},
+      {radii.topRight, kCALayerMaxXMinYCorner},
+      {radii.bottomLeft, kCALayerMinXMaxYCorner},
+      {radii.bottomRight, kCALayerMaxXMaxYCorner},
+  }};
+  CGFloat r = 0;
+  CACornerMask mask = 0;
+  for (const auto &[corner, bit] : all) {
+    if (corner.horizontal != corner.vertical) {
+      return NO;
+    }
+    if (corner.horizontal == 0) {
+      continue;
+    }
+    if (r != 0 && corner.horizontal != r) {
+      return NO;
+    }
+    r = corner.horizontal;
+    mask |= bit;
+  }
+  if (r == 0 || 2 * r > MIN(size.width, size.height) + 0.01) {
+    return NO;
+  }
+  *radius = r;
+  *corners = mask;
+  return YES;
+}
+
 #if !TARGET_OS_TV
 // iOS Full Keyboard Access only focuses a view when it is an accessibility
 // element that also exposes an interactive trait. Views that surface their
@@ -1555,6 +1591,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     UIColor *borderColor = RCTUIColorFromSharedColor(borderMetrics.borderColors.left);
     layer.borderColor = borderColor.CGColor;
     layer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
+    layer.maskedCorners = kRCTAllCorners;
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
   } else {
     if (!_borderLayer) {
@@ -1569,6 +1606,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderWidth = 0;
     layer.borderColor = nil;
     layer.cornerRadius = 0;
+    layer.maskedCorners = kRCTAllCorners;
 
     if (useBorderLayerBorder) {
       _borderLayer.contents = nil;
@@ -1894,14 +1932,24 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   if (self.currentContainerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
     if (!clipToPaddingBox) {
+      CGFloat maskedRadius = 0;
+      CACornerMask maskedCorners = kRCTAllCorners;
       if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
         self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+        self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
+      } else if (RCTGetMaskedCorners(
+                     borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+        self.currentContainerView.layer.cornerRadius = maskedRadius;
+        self.currentContainerView.layer.maskedCorners = maskedCorners;
+        self.currentContainerView.layer.cornerCurve = kCACornerCurveCircular;
       } else {
         CALayer *maskLayer =
             [self createMaskLayer:self.bounds
                      cornerInsets:RCTGetCornerInsets(
                                       RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero)];
         self.currentContainerView.layer.mask = maskLayer;
+        self.currentContainerView.layer.cornerRadius = 0;
+        self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
       }
 
       BOOL hasBorder = !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0;
@@ -1933,8 +1981,11 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
                                                      RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
                                                      RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths))];
       self.currentContainerView.layer.mask = maskLayer;
+      self.currentContainerView.layer.cornerRadius = 0;
+      self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
     } else {
       self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+      self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
     }
   }
 }
@@ -1946,10 +1997,19 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   // Bounds is needed here to account for scaling transforms properly and ensure
   // we do not scale twice
   layer.frame = CGRectMake(0, 0, self.layer.bounds.size.width, self.layer.bounds.size.height);
+  CGFloat maskedRadius = 0;
+  CACornerMask maskedCorners = kRCTAllCorners;
   if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
     layer.mask = nil;
     layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+    layer.maskedCorners = kRCTAllCorners;
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+  } else if (RCTGetMaskedCorners(borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+    // Same shape as the mask path below, without the offscreen pass a mask costs.
+    layer.mask = nil;
+    layer.cornerRadius = maskedRadius;
+    layer.maskedCorners = maskedCorners;
+    layer.cornerCurve = kCACornerCurveCircular;
   } else {
     CAShapeLayer *maskLayer = [self
         createMaskLayer:self.bounds
@@ -2362,6 +2422,7 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 
   // corner
   destinationView.layer.cornerRadius = sourceView.layer.cornerRadius;
+  destinationView.layer.maskedCorners = sourceView.layer.maskedCorners;
   sourceView.layer.cornerRadius = 0;
   destinationView.layer.cornerCurve = sourceView.layer.cornerCurve;
 
