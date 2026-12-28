@@ -927,6 +927,41 @@ describe('Animated', () => {
       jest.runAllTimers();
       expect(cb).toBeCalledWith({finished: true});
     });
+
+    // Starts a spring from 0 to 1 on `value` and returns the values it sends.
+    function runSpring(value: Animated.Value, delay: number): Array<number> {
+      const values: Array<number> = [];
+      const listener = value.addListener(state => values.push(state.value));
+      Animated.spring(value, {
+        delay,
+        toValue: 1,
+        useNativeDriver: false,
+      }).start();
+      jest.runAllTimers();
+      value.removeListener(listener);
+      return values;
+    }
+
+    it('should not count the delay of a spring as motion', () => {
+      const values = runSpring(new Animated.Value(0), 500);
+      expect(values[0]).toBe(0);
+      // Without a delay, the mocked frames send the first value twice.
+      expect(values).toEqual(runSpring(new Animated.Value(0), 1));
+    });
+
+    it('should not count the delay of an interrupted spring as motion', () => {
+      const value = new Animated.Value(0);
+      Animated.spring(value, {
+        delay: 500,
+        toValue: 1,
+        useNativeDriver: false,
+      }).start();
+      jest.advanceTimersByTime(300);
+
+      const values = runSpring(value, 0);
+      expect(values[0]).toBe(0);
+      expect(values).toEqual(runSpring(new Animated.Value(0), 0));
+    });
   });
 
   describe('Animated Events', () => {
