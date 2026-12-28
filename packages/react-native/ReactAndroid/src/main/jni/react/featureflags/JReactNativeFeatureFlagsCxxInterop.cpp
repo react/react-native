@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<825e78a447047b7779c02d03fd179ff6>>
+ * @generated SignedSource<<dd8240518506dd57286686a25e6702db>>
  */
 
 /**
@@ -348,6 +348,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableNativeCSSParsing() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableNativeCSSParsing");
+    return method(javaProvider_);
+  }
+
+  bool enableNativePointerHoverOnIOS() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableNativePointerHoverOnIOS");
     return method(javaProvider_);
   }
 
@@ -969,6 +975,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableNativeCSSParsing(
   return ReactNativeFeatureFlags::enableNativeCSSParsing();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableNativePointerHoverOnIOS(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableNativePointerHoverOnIOS();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enablePercentHeightAgainstDefiniteOwnerInStrictMode(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
@@ -1451,6 +1462,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableNativeCSSParsing",
         JReactNativeFeatureFlagsCxxInterop::enableNativeCSSParsing),
+      makeNativeMethod(
+        "enableNativePointerHoverOnIOS",
+        JReactNativeFeatureFlagsCxxInterop::enableNativePointerHoverOnIOS),
       makeNativeMethod(
         "enablePercentHeightAgainstDefiniteOwnerInStrictMode",
         JReactNativeFeatureFlagsCxxInterop::enablePercentHeightAgainstDefiniteOwnerInStrictMode),

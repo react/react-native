@@ -17,7 +17,11 @@
 #include <react/renderer/core/ReactPrimitives.h>
 #include <react/renderer/core/StatePipe.h>
 #include <react/renderer/core/StateUpdate.h>
+#include <functional>
 #include <memory>
+#include <vector>
+
+#include <react/renderer/core/RawEvent.h>
 
 namespace facebook::react {
 
@@ -33,11 +37,24 @@ class EventDispatcher {
   using Shared = std::shared_ptr<const EventDispatcher>;
   using Weak = std::weak_ptr<const EventDispatcher>;
 
+  enum class OriginalEventPolicy {
+    NativeCanConsume,
+    NativeAndJS,
+    JSOnly,
+  };
+
+  struct NativeEventDerivation {
+    std::vector<RawEvent> events;
+    OriginalEventPolicy originalEventPolicy{OriginalEventPolicy::NativeCanConsume};
+  };
+  using NativeEventPreprocessor = std::function<NativeEventDerivation(RawEvent &)>;
+
   EventDispatcher(
       const EventQueueProcessor &eventProcessor,
       std::unique_ptr<EventBeat> eventBeat,
       StatePipe statePipe,
-      std::weak_ptr<EventLogger> eventLogger);
+      std::weak_ptr<EventLogger> eventLogger,
+      NativeEventPreprocessor preprocessNativeEvent = nullptr);
 
   /*
    * Dispatches a raw event with given priority using event-delivery pipe.
@@ -73,11 +90,14 @@ class EventDispatcher {
   void removeListener(const std::shared_ptr<const EventListener> &listener) const;
 
  private:
+  bool preprocessAndDispatchNativeEvent(RawEvent &rawEvent) const;
+
   EventQueue eventQueue_;
   const StatePipe statePipe_;
 
   mutable EventListenerContainer eventListeners_;
   const std::weak_ptr<EventLogger> eventLogger_;
+  const NativeEventPreprocessor preprocessNativeEvent_;
 };
 
 } // namespace facebook::react

@@ -4341,7 +4341,8 @@ struct facebook::react::EventBeat::OwnerBox {
 }
 
 class facebook::react::EventDispatcher {
-  public EventDispatcher(const facebook::react::EventQueueProcessor& eventProcessor, std::unique_ptr<facebook::react::EventBeat> eventBeat, facebook::react::StatePipe statePipe, std::weak_ptr<facebook::react::EventLogger> eventLogger);
+  public EventDispatcher(const facebook::react::EventQueueProcessor& eventProcessor, std::unique_ptr<facebook::react::EventBeat> eventBeat, facebook::react::StatePipe statePipe, std::weak_ptr<facebook::react::EventLogger> eventLogger, facebook::react::EventDispatcher::NativeEventPreprocessor preprocessNativeEvent = nullptr);
+  public using NativeEventPreprocessor = std::function<facebook::react::EventDispatcher::NativeEventDerivation(facebook::react::RawEvent&)>;
   public using Shared = std::shared_ptr<const facebook::react::EventDispatcher>;
   public using Weak = std::weak_ptr<const facebook::react::EventDispatcher>;
   public void addListener(std::shared_ptr<const facebook::react::EventListener> listener) const;
@@ -4349,6 +4350,17 @@ class facebook::react::EventDispatcher {
   public void dispatchStateUpdate(facebook::react::StateUpdate&& stateUpdate, facebook::react::EventQueue::UpdateMode updateMode) const;
   public void dispatchUniqueEvent(facebook::react::RawEvent&& rawEvent) const;
   public void removeListener(const std::shared_ptr<const facebook::react::EventListener>& listener) const;
+}
+
+enum facebook::react::EventDispatcher::OriginalEventPolicy {
+  JSOnly,
+  NativeAndJS,
+  NativeCanConsume,
+}
+
+struct facebook::react::EventDispatcher::NativeEventDerivation {
+  public facebook::react::EventDispatcher::OriginalEventPolicy originalEventPolicy;
+  public std::vector<facebook::react::RawEvent> events;
 }
 
 class facebook::react::EventEmitter {
@@ -4863,6 +4875,12 @@ class facebook::react::LongLivedObjectCollection {
 
 class facebook::react::MainRunLoopObserver : public facebook::react::PlatformRunLoopObserver {
   public MainRunLoopObserver(facebook::react::RunLoopObserver::Activity activities, facebook::react::RunLoopObserver::WeakOwner owner);
+}
+
+class facebook::react::MainThreadPointerEventsProcessor {
+  public MainThreadPointerEventsProcessor(std::function<std::shared_ptr<const facebook::react::ShadowNode>(facebook::react::SurfaceId)> getMountedRootForTesting);
+  public MainThreadPointerEventsProcessor(std::shared_ptr<const facebook::react::UIManager> uiManager);
+  public facebook::react::EventDispatcher::NativeEventDerivation interceptPointerEvent(facebook::react::RawEvent& event);
 }
 
 class facebook::react::MapBuffer {
@@ -8490,6 +8508,7 @@ struct facebook::react::PointerEvent : public facebook::react::EventPayload {
   public bool altKey;
   public bool ctrlKey;
   public bool isPrimary;
+  public bool isTargetlessPointerEnd;
   public bool metaKey;
   public bool shiftKey;
   public facebook::react::Float height;
@@ -8507,6 +8526,7 @@ struct facebook::react::PointerEvent : public facebook::react::EventPayload {
   public int tiltX;
   public int tiltY;
   public int twist;
+  public std::shared_ptr<const facebook::react::NativePointerHover> nativeHover;
   public std::string pointerType;
   public virtual facebook::jsi::Value asJSIValue(facebook::jsi::Runtime& runtime) const override;
   public virtual facebook::react::EventPayloadType getType() const override;
@@ -10402,6 +10422,7 @@ bool facebook::react::HostPlatformViewTraitsInitializer::isKeyboardFocusable(con
 
 constexpr auto facebook::react::detail::hexDigits;
 constexpr auto facebook::react::detail::textCacheFloatBits;
+using facebook::react::detail::PointerFamilyPath = std::vector<std::weak_ptr<const facebook::react::ShadowNodeFamily>>;
 constexpr float facebook::react::detail::hueToRgb(float p, float q, float t);
 constexpr std::optional<float> facebook::react::detail::normalizeNumberComponent(const std::variant<std::monostate, facebook::react::CSSNumber>& component);
 constexpr uint8_t facebook::react::detail::clamp255Component(float f);

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4f9e9a1840e2fc18abe8f6f119bbe5d6>>
+ * @generated SignedSource<<6076afc2eb4b4dd51035bd779e2c559e>>
  */
 
 /**
@@ -86,6 +86,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enableMountingCoordinatorPullModelAndroid();
   bool enableMutationObserverByDefault();
   bool enableNativeCSSParsing();
+  bool enableNativePointerHoverOnIOS();
   bool enablePercentHeightAgainstDefiniteOwnerInStrictMode();
   bool enablePreallocatedPropsDiffOnInsertAndroid();
   bool enablePreparedTextAccessibilityCharacterLocations();
@@ -156,7 +157,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 111> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 112> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -210,6 +211,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enableMountingCoordinatorPullModelAndroid_;
   std::atomic<std::optional<bool>> enableMutationObserverByDefault_;
   std::atomic<std::optional<bool>> enableNativeCSSParsing_;
+  std::atomic<std::optional<bool>> enableNativePointerHoverOnIOS_;
   std::atomic<std::optional<bool>> enablePercentHeightAgainstDefiniteOwnerInStrictMode_;
   std::atomic<std::optional<bool>> enablePreallocatedPropsDiffOnInsertAndroid_;
   std::atomic<std::optional<bool>> enablePreparedTextAccessibilityCharacterLocations_;

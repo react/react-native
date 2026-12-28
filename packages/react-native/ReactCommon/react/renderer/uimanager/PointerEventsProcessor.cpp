@@ -9,6 +9,7 @@
 
 #include <glog/logging.h>
 #include <react/renderer/bridging/bridging.h>
+#include "PointerHoverPath.h"
 
 namespace facebook::react {
 
@@ -93,10 +94,11 @@ static PointerEventTarget retargetPointerEvent(
     const PointerEvent& event,
     const ShadowNode& nodeToTarget,
     const UIManager& uiManager) {
-  PointerEvent retargetedEvent(event);
-
-  // TODO: is dereferencing latestNodeToTarget without null checking safe?
   auto latestNodeToTarget = uiManager.getNewestCloneOfShadowNode(nodeToTarget);
+  if (!latestNodeToTarget) {
+    return {};
+  }
+  PointerEvent retargetedEvent(event);
 
   // Adjust offsetX/Y to be relative to the retargeted node
   // HACK: This is a basic/incomplete implementation which simply subtracts
@@ -203,6 +205,22 @@ static bool shouldEmitPointerEvent(
   return true;
 }
 
+static std::shared_ptr<const ShadowNode> findCurrentHoverTarget(
+    const ShadowNodeFamily& family,
+    const UIManager& uiManager) {
+  std::shared_ptr<const ShadowNode> target;
+  uiManager.getShadowTreeRegistry().visit(
+      family.getSurfaceId(), [&](const ShadowTree& shadowTree) {
+        auto root = shadowTree.getCurrentRevision().rootShadowNode;
+        const auto ancestors = family.getAncestors(*root);
+        if (!ancestors.empty()) {
+          const auto& [parent, index] = ancestors.back();
+          target = parent.get().getChildren().at(index);
+        }
+      });
+  return target;
+}
+
 void PointerEventsProcessor::interceptPointerEvent(
     const std::shared_ptr<const ShadowNode>& target,
     const std::string& type,
@@ -210,6 +228,18 @@ void PointerEventsProcessor::interceptPointerEvent(
     const PointerEvent& event,
     const DispatchEvent& eventDispatcher,
     const UIManager& uiManager) {
+  if (event.nativeHover && !event.nativeHover->deriveBoundariesOnJS) {
+    auto family = event.nativeHover->target.lock();
+    auto targetNode =
+        family ? findCurrentHoverTarget(*family, uiManager) : nullptr;
+    handleIncomingPointerEventOnNode(
+        event, targetNode, eventDispatcher, uiManager);
+    if (targetNode && shouldEmitPointerEvent(*targetNode, type, uiManager)) {
+      eventDispatcher(*targetNode, type, priority, event);
+    }
+    return;
+  }
+
   // Process all pending pointer capture assignments
   processPendingPointerCapture(event, eventDispatcher, uiManager);
 
@@ -219,13 +249,18 @@ void PointerEventsProcessor::interceptPointerEvent(
   // Retarget the event if it has a pointer capture override target
   auto overrideTarget = getCaptureTargetOverride(
       pointerEvent.pointerId, pendingPointerCaptureTargetOverrides_);
-  if (overrideTarget != nullptr &&
-      overrideTarget->getTag() != targetNode->getTag()) {
+  const bool isPointerEnd =
+      type == "topPointerUp" || type == "topPointerCancel";
+  if (overrideTarget &&
+      (targetNode ? overrideTarget->getTag() != targetNode->getTag()
+                  : isPointerEnd)) {
     auto retargeted =
         retargetPointerEvent(pointerEvent, *overrideTarget, uiManager);
 
-    pointerEvent = retargeted.event;
-    targetNode = retargeted.target;
+    if (retargeted.target) {
+      pointerEvent = retargeted.event;
+      targetNode = std::move(retargeted.target);
+    }
   }
 
   if (type == "topClick") {
@@ -255,10 +290,12 @@ void PointerEventsProcessor::interceptPointerEvent(
     handleIncomingPointerEventOnNode(
         pointerEvent, nullptr, eventDispatcher, uiManager);
   } else {
-    handleIncomingPointerEventOnNode(
-        pointerEvent, targetNode, eventDispatcher, uiManager);
-    if (shouldEmitPointerEvent(*targetNode, type, uiManager)) {
-      eventDispatcher(*targetNode, type, priority, pointerEvent);
+    if (targetNode != nullptr) {
+      handleIncomingPointerEventOnNode(
+          pointerEvent, targetNode, eventDispatcher, uiManager);
+      if (shouldEmitPointerEvent(*targetNode, type, uiManager)) {
+        eventDispatcher(*targetNode, type, priority, pointerEvent);
+      }
     }
 
     // All pointercancel events and certain pointerup events (when using an
@@ -267,21 +304,23 @@ void PointerEventsProcessor::interceptPointerEvent(
     // logic again but pass in a null target.
     auto activePointer = getActivePointer(pointerEvent.pointerId);
     if (type == "topPointerCancel" ||
-        (type == "topPointerUp" && activePointer != nullptr &&
-         activePointer->shouldLeaveWhenReleased)) {
+        (type == "topPointerUp" &&
+         ((pointerEvent.isTargetlessPointerEnd && pointerEvent.buttons == 0) ||
+          (activePointer != nullptr &&
+           activePointer->shouldLeaveWhenReleased)))) {
       handleIncomingPointerEventOnNode(
           pointerEvent, nullptr, eventDispatcher, uiManager);
     }
   }
 
   // Implicit pointer capture release
-  if (overrideTarget != nullptr &&
-      (type == "topPointerUp" || type == "topPointerCancel")) {
+  if (overrideTarget && isPointerEnd) {
     releasePointerCapture(pointerEvent.pointerId, overrideTarget.get());
     processPendingPointerCapture(pointerEvent, eventDispatcher, uiManager);
   }
 
-  if (type == "topPointerUp" || type == "topPointerCancel") {
+  if (isPointerEnd &&
+      (targetNode != nullptr || getActivePointer(pointerEvent.pointerId))) {
     unregisterActivePointer(pointerEvent);
   }
 }
@@ -396,7 +435,8 @@ void PointerEventsProcessor::processPendingPointerCapture(
   if (hasActiveOverride && activeOverrideTag != pendingOverrideTag) {
     auto retargeted = retargetPointerEvent(event, *activeOverride, uiManager);
 
-    if (shouldEmitPointerEvent(
+    if (retargeted.target &&
+        shouldEmitPointerEvent(
             *retargeted.target, "topLostPointerCapture", uiManager)) {
       eventDispatcher(
           *retargeted.target,
@@ -408,7 +448,8 @@ void PointerEventsProcessor::processPendingPointerCapture(
 
   if (hasPendingOverride && activeOverrideTag != pendingOverrideTag) {
     auto retargeted = retargetPointerEvent(event, *pendingOverride, uiManager);
-    if (shouldEmitPointerEvent(
+    if (retargeted.target &&
+        shouldEmitPointerEvent(
             *retargeted.target, "topGotPointerCapture", uiManager)) {
       eventDispatcher(
           *retargeted.target,
@@ -457,9 +498,29 @@ void PointerEventsProcessor::handleIncomingPointerEventOnNode(
     }
   }
 
-  // REMINDER: The order of these lists are from the root to the target
-  const auto [leavingNodes, enteringNodes] =
-      prevHoverTracker->diffEventPath(*curHoverTracker, uiManager);
+  const auto* nativeHover =
+      event.nativeHover && !event.nativeHover->deriveBoundariesOnJS
+      ? event.nativeHover.get()
+      : nullptr;
+  auto emitNativeBoundaries = [&](const auto& families, const char* type) {
+    for (const auto& weakFamily : families) {
+      auto family = weakFamily.lock();
+      auto node = family ? findCurrentHoverTarget(*family, uiManager) : nullptr;
+      if (node && shouldEmitPointerEvent(*node, type, uiManager)) {
+        eventDispatcher(*node, type, ReactEventPriority::Discrete, event);
+      }
+    }
+  };
+
+  // JS-derived lists are ordered from the root to the target. Native lists
+  // already have dispatch order, including deepest-first leaves.
+  PointerHoverTracker::EventPath leavingNodes, enteringNodes;
+  if (nativeHover) {
+    emitNativeBoundaries(nativeHover->leaving, "topPointerLeave");
+  } else {
+    std::tie(leavingNodes, enteringNodes) =
+        prevHoverTracker->diffEventPath(*curHoverTracker, uiManager);
+  }
 
   // Leaving
 
@@ -468,6 +529,8 @@ void PointerEventsProcessor::handleIncomingPointerEventOnNode(
   // is listening to the leave events, so we first iterate from the root to the
   // target, collecting the views which need events fired for, of which we
   // reverse iterate (now from target to root), actually emitting the events.
+  const bool useFullCapturePath =
+      event.nativeHover && event.nativeHover->deriveBoundariesOnJS;
   bool hasParentLeaveCaptureListener = false;
   std::vector<std::reference_wrapper<const ShadowNode>> targetsToEmitLeaveTo;
   for (auto nodeRef : leavingNodes) {
@@ -475,9 +538,10 @@ void PointerEventsProcessor::handleIncomingPointerEventOnNode(
 
     bool hasCapturingListener = isViewListeningToEvents(
         node, {ViewEvents::Offset::PointerLeaveCapture});
-    bool shouldEmitEvent = hasParentLeaveCaptureListener ||
-        hasCapturingListener ||
-        isViewListeningToEvents(node, {ViewEvents::Offset::PointerLeave});
+    bool shouldEmitEvent = useFullCapturePath
+        ? shouldEmitPointerEvent(node, "topPointerLeave", uiManager)
+        : hasParentLeaveCaptureListener || hasCapturingListener ||
+            isViewListeningToEvents(node, {ViewEvents::Offset::PointerLeave});
 
     if (shouldEmitEvent) {
       targetsToEmitLeaveTo.emplace_back(node);
@@ -510,6 +574,9 @@ void PointerEventsProcessor::handleIncomingPointerEventOnNode(
   }
 
   // Entering
+  if (nativeHover) {
+    emitNativeBoundaries(nativeHover->entering, "topPointerEnter");
+  }
 
   // We want to impose the same filtering based on what events are being
   // listened to as we did with leaving earlier in this function but we can emit
@@ -521,9 +588,10 @@ void PointerEventsProcessor::handleIncomingPointerEventOnNode(
 
     bool hasCapturingListener = isViewListeningToEvents(
         node, {ViewEvents::Offset::PointerEnterCapture});
-    bool shouldEmitEvent = hasParentEnterCaptureListener ||
-        hasCapturingListener ||
-        isViewListeningToEvents(node, {ViewEvents::Offset::PointerEnter});
+    bool shouldEmitEvent = useFullCapturePath
+        ? shouldEmitPointerEvent(node, "topPointerEnter", uiManager)
+        : hasParentEnterCaptureListener || hasCapturingListener ||
+            isViewListeningToEvents(node, {ViewEvents::Offset::PointerEnter});
 
     if (shouldEmitEvent) {
       eventDispatcher(

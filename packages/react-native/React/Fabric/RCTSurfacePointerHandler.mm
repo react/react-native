@@ -11,6 +11,7 @@
 #import <React/RCTReactTaggedView.h>
 #import <React/RCTUtils.h>
 #import <React/RCTViewComponentView.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 
 #import "RCTConversions.h"
 #import "RCTTouchableComponentViewProtocol.h"
@@ -56,6 +57,7 @@ struct ActivePointer {
    * The component view on which the touch started.
    */
   UIView<RCTComponentViewProtocol> *initialComponentView = nil;
+  SharedTouchEventEmitter firstEventEmitter;
 
   /*
    * The current target component view of the pointer
@@ -403,6 +405,17 @@ static void UpdateActivePointerWithUITouch(
   activePointer.button = ButtonMaskDiffToButton(activePointer.buttonMask, nextButtonMask);
   activePointer.buttonMask = nextButtonMask;
   activePointer.modifierFlags = uiEvent.modifierFlags;
+
+#if TARGET_OS_IOS || TARGET_OS_MACCATALYST
+  if (!activePointer.firstEventEmitter &&
+      (uiTouch.type == UITouchTypeIndirectPointer || uiTouch.type == UITouchTypePencil) &&
+      ReactNativeFeatureFlags::enableNativePointerHoverOnIOS()) {
+    // Keep the dispatch route even if that view later unmounts or is recycled.
+    activePointer.firstEventEmitter = GetTouchEmitterFromView(
+        activePointer.componentView,
+        [rootComponentView convertPoint:activePointer.clientPoint toView:activePointer.componentView]);
+  }
+#endif
 }
 
 /**
@@ -465,6 +478,7 @@ struct PointerHasher {
   NSMutableDictionary<NSNumber *, NSOrderedSet<RCTReactTaggedView *> *> *_currentlyHoveredViewsPerPointer;
 
   NSInteger _primaryTouchPointerId;
+  std::unordered_map<int, SharedTouchEventEmitter> _lastNativeHoverEmitters;
 }
 
 - (instancetype)init
@@ -524,6 +538,7 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
     [view removeGestureRecognizer:_penHoverRecognizer];
     _penHoverRecognizer = nil;
   }
+  _lastNativeHoverEmitters.clear();
 }
 
 #pragma mark - UITouch to ActivePointer management
@@ -566,6 +581,16 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
 
     UpdateActivePointerWithUITouch(activePointer, touch, event, _rootComponentView);
 
+#if TARGET_OS_IOS || TARGET_OS_MACCATALYST
+    if (!activePointer.firstEventEmitter &&
+        (touch.type == UITouchTypeIndirectPointer || touch.type == UITouchTypePencil) &&
+        ReactNativeFeatureFlags::enableNativePointerHoverOnIOS()) {
+      auto lastEmitter = _lastNativeHoverEmitters.find(activePointer.identifier);
+      if (lastEmitter != _lastNativeHoverEmitters.end()) {
+        activePointer.firstEventEmitter = lastEmitter->second;
+      }
+    }
+#endif
     _activePointers.emplace(touch, activePointer);
   }
 }
@@ -636,6 +661,18 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
     SharedTouchEventEmitter eventEmitter = GetTouchEmitterFromView(
         activePointer.componentView,
         [_rootComponentView convertPoint:activePointer.clientPoint toView:activePointer.componentView]);
+
+    if (!eventEmitter && activePointer.firstEventEmitter &&
+        (eventType == RCTPointerEventTypeEnd || eventType == RCTPointerEventTypeCancel)) {
+      // The retained emitter supplies the dispatch route, not a hit target.
+      pointerEvent.isTargetlessPointerEnd = true;
+      if (eventType == RCTPointerEventTypeEnd) {
+        activePointer.firstEventEmitter->onPointerUp(std::move(pointerEvent));
+      } else {
+        activePointer.firstEventEmitter->onPointerCancel(std::move(pointerEvent));
+      }
+      continue;
+    }
 
     if (eventEmitter != nil) {
       switch (eventType) {
@@ -846,14 +883,26 @@ RCT_NOT_IMPLEMENTED(-(instancetype)initWithTarget : (id)target action : (SEL)act
       pointerId, pointerType, clientLocation, screenLocation, offsetLocation, modifierFlags, eventTimestamp);
 
   SharedTouchEventEmitter eventEmitter = GetTouchEmitterFromView(targetView, offsetLocation);
-  if (eventEmitter != nil) {
-    switch (recognizer.state) {
-      case UIGestureRecognizerStateEnded:
-        eventEmitter->onPointerLeave(std::move(event));
-        break;
-      default:
-        eventEmitter->onPointerMove(std::move(event));
-        break;
+  const bool enableNativePointerHover = ReactNativeFeatureFlags::enableNativePointerHoverOnIOS();
+  const bool didExitSurface = recognizer.state == UIGestureRecognizerStateEnded ||
+      (enableNativePointerHover && recognizer.state == UIGestureRecognizerStateCancelled);
+  if (enableNativePointerHover) {
+    if (didExitSurface) {
+      // UIKit can end hover outside the surface, where hit testing returns no
+      // emitter. Use the last emitter to deliver the surface-exit sentinel.
+      auto lastEmitter = _lastNativeHoverEmitters.extract(pointerId);
+      if (!eventEmitter && !lastEmitter.empty()) {
+        eventEmitter = std::move(lastEmitter.mapped());
+      }
+    } else if (eventEmitter) {
+      _lastNativeHoverEmitters[pointerId] = eventEmitter;
+    }
+  }
+  if (eventEmitter) {
+    if (didExitSurface) {
+      eventEmitter->onPointerLeave(std::move(event));
+    } else {
+      eventEmitter->onPointerMove(std::move(event));
     }
   }
 }

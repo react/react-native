@@ -25,10 +25,15 @@
 #include <react/renderer/observers/events/EventPerformanceLogger.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/uimanager/LayoutEventEmitter.h>
+#include <react/renderer/uimanager/MainThreadPointerEventsProcessor.h>
 #include <react/renderer/uimanager/UIManager.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
 #include <react/renderer/viewtransition/ViewTransitionModule.h>
 #include <mutex>
+
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 namespace facebook::react {
 
@@ -108,6 +113,16 @@ Scheduler::Scheduler(
 
   auto eventBeat = schedulerToolbox.eventBeatFactory(std::move(eventOwnerBox));
 
+  EventDispatcher::NativeEventPreprocessor preprocessNativeEvent;
+#if defined(__APPLE__) && (TARGET_OS_IOS || TARGET_OS_MACCATALYST)
+  if (ReactNativeFeatureFlags::enableNativePointerHoverOnIOS()) {
+    preprocessNativeEvent = [processor = MainThreadPointerEventsProcessor{
+                                 uiManager}](RawEvent& event) mutable {
+      return processor.interceptPointerEvent(event);
+    };
+  }
+#endif
+
   // Creating an `EventDispatcher` instance inside the already allocated
   // container (inside the optional).
   eventDispatcher_->emplace(
@@ -115,7 +130,8 @@ Scheduler::Scheduler(
           eventPipe, eventPipeConclusion, statePipe, eventPerformanceLogger_),
       std::move(eventBeat),
       statePipe,
-      eventPerformanceLogger_);
+      eventPerformanceLogger_,
+      std::move(preprocessNativeEvent));
 
   // Casting to `std::shared_ptr<EventDispatcher const>`.
   auto eventDispatcher =

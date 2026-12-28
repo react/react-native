@@ -7,6 +7,8 @@
 
 #include "PointerHoverTracker.h"
 
+#include "PointerHoverPath.h"
+
 #include <utility>
 
 namespace facebook::react {
@@ -67,30 +69,13 @@ std::tuple<EventPath, EventPath> PointerHoverTracker::diffEventPath(
   auto myEventPath = getEventPathTargets();
   auto otherEventPath = other.getEventPathTargets();
 
-  // Starting from the root node, iterate through both event paths, comparing
-  // the nodes' families until a difference is found, and then just break out of
-  // the loop early. This will leave the iterators for each path at the point
-  // where the event paths diverge and can be subsequently used as the beginning
-  // iterator of a subrange, where the subrange on *this* tracker would
-  // represent the removed views, and the subrange on *other* tracker would
-  // represent the added views.
-  //
-  // NOTE: This works based on the assumption that nodes in react-native don't
-  // get "re-parented" so if there are any bugs reported due to extra
-  // leave->enter events, this solution may need to be revisited with a more
-  // robust diffing solution.
-  auto myIt = myEventPath.rbegin();
-  auto otherIt = otherEventPath.rbegin();
-  while (myIt != myEventPath.rend() && otherIt != otherEventPath.rend()) {
-    if (!ShadowNode::sameFamily(myIt->get(), otherIt->get())) {
-      break;
-    }
-    ++myIt;
-    ++otherIt;
-  }
+  auto [leaving, entering] = diffPointerHoverPaths(
+      myEventPath | std::views::reverse,
+      otherEventPath | std::views::reverse,
+      [](const auto& node) { return node.get().getFamilyShared(); });
 
   EventPath removed;
-  for (auto nodeIt = myIt; nodeIt != myEventPath.rend(); nodeIt++) {
+  for (auto nodeIt = leaving.begin(); nodeIt != myEventPath.rend(); nodeIt++) {
     const auto& latestNode = getLatestNode(*nodeIt, uiManager);
     if (latestNode != nullptr) {
       removed.emplace_back(*latestNode);
@@ -98,7 +83,8 @@ std::tuple<EventPath, EventPath> PointerHoverTracker::diffEventPath(
   }
 
   EventPath added;
-  for (auto nodeIt = otherIt; nodeIt != otherEventPath.rend(); nodeIt++) {
+  for (auto nodeIt = entering.begin(); nodeIt != otherEventPath.rend();
+       nodeIt++) {
     const auto& latestNode = other.getLatestNode(*nodeIt, uiManager);
     if (latestNode != nullptr) {
       added.emplace_back(*latestNode);
