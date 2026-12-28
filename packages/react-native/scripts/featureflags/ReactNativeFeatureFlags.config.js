@@ -609,6 +609,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableNativePointerHoverOnIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-22',
+        description:
+          'Derive mouse and pen hover enter and leave events on the main thread in iOS Fabric when W3C pointer events are enabled.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enablePercentHeightAgainstDefiniteOwnerInStrictMode: {
       defaultValue: false,
       metadata: {
