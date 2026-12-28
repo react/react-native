@@ -388,14 +388,12 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
   _endDraggingSensitivityMultiplier = newScrollViewProps.endDraggingSensitivityMultiplier;
 
   if (oldScrollViewProps.scrollEventThrottle != newScrollViewProps.scrollEventThrottle) {
-    // Zero means "send value only once per significant logical event".
+    // Values up to one frame, including negative ones, disable throttling.
     // Prop value is in milliseconds.
     // iOS implementation uses `NSTimeInterval` (in seconds).
     CGFloat throttleInSeconds = newScrollViewProps.scrollEventThrottle / 1000.0;
     CGFloat msPerFrame = 1.0 / 60.0;
-    if (throttleInSeconds < 0) {
-      _scrollEventThrottle = INFINITY;
-    } else if (throttleInSeconds <= msPerFrame) {
+    if (throttleInSeconds <= msPerFrame) {
       _scrollEventThrottle = 0;
     } else {
       _scrollEventThrottle = throttleInSeconds;
