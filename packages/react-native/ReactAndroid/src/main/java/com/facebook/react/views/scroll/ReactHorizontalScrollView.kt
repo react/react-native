@@ -178,6 +178,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private var stepTarget: Int? = null
   private var pendingContentOffsetX = UNSET_CONTENT_OFFSET
   private var pendingContentOffsetY = UNSET_CONTENT_OFFSET
+  private var pendingContentOffsetFromCommand = false
   public open var pointerEvents: PointerEvents = PointerEvents.AUTO
     set(value) {
       field = value
@@ -287,6 +288,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     stepTarget = null
     pendingContentOffsetX = UNSET_CONTENT_OFFSET
     pendingContentOffsetY = UNSET_CONTENT_OFFSET
+    pendingContentOffsetFromCommand = false
     stateWrapper = null
     _reactScrollViewScrollState = ReactScrollViewScrollState()
     pointerEvents = PointerEvents.AUTO
@@ -1638,6 +1640,12 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     setPendingContentOffsets(x, y)
   }
 
+  /** Scrolls for a `scrollTo` command from JS. See [onLayoutChange] for why this is separate. */
+  internal fun scrollToForCommand(x: Int, y: Int) {
+    scrollTo(x, y)
+    pendingContentOffsetFromCommand = pendingContentOffsetX != UNSET_CONTENT_OFFSET
+  }
+
   /** Scrolls to a new position preserving any momentum scrolling animation. */
   override fun scrollToPreservingMomentum(x: Int, y: Int) {
     scrollTo(x, y)
@@ -1658,6 +1666,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
       FLog.i(TAG, "setPendingContentOffsets[%d] x %d y %d", id, x, y)
     }
 
+    pendingContentOffsetFromCommand = false
     if (isContentReady()) {
       pendingContentOffsetX = UNSET_CONTENT_OFFSET
       pendingContentOffsetY = UNSET_CONTENT_OFFSET
@@ -1684,9 +1693,15 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     // offset from the right edge instead of the left edge, so content added to the end of the flow
     // does not shift layout. If `maintainVisibleContentPosition` is enabled, we try to adjust
     // position so that the viewport keeps the same insets to previously visible views. TODO: MVCP
-    // does not work in RTL.
+    // does not work in RTL. A `scrollTo` command can run before its content is mounted, so its
+    // offset is applied as is, as `onLayout` does in LTR; keeping the distance from the right edge
+    // would drop it.
     if (v.layoutDirection == LAYOUT_DIRECTION_RTL) {
-      adjustPositionForContentChangeRTL(left, right, oldLeft, oldRight)
+      if (pendingContentOffsetFromCommand) {
+        scrollTo(pendingContentOffsetX, scrollY)
+      } else {
+        adjustPositionForContentChangeRTL(left, right, oldLeft, oldRight)
+      }
     }
     ReactScrollViewHelper.emitLayoutChangeEvent(this)
   }
