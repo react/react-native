@@ -71,6 +71,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    deferModalDialogShowAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-21',
+        description:
+          'Show the Android Modal dialog window after the mount frame instead of inside it, so adding the window and its first layout do not extend that frame.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     deferPreparedLayoutReactTagsToMountAndroid: {
       defaultValue: false,
       metadata: {

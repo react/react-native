@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fe48ce9adcd4762a4be791af67d86007>>
+ * @generated SignedSource<<ac714285e56d9bd0791f894ce1509013>>
  */
 
 /**
@@ -26,6 +26,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
 
   private var commonTestFlagCache: Boolean? = null
   private var cdpInteractionMetricsEnabledCache: Boolean? = null
+  private var deferModalDialogShowAndroidCache: Boolean? = null
   private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
@@ -152,6 +153,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.cdpInteractionMetricsEnabled()
       accessedFeatureFlags.add("cdpInteractionMetricsEnabled")
       cdpInteractionMetricsEnabledCache = cached
+    }
+    return cached
+  }
+
+  override fun deferModalDialogShowAndroid(): Boolean {
+    var cached = deferModalDialogShowAndroidCache
+    if (cached == null) {
+      cached = currentProvider.deferModalDialogShowAndroid()
+      accessedFeatureFlags.add("deferModalDialogShowAndroid")
+      deferModalDialogShowAndroidCache = cached
     }
     return cached
   }

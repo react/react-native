@@ -23,6 +23,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStructure
+import android.view.Window
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -45,6 +46,7 @@ import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.annotations.VisibleForTesting
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.config.ReactFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.JSPointerDispatcher
 import com.facebook.react.uimanager.JSTouchDispatcher
 import com.facebook.react.uimanager.PixelUtil.pxToDp
@@ -492,11 +494,27 @@ public class ReactModalHostView(context: ThemedReactContext) :
       )
     }
     if (activityCanShow) {
-      newDialog.show()
-      updateSystemAppearance()
-      window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-      (context as ThemedReactContext).onExtraWindowCreate(window)
+      if (ReactNativeFeatureFlags.deferModalDialogShowAndroid()) {
+        val activity = checkNotNull(currentActivity)
+        UiThreadUtil.runOnUiThread {
+          if (dialog === newDialog && !activity.isFinishing && !activity.isDestroyed) {
+            showDialog(newDialog, window)
+            if (contentSized && hasContentSizedBounds()) {
+              resizeContentSizedDialog()
+            }
+          }
+        }
+      } else {
+        showDialog(newDialog, window)
+      }
     }
+  }
+
+  private fun showDialog(dialog: ComponentDialog, window: Window) {
+    dialog.show()
+    updateSystemAppearance()
+    window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    (context as ThemedReactContext).onExtraWindowCreate(window)
   }
 
   private val contentView: View
