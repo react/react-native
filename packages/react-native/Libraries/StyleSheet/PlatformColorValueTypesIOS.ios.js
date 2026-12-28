@@ -12,6 +12,11 @@ import type {ColorValue} from './StyleSheet';
 
 import {DynamicColorIOSPrivate} from './PlatformColorValueTypes.ios';
 
+/**
+ * DynamicColorIOS is deprecated and will be removed in a future release.
+ * Use the `prefers-color-scheme` and `prefers-contrast` media queries instead.
+ * @deprecated
+ */
 export type DynamicColorIOSTuple = {
   light: ColorValue,
   dark: ColorValue,
@@ -19,6 +24,16 @@ export type DynamicColorIOSTuple = {
   highContrastDark?: ColorValue,
 };
 
+/**
+ * Specify color to display depending on the current system appearance settings
+ *
+ * DynamicColorIOS is deprecated and will be removed in a future release.
+ * Use the `prefers-color-scheme` and `prefers-contrast` media queries instead.
+ *
+ * @param tuple Colors you want to use for "light mode" and "dark mode"
+ * @platform ios
+ * @deprecated
+ */
 export const DynamicColorIOS = (tuple: DynamicColorIOSTuple): ColorValue => {
   return DynamicColorIOSPrivate({
     light: tuple.light,
