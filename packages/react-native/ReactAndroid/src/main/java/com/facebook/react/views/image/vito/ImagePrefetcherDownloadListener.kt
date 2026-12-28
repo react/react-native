@@ -38,14 +38,16 @@ internal class ImagePrefetcherDownloadListener(
   override fun onSubmit(id: Long, callerContext: Any?): Unit =
       eventDispatcher.dispatchEvent(ImageLoadEvent.createLoadStartEvent(surfaceId, reactTag))
 
-  override fun onFailure(id: Long, error: Drawable?, throwable: Throwable?): Unit =
-      eventDispatcher.dispatchEvent(
-          ImageLoadEvent.createErrorEvent(
-              surfaceId,
-              reactTag,
-              throwable ?: MISSING_IMAGE_LOAD_FAILURE,
-          ),
-      )
+  override fun onFailure(id: Long, error: Drawable?, throwable: Throwable?) {
+    eventDispatcher.dispatchEvent(
+        ImageLoadEvent.createErrorEvent(
+            surfaceId,
+            reactTag,
+            throwable ?: MISSING_IMAGE_LOAD_FAILURE,
+        ),
+    )
+    eventDispatcher.dispatchEvent(ImageLoadEvent.createLoadEndEvent(surfaceId, reactTag))
+  }
 
   override fun onFinalImageSet(
       id: Long,

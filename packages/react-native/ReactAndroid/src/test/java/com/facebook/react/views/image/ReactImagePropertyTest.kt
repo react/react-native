@@ -384,22 +384,44 @@ class ReactImagePropertyTest {
     enableSkipUnhandledImageLoadEvents()
     assertThat(loadEvents(handlers = listOf("onLoad"))).containsExactly("topLoad")
     assertThat(loadEvents(handlers = listOf("onLoadStart", "onLoadEnd")))
-        .containsExactly("topLoadStart", "topLoadEnd")
+        .containsExactly("topLoadStart", "topLoadEnd", "topLoadEnd")
     assertThat(loadEvents(handlers = listOf("onProgress", "onError")))
         .containsExactly("topProgress", "topError")
+  }
+
+  @Test
+  fun testLoadEndIsSentAfterAnError() {
+    enableSkipUnhandledImageLoadEvents()
+    // The first one ends the load that finishes, and the second one the load that fails.
+    assertThat(loadEvents(handlers = listOf("onError", "onLoadEnd")))
+        .containsExactly("topLoadEnd", "topError", "topLoadEnd")
   }
 
   @Test
   fun testAllLoadEventsAreSentWithoutHandlerProps() {
     enableSkipUnhandledImageLoadEvents()
     assertThat(loadEvents(handlers = emptyList()))
-        .containsExactly("topLoadStart", "topProgress", "topLoad", "topLoadEnd", "topError")
+        .containsExactly(
+            "topLoadStart",
+            "topProgress",
+            "topLoad",
+            "topLoadEnd",
+            "topError",
+            "topLoadEnd",
+        )
   }
 
   @Test
   fun testAllLoadEventsAreSentWhenTheFlagIsOff() {
     assertThat(loadEvents(handlers = listOf("onLoad")))
-        .containsExactly("topLoadStart", "topProgress", "topLoad", "topLoadEnd", "topError")
+        .containsExactly(
+            "topLoadStart",
+            "topProgress",
+            "topLoad",
+            "topLoadEnd",
+            "topError",
+            "topLoadEnd",
+        )
   }
 
   @Test
