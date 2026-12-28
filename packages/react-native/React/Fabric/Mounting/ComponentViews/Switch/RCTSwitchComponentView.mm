@@ -37,6 +37,8 @@ using namespace facebook::react;
 @implementation RCTSwitchComponentView {
   UISwitch *_switchView;
   BOOL _isInitialValueSet;
+  // The traits UIKit gives a UISwitch, including the switch trait.
+  UIAccessibilityTraits _defaultAccessibilityTraits;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -45,6 +47,7 @@ using namespace facebook::react;
     _props = SwitchShadowNode::defaultSharedProps();
 
     _switchView = [[UISwitch alloc] initWithFrame:self.bounds];
+    _defaultAccessibilityTraits = _switchView.accessibilityTraits;
 
     [_switchView addTarget:self action:@selector(onChange:) forControlEvents:UIControlEventValueChanged];
 
@@ -60,6 +63,7 @@ using namespace facebook::react;
 {
   [super prepareForRecycle];
   _isInitialValueSet = NO;
+  _switchView.accessibilityTraits = _defaultAccessibilityTraits;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -100,7 +104,18 @@ using namespace facebook::react;
 
   _isInitialValueSet = YES;
 
+  // Compared before calling the superclass, which replaces `_props`.
+  BOOL accessibilityTraitsChanged = oldSwitchProps.accessibilityTraits != newSwitchProps.accessibilityTraits;
+
   [super updateProps:props oldProps:oldProps];
+
+  // The superclass replaces the UISwitch's traits with the ones derived from `role` and
+  // `accessibilityState`, which drops the switch trait. Keep UIKit's traits, as on mount, where the
+  // superclass writes nothing, so the switch is reported the same before and after being disabled.
+  if (accessibilityTraitsChanged) {
+    _switchView.accessibilityTraits = _defaultAccessibilityTraits |
+        RCTUIAccessibilityTraitsFromAccessibilityTraits(newSwitchProps.accessibilityTraits);
+  }
 }
 
 - (void)onChange:(UISwitch *)sender
