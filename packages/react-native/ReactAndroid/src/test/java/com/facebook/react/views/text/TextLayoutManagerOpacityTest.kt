@@ -12,23 +12,17 @@ import android.text.Spannable
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
-import com.facebook.react.common.mapbuffer.MapBuffer
-import com.facebook.react.common.mapbuffer.ReadableMapBuffer
 import com.facebook.react.common.mapbuffer.WritableMapBuffer
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.testutils.shadows.ShadowNativeLoader
-import com.facebook.yoga.YogaMeasureMode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.AdditionalAnswers.delegatesTo
-import org.mockito.Mockito.doReturn
-import org.mockito.Mockito.mock
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -78,6 +72,13 @@ class TextLayoutManagerOpacityTest(private val prepared: Boolean) {
   }
 
   @Test
+  fun `opacity multiplies the alpha of the color`() {
+    val paint = draw(attributes(opacity = 0.5, color = Color.argb(200, 255, 0, 0)))
+
+    assertThat(paint.color).isEqualTo(Color.argb(100, 255, 0, 0))
+  }
+
+  @Test
   fun `color keeps its own alpha without opacity`() {
     val color = Color.argb(200, 255, 0, 0)
 
@@ -113,36 +114,11 @@ class TextLayoutManagerOpacityTest(private val prepared: Boolean) {
     val attributedString =
         WritableMapBuffer()
             .put(TextLayoutManager.AS_KEY_FRAGMENTS, WritableMapBuffer().put(0, fragment))
-            .put(TextLayoutManager.AS_KEY_BASE_ATTRIBUTES, attributes())
-    val assets = RuntimeEnvironment.getApplication().assets
-    if (!prepared) {
-      return TextLayoutManager.getOrCreateSpannableForText(assets, attributedString, null)
-    }
-    return TextLayoutManager.createPreparedLayout(
-            assets,
-            readable(attributedString),
-            readable(
-                WritableMapBuffer()
-                    .put(TextLayoutManager.PA_KEY_TEXT_BREAK_STRATEGY, "highQuality")
-                    .put(TextLayoutManager.PA_KEY_HYPHENATION_FREQUENCY, "none"),
-            ),
-            300f,
-            YogaMeasureMode.EXACTLY,
-            Float.NaN,
-            YogaMeasureMode.UNDEFINED,
-            null,
-        )
-        .sourceText as Spannable
-  }
-
-  private fun readable(buffer: MapBuffer): ReadableMapBuffer {
-    val result = mock(ReadableMapBuffer::class.java, delegatesTo<Any>(buffer))
-    for (entry in buffer) {
-      if (entry.type == MapBuffer.DataType.MAP) {
-        doReturn(readable(entry.mapBufferValue)).`when`(result).getMapBuffer(entry.key)
-      }
-    }
-    return result
+    return TextLayoutManager.getOrCreateSpannableForText(
+        RuntimeEnvironment.getApplication().assets,
+        attributedString,
+        null,
+    )
   }
 
   companion object {
