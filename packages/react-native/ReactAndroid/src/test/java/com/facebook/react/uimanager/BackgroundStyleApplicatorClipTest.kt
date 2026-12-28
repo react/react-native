@@ -13,6 +13,7 @@ import android.graphics.Outline
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -439,6 +440,45 @@ class BackgroundStyleApplicatorClipTest {
     verify(outline).saveLayer(-19f, -19f, 219f, 219f, null)
 
     BackgroundStyleApplicator.setOutlineWidth(view, 0f)
+    val cleared = hardwareCanvas()
+    view.draw(cleared)
+    verify(cleared).saveLayer(0f, 0f, 200f, 200f, null)
+  }
+
+  @Test
+  fun `rounded layer preserves native drawable bounds as they expand and shrink`() {
+    setSdkInt(Build.VERSION_CODES.Q)
+    val view = ReactViewGroup(context)
+    val background = mock<Drawable>()
+    whenever(background.dirtyBounds).thenReturn(Rect(-12, -16, 220, 224))
+    view.background = background
+    BackgroundStyleApplicator.setBorderRadius(
+        view,
+        BorderRadiusProp.BORDER_RADIUS,
+        LengthPercentage(16f, LengthPercentageType.POINT),
+    )
+    view.layout(0, 0, 200, 200)
+    view.background.setBounds(0, 0, 200, 200)
+    view.setBorderWidth(8, 2f)
+    view.overflow = "hidden"
+    val initial = hardwareCanvas()
+    view.draw(initial)
+    verify(initial).saveLayer(-12f, -16f, 220f, 224f, null)
+
+    whenever(background.dirtyBounds).thenReturn(Rect(-28, -32, 240, 244))
+    val expanded = hardwareCanvas()
+    view.draw(expanded)
+    verify(expanded).saveLayer(-28f, -32f, 240f, 244f, null)
+
+    whenever(background.dirtyBounds).thenReturn(Rect(0, 0, 200, 200))
+    val foreground = mock<Drawable>()
+    whenever(foreground.dirtyBounds).thenReturn(Rect(-8, -9, 210, 211))
+    view.foreground = foreground
+    val foregroundCanvas = hardwareCanvas()
+    view.draw(foregroundCanvas)
+    verify(foregroundCanvas).saveLayer(-8f, -9f, 210f, 211f, null)
+
+    view.foreground = null
     val cleared = hardwareCanvas()
     view.draw(cleared)
     verify(cleared).saveLayer(0f, 0f, 200f, 200f, null)
