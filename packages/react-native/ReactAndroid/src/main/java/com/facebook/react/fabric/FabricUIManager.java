@@ -873,15 +873,17 @@ public class FabricUIManager
   }
 
   /**
-   * This method is used to get the encoded screen size without vertical insets for a given surface.
-   * It's used by the Modal component to determine the size of the screen without vertical insets.
-   * The method is private as it's accessed via JNI from C++.
+   * This method is used to get the encoded initial screen size for a Modal on a given surface. The
+   * method is private as it's accessed via JNI from C++.
    *
    * @param surfaceId The surface ID of the surface for which the Modal is going to render.
-   * @return The encoded screen size as a long (both width and height) are represented without
-   *     vertical insets.
+   * @param statusBarTranslucent Whether the Modal draws behind the status bar.
+   * @param navigationBarTranslucent Whether the Modal draws behind the navigation bar.
+   * @return The encoded screen size as a long (both width and height in dp), excluding only the
+   *     vertical insets the Modal does not draw behind.
    */
-  private long getEncodedScreenSizeWithoutVerticalInsets(int surfaceId) {
+  private long getEncodedScreenSizeWithoutVerticalInsets(
+      int surfaceId, boolean statusBarTranslucent, boolean navigationBarTranslucent) {
     ThemedReactContext context =
         mMountingManager
             .getSurfaceManagerEnforced(surfaceId, "getEncodedScreenSizeWithoutVerticalInsets")
@@ -891,7 +893,7 @@ public class FabricUIManager
       return 0;
     } else {
       return DisplayMetricsHolder.getEncodedScreenSizeWithoutVerticalInsets(
-          context.getCurrentActivity());
+          context.getCurrentActivity(), statusBarTranslucent, navigationBarTranslucent);
     }
   }
 

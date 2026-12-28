@@ -16,6 +16,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.PixelUtil.pxToDp
+import com.facebook.react.views.view.isEdgeToEdgeFeatureFlagOn
 
 /**
  * Holds an instance of the current DisplayMetrics so we don't have to thread it through all the
@@ -88,30 +89,51 @@ public object DisplayMetricsHolder {
   }
 
   /**
-   * Returns the encoded screen size without vertical insets.
+   * Returns the encoded screen size for positioning a Modal on its first frame.
    *
-   * This is needed to render components that needs to be correctly positioned on the screen on
-   * their first frame. Modal is one of such components.
+   * Excludes vertical system bar insets that the Modal window will not draw behind, matching
+   * [com.facebook.react.views.modal.ReactModalHostView]:
+   * - When [navigationBarTranslucent] or [isEdgeToEdgeFeatureFlagOn] is true, the Modal renders
+   *   edge-to-edge across the full screen height (no vertical insets subtracted).
+   * - When only [statusBarTranslucent] is true, only bottom insets are subtracted.
+   * - Otherwise, both top and bottom vertical insets are subtracted.
    *
    * @param activity the [Activity] to get the insets from.
+   * @param statusBarTranslucent whether the Modal draws behind the status bar.
+   * @param navigationBarTranslucent whether the Modal draws behind the navigation bar.
    * @return the encoded screen size as a [Long] value, where the first 32 bits represent the width
    *   and the last 32 bits represent the height in dp (density-independent pixels).
    */
   // This annotation can be removed once FabricUIManager is migrated to Kotlin
+  @JvmOverloads
   @JvmName("getEncodedScreenSizeWithoutVerticalInsets")
   @JvmStatic
-  internal fun getEncodedScreenSizeWithoutVerticalInsets(activity: Activity?): Long {
-    val windowInsets = activity?.window?.decorView?.let(ViewCompat::getRootWindowInsets) ?: return 0
+  internal fun getEncodedScreenSizeWithoutVerticalInsets(
+      activity: Activity?,
+      statusBarTranslucent: Boolean = false,
+      navigationBarTranslucent: Boolean = false,
+  ): Long {
+    if (activity == null) {
+      return 0
+    }
+    val metrics = checkNotNull(screenDisplayMetrics)
+    if (navigationBarTranslucent || isEdgeToEdgeFeatureFlagOn) {
+      return encodeFloatsToLong(
+          metrics.widthPixels.toFloat().pxToDp(),
+          metrics.heightPixels.toFloat().pxToDp(),
+      )
+    }
+    val windowInsets = activity.window?.decorView?.let(ViewCompat::getRootWindowInsets) ?: return 0
     val insets =
         windowInsets.getInsets(
             WindowInsetsCompat.Type.statusBars() or
                 WindowInsetsCompat.Type.navigationBars() or
                 WindowInsetsCompat.Type.displayCutout(),
         )
-    val verticalInsets = insets.top + insets.bottom
+    val verticalInsets = if (statusBarTranslucent) insets.bottom else insets.top + insets.bottom
     return encodeFloatsToLong(
-        (checkNotNull(screenDisplayMetrics).widthPixels).toFloat().pxToDp(),
-        (checkNotNull(screenDisplayMetrics).heightPixels - verticalInsets).toFloat().pxToDp(),
+        metrics.widthPixels.toFloat().pxToDp(),
+        (metrics.heightPixels - verticalInsets).toFloat().pxToDp(),
     )
   }
 

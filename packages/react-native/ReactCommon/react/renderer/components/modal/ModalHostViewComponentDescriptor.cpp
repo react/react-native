@@ -17,23 +17,26 @@ namespace facebook::react {
 State::Shared ModalHostViewComponentDescriptor::createInitialState(
     const Props::Shared& props,
     const ShadowNodeFamily::Shared& family) const {
-  // For Android, we need to get the size of the screen without the vertical
-  // insets to correctly position the modal on the first rendering.
-  // For this reason we provide the `createInitialState` implementation
-  // that will query FabricUIManager for the size of the screen without
-  // vertical insets.
+  // For Android, we need to get the initial size of the modal window to
+  // correctly position the modal on the first rendering, accounting for
+  // translucency props and edge-to-edge mode.
 
   int surfaceId = family->getSurfaceId();
+  const auto& modalProps = static_cast<const ModalHostViewProps&>(*props);
 
   auto fabricUIManager =
       contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
   static auto getEncodedScreenSizeWithoutVerticalInsets =
-      JFabricUIManager::javaClassStatic()->getMethod<jlong(jint)>(
-          "getEncodedScreenSizeWithoutVerticalInsets");
+      JFabricUIManager::javaClassStatic()
+          ->getMethod<jlong(jint, jboolean, jboolean)>(
+              "getEncodedScreenSizeWithoutVerticalInsets");
 
-  auto result =
-      getEncodedScreenSizeWithoutVerticalInsets(fabricUIManager, surfaceId);
+  auto result = getEncodedScreenSizeWithoutVerticalInsets(
+      fabricUIManager,
+      surfaceId,
+      static_cast<jboolean>(modalProps.statusBarTranslucent),
+      static_cast<jboolean>(modalProps.navigationBarTranslucent));
 
   // Inspired from yogaMeasureToSize from conversions.h
   int32_t wBits = 0xFFFFFFFF & (result >> 32);
