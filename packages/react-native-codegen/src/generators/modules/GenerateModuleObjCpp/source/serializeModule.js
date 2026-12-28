@@ -65,13 +65,18 @@ namespace facebook::react {
   ${hasteModuleName}SpecJSI::${hasteModuleName}SpecJSI(const ObjCTurboModule::InitParams &params)
     : ObjCTurboModule(params) {
       ${methodSerializationOutputs
-        .map(({methodName, structParamRecords, argCount}) =>
-          MethodMapEntryTemplate({
-            hasteModuleName,
-            methodName,
-            structParamRecords,
-            argCount,
-          }),
+        .map(
+          ({methodName, structParamRecords, argCount, optional, selector}) => {
+            const entry = MethodMapEntryTemplate({
+              hasteModuleName,
+              methodName,
+              structParamRecords,
+              argCount,
+            });
+            return optional
+              ? `\n        if ([params.instance respondsToSelector:${selector}]) {${entry}\n        }`
+              : entry;
+          },
         )
         .join('\n' + ' '.repeat(8))}${
         eventEmitters.length > 0

@@ -62,6 +62,7 @@ export type MethodSerializationOutput = Readonly<{
   structParamRecords: ReadonlyArray<StructParameterRecord>,
   returnJSType: ReturnJSType,
   argCount: number,
+  optional: boolean,
 }>;
 
 function serializeMethod(
@@ -171,6 +172,7 @@ function serializeMethod(
       structParamRecords,
       returnJSType,
       argCount: params.length,
+      optional: property.optional,
     },
   ];
 }
@@ -545,6 +547,7 @@ function serializeConstantsProtocolMethods(
         selector: `@selector(${methodName})`,
         structParamRecords: [],
         argCount: 0,
+        optional: false,
       };
     },
   );
