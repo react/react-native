@@ -295,7 +295,7 @@ using namespace facebook::react;
 
 #pragma mark - Private
 
-- (const SurfaceHandler &)surfaceHandler;
+- (const SurfaceHandler &)surfaceHandler
 {
   return *_surfaceHandler;
 }

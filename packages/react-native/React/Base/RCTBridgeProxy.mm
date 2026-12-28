@@ -291,7 +291,7 @@ using namespace facebook;
 /**
  * NSProxy setup
  */
-- (NSMethodSignature *)methodSignatureForSelector:(SEL)sel;
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)sel
 {
   return [RCTBridge instanceMethodSignatureForSelector:sel];
 }
