@@ -23,6 +23,11 @@ on:
       - 'main'
       - '*-stable'
   workflow_dispatch:
+    inputs:
+      signing-check-only:
+        description: 'Check the Apple signing certificate without building or publishing'
+        type: boolean
+        default: false
   # nightly build @ 2:15 AM UTC
   schedule:
     - cron: '15 2 * * *'
@@ -45,7 +50,10 @@ jobs:
     steps:
       - id: mode
         run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.signing-check-only }}" == "true" ]]; then
+            echo "mode=signing-check" >> $GITHUB_OUTPUT
+            echo "release-type=" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             echo "mode=release" >> $GITHUB_OUTPUT
             echo "release-type=release" >> $GITHUB_OUTPUT
           elif [[ "${{ github.event_name }}" == "schedule" || "${{ github.event_name }}" == "workflow_dispatch" ]]; then
@@ -58,6 +66,24 @@ jobs:
       - run: |
           echo "Mode: ${{ steps.mode.outputs.mode }}"
           echo "Release type: ${{ steps.mode.outputs.release-type }}"
+
+  # A quick certificate check for expiry/rotation incidents. This mode does not publish.
+  check_apple_signing:
+    needs: determine_mode
+    if: needs.determine_mode.outputs.mode == 'signing-check'
+    runs-on: xcode-27
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Setup node.js
+        uses: ./.github/actions/setup-node
+      - name: Setup Keychain
+        uses: apple-actions/import-codesign-certs@63fff01cd422d4b7b855d40ca1e9d34d2de9427d # v3
+        with:
+          p12-file-base64: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT }}
+          p12-password: ${{ secrets.REACT_ORG_CODE_SIGNING_P12_CERT_PWD }}
+      - name: Check signing certificate
+        run: node .github/workflow-scripts/resolveAppleSigningIdentity.js
 
   # ─── Release-only: extract Hermes version for draft release ──────
   set_hermes_version:
