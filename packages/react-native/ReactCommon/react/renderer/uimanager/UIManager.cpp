@@ -7,7 +7,6 @@
 
 #include "UIManager.h"
 
-#include <cxxreact/JSExecutor.h>
 #include <cxxreact/TraceSection.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
@@ -267,7 +266,15 @@ void UIManager::startSurface(
 void UIManager::startEmptySurface(
     ShadowTree::Unique&& shadowTree) const noexcept {
   TraceSection s("UIManager::startEmptySurface");
+  auto surfaceId = shadowTree->getSurfaceId();
   shadowTreeRegistry_.add(std::move(shadowTree));
+
+  shadowTreeRegistry_.visit(
+      surfaceId, [delegate = delegate_](const ShadowTree& shadowTree) {
+        if (delegate != nullptr) {
+          delegate->uiManagerDidStartSurface(shadowTree);
+        }
+      });
 }
 
 void UIManager::setSurfaceProps(
@@ -369,7 +376,7 @@ std::shared_ptr<const ShadowNode> UIManager::findNodeAtPoint(
     const std::shared_ptr<const ShadowNode>& node,
     Point point) const {
   return LayoutableShadowNode::findNodeAtPoint(
-      getNewestCloneOfShadowNode(*node), point);
+      getNewestCloneOfShadowNode(*node), point, getTransformOverrideProvider());
 }
 
 LayoutMetrics UIManager::getRelativeLayoutMetrics(
@@ -402,6 +409,10 @@ LayoutMetrics UIManager::getRelativeLayoutMetrics(
 
   if (layoutableAncestorShadowNode == nullptr) {
     return EmptyLayoutMetrics;
+  }
+
+  if (policy.transformOverrideProvider == nullptr) {
+    policy.transformOverrideProvider = getTransformOverrideProvider();
   }
 
   return LayoutableShadowNode::computeRelativeLayoutMetrics(
@@ -747,6 +758,15 @@ void UIManager::unstable_setAnimationBackend(
 std::weak_ptr<UIManagerAnimationBackend>
 UIManager::unstable_getAnimationBackend() {
   return animationBackend_;
+}
+
+const LayoutableShadowNode::TransformOverrideProvider*
+UIManager::getTransformOverrideProvider() const {
+  if (!ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries() ||
+      !animationBackend_) {
+    return nullptr;
+  }
+  return animationBackend_->getTransformOverrideProvider();
 }
 
 void UIManager::animationTick() const {

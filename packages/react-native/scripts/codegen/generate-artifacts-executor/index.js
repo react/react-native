@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -61,12 +62,12 @@ const path = require('node:path');
  * @throws If it can't find a cli for the CodeGen.
  */
 function execute(
-  projectRoot /*: string */,
-  targetPlatform /*: string */,
-  optionalBaseOutputPath /*: ?string */,
-  source /*: string */,
-  runReactNativeCodegen /*: boolean */ = true,
-  forceOutputPath /*: boolean */ = false,
+  /** @type {string} */ projectRoot,
+  /** @type {string} */ targetPlatform,
+  /** @type {string | null | undefined} */ optionalBaseOutputPath,
+  /** @type {string} */ source,
+  /** @type {boolean} */ runReactNativeCodegen = true,
+  /** @type {boolean} */ forceOutputPath = false,
 ) {
   try {
     codegenLog(`Analyzing ${path.join(projectRoot, 'package.json')}`);
@@ -93,7 +94,8 @@ function execute(
       targetPlatform === 'all' ? supportedPlatforms : [targetPlatform];
 
     // NOTE: We cache the external libraries search (which may not run) across platforms to not change previous behaviour
-    const externalLibrariesCache /*: { current?: ?Array<$FlowFixMe> } */ = {};
+    /** @type {{current?: Array<$FlowFixMe> | null | undefined}} */
+    const externalLibrariesCache = {};
 
     for (const platform of platforms) {
       // NOTE: This needs to be computed per-platform since `platform` can alter the path via a `package.json:codegenConfig.outputDir[platform]` override
@@ -193,8 +195,8 @@ function execute(
 }
 
 function readOutputDirFromPkgJson(
-  pkgJson /*: $FlowFixMe */,
-  platform /*: string */,
+  /** @type {$FlowFixMe} */ pkgJson,
+  /** @type {string} */ platform,
 ) {
   const codegenConfig = pkgJson.codegenConfig;
   if (codegenConfig == null || typeof codegenConfig !== 'object') {
@@ -214,10 +216,10 @@ function readOutputDirFromPkgJson(
 }
 
 function computeBaseOutputPath(
-  projectRoot /*: string */,
-  optionalBaseOutputPath /*: ?string */,
-  pkgJson /*: $FlowFixMe */,
-  platform /*: string */,
+  /** @type {string} */ projectRoot,
+  /** @type {string | null | undefined} */ optionalBaseOutputPath,
+  /** @type {$FlowFixMe} */ pkgJson,
+  /** @type {string} */ platform,
 ) {
   if (
     process.env.RCT_SCRIPT_OUTPUT_DIR != null &&
@@ -239,12 +241,8 @@ function computeBaseOutputPath(
   return baseOutputPath;
 }
 
-function computeOutputPath(
-  projectRoot /*: string */,
-  baseOutputPath /*: string */,
-  pkgJson /*: $FlowFixMe */,
-  platform /*: string */,
-) /*: string */ {
+/** @type {(projectRoot: string, baseOutputPath: string, pkgJson: $FlowFixMe, platform: string) => string} */
+function computeOutputPath(projectRoot, baseOutputPath, pkgJson, platform) {
   if (pkgJsonIncludesGeneratedCode(pkgJson)) {
     // Don't create nested directories for libraries to make importing generated headers easier.
     return baseOutputPath;
@@ -258,7 +256,7 @@ function computeOutputPath(
   return baseOutputPath;
 }
 
-function defaultOutputPathForAndroid(baseOutputPath /*: string */) {
+function defaultOutputPathForAndroid(/** @type {string} */ baseOutputPath) {
   return path.join(
     baseOutputPath,
     'android',
@@ -270,13 +268,13 @@ function defaultOutputPathForAndroid(baseOutputPath /*: string */) {
   );
 }
 
-function defaultOutputPathForIOS(baseOutputPath /*: string */) {
+function defaultOutputPathForIOS(/** @type {string} */ baseOutputPath) {
   return path.join(baseOutputPath, 'build', 'generated', 'ios');
 }
 
 function mustGenerateNativeCode(
-  includeLibraryPath /*: string */,
-  schemaInfo /*: $FlowFixMe */,
+  /** @type {string} */ includeLibraryPath,
+  /** @type {$FlowFixMe} */ schemaInfo,
 ) {
   // If library's 'codegenConfig' sets 'includesGeneratedCode' to 'true',
   // then we assume that native code is shipped with the library,

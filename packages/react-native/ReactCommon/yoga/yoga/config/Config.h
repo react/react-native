@@ -35,25 +35,43 @@ class YG_EXPORT Config : public ::YGConfig {
   explicit constexpr Config(YGLogger logger) : logger_{logger} {}
 
   void setUseWebDefaults(bool useWebDefaults);
-  bool useWebDefaults() const;
+  bool useWebDefaults() const {
+    return useWebDefaults_;
+  }
 
   void setExperimentalFeatureEnabled(ExperimentalFeature feature, bool enabled);
-  bool isExperimentalFeatureEnabled(ExperimentalFeature feature) const;
+  bool isExperimentalFeatureEnabled(ExperimentalFeature feature) const {
+    return experimentalFeatures_.test(static_cast<size_t>(feature));
+  }
+
+  bool useWebFlexBasis() const {
+    return experimentalFeatures_.test(
+        static_cast<size_t>(ExperimentalFeature::WebFlexBasis));
+  }
+
   ExperimentalFeatureSet getEnabledExperiments() const;
 
   void setErrata(Errata errata);
   void addErrata(Errata errata);
   void removeErrata(Errata errata);
-  Errata getErrata() const;
-  bool hasErrata(Errata errata) const;
+  Errata getErrata() const {
+    return errata_;
+  }
+  bool hasErrata(Errata errata) const {
+    return (errata_ & errata) != Errata::None;
+  }
 
   void setPointScaleFactor(float pointScaleFactor);
-  float getPointScaleFactor() const;
+  float getPointScaleFactor() const {
+    return pointScaleFactor_;
+  }
 
   void setContext(void* context);
   void* getContext() const;
 
-  uint32_t getVersion() const noexcept;
+  uint32_t getVersion() const noexcept {
+    return version_;
+  }
 
   void setLogger(YGLogger logger);
   void log(
@@ -88,7 +106,15 @@ class YG_EXPORT Config : public ::YGConfig {
   uint32_t version_ = 0;
   ExperimentalFeatureSet experimentalFeatures_{};
   Errata errata_ = Errata::MinSizeUndefinedInsteadOfAuto |
-      Errata::FlexFirstPassUsesRunningTotals;
+      Errata::FlexFirstPassUsesRunningTotals |
+      Errata::FitContentRowKeepsMaxContentWidth |
+      Errata::FlexFromClampedFlexBasis |
+      Errata::PercentHeightAgainstIndefiniteOwner |
+      Errata::ContentSizedPercentWidthUnresolved |
+      Errata::FlexItemPercentMinMaxAgainstContainerOwner |
+      Errata::FlexAspectRatioUsesBorderBox |
+      Errata::FlexAspectRatioOverridesCrossSize |
+      Errata::FlexFactorSumBelowOneIgnored;
   float pointScaleFactor_ = 1.0f;
   void* context_ = nullptr;
 };

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -24,8 +25,9 @@ const VERDACCIO_SERVER_URL = 'http://127.0.0.1:4873';
  * Configure and run a local Verdaccio server. This is an npm proxy that can be
  * used with `npm publish` and `npm install`, configured in
  * `scripts/e2e/verdaccio.yml`.
+ * @type {() => number}
  */
-function setupVerdaccio() /*: number */ {
+function setupVerdaccio() {
   const {host} = new URL(VERDACCIO_SERVER_URL);
 
   // NOTE: Reading from/writing to an .npmrc in a workspaces project root is

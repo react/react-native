@@ -178,5 +178,24 @@ describe('processTransform', () => {
         [{matrix: [0.5, 0, 0, 0.5, 10, 20, 0, 0, 1]}],
       );
     });
+
+    it('should reset shared regex state after repeated calls and failed parses', () => {
+      expect(() =>
+        processTransform('translate(10px, 20px, 30px) scale(2)'),
+      ).toThrow();
+      expect(
+        processTransform(
+          'translateX(10px) translateY(20%) scale(1.5) rotate(45deg)',
+        ),
+      ).toEqual([
+        {translateX: 10},
+        {translateY: '20%'},
+        {scale: 1.5},
+        {rotate: '45deg'},
+      ]);
+      expect(processTransform('translate(5px, 15%)')).toEqual([
+        {translate: [5, '15%']},
+      ]);
+    });
   });
 });

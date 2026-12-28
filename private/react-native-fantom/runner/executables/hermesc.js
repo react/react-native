@@ -10,8 +10,8 @@
 
 import type {HermesVariant, SyncCommandResult} from '../utils';
 
-import {isCI} from '../EnvironmentOptions';
-import {NATIVE_BUILD_OUTPUT_PATH} from '../paths';
+import {isCI, isOSS} from '../EnvironmentOptions';
+import {NATIVE_BUILD_OUTPUT_PATH, OSS_NATIVE_BUILD_OUTPUT_PATH} from '../paths';
 import {
   getBuckModesForPlatform,
   getBuckOptionsForHermes,
@@ -34,6 +34,11 @@ function getHermesCompilerPath({
   enableOptimized,
   hermesVariant,
 }: HermescOptions): string {
+  if (isOSS) {
+    // Built from the same Hermes sources as the VM linked into the tester.
+    return path.join(OSS_NATIVE_BUILD_OUTPUT_PATH, 'hermesc', 'hermesc');
+  }
+
   return path.join(
     NATIVE_BUILD_OUTPUT_PATH,
     `hermesc-${(hermesVariant as string).toLowerCase()}-${enableOptimized ? 'opt' : 'dev'}`,
@@ -112,7 +117,7 @@ export function run(
   args: ReadonlyArray<string>,
   options: HermescOptions,
 ): SyncCommandResult {
-  if (!isCI) {
+  if (!isCI && !isOSS) {
     build(options);
   }
 

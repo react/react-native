@@ -22,6 +22,8 @@ if (__DEV__) {
 
     // TODO(T214991636): Remove legacy Metro log forwarding
     if (console._isPolyfilled) {
+      // A failure forwarding any level can print through console.error.
+      let forwardingToMetro = false;
       // We assume full control over the console and send JavaScript logs to Metro.
       (
         [
@@ -38,7 +40,19 @@ if (__DEV__) {
       ).forEach(level => {
         const originalFunction = console[level];
         console[level] = function (...args: ReadonlyArray<unknown>) {
-          HMRClient.log(level, args);
+          // Don't re-enter Metro forwarding, even through another console method.
+          if (!forwardingToMetro) {
+            forwardingToMetro = true;
+            try {
+              HMRClient.log(level, args);
+            } catch (error: unknown) {
+              const reportConsoleWrapperError =
+                require('../../src/private/errorreporting/reportConsoleWrapperError').default;
+              reportConsoleWrapperError(error);
+            } finally {
+              forwardingToMetro = false;
+            }
+          }
           originalFunction.apply(console, args);
         };
       });

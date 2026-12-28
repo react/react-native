@@ -4,11 +4,10 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
-
-/*:: import type {BuildFlavor, MavenSubGroup} from './types'; */
 
 const {execSync} = require('node:child_process');
 const fs = require('node:fs');
@@ -23,8 +22,9 @@ const UNPUBLISHED_MAVEN_VERSION = '1000.0.0';
  * Creates a folder if it does not exist
  * @param {string} folderPath - The path to the folder
  * @returns {string} The path to the created or existing folder
+ * @type {(folderPath: string) => string}
  */
-function createFolderIfNotExists(folderPath /*:string*/) /*: string */ {
+function createFolderIfNotExists(folderPath) {
   if (!fs.existsSync(folderPath)) {
     fs.mkdirSync(folderPath, {recursive: true});
     if (!fs.existsSync(folderPath)) {
@@ -34,17 +34,15 @@ function createFolderIfNotExists(folderPath /*:string*/) /*: string */ {
   return folderPath;
 }
 
-function findFirst(
-  dir /*: string */,
-  predicate /*: (name: string) => boolean */,
-  depth /*: number */,
-) /*: string | null */ {
+/** @type {(dir: string, predicate: (name: string) => boolean, depth: number) => string | null} */
+function findFirst(dir, predicate, depth) {
   if (depth <= 0 || !fs.existsSync(dir)) {
     return null;
   }
   for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    /** @type {string} */
     // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in Flow but always string here
-    const full /*: string */ = path.join(dir, entry.name);
+    const full = path.join(dir, entry.name);
     // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in Flow but always string here
     if (predicate(entry.name)) {
       return full;
@@ -70,16 +68,16 @@ function throwIfOnEden() {
   throw new Error('Cannot prepare the iOS prebuilds on an Eden checkout');
 }
 
-function createLogger(
-  prefix /*: string */,
-) /*: (message: string, level?: 'info' | 'warning' | 'error') => void */ {
+/** @type {(prefix: string) => (message: string, level?: 'info' | 'warning' | 'error') => void} */
+function createLogger(prefix) {
   return function (
-    message /*: string */,
-    level /*: 'info' | 'warning' | 'error' */ = 'info',
+    /** @type {string} */ message,
+    /** @type {'info' | 'warning' | 'error'} */ level = 'info',
   ) {
     // Simple log coloring for terminal output
     const resolvedPrefix = `[${prefix}] `;
-    let colorFn = (x /*:string*/) => x;
+    /** @type {(x: string) => string} */
+    let colorFn = x => x;
     if (process.stdout.isTTY) {
       if (level === 'info') colorFn = x => `\x1b[32m${x}\x1b[0m`;
       else if (level === 'error') colorFn = x => `\x1b[31m${x}\x1b[0m`;
@@ -90,13 +88,14 @@ function createLogger(
   };
 }
 
+/** @type {(version: string, buildType: import('./types').BuildFlavor, subGroup: import('./types').MavenSubGroup, artifactCoordinate: string, artifactName: string) => Promise<string>} */
 async function computeNightlyTarballURL(
-  version /*: string */,
-  buildType /*: BuildFlavor */,
-  subGroup /*: MavenSubGroup */,
-  artifactCoordinate /*: string */,
-  artifactName /*: string */,
-) /*: Promise<string> */ {
+  version,
+  buildType,
+  subGroup,
+  artifactCoordinate,
+  artifactName,
+) {
   if (!isMavenArtifactVersionPublished(version)) {
     throw new Error(
       `Maven artifacts are not published for the development version ${version}`,
@@ -139,7 +138,8 @@ async function computeNightlyTarballURL(
   return finalUrl;
 }
 
-function getMavenRepositoryUrls() /*: Array<string> */ {
+/** @type {() => Array<string>} */
+function getMavenRepositoryUrls() {
   // You can use the `ENTERPRISE_REPOSITORY` variable to customise the base url from which artifacts will be downloaded.
   // The mirror's structure must be the same of the Maven repo the react-native core team publishes on Maven Central.
   const enterpriseRepository = process.env.ENTERPRISE_REPOSITORY;
@@ -154,7 +154,8 @@ function getMavenRepositoryUrls() /*: Array<string> */ {
     : [MAVEN_CENTRAL_REPOSITORY];
 }
 
-function isReactNativeMavenMirrorEnabled() /*: boolean */ {
+/** @type {() => boolean} */
+function isReactNativeMavenMirrorEnabled() {
   const value = process.env.RCT_REACT_NATIVE_MAVEN_MIRROR_ENABLED;
   if (value == null || value === '') {
     return true;
@@ -163,7 +164,8 @@ function isReactNativeMavenMirrorEnabled() /*: boolean */ {
   return value.toLowerCase() !== 'false' && value !== '0';
 }
 
-function isMavenArtifactVersionPublished(version /*: string */) /*: boolean */ {
+/** @type {(version: string) => boolean} */
+function isMavenArtifactVersionPublished(version) {
   // 1000.0.0 identifies a source checkout on main and is never published to Maven.
   return version !== UNPUBLISHED_MAVEN_VERSION;
 }

@@ -80,6 +80,18 @@ void NetworkReporter::reportRequestStart(
 #endif
 }
 
+void NetworkReporter::reportServedFromCache(
+    const std::string& requestId) const {
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
+  // Debugger enabled: CDP event handling
+  jsinspector_modern::NetworkHandler::getInstance().onRequestServedFromCache(
+      requestId);
+
+  jsinspector_modern::tracing::PerformanceTracer::getInstance()
+      .reportResourceMarkAsCached(requestId, HighResTimeStamp::now());
+#endif
+}
+
 void NetworkReporter::reportConnectionTiming(
     const std::string& requestId,
     const std::optional<Headers>& headers) {
@@ -131,7 +143,8 @@ void NetworkReporter::reportResponseStart(
           responseInfo.url,
           responseInfo.statusCode,
           headers,
-          encodedDataLength));
+          encodedDataLength,
+          responseInfo.fromDiskCache));
 
   // Debugger enabled: Add trace event to Performance timeline
   {
@@ -160,7 +173,8 @@ void NetworkReporter::reportResponseStart(
             responseInfo.statusCode,
             headers,
             encodedDataLength,
-            std::move(timingData));
+            std::move(timingData),
+            responseInfo.fromDiskCache);
   }
 #endif
 }

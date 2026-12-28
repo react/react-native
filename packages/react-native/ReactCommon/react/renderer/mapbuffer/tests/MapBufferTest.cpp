@@ -5,6 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -234,6 +237,58 @@ TEST(MapBufferTest, testMapListEntriesAtNonZeroOffset) {
   EXPECT_EQ(readList.size(), 1);
   EXPECT_EQ(readList[0].getString(0), "inner");
   EXPECT_EQ(readList[0].getInt(1), 42);
+}
+
+TEST(MapBufferTest, testMapListEntriesWithDifferentPayloadSizes) {
+  auto child = MapBufferBuilder();
+  child.putString(3, "a child with dynamic data");
+
+  std::vector<MapBuffer> children;
+  children.push_back(MapBufferBuilder::EMPTY());
+  children.push_back(child.build());
+
+  auto builder = MapBufferBuilder();
+  builder.putString(0, "before");
+  builder.putMapBufferList(1, children);
+  builder.putString(2, "after");
+  auto map = builder.build();
+
+  EXPECT_EQ(map.getString(0), "before");
+  auto decoded = map.getMapBufferList(1);
+  ASSERT_EQ(decoded.size(), 2);
+  EXPECT_EQ(decoded[0].count(), 0);
+  EXPECT_EQ(decoded[1].getString(3), "a child with dynamic data");
+  EXPECT_EQ(map.getString(2), "after");
+}
+
+// Bytes after the last child that are too few for a length prefix end the
+// list.
+TEST(MapBufferTest, testMapListTailShorterThanALengthPrefix) {
+  auto child = MapBufferBuilder();
+  child.putInt(1, 42);
+  std::vector<MapBuffer> children;
+  children.push_back(child.build());
+  auto builder = MapBufferBuilder();
+  builder.putMapBufferList(0, children);
+  auto map = builder.build();
+
+  auto decodeWithTail = [&map](int32_t tailSize) {
+    std::vector<uint8_t> bytes(map.size() + static_cast<size_t>(tailSize), 0);
+    std::memcpy(bytes.data(), map.data(), map.size());
+    constexpr auto listLengthOffset = sizeof(MapBuffer::Header) +
+        offsetof(MapBuffer::Bucket, data) + sizeof(int32_t);
+    int32_t listLength = 0;
+    std::memcpy(&listLength, &bytes[listLengthOffset], sizeof(listLength));
+    listLength += tailSize;
+    std::memcpy(&bytes[listLengthOffset], &listLength, sizeof(listLength));
+    return MapBuffer(std::move(bytes)).getMapBufferList(0);
+  };
+
+  for (int32_t tailSize = 1; tailSize < 4; ++tailSize) {
+    auto decoded = decodeWithTail(tailSize);
+    ASSERT_EQ(decoded.size(), 1) << "tail of " << tailSize << " bytes";
+    EXPECT_EQ(decoded[0].getInt(1), 42);
+  }
 }
 
 TEST(MapBufferTest, testIntBufferEntries) {

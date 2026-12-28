@@ -54,7 +54,7 @@ describe('getPlatformBuildCommand', () => {
   });
 
   describe('mergeable', () => {
-    const releaseCommand = (mergeable /*: boolean */) =>
+    const releaseCommand = (mergeable: boolean) =>
       getPlatformBuildCommand(
         'ReactNativeDependencies',
         'Release',
@@ -80,7 +80,7 @@ describe('getPlatformBuildCommand', () => {
     });
 
     it('leaves the Debug command unchanged', () => {
-      const debugCommand = (mergeable /*: boolean */) =>
+      const debugCommand = (mergeable: boolean) =>
         getPlatformBuildCommand(
           'ReactNativeDependencies',
           'Debug',

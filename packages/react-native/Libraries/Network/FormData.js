@@ -10,6 +10,8 @@
 
 'use strict';
 
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
+
 type FormDataValue = string | {name?: string, type?: string, uri: string};
 type FormDataNameValuePair = [string, FormDataValue];
 
@@ -104,5 +106,7 @@ class FormData {
     });
   }
 }
+
+setWebInterfaceToStringTag(FormData.prototype, 'FormData');
 
 export default FormData;

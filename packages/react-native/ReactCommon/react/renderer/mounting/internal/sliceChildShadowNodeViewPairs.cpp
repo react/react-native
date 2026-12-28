@@ -118,17 +118,18 @@ void addChildSlice(
     std::vector<ShadowViewNodePair*>& pairList,
     size_t& startOfStaticIndex,
     ViewNodePairScope& scope,
-    const ChildSlice& childSlice,
+    ChildSlice&& childSlice,
     const ShadowNode& childShadowNode) {
+  const bool isStatic =
+      childSlice.shadowView.layoutMetrics.positionType == PositionType::Static;
   scope.push_back(
-      {childSlice.shadowView,
+      {std::move(childSlice.shadowView),
        &childShadowNode,
        childSlice.areChildrenFlattened,
        childSlice.isConcreteView,
        childSlice.areChildrenFlattened ? childSlice.origin : Point{}});
 
-  if (childSlice.shadowView.layoutMetrics.positionType ==
-      PositionType::Static) {
+  if (isStatic) {
     auto it = pairList.begin();
     std::advance(it, startOfStaticIndex);
     pairList.insert(it, &scope.back());
@@ -144,9 +145,8 @@ void sliceChildShadowNodeViewPairsRecursively(
     ViewNodePairScope& scope,
     Point layoutOffset,
     const ShadowNode& shadowNode,
-    const CullingContext& cullingContext) {
-  const bool isViewCullingEnabled =
-      ReactNativeFeatureFlags::enableViewCulling();
+    const CullingContext& cullingContext,
+    bool isViewCullingEnabled) {
   for (const auto& sharedChildShadowNode : shadowNode.getChildren()) {
     auto& childShadowNode = *sharedChildShadowNode;
     if (isHiddenWhenSlicing(childShadowNode)) {
@@ -164,8 +164,7 @@ void sliceChildShadowNodeViewPairsRecursively(
         auto overflowInsetFrame =
             shadowView.layoutMetrics.getOverflowInsetFrame() *
             cullingContext.transform;
-        if (auto layoutableShadowNode =
-                dynamic_cast<const LayoutableShadowNode*>(&childShadowNode)) {
+        if (const auto* layoutableShadowNode = childShadowNode.asLayoutable()) {
           overflowInsetFrame =
               overflowInsetFrame * layoutableShadowNode->getTransform();
         }
@@ -196,30 +195,39 @@ void sliceChildShadowNodeViewPairsRecursively(
 
     auto childSlice = sliceChild(
         shadowNode, childShadowNode, std::move(shadowView), layoutOffset);
+    const bool areChildrenFlattened = childSlice.areChildrenFlattened;
+    const Point childOrigin = childSlice.origin;
+    const bool isStatic = childSlice.shadowView.layoutMetrics.positionType ==
+        PositionType::Static;
     addChildSlice(
-        pairList, startOfStaticIndex, scope, childSlice, childShadowNode);
+        pairList,
+        startOfStaticIndex,
+        scope,
+        std::move(childSlice),
+        childShadowNode);
 
-    if (!childSlice.areChildrenFlattened) {
+    if (!areChildrenFlattened) {
       continue;
     }
-    if (childSlice.shadowView.layoutMetrics.positionType ==
-        PositionType::Static) {
+    if (isStatic) {
       sliceChildShadowNodeViewPairsRecursively(
           pairList,
           startOfStaticIndex,
           scope,
-          childSlice.origin,
+          childOrigin,
           childShadowNode,
-          childCullingContext);
+          childCullingContext,
+          isViewCullingEnabled);
     } else {
       size_t pairListSize = pairList.size();
       sliceChildShadowNodeViewPairsRecursively(
           pairList,
           pairListSize,
           scope,
-          childSlice.origin,
+          childOrigin,
           childShadowNode,
-          childCullingContext);
+          childCullingContext,
+          isViewCullingEnabled);
     }
   }
 }
@@ -300,20 +308,24 @@ bool sliceChangedChildShadowNodeViewPairsRecursively(
       return false;
     }
 
+    const bool areChildrenFlattened = newChildSlice.areChildrenFlattened;
+    const Point oldChildOrigin = oldChildSlice.origin;
+    const Point newChildOrigin = newChildSlice.origin;
+
     addChildSlice(
         oldPairList,
         oldStartOfStaticIndex,
         scope,
-        oldChildSlice,
+        std::move(oldChildSlice),
         oldChildShadowNode);
     addChildSlice(
         newPairList,
         newStartOfStaticIndex,
         scope,
-        newChildSlice,
+        std::move(newChildSlice),
         newChildShadowNode);
 
-    if (!newChildSlice.areChildrenFlattened) {
+    if (!areChildrenFlattened) {
       continue;
     }
     if (isStatic) {
@@ -323,8 +335,8 @@ bool sliceChangedChildShadowNodeViewPairsRecursively(
               newPairList,
               newStartOfStaticIndex,
               scope,
-              oldChildSlice.origin,
-              newChildSlice.origin,
+              oldChildOrigin,
+              newChildOrigin,
               oldChildShadowNode,
               newChildShadowNode)) {
         return false;
@@ -338,8 +350,8 @@ bool sliceChangedChildShadowNodeViewPairsRecursively(
               newPairList,
               newPairListSize,
               scope,
-              oldChildSlice.origin,
-              newChildSlice.origin,
+              oldChildOrigin,
+              newChildOrigin,
               oldChildShadowNode,
               newChildShadowNode)) {
         return false;
@@ -411,7 +423,15 @@ std::vector<ShadowViewNodePair*> sliceChildShadowNodeViewPairs(
     return pairList;
   }
 
+  const auto& children = shadowNode.getChildren();
+  if (children.empty()) {
+    return pairList;
+  }
+  pairList.reserve(children.size());
+
   size_t startOfStaticIndex = 0;
+  const bool isViewCullingEnabled =
+      ReactNativeFeatureFlags::enableViewCulling();
 
   sliceChildShadowNodeViewPairsRecursively(
       pairList,
@@ -419,7 +439,8 @@ std::vector<ShadowViewNodePair*> sliceChildShadowNodeViewPairs(
       scope,
       layoutOffset,
       shadowNode,
-      cullingContext);
+      cullingContext,
+      isViewCullingEnabled);
 
   // Sorting pairs based on `orderIndex` if needed.
   reorderInPlaceIfNeeded(pairList);

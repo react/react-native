@@ -24,7 +24,7 @@ const headers = Object.values(
 ).flatMap(headerMaps => headerMaps.flatMap(headerMap => headerMap.headers));
 const targets = new Set(headers.map(header => header.target));
 
-function targetsOf(rendererRelativeSource /*: string */) /*: Array<string> */ {
+function targetsOf(rendererRelativeSource: string): Array<string> {
   const source = path.join(rendererSourceDir, rendererRelativeSource);
   return headers
     .filter(header => header.source === source)

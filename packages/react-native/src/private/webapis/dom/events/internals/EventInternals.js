@@ -14,7 +14,8 @@
  * (only with public exports).
  */
 
-import type Event, {EventInit, EventPhase} from '../Event';
+import type Event from '../Event';
+import type {EventInit, EventPhase} from '../Event';
 import type EventTarget from '../EventTarget';
 
 export const COMPOSED_PATH_KEY = Symbol('composedPath');
@@ -34,7 +35,7 @@ export const TARGET_KEY = Symbol('target');
 export const EVENT_INIT_TIMESTAMP_KEY = Symbol('eventInitTimestamp');
 
 export interface EventInitWithTimestamp extends EventInit {
-  [EVENT_INIT_TIMESTAMP_KEY]?: number;
+  readonly [key: symbol]: number | void;
 }
 
 // Internal slots used by the React Native renderer to pass pre-resolved

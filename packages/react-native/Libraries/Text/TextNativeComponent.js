@@ -43,6 +43,7 @@ const textViewConfig = {
     selectionColor: true,
     adjustsFontSizeToFit: true,
     minimumFontScale: true,
+    minimumFontSize: true,
     textBreakStrategy: true,
     onTextLayout: true,
     dataDetectorType: true,

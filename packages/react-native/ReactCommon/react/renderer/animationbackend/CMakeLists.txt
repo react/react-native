@@ -23,6 +23,7 @@ target_link_libraries(react_renderer_animationbackend
       react_renderer_mounting
       react_renderer_uimanager
       react_timing
+      yogacore
       glog
       folly_runtime
 )

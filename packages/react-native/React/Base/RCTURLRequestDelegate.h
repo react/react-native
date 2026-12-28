@@ -37,4 +37,12 @@
  */
 - (void)URLRequest:(id)requestToken didCompleteWithError:(NSError *)error;
 
+@optional
+
+/**
+ * Call this before completing a request whose response was served from a
+ * local cache, with no network load.
+ */
+- (void)URLRequestWasServedFromCache:(id)requestToken;
+
 @end

@@ -23,6 +23,7 @@ module.exports = {
     {
       files: ['*.js', '*.js.flow', '*.jsx'],
       parser: 'flow-eslint',
+      parserOptions: {flow: 'all'},
       rules: {
         '@react-native/monorepo/sort-imports': 'warn',
         'eslint-comments/no-unlimited-disable': 'off',
@@ -53,6 +54,7 @@ module.exports = {
         './packages/react-native/src/**/*.{js,flow}',
       ],
       parser: 'flow-eslint',
+      parserOptions: {flow: 'all'},
       rules: {
         '@react-native/monorepo/no-commonjs-exports': 'warn',
       },

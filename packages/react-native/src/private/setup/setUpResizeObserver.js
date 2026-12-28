@@ -26,15 +26,11 @@ export default function setUpResizeObserver() {
 
   polyfillGlobal(
     'ResizeObserverEntry',
-    () =>
-      require('../webapis/resizeobserver/ResizeObserverEntry')
-        .ResizeObserverEntry_public,
+    () => require('../webapis/resizeobserver/ResizeObserverEntry').default,
   );
 
   polyfillGlobal(
     'ResizeObserverSize',
-    () =>
-      require('../webapis/resizeobserver/ResizeObserverSize')
-        .ResizeObserverSize_public,
+    () => require('../webapis/resizeobserver/ResizeObserverSize').default,
   );
 }

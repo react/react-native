@@ -241,6 +241,10 @@ function diffProperties(
   nextProps: {[key: string]: unknown},
   validAttributes: AttributeConfiguration,
 ): null | {[key: string]: unknown} {
+  if (updatePayloadInput === null && prevProps === nextProps) {
+    return null;
+  }
+
   let updatePayload = updatePayloadInput;
   let attributeConfig;
   let nextProp: unknown;

@@ -17,9 +17,10 @@ else
 end
 
 Pod::Spec.new do |s|
-  source_files = ["*.{m,mm,cpp,h}", "platform/ios/**/*.{m,mm,cpp,h}"]
+  source_files = ["*.{m,mm,cpp,h}", "platform/ios/**/*.{m,mm,cpp,h}", "platform/apple/**/*.h"]
   header_search_paths = [
     "\"$(PODS_TARGET_SRCROOT)/../../../\"",
+    "\"$(PODS_TARGET_SRCROOT)/platform/apple\"",
   ]
 
   s.name                   = "React-graphics"
@@ -31,6 +32,7 @@ Pod::Spec.new do |s|
   s.platforms              = min_supported_versions
   s.source                 = source
   s.source_files           = podspec_sources(source_files, ["*.h", "platform/ios/**/*.h"])
+  s.private_header_files   = "platform/apple/**/*.h"
   s.header_dir             = "react/renderer/graphics"
   s.framework = "UIKit"
 

@@ -45,4 +45,8 @@ UITextSmartInsertDeleteType RCTUITextSmartInsertDeleteTypeFromOptionalBool(std::
 UIDataDetectorTypes RCTUITextViewDataDetectorTypesFromStringVector(const std::vector<std::string> &dataDetectorTypes);
 #endif
 
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+UIConversationContext *_Nullable RCTTextInputConversationContextFromJSON(id _Nullable value) API_AVAILABLE(ios(18.4));
+#endif
+
 NS_ASSUME_NONNULL_END

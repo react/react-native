@@ -59,6 +59,7 @@ class ReactScrollViewTouchCancelTest(private val kind: String) {
   private lateinit var activityController: ActivityController<Activity>
   private lateinit var view: ViewGroup
   private lateinit var beginDrag: (MotionEvent) -> Unit
+  private lateinit var setSendMomentumEvents: (Boolean) -> Unit
   private val fpsListener: FpsListener = mock()
   private val scrollEndedListener: ScrollEndedListener = mock()
   private val events = mutableListOf<ScrollEventType?>()
@@ -98,6 +99,7 @@ class ReactScrollViewTouchCancelTest(private val kind: String) {
                   .also {
                     it.setScrollPerfTag(PERF_TAG)
                     beginDrag = it::startDrag
+                    setSendMomentumEvents = it::setSendMomentumEvents
                   }
           "horizontal" ->
               object : ReactHorizontalScrollView(themedContext, fpsListener) {
@@ -106,6 +108,7 @@ class ReactScrollViewTouchCancelTest(private val kind: String) {
                   .also {
                     it.setScrollPerfTag(PERF_TAG)
                     beginDrag = it::startDrag
+                    setSendMomentumEvents = it::setSendMomentumEvents
                   }
           else ->
               object : ReactNestedScrollView(themedContext, fpsListener) {
@@ -114,6 +117,7 @@ class ReactScrollViewTouchCancelTest(private val kind: String) {
                   .also {
                     it.setScrollPerfTag(PERF_TAG)
                     beginDrag = it::startDrag
+                    setSendMomentumEvents = it::setSendMomentumEvents
                   }
         }
     view.addView(View(themedContext).apply { layout(0, 0, 1000, 1000) })
@@ -180,6 +184,78 @@ class ReactScrollViewTouchCancelTest(private val kind: String) {
 
     verify(fpsListener).disable(PERF_TAG)
     verify(scrollEndedListener).onScrollEnded(view)
+  }
+
+  @Test
+  fun downAfterFlingEmitsMomentumEnd() {
+    setSendMomentumEvents(true)
+    startDragging()
+    touch(MotionEvent.ACTION_UP)
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_BEGIN }).isEqualTo(1)
+
+    touch(MotionEvent.ACTION_DOWN)
+    touch(MotionEvent.ACTION_UP)
+
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_END }).isEqualTo(1)
+    verify(fpsListener).disable(PERF_TAG)
+    verify(scrollEndedListener).onScrollEnded(view)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_BEGIN }).isEqualTo(1)
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_END }).isEqualTo(1)
+  }
+
+  @Test
+  fun dragThatCatchesFlingDoesNotEmitMomentumEndMidDrag() {
+    setSendMomentumEvents(true)
+    startDragging()
+    touch(MotionEvent.ACTION_UP)
+    events.clear()
+
+    val down = MotionEvent.obtain(0L, 48L, MotionEvent.ACTION_DOWN, 50f, 20f, 0)
+    try {
+      beginDrag(down)
+      view.onTouchEvent(down)
+    } finally {
+      down.recycle()
+    }
+    assertThat(events).containsExactly(ScrollEventType.BEGIN_DRAG)
+
+    touch(MotionEvent.ACTION_UP)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+    assertThat(events)
+        .containsExactly(
+            ScrollEventType.BEGIN_DRAG,
+            ScrollEventType.END_DRAG,
+            ScrollEventType.MOMENTUM_BEGIN,
+            ScrollEventType.MOMENTUM_END,
+        )
+  }
+
+  @Test
+  fun downAfterMomentumEndDoesNotEmitAnotherMomentumEnd() {
+    setSendMomentumEvents(true)
+    startDragging()
+    touch(MotionEvent.ACTION_UP)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_END }).isEqualTo(1)
+
+    touch(MotionEvent.ACTION_DOWN)
+    touch(MotionEvent.ACTION_UP)
+
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_END }).isEqualTo(1)
+  }
+
+  @Test
+  fun momentumEndStillEmittedIfMomentumEventsAreDisabledMidFling() {
+    setSendMomentumEvents(true)
+    startDragging()
+    touch(MotionEvent.ACTION_UP)
+    setSendMomentumEvents(false)
+
+    touch(MotionEvent.ACTION_DOWN)
+
+    assertThat(events.count { it == ScrollEventType.MOMENTUM_END }).isEqualTo(1)
   }
 
   private fun startDragging() {

@@ -75,8 +75,9 @@ Use regular Jest for:
 
 ## 🚀 Usage
 
-Create a file with the `-itest.js` suffix anywhere you would normally create a
-Jest unit test file.
+Create a file with the `-itest.js` suffix, or `-itest.ts` or `-itest.tsx` for a
+test written in TypeScript, anywhere you would normally create a Jest unit test
+file.
 
 The high level structure of Fantom tests is similar to Jest unit tests. However,
 only a subset of Jest's Global API is currently available. For example,
@@ -141,6 +142,96 @@ Similar to Jest, you can also run Fantom in watch mode using `--watch`:
 ```shell
 yarn fantom <regexForTestFiles> --watch
 ```
+
+### Test structure
+
+When testing a public API, name the outer `describe` after that API. Inside it,
+use a `describe` for each sub-API under test, such as a method, property, or
+event. Use `it` blocks to name the individual behaviors.
+
+If several behaviors share a condition, name the condition once in a nested
+`describe` such as `when no platform-specific value is provided`. Keep the
+individual `it` names focused on what happens under that condition:
+
+```javascript
+describe('Platform', () => {
+  describe('select', () => {
+    describe('when no platform-specific value is provided', () => {
+      it('uses the native value if provided', () => {
+        expect(Platform.select({native: 'native', default: 'default'})).toBe(
+          'native',
+        );
+      });
+
+      it('uses the default value otherwise', () => {
+        expect(Platform.select({default: 'default'})).toBe('default');
+      });
+    });
+  });
+});
+```
+
+#### React components
+
+Use the JSX component name for the outer `describe`, for example
+`describe('<TouchableHighlight>', ...)`. Group component tests by how callers
+use the API: use `describe('props', ...)` for prop-driven behavior and
+`describe('ref', ...)` for the instance and its imperative API. Within those
+sections, group by the prop, related props, or ref member under test. An `it`
+can sit directly in the component suite for a standalone behavior, such as its
+`displayName`. Keep shared conditions and their hooks in the narrowest group
+that needs them.
+
+[`TouchableHighlight-itest.js`](../../../packages/react-native/Libraries/Components/Touchable/__tests__/TouchableHighlight-itest.js)
+shows this structure: prop groups such as `activeOpacity` and `children` live
+under `props`, while checks for the public instance live under `ref`.
+
+### Test setup and cleanup
+
+Keep test bodies focused on the behavior being tested. Put `beforeEach` and
+`afterEach` in the narrowest `describe` that needs them. If only a few tests in
+a large suite need the same setup or cleanup, group those tests in a nested
+`describe`; don't run the hooks for unrelated tests.
+
+Use `afterEach` to release resources and restore shared state (for example, stop
+animations, destroy roots, disconnect observers, and uninstall mocks). Fantom
+runs these hooks even if setup or an assertion fails, so only clean up resources
+that were actually acquired. Use `beforeEach` alone when giving each test fresh
+state, such as a new call log, is enough to isolate the tests.
+
+Avoid `try`/`finally` for test teardown. When a reset or release is itself part
+of the behavior under test, keep that step in the test and use `afterEach` for
+any cleanup still needed if the test fails.
+
+### Mock functions and properties
+
+Use `jest.fn(implementation?)` to create a standalone mock and
+`jest.isMockFunction(value)` to check whether a value is a mock or spy.
+
+Use `jest.spyOn(object, 'method')` to record calls without changing the method's
+behavior. Pass `'get'` or `'set'` as the third argument to spy on a property
+accessor instead. Fantom forwards a constructor spy called with `new` and
+preserves the instance's prototype. For a derived constructor that relies on
+inspecting `new.target` inside its base class, inject a mock at the call site
+instead: Fantom does not preserve the derived value of `new.target`.
+
+Use `mockImplementation` or `mockReturnValue` to override the original behavior.
+Use `jest.replaceProperty(object, 'property', value)` to replace an existing,
+writable, configurable data property. Its handle has `replaceValue(value)` and
+`restore()` methods. Use the handle or call `jest.replaceProperty` again to
+update an active replacement, including one that currently holds a function.
+After restoring it, call `jest.replaceProperty` again to start a new
+replacement. Use `jest.spyOn` instead for original functions and accessors.
+
+Use `jest.clearAllMocks()` to clear call history without changing
+implementations. `jest.resetAllMocks()` also clears implementations, but does
+not uninstall spies or undo replaced properties. `mockClear()` and `mockReset()`
+do the same for an individual mock.
+
+Call `mockRestore()` to restore one spy or `jest.restoreAllMocks()` to restore
+all active spies and replaced properties. Use
+`afterEach(() => jest.restoreAllMocks())` to keep changes to shared objects from
+leaking into other tests.
 
 ### PNG screenshots
 
@@ -267,7 +358,8 @@ hi
     that limitation. Prefer a short comment explaining why the internal access
     is necessary.
 - Place test files in `__tests__` directories alongside the code being tested.
-- Benchmark tests use the `-benchmark-itest.js` suffix.
+- Benchmark tests use the `-benchmark-itest.js`, `-benchmark-itest.ts` or
+  `-benchmark-itest.tsx` suffix.
 - Use `Fantom.runTask()` to render and run synchronous operations; it ensures
   the React work is flushed before assertions.
 - Access elements through refs and use `nullthrows` for type-safe access to the
@@ -636,18 +728,30 @@ with `Fantom.installTimerMock()`. While installed, you advance a virtual clock
 to fire them, similar to `jest.useFakeTimers()`:
 
 ```javascript
-const timers = Fantom.installTimerMock();
+describe('timer-driven behavior', () => {
+  let timers;
 
-const callback = jest.fn();
-setTimeout(callback, 100);
+  beforeEach(() => {
+    timers = Fantom.installTimerMock();
+  });
 
-timers.advanceTimersByTime(50);
-expect(callback).toHaveBeenCalledTimes(0);
+  afterEach(() => {
+    const mock = timers;
+    timers = null;
+    mock?.uninstall();
+  });
 
-timers.advanceTimersByTime(50);
-expect(callback).toHaveBeenCalledTimes(1);
+  it('runs a callback only when it is due', () => {
+    const callback = jest.fn();
+    setTimeout(callback, 100);
 
-timers.uninstall();
+    timers.advanceTimersByTime(50);
+    expect(callback).toHaveBeenCalledTimes(0);
+
+    timers.advanceTimersByTime(50);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+});
 ```
 
 `advanceTimersByTime`/`runAllTimers` run the work loop internally, so callbacks
@@ -682,15 +786,17 @@ change this.
 
 #### Where can I find examples of tests?
 
-Look for files with the `-itest.js` suffix to find existing tests. The Fantom
-test for its public API ([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js))
-has simple examples you can learn from.
+Look for files with the `-itest.js`, `-itest.ts` or `-itest.tsx` suffix to find
+existing tests. The Fantom test for its public API
+([`Fantom-itest.js`](../src/__tests__/Fantom-itest.js)) has simple examples you
+can learn from.
 
 #### Are tests executed on Github CI?
 
-Yes. The [Test All](../../../.github/workflows/test-all.yml) workflow builds the
-Fantom runner and runs the tests on GitHub Actions for every PR that changes
-code. The tests also run as part of the PR import process.
+Yes. The
+[Test All](https://github.com/react/react-native/blob/main/.github/workflows/test-all.yml)
+workflow builds the Fantom runner and runs the tests on GitHub Actions for every
+PR that changes code. The tests also run as part of the PR import process.
 
 #### Can I gate individual tests within a suite to only run, or not run, with a specific feature flag?
 
@@ -737,6 +843,11 @@ And the result would look like this:
     ✓ should only run when the flag is true
 ```
 
+Check the flag when declaring tests, not inside the test body. If an operation
+has different expected behavior depending on the flag, use an `if`/`else` around
+the `it(...)` declarations to give each behavior its own test. Name each test
+after the behavior it verifies so failures are easier to understand.
+
 ---
 
 If you have any questions not answered here, please reach out to us.
@@ -749,8 +860,8 @@ Fantom tests are meant to be written, executed and reported as regular Jests
 tests. To accomplish that, **Fantom is implemented as a Jest test runner**.
 
 Fantom provides a [Jest configuration](../config/jest.config.js) to use
-[its runner](../runner/runner.js) for any tests matching the `-itest.js` suffix
-within the repository.
+[its runner](../runner/runner.js) for any tests matching the `-itest.js`,
+`-itest.ts` or `-itest.tsx` suffix within the repository.
 
 When Jest runs, for every file that matches that configuration, it calls into
 the Fantom runner, which receives the path to the test file along with different

@@ -4,14 +4,10 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
-
-/*::
-import type {Task} from './types';
-import type {ExecaPromise, Options as ExecaOptions} from 'execa';
-*/
 
 const {
   assertDependencies,
@@ -28,7 +24,8 @@ const path = require('node:path');
 const FIRST = 1,
   SECOND = 2;
 
-const rmrf = (pathname /*: string */) => {
+/** @type {(pathname: string) => void} */
+const rmrf = pathname => {
   if (!existsSync(pathname)) {
     return;
   }
@@ -38,14 +35,12 @@ const rmrf = (pathname /*: string */) => {
 /**
  * Removes the contents of a directory matching a given pattern, but keeps the directory.
  * @private
+ * @type {(directory: string, filePattern: RegExp) => () => Promise<void>}
  */
-function deleteDirectoryContents(
-  directory /*: string */,
-  filePattern /*: RegExp */,
-) /*: () => Promise<void> */ {
+function deleteDirectoryContents(directory, filePattern) {
   return async function deleteDirectoryContentsAction() {
     const base = path.dirname(directory);
-    const files = readdirSync(base).filter((filename /*: string */) =>
+    const files = readdirSync(base).filter((/** @type {string} */ filename) =>
       filePattern.test(filename),
     );
     for (const filename of files) {
@@ -57,8 +52,9 @@ function deleteDirectoryContents(
 /**
  * Removes a directory recursively.
  * @private
+ * @type {(directory: string) => () => Promise<void>}
  */
-function deleteDirectory(directory /*: string */) /*: () => Promise<void> */ {
+function deleteDirectory(directory) {
   return async function cleanDirectoryAction() {
     rmrf(directory);
   };
@@ -67,61 +63,22 @@ function deleteDirectory(directory /*: string */) /*: () => Promise<void> */ {
 /**
  * Deletes the contents of the tmp directory matching a given pattern.
  * @private
+ * @type {(filepattern: RegExp) => () => Promise<void>}
  */
-function deleteTmpDirectoryContents(
-  filepattern /*: RegExp */,
-) /*: () => Promise<void> */ {
+function deleteTmpDirectoryContents(filepattern) {
   return deleteDirectoryContents(os.tmpdir(), filepattern);
 }
 
 const platformGradlew = isWindows ? 'gradlew.bat' : 'gradlew';
 
-/*::
-type CocoaPodsClean = {
-  clean: Task<ExecaPromise>,
-};
-type AndroidClean = {
-  validate: Task<void>,
-  run: Task<ExecaPromise>,
-};
-type MetroClean = {
-  metro: Task<Promise<void>>,
-  haste: Task<Promise<void>>,
-  react_native: Task<Promise<void>>,
-};
-
-type NpmClean = {
-  node_modules: Task<Promise<void>>,
-  verify_cache: Task<ExecaPromise>,
-};
-
-type WatchmanClean = {
-  stop: Task<ExecaPromise>,
-  cache: Task<ExecaPromise>,
-};
-
-type YarnClean = {
-  clean: Task<ExecaPromise>,
-};
-
-type CleanTasks = {
-  android: (andoirdSrcDir: ?string, opts?: ExecaOptions) => AndroidClean,
-  cocoapods: CocoaPodsClean,
-  metro: () => MetroClean,
-  npm: (projectRootDir: string) => NpmClean,
-  watchman: (projectRootDir: string) => WatchmanClean,
-  yarn: (projectRootDir: string) => YarnClean,
-  cocoapods?: (projectRootDir: string) => CocoaPodsClean,
-};
-*/
-
 // The tasks that cleanup various build artefacts.
 /* eslint sort-keys: "off" */
-const tasks /*: CleanTasks */ = {
+/** @type {import('./types').CleanTasks} */
+const tasks = {
   /**
    * Cleans up the Android Gradle cache
    */
-  android: (androidSrcDir /*: ?string */, opts /*: ?ExecaOptions */) => ({
+  android: (androidSrcDir, opts) => ({
     validate: task(FIRST, 'Check gradlew is available', () => {
       assertDependencies(isOnPath(platformGradlew, 'Gradle wrapper'));
     }),
@@ -160,7 +117,7 @@ const tasks /*: CleanTasks */ = {
   /**
    * Cleans up the `node_modules` folder and optionally garbage collects the npm cache.
    */
-  npm: (projectRootDir /*: string */) => ({
+  npm: projectRootDir => ({
     node_modules: task(
       FIRST,
       '🧹 Clean node_modules',
@@ -169,7 +126,7 @@ const tasks /*: CleanTasks */ = {
     verify_cache: task(
       SECOND,
       '🔬 Verify npm cache',
-      (opts /*: ?ExecaOptions */) =>
+      (/** @type {import('execa').Options | null | undefined} */ opts) =>
         execa('npm', ['cache', 'verify'], {cwd: projectRootDir, ...opts}),
     ),
   }),
@@ -177,17 +134,20 @@ const tasks /*: CleanTasks */ = {
   /**
    * Stops Watchman and clears its cache
    */
-  watchman: (projectRootDir /*: string */) => ({
-    stop: task(FIRST, '✋ Stop Watchman', (opts /*: ?ExecaOptions */) =>
-      execa(isWindows ? 'tskill' : 'killall', ['watchman'], {
-        cwd: projectRootDir,
-        ...opts,
-      }),
+  watchman: projectRootDir => ({
+    stop: task(
+      FIRST,
+      '✋ Stop Watchman',
+      (/** @type {import('execa').Options | null | undefined} */ opts) =>
+        execa(isWindows ? 'tskill' : 'killall', ['watchman'], {
+          cwd: projectRootDir,
+          ...opts,
+        }),
     ),
     cache: task(
       SECOND,
       '🧹 Delete Watchman cache',
-      (opts /*: ?ExecaOptions */) =>
+      (/** @type {import('execa').Options | null | undefined} */ opts) =>
         execa('watchman', ['watch-del-all'], {cwd: projectRootDir, ...opts}),
     ),
   }),
@@ -195,9 +155,12 @@ const tasks /*: CleanTasks */ = {
   /**
    * Cleans up the Yarn cache
    */
-  yarn: (projectRootDir /*: string */) => ({
-    clean: task(FIRST, '🧹 Clean Yarn cache', (opts /*: ?ExecaOptions */) =>
-      execa('yarn', ['cache', 'clean'], {cwd: projectRootDir, ...opts}),
+  yarn: projectRootDir => ({
+    clean: task(
+      FIRST,
+      '🧹 Clean Yarn cache',
+      (/** @type {import('execa').Options | null | undefined} */ opts) =>
+        execa('yarn', ['cache', 'clean'], {cwd: projectRootDir, ...opts}),
     ),
   }),
 };
@@ -206,11 +169,11 @@ if (isMacOS) {
   /**
    * Cleans up the local and global CocoaPods cache
    */
-  tasks.cocoapods = (projectRootDir /*: string */) => ({
+  tasks.cocoapods = projectRootDir => ({
     clean: task(
       FIRST,
       '🧹 Clean CocoaPods pod cache',
-      (opts /*: ?ExecaOptions */) =>
+      (/** @type {import('execa').Options | null | undefined} */ opts) =>
         execa('bundle', ['exec', 'pod', 'deintegrate'], {
           cwd: projectRootDir,
           ...opts,

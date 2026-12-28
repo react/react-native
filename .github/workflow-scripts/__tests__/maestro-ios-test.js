@@ -162,8 +162,20 @@ describe('Maestro iOS runner', () => {
     expect(resetSimulator).toHaveBeenCalledWith('device-id');
     expect(Object.values(loadState(statePath).flows)).toEqual([
       {status: 'passed', attempts: 1},
-      {status: 'failed', attempts: 2, error: 'failed again'},
-      {status: 'passed', attempts: 2},
+      {
+        status: 'failed',
+        attempts: 2,
+        error: 'failed again',
+        failures: [
+          {attempt: 1, error: 'failed assertion'},
+          {attempt: 2, error: 'failed again'},
+        ],
+      },
+      {
+        status: 'passed',
+        attempts: 2,
+        failures: [{attempt: 1, error: 'failed assertion'}],
+      },
     ]);
   });
 

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -14,25 +15,25 @@ const utils = require('./codegen-utils');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const GENERATORS /*: {[key: string]: {[key: string]: ReadonlyArray<string>}} */ =
-  {
-    all: {
-      android: ['componentsAndroid', 'modulesAndroid', 'modulesCxx'],
-      ios: ['componentsIOS', 'modulesIOS', 'modulesCxx'],
-    },
-    components: {
-      android: ['componentsAndroid'],
-      ios: ['componentsIOS'],
-    },
-    modules: {
-      android: ['modulesAndroid', 'modulesCxx'],
-      ios: ['modulesIOS', 'modulesCxx'],
-    },
-  };
+/** @type {{[key: string]: {[key: string]: ReadonlyArray<string>}}} */
+const GENERATORS = {
+  all: {
+    android: ['componentsAndroid', 'modulesAndroid', 'modulesCxx'],
+    ios: ['componentsIOS', 'modulesIOS', 'modulesCxx'],
+  },
+  components: {
+    android: ['componentsAndroid'],
+    ios: ['componentsIOS'],
+  },
+  modules: {
+    android: ['modulesAndroid', 'modulesCxx'],
+    ios: ['modulesIOS', 'modulesCxx'],
+  },
+};
 
 function createOutputDirectoryIfNeeded(
-  outputDirectory /*: string */,
-  libraryName /*: string */,
+  /** @type {string} */ outputDirectory,
+  /** @type {string} */ libraryName,
 ) {
   if (!outputDirectory) {
     // $FlowFixMe[reassign-const]
@@ -49,7 +50,7 @@ function createOutputDirectoryIfNeeded(
  * @return a valid schema
  * @throw an Error if the schema doesn't exists in a given path or if it can't be parsed.
  */
-function readAndParseSchema(schemaPath /*: string */) {
+function readAndParseSchema(/** @type {string} */ schemaPath) {
   const schemaText = fs.readFileSync(schemaPath, 'utf-8');
 
   if (schemaText == null) {
@@ -63,20 +64,20 @@ function readAndParseSchema(schemaPath /*: string */) {
   }
 }
 
-function validateLibraryType(libraryType /*: string */) {
+function validateLibraryType(/** @type {string} */ libraryType) {
   if (GENERATORS[libraryType] == null) {
     throw new Error(`Invalid library type. ${libraryType}`);
   }
 }
 
 function generateSpecFromInMemorySchema(
-  platform /*: string */,
-  schema /*: string */,
-  outputDirectory /*: string */,
-  libraryName /*: string */,
-  packageName /*: string */,
-  libraryType /*: string */,
-  useLocalIncludePaths /*: boolean */,
+  /** @type {string} */ platform,
+  /** @type {string} */ schema,
+  /** @type {string} */ outputDirectory,
+  /** @type {string} */ libraryName,
+  /** @type {string} */ packageName,
+  /** @type {string} */ libraryType,
+  /** @type {boolean} */ useLocalIncludePaths,
 ) {
   validateLibraryType(libraryType);
   createOutputDirectoryIfNeeded(outputDirectory, libraryName);
@@ -114,12 +115,12 @@ function generateSpecFromInMemorySchema(
 }
 
 function generateSpec(
-  platform /*: string */,
-  schemaPath /*: string */,
-  outputDirectory /*: string */,
-  libraryName /*: string */,
-  packageName /*: string */,
-  libraryType /*: string */,
+  /** @type {string} */ platform,
+  /** @type {string} */ schemaPath,
+  /** @type {string} */ outputDirectory,
+  /** @type {string} */ libraryName,
+  /** @type {string} */ packageName,
+  /** @type {string} */ libraryType,
 ) {
   // $FlowFixMe[incompatible-type]
   generateSpecFromInMemorySchema(

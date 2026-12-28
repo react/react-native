@@ -7,7 +7,10 @@
 
 #import "RCTTextInputUtils.h"
 
+#include <cmath>
+
 #import <React/RCTConversions.h>
+#import <React/RCTLog.h>
 
 using namespace facebook::react;
 
@@ -49,6 +52,11 @@ void RCTCopyBackedTextInput(
   toTextInput.passwordRules = fromTextInput.passwordRules;
   toTextInput.disableKeyboardShortcuts = fromTextInput.disableKeyboardShortcuts;
   toTextInput.acceptDragAndDropTypes = fromTextInput.acceptDragAndDropTypes;
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+  if (@available(iOS 18.4, *)) {
+    toTextInput.conversationContext = fromTextInput.conversationContext;
+  }
+#endif
 
   [toTextInput setSelectedTextRange:fromTextInput.selectedTextRange notifyDelegate:NO];
 }
@@ -300,5 +308,154 @@ UIDataDetectorTypes RCTUITextViewDataDetectorTypesFromStringVector(const std::ve
     }
   }
   return ret;
+}
+#endif
+
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+namespace {
+
+NSString *conversationString(id value)
+{
+  return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+NSDictionary *conversationDictionary(id value)
+{
+  return [value isKindOfClass:[NSDictionary class]] ? value : nil;
+}
+
+NSSet<NSString *> *conversationIdentifiers(id value)
+{
+  NSMutableSet<NSString *> *identifiers = [NSMutableSet new];
+  if ([value isKindOfClass:[NSArray class]]) {
+    for (id identifier in value) {
+      if (NSString *string = conversationString(identifier)) {
+        [identifiers addObject:string];
+      }
+    }
+  }
+  return identifiers;
+}
+
+NSPersonNameComponents *conversationPersonName(id value)
+{
+  NSDictionary *fields = conversationDictionary(value);
+  if (!fields) {
+    return nil;
+  }
+  NSPersonNameComponents *name = [NSPersonNameComponents new];
+  name.namePrefix = conversationString(fields[@"namePrefix"]);
+  name.givenName = conversationString(fields[@"givenName"]);
+  name.middleName = conversationString(fields[@"middleName"]);
+  name.familyName = conversationString(fields[@"familyName"]);
+  name.nameSuffix = conversationString(fields[@"nameSuffix"]);
+  name.nickname = conversationString(fields[@"nickname"]);
+  name.phoneticRepresentation = conversationPersonName(fields[@"phoneticRepresentation"]);
+  return name;
+}
+
+API_AVAILABLE(ios(18.4))
+UIConversationEntry *conversationEntry(UIConversationContext *context, NSDictionary *fields)
+{
+  NSNumber *sentDate = fields[@"sentDate"];
+  if (![sentDate isKindOfClass:[NSNumber class]] || CFGetTypeID((__bridge CFTypeRef)sentDate) == CFBooleanGetTypeID() ||
+      !std::isfinite(sentDate.doubleValue)) {
+    RCTLogWarn(
+        @"TextInput conversationContext: skipped entry \"%@\" because its sentDate is not a number. "
+         "Pass a Unix timestamp in milliseconds, for example Date.now().",
+        conversationString(fields[@"entryIdentifier"]) ?: @"");
+    return nil;
+  }
+
+  UIConversationEntry *entry;
+  if ([context isKindOfClass:[UIMessageConversationContext class]]) {
+    static NSDictionary<NSString *, NSNumber *> *const dataKinds = @{
+      @"text" : @(UIMessageConversationEntryDataKindText),
+      @"attachment" : @(UIMessageConversationEntryDataKindAttachment),
+      @"other" : @(UIMessageConversationEntryDataKindOther),
+    };
+    UIMessageConversationEntry *message = [UIMessageConversationEntry new];
+    message.dataKind = (UIMessageConversationEntryDataKind)
+        [dataKinds[conversationString(fields[@"dataKind"]) ?: @"text"] integerValue];
+    NSNumber *wasSentBySelf = fields[@"wasSentBySelf"];
+    message.wasSentBySelf = [wasSentBySelf isKindOfClass:[NSNumber class]] && wasSentBySelf.boolValue;
+    entry = message;
+  } else if ([context isKindOfClass:[UIMailConversationContext class]]) {
+    static NSDictionary<NSString *, NSNumber *> *const kinds = @{
+      @"none" : @(UIMailConversationEntryKindNone),
+      @"personal" : @(UIMailConversationEntryKindPersonal),
+      @"promotion" : @(UIMailConversationEntryKindPromotion),
+      @"social" : @(UIMailConversationEntryKindSocial),
+      @"transaction" : @(UIMailConversationEntryKindTransaction),
+      @"news" : @(UIMailConversationEntryKindNews),
+    };
+    UIMailConversationEntry *mail = [UIMailConversationEntry new];
+    mail.kind = (UIMailConversationEntryKind)[kinds[conversationString(fields[@"kind"]) ?: @"none"] integerValue];
+    mail.responseSecondaryRecipientIdentifiers =
+        conversationIdentifiers(fields[@"responseSecondaryRecipientIdentifiers"]);
+    entry = mail;
+  } else {
+    entry = [UIConversationEntry new];
+  }
+
+  entry.text = conversationString(fields[@"text"]) ?: @"";
+  entry.senderIdentifier = conversationString(fields[@"senderIdentifier"]) ?: @"";
+  entry.entryIdentifier = conversationString(fields[@"entryIdentifier"]) ?: @"";
+  entry.replyThreadIdentifier = conversationString(fields[@"replyThreadIdentifier"]);
+  entry.primaryRecipientIdentifiers = conversationIdentifiers(fields[@"primaryRecipientIdentifiers"]);
+  entry.sentDate = [NSDate dateWithTimeIntervalSince1970:sentDate.doubleValue / 1000.0];
+  return entry;
+}
+
+} // namespace
+
+UIConversationContext *RCTTextInputConversationContextFromJSON(id value)
+{
+  NSDictionary *fields = conversationDictionary(value);
+  NSString *kind = conversationString(fields[@"kind"]);
+  UIConversationContext *context;
+  if ([kind isEqualToString:@"message"]) {
+    UIMessageConversationContext *message = [UIMessageConversationContext new];
+    NSNumber *isJunk = fields[@"isJunk"];
+    message.isJunk = [isJunk isKindOfClass:[NSNumber class]] && isJunk.boolValue;
+    context = message;
+  } else if ([kind isEqualToString:@"mail"]) {
+    UIMailConversationContext *mail = [UIMailConversationContext new];
+    mail.responseSubject = conversationString(fields[@"responseSubject"]) ?: @"";
+    NSNumber *hasCustomSignature = fields[@"responseHasCustomSignature"];
+    mail.responseHasCustomSignature =
+        [hasCustomSignature isKindOfClass:[NSNumber class]] && hasCustomSignature.boolValue;
+    mail.responseSecondaryRecipientIdentifiers =
+        conversationIdentifiers(fields[@"responseSecondaryRecipientIdentifiers"]);
+    context = mail;
+  } else if ([kind isEqualToString:@"base"]) {
+    context = [UIConversationContext new];
+  } else {
+    return nil;
+  }
+
+  context.threadIdentifier = conversationString(fields[@"threadIdentifier"]) ?: @"";
+  context.selfIdentifiers = conversationIdentifiers(fields[@"selfIdentifiers"]);
+  context.responsePrimaryRecipientIdentifiers = conversationIdentifiers(fields[@"responsePrimaryRecipientIdentifiers"]);
+
+  NSMutableDictionary<NSString *, NSPersonNameComponents *> *names = [NSMutableDictionary new];
+  NSDictionary *participantNames = conversationDictionary(fields[@"participantNameByIdentifier"]);
+  for (NSString *identifier in participantNames) {
+    names[identifier] = conversationPersonName(participantNames[identifier]);
+  }
+  context.participantNameByIdentifier = names;
+
+  NSMutableArray<UIConversationEntry *> *entries = [NSMutableArray new];
+  id rawEntries = fields[@"entries"];
+  if ([rawEntries isKindOfClass:[NSArray class]]) {
+    for (id rawEntry in rawEntries) {
+      if (UIConversationEntry *entry = conversationEntry(context, conversationDictionary(rawEntry))) {
+        [entries addObject:entry];
+      }
+    }
+  }
+  context.entries = entries;
+
+  return context;
 }
 #endif

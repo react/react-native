@@ -38,39 +38,49 @@
   [self.swiftContainerView resetStyles];
 }
 
+- (void)beginFilterUpdates
+{
+  [self.swiftContainerView beginFilterUpdates];
+}
+
+- (void)commitFilterUpdates
+{
+  [self.swiftContainerView commitFilterUpdates];
+}
+
 - (void)updateContentView:(UIView *)view
 {
   return [self.swiftContainerView updateContentView:view];
 }
 
-- (void)updateBlurRadius:(NSNumber *)radius
+- (void)addBlurRadius:(NSNumber *)radius
 {
-  [self.swiftContainerView updateBlurRadius:radius];
+  [self.swiftContainerView addBlurRadius:radius];
 }
 
-- (void)updateGrayscale:(NSNumber *)grayscale
+- (void)addGrayscale:(NSNumber *)grayscale
 {
-  [self.swiftContainerView updateGrayscale:grayscale];
+  [self.swiftContainerView addGrayscale:grayscale];
 }
 
-- (void)updateSaturation:(NSNumber *)saturation
+- (void)addSaturation:(NSNumber *)saturation
 {
-  [self.swiftContainerView updateSaturation:saturation];
+  [self.swiftContainerView addSaturation:saturation];
 }
 
-- (void)updateContrast:(NSNumber *)contrast
+- (void)addContrast:(NSNumber *)contrast
 {
-  [self.swiftContainerView updateContrast:contrast];
+  [self.swiftContainerView addContrast:contrast];
 }
 
-- (void)updateHueRotate:(NSNumber *)degrees
+- (void)addHueRotate:(NSNumber *)degrees
 {
-  [self.swiftContainerView updateHueRotate:degrees];
+  [self.swiftContainerView addHueRotate:degrees];
 }
 
-- (void)updateDropShadow:(NSNumber *)standardDeviation x:(NSNumber *)x y:(NSNumber *)y color:(UIColor *)color
+- (void)addDropShadow:(NSNumber *)standardDeviation x:(NSNumber *)x y:(NSNumber *)y color:(UIColor *)color
 {
-  [self.swiftContainerView updateDropShadowWithStandardDeviation:standardDeviation x:x y:y color:color];
+  [self.swiftContainerView addDropShadowWithStandardDeviation:standardDeviation x:x y:y color:color];
 }
 
 - (void)updateLayoutWithBounds:(CGRect)bounds

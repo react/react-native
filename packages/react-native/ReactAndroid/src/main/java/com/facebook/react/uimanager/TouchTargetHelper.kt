@@ -136,7 +136,7 @@ public object TouchTargetHelper {
 
       if (firstReactAncestor > 0 && firstReactAncestor <= pathAccumulator.size) {
         // Drop non-React views from the path trace
-        pathAccumulator.subList(firstReactAncestor, pathAccumulator.size)
+        pathAccumulator.subList(0, firstReactAncestor).clear()
       }
 
       if (reactTargetView != null) {

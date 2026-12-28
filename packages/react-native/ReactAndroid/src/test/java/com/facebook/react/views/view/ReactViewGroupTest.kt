@@ -246,6 +246,41 @@ class ReactViewGroupTest {
   }
 
   @Test
+  fun `View clipping - removing a later child while clipping one does not crash`() {
+    val rvg = clippingViewGroup()
+    val clippedByScroll = TestView(context, 0)
+    val removed = TestView(context, 200)
+    val visible = TestView(context, 10)
+    rvg.addViewWithSubviewClippingEnabled(clippedByScroll, 0)
+    rvg.addViewWithSubviewClippingEnabled(removed, 1)
+    rvg.addViewWithSubviewClippingEnabled(visible, 2)
+    rvg.removeChildWhenDetached(detached = clippedByScroll, toRemove = removed)
+
+    clippedByScroll.offsetTopAndBottom(200)
+    rvg.updateClippingRect()
+
+    assertThat(rvg.allChildrenCount).isEqualTo(2)
+    assertThat(rvg.childCount).isEqualTo(1)
+    assertThat(rvg.getChildAt(0)).isSameAs(visible)
+  }
+
+  @Test
+  fun `View clipping - removing an earlier child while clipping the last one does not crash`() {
+    val rvg = clippingViewGroup()
+    val removed = TestView(context, 200)
+    val clippedByScroll = TestView(context, 0)
+    rvg.addViewWithSubviewClippingEnabled(removed, 0)
+    rvg.addViewWithSubviewClippingEnabled(clippedByScroll, 1)
+    rvg.removeChildWhenDetached(detached = clippedByScroll, toRemove = removed)
+
+    clippedByScroll.offsetTopAndBottom(200)
+    rvg.updateClippingRect()
+
+    assertThat(rvg.allChildrenCount).isEqualTo(1)
+    assertThat(rvg.childCount).isEqualTo(0)
+  }
+
+  @Test
   fun `mix blend mode - drawing a child reads no sibling's blend mode`() {
     fun blendModeReadsPerChild(childCount: Int): Int {
       val rvg = ReactViewGroup(context)
@@ -442,6 +477,69 @@ class ReactViewGroupTest {
     assertThat(outer.hasOverlappingRendering()).isTrue()
   }
 
+  @Test
+  fun `removing a child from a zero-width view invalidates its ancestors`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 0, 149, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).containsExactly(group)
+  }
+
+  @Test
+  fun `removing a child from a zero-height view invalidates its ancestors`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 200, 91, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).containsExactly(group)
+  }
+
+  @Test
+  fun `removing all children from an empty-bounds view invalidates its ancestors once per child`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 0, 149, childCount = 2)
+
+    group.removeAllViews()
+
+    assertThat(root.invalidatedTargets).containsExactly(group, group)
+  }
+
+  @Test
+  fun `removing a child from a laid-out view adds no ancestor invalidation of its own`() {
+    val root = attachedInvalidationRecordingRoot()
+    val group = laidOutGroupWithChildren(root, 0, 91, 200, 149, childCount = 1)
+
+    group.removeViewAt(0)
+
+    assertThat(root.invalidatedTargets).isEmpty()
+  }
+
+  private fun attachedInvalidationRecordingRoot(): DescendantInvalidationRecordingLayout {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val root = DescendantInvalidationRecordingLayout(activity)
+    activity.setContentView(root)
+    return root
+  }
+
+  private fun laidOutGroupWithChildren(
+      root: DescendantInvalidationRecordingLayout,
+      left: Int,
+      top: Int,
+      right: Int,
+      bottom: Int,
+      childCount: Int,
+  ): ReactViewGroup {
+    val group = ReactViewGroup(root.context)
+    root.addView(group)
+    group.layout(left, top, right, bottom)
+    repeat(childCount) { group.addView(ReactViewGroup(root.context)) }
+    root.invalidatedTargets.clear()
+    return group
+  }
+
   // Mirrors the ViewManager mount/unmount hooks: attach/detach the child, then refresh the cache.
   private fun mount(parent: ReactViewGroup, child: View) {
     parent.addView(child)
@@ -454,6 +552,32 @@ class ReactViewGroupTest {
   }
 
   private fun elevatedChild(): View = View(context).apply { elevation = 10f }
+
+  private fun clippingViewGroup(): ReactViewGroup {
+    val rvg = ReactViewGroup(context)
+    rvg.left = 0
+    rvg.right = 100
+    rvg.top = 0
+    rvg.bottom = 100
+    FrameLayout(context).addView(rvg)
+    rvg.removeClippedSubviews = true
+    return rvg
+  }
+
+  // Stands in for a mount that runs synchronously while a child is being detached.
+  private fun ReactViewGroup.removeChildWhenDetached(detached: View, toRemove: View) {
+    setOnHierarchyChangeListener(
+        object : ViewGroup.OnHierarchyChangeListener {
+          override fun onChildViewAdded(parent: View, child: View) = Unit
+
+          override fun onChildViewRemoved(parent: View, child: View) {
+            if (child === detached) {
+              removeViewWithSubviewClippingEnabled(toRemove)
+            }
+          }
+        }
+    )
+  }
 
   private fun enablePointerEvents() {
     @Suppress("DEPRECATION")
@@ -482,6 +606,15 @@ private class AccessibilityEventRecordingViewGroup(context: Context) : ReactView
   override fun sendAccessibilityEvent(eventType: Int) {
     sentAccessibilityEvents.add(eventType)
     super.sendAccessibilityEvent(eventType)
+  }
+}
+
+private class DescendantInvalidationRecordingLayout(context: Context) : FrameLayout(context) {
+  val invalidatedTargets = mutableListOf<View>()
+
+  override fun onDescendantInvalidated(child: View, target: View) {
+    invalidatedTargets.add(target)
+    super.onDescendantInvalidated(child, target)
   }
 }
 

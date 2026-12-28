@@ -5,6 +5,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -25,11 +26,12 @@ const deprecated = () => {
   );
 };
 
-function findCommunityCli(startDir /*: string */ = process.cwd()) {
+function findCommunityCli(/** @type {string} */ startDir = process.cwd()) {
   // With isolated node_modules (eg pnpm), we won't be able to find
   // `@react-native-community/cli` starting from the `react-native` directory.
   // Instead, we should use the project root, which we assume to be the cwd.
-  const options /*: {paths?: Array<string>, ...} */ = {paths: [startDir]};
+  /** @type {{paths?: Array<string>, ...}} */
+  const options = {paths: [startDir]};
   const rncli = require.resolve(COMMUNITY_CLI_PACKAGE, options);
   const manifestPath = require.resolve(
     `${COMMUNITY_CLI_PACKAGE}/package.json`,
@@ -46,7 +48,7 @@ function findCommunityCli(startDir /*: string */ = process.cwd()) {
   return require(rncli);
 }
 
-function isMissingCliDependency(error /*: Error */) {
+function isMissingCliDependency(/** @type {Error} */ error) {
   return (
     // $FlowFixMe[prop-missing]
     error.code === 'MODULE_NOT_FOUND' &&
@@ -54,17 +56,14 @@ function isMissingCliDependency(error /*: Error */) {
   );
 }
 
-let cli /*: Readonly<{
-  bin: string,
-  loadConfig: $FlowFixMe,
-  run: () => void
-}> */ = {
+/** @type {Readonly<{bin: string, loadConfig: $FlowFixMe, run: () => void}>} */
+let cli = {
   bin: '/dev/null',
   loadConfig: deprecated,
   run: deprecated,
 };
 
-function warnWithExplicitDependency(version /*: string */ = '*') {
+function warnWithExplicitDependency(/** @type {string} */ version = '*') {
   console.warn(`
 ${styleText('yellow', '⚠')}️ ${styleText(['dim'], 'react-native')} depends on ${styleText('dim', '@react-native-community/cli')} for cli commands. To fix update your ${styleText(['dim'], 'package.json')} to include:
 

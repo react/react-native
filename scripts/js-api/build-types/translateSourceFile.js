@@ -29,8 +29,10 @@ const preTransforms: Array<PreTransformFn> = [
   require('./transforms/flow/replaceNullablePropertiesWithUndefined'),
   require('./transforms/flow/reattachDocComments'),
   require('./transforms/flow/ensureNoUnprefixedProps'),
+  require('./transforms/flow/encodeComputedSymbolKeys'),
 ];
 const postTransforms = (filePath: string): Array<PluginObj<unknown>> => [
+  require('./transforms/typescript/decodeComputedSymbolKeys'),
   require('./transforms/typescript/convertTypeAliasesToInterfaces'),
   require('./transforms/typescript/ensureUndefinedOnOptionalMembers'),
   require('./transforms/typescript/replaceProtectedConstructors'),

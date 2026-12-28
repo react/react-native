@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0128ee1e6f9a35114e76a548f1ccc8ab>>
+ * @generated SignedSource<<f5bc17acbc423a770ffcff24f5069454>>
  */
 
 /**
@@ -43,16 +43,10 @@ public object ReactNativeFeatureFlags {
   public fun cdpInteractionMetricsEnabled(): Boolean = accessor.cdpInteractionMetricsEnabled()
 
   /**
-   * Use a C++ implementation of Native Animated instead of the platform implementation.
+   * When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.
    */
   @JvmStatic
-  public fun cxxNativeAnimatedEnabled(): Boolean = accessor.cxxNativeAnimatedEnabled()
-
-  /**
-   * When enabled, sets the default overflow style for Text components to hidden instead of visible.
-   */
-  @JvmStatic
-  public fun defaultTextToOverflowHidden(): Boolean = accessor.defaultTextToOverflowHidden()
+  public fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean = accessor.deferPreparedLayoutReactTagsToMountAndroid()
 
   /**
    * When enabled, iOS TextInput applies edits that JS transforms (e.g. maxLength truncation) incrementally after the UIKit text change delegate call returns, avoiding synchronous text and selection rewrites that can deadlock UIKeyboardTaskQueue.
@@ -79,34 +73,10 @@ public object ReactNativeFeatureFlags {
   public fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean = accessor.disableIdleMountItemFrameCallbackRearmAndroid()
 
   /**
-   * Force disable view preallocation for images triggered from createNode off the main thread on Android
-   */
-  @JvmStatic
-  public fun disableImageViewPreallocationAndroid(): Boolean = accessor.disableImageViewPreallocationAndroid()
-
-  /**
    * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
    */
   @JvmStatic
   public fun disableMountItemReorderingAndroid(): Boolean = accessor.disableMountItemReorderingAndroid()
-
-  /**
-   * Force disable subview clipping for ReactViewGroup on Android
-   */
-  @JvmStatic
-  public fun disableSubviewClippingAndroid(): Boolean = accessor.disableSubviewClippingAndroid()
-
-  /**
-   * Turns off the global measurement cache used by TextLayoutManager on Android.
-   */
-  @JvmStatic
-  public fun disableTextLayoutManagerCacheAndroid(): Boolean = accessor.disableTextLayoutManagerCacheAndroid()
-
-  /**
-   * Force disable view preallocation triggered from createNode off the main thread on Android
-   */
-  @JvmStatic
-  public fun disableViewPreallocationAndroid(): Boolean = accessor.disableViewPreallocationAndroid()
 
   /**
    * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
@@ -121,10 +91,16 @@ public object ReactNativeFeatureFlags {
   public fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = accessor.enableAccumulatedUpdatesInRawPropsAndroid()
 
   /**
-   * Enables various optimizations throughout the path of measuring text on Android.
+   * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
    */
   @JvmStatic
-  public fun enableAndroidTextMeasurementOptimizations(): Boolean = accessor.enableAndroidTextMeasurementOptimizations()
+  public fun enableAliasedTextRoleInheritance(): Boolean = accessor.enableAliasedTextRoleInheritance()
+
+  /**
+   * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
+   */
+  @JvmStatic
+  public fun enableAnimatedTransformsInLayoutQueries(): Boolean = accessor.enableAnimatedTransformsInLayoutQueries()
 
   /**
    * Runs multi-source image disk-cache checks asynchronously on Android.
@@ -155,6 +131,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableDestroyShadowTreeRevisionAsync(): Boolean = accessor.enableDestroyShadowTreeRevisionAsync()
+
+  /**
+   * Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.
+   */
+  @JvmStatic
+  public fun enableDirectSubtreeMutations(): Boolean = accessor.enableDirectSubtreeMutations()
 
   /**
    * When enabled a subset of components will avoid double measurement on Android.
@@ -193,10 +175,22 @@ public object ReactNativeFeatureFlags {
   public fun enableFabricLogs(): Boolean = accessor.enableFabricLogs()
 
   /**
+   * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
+   */
+  @JvmStatic
+  public fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean = accessor.enableFlexItemPercentMinMaxAgainstContainerInStrictMode()
+
+  /**
    * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
    */
   @JvmStatic
   public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = accessor.enableFlexboxAutoMinSizeInStrictMode()
+
+  /**
+   * Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.
+   */
+  @JvmStatic
+  public fun enableFlushSync(): Boolean = accessor.enableFlushSync()
 
   /**
    * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.
@@ -217,16 +211,40 @@ public object ReactNativeFeatureFlags {
   public fun enableIOSTextBaselineOffsetPerLine(): Boolean = accessor.enableIOSTextBaselineOffsetPerLine()
 
   /**
+   * Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.
+   */
+  @JvmStatic
+  public fun enableIOSTextStorageWithoutNotifications(): Boolean = accessor.enableIOSTextStorageWithoutNotifications()
+
+  /**
    * iOS Views will clip to their padding box vs border box
    */
   @JvmStatic
   public fun enableIOSViewClipToPaddingBox(): Boolean = accessor.enableIOSViewClipToPaddingBox()
 
   /**
+   * iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.
+   */
+  @JvmStatic
+  public fun enableIOSViewNativeUniformBorder(): Boolean = accessor.enableIOSViewNativeUniformBorder()
+
+  /**
+   * On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.
+   */
+  @JvmStatic
+  public fun enableIdleTimerStopAndroid(): Boolean = accessor.enableIdleTimerStopAndroid()
+
+  /**
    * When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout
    */
   @JvmStatic
   public fun enableImagePrefetchingAndroid(): Boolean = accessor.enableImagePrefetchingAndroid()
+
+  /**
+   * When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.
+   */
+  @JvmStatic
+  public fun enableImagePrepareForDisplayIOS(): Boolean = accessor.enableImagePrepareForDisplayIOS()
 
   /**
    * When enabled, Image `tintColor` is handled as a true optional: any defined color is applied as a tint — including `transparent` (alpha 0), which renders the image invisible — and an unset value clears a previously applied tint. When disabled, the prior behavior is preserved, where a transparent `tintColor` is treated as unassigned and the image renders untinted.
@@ -263,6 +281,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableInteractableResponderViews(): Boolean = accessor.enableInteractableResponderViews()
+
+  /**
+   * When enabled, inline text with a button role produces a ClickableSpan (like a link).
+   */
+  @JvmStatic
+  public fun enableInteractiveInlineButtons(): Boolean = accessor.enableInteractiveInlineButtons()
 
   /**
    * This is to fix the issue with interop view manager where component descriptor lookup is causing ViewManager to preload.
@@ -319,10 +343,22 @@ public object ReactNativeFeatureFlags {
   public fun enableNativeCSSParsing(): Boolean = accessor.enableNativeCSSParsing()
 
   /**
+   * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
+   */
+  @JvmStatic
+  public fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean = accessor.enablePercentHeightAgainstDefiniteOwnerInStrictMode()
+
+  /**
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
    */
   @JvmStatic
   public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = accessor.enablePreallocatedPropsDiffOnInsertAndroid()
+
+  /**
+   * Expose accessibility character locations for prepared text on Android 14 and later.
+   */
+  @JvmStatic
+  public fun enablePreparedTextAccessibilityCharacterLocations(): Boolean = accessor.enablePreparedTextAccessibilityCharacterLocations()
 
   /**
    * Enables caching text layout artifacts for later reuse
@@ -347,6 +383,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableSwiftUIBasedFilters(): Boolean = accessor.enableSwiftUIBasedFilters()
+
+  /**
+   * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.
+   */
+  @JvmStatic
+  public fun enableTimerSleepAndroid(): Boolean = accessor.enableTimerSleepAndroid()
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.
@@ -401,6 +443,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun fixMappingOfEventPrioritiesBetweenFabricAndReact(): Boolean = accessor.fixMappingOfEventPrioritiesBetweenFabricAndReact()
+
+  /**
+   * Flushes TextInput state updates synchronously on Android when a multiline input changes line count, so the new height mounts in the same frame instead of the content jumping. Pairs with enableFollowUpMountItemDispatchAndroid for updates that happen during mount dispatch.
+   */
+  @JvmStatic
+  public fun fixMultilineContentJumpAndroid(): Boolean = accessor.fixMultilineContentJumpAndroid()
 
   /**
    * Dispatches `onMomentumScrollBegin` and `onMomentumScrollEnd` as an ordered pair for animated programmatic scrolls on iOS, and neither for non-animated programmatic scrolls.
@@ -511,6 +559,12 @@ public object ReactNativeFeatureFlags {
   public fun redBoxV2IOS(): Boolean = accessor.redBoxV2IOS()
 
   /**
+   * Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.
+   */
+  @JvmStatic
+  public fun serializeModalPresentationIOS(): Boolean = accessor.serializeModalPresentationIOS()
+
+  /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
    */
   @JvmStatic
@@ -541,6 +595,12 @@ public object ReactNativeFeatureFlags {
   public fun skipUnchangedChildrenInDifferentiator(): Boolean = accessor.skipUnchangedChildrenInDifferentiator()
 
   /**
+   * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
+   */
+  @JvmStatic
+  public fun skipUnhandledImageLoadEventsAndroid(): Boolean = accessor.skipUnhandledImageLoadEventsAndroid()
+
+  /**
    * Override getClipBounds on Android views to return the padding box when overflow is hidden
    */
   @JvmStatic
@@ -565,16 +625,16 @@ public object ReactNativeFeatureFlags {
   public fun updateRuntimeShadowNodeReferencesOnCommitThread(): Boolean = accessor.updateRuntimeShadowNodeReferencesOnCommitThread()
 
   /**
-   * In Bridgeless mode, use the always available javascript error reporting pipeline.
-   */
-  @JvmStatic
-  public fun useAlwaysAvailableJSErrorHandling(): Boolean = accessor.useAlwaysAvailableJSErrorHandling()
-
-  /**
    * Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.
    */
   @JvmStatic
   public fun useFabricInterop(): Boolean = accessor.useFabricInterop()
+
+  /**
+   * When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.
+   */
+  @JvmStatic
+  public fun useJavaPreparedLayoutCacheAndroid(): Boolean = accessor.useJavaPreparedLayoutCacheAndroid()
 
   /**
    * When enabled, the native view configs are used in bridgeless mode.

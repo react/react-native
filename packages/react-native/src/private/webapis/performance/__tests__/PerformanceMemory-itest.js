@@ -18,6 +18,7 @@ describe('performance.memory', () => {
   it('provides memory info', () => {
     const memoryInfo = performance.memory;
 
+    expect(String(memoryInfo)).toBe('[object MemoryInfo]');
     expect(memoryInfo.usedJSHeapSize).toBeGreaterThan(0);
     expect(memoryInfo.totalJSHeapSize).toBeGreaterThan(0);
   });

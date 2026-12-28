@@ -50,18 +50,10 @@ class ConcreteComponentDescriptor : public ComponentDescriptor {
       RawPropsParser &&rawPropsParser = {})
       : ComponentDescriptor(parameters, std::move(rawPropsParser))
   {
-    // The parser's `keys_` / `nameToIndex_` are only consumed by
-    // `RawProps::at()`, which is reached exclusively through the classic
-    // per-field `convertRawProp` path. When `ConcreteProps` opts into the
-    // iterator-setter path and the runtime flag is on, `parse()` is never
-    // called, so the O(n²) preparation here is wasted. Skip it.
-    if constexpr (HasIteratorSetterCtor<ConcreteProps>) {
-      if (!ReactNativeFeatureFlags_DO_NOT_USE::enableCppPropsIteratorSetter()) {
-        rawPropsParser_.prepare<ConcreteProps>();
-      }
-    } else {
-      rawPropsParser_.prepare<ConcreteProps>();
-    }
+    // An existing descriptor can fall back to classic parsing after a flag override.
+    // TODO: Once the iterator setter is always enabled, prepare only
+    // for props types that still use the classic parser.
+    rawPropsParser_.prepare<ConcreteProps>();
   }
 
   ComponentHandle getComponentHandle() const override

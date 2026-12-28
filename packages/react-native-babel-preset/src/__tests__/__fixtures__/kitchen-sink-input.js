@@ -195,8 +195,11 @@ const LegacyComponent = React.createClass({
   getInitialState() {
     return {count: 0};
   },
+  // $FlowFixMe[missing-local-annot]
   render() {
     // $FlowExpectedError[object-this-reference] - Testing legacy this reference
+    // $FlowFixMe[prop-missing]
+    // $FlowFixMe[incompatible-use]
     return <div>{this.state.count}</div>;
   },
 });

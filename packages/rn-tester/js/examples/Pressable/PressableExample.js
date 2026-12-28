@@ -147,9 +147,9 @@ function PressableDelayEvents() {
 
   function appendEvent(eventName: string) {
     const limit = 6;
-    const newEventLog = eventLog.slice(0, limit - 1);
-    newEventLog.unshift(eventName);
-    setEventLog(newEventLog);
+    setEventLog(current => {
+      return [eventName].concat(current.slice(0, limit - 1));
+    });
   }
 
   return (

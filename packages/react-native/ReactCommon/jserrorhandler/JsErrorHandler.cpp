@@ -234,8 +234,7 @@ void JsErrorHandler::handleError(
   // TODO: Current error parsing works and is stable. Can investigate using
   // REGEX_HERMES to get additional Hermes data, though it requires JS setup
 
-  if (!ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling() &&
-      _isRuntimeReady) {
+  if (_isRuntimeReady) {
     try {
       handleJSError(runtime, error, isFatal);
       return;

@@ -10,6 +10,7 @@
 #include <cassert>
 #include <cstdint>
 
+#include <yoga/YGMacros.h>
 #include <yoga/numeric/FloatOptional.h>
 #include <yoga/style/SmallValueBuffer.h>
 #include <yoga/style/StyleLength.h>
@@ -120,6 +121,10 @@ class StyleValuePool {
       return FloatOptional{value};
     }
   }
+
+  // Exported because the inline methods of the exported Style call it
+  YG_EXPORT FloatOptional
+  resolveLength(StyleValueHandle handle, float referenceLength) const;
 
   float getStoredValue(StyleValueHandle handle) const {
     assert(

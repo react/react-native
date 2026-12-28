@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -29,9 +30,10 @@ async function main() {
     values: {help},
   } = parseArgs({
     allowPositionals: true,
+    /** @type {{[key: string]: util$ParseArgsOption}} */
     options: {
       help: {type: 'boolean'},
-    } /*:: as {[key: string]: util$ParseArgsOption} */,
+    },
   });
 
   if (help) {
@@ -58,7 +60,8 @@ async function main() {
   await validateDotSlashArtifacts();
 }
 
-async function validateDotSlashArtifacts() /*: Promise<void> */ {
+/** @type {() => Promise<void>} */
+async function validateDotSlashArtifacts() {
   for (const filename of FIRST_PARTY_DOTSLASH_FILES) {
     const fullPath = path.join(REPO_ROOT, filename);
     console.log(`Validating all HTTP providers for ${filename}...`);

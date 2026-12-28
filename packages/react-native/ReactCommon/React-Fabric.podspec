@@ -80,7 +80,7 @@ Pod::Spec.new do |s|
     ss.dependency             "React-callinvoker"
     ss.dependency             "React-timing"
     ss.source_files         = podspec_sources("react/renderer/animationbackend/**/*.{m,mm,cpp,h}", "react/renderer/animationbackend/**/*.{h}")
-    ss.exclude_files        = "react/renderer/animationbackend/tests"
+    ss.exclude_files        = ["react/renderer/animationbackend/tests", "react/renderer/animationbackend/iostests"]
     ss.header_dir           = "react/renderer/animationbackend"
   end
 

@@ -49,7 +49,7 @@ const path = require('node:path');
 
 const realPlist = jest.requireActual<$FlowFixMe>('plist');
 
-function makeXcframework(root /*: string */) /*: string */ {
+function makeXcframework(root: string): string {
   const xcframework = path.join(root, 'React.xcframework');
   const sliceId = 'ios-arm64';
   fs.mkdirSync(path.join(xcframework, sliceId, 'React.framework'), {

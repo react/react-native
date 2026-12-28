@@ -74,7 +74,16 @@ export type ImageResponse = {
   errorMessage?: string,
 };
 
+export type NativeErrorReport = Readonly<{
+  message: string,
+  isFatal: boolean,
+  stackFrameCount: number,
+}>;
+
 interface Spec extends TurboModule {
+  captureNativeErrors: (
+    callback: () => void,
+  ) => ReadonlyArray<NativeErrorReport>;
   startSurface: (
     viewportWidth: number,
     viewportHeight: number,

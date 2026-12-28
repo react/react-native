@@ -70,6 +70,7 @@ async function isPortOccupied(
     server.once('close', () => {
       resolve(result);
     });
-    server.listen({host: hostname, port});
+    // `URL` wraps an IPv6 hostname in brackets, which `listen` does not accept.
+    server.listen({host: hostname.replace(/^\[(.*)\]$/, '$1'), port});
   });
 }

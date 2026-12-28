@@ -19,42 +19,38 @@ export default function setUpPerformance() {
 
   initialized = true;
 
-  const Performance = require('../webapis/performance/Performance').default;
+  const {
+    createPerformance,
+    default: Performance,
+  } = require('../webapis/performance/Performance');
 
-  // We don't use `polyfillGlobal` to define this lazily because the
-  // `performance` object is always accessed.
   // $FlowExpectedError[cannot-write]
-  global.performance = new Performance();
+  global.performance = createPerformance();
 
-  polyfillGlobal(
-    'EventCounts',
-    () => require('../webapis/performance/EventTiming').EventCounts_public,
-  );
-
-  polyfillGlobal(
-    'Performance',
-    () => require('../webapis/performance/Performance').Performance_public,
-  );
-
-  polyfillGlobal(
-    'PerformanceEntry',
-    () =>
-      require('../webapis/performance/PerformanceEntry')
-        .PerformanceEntry_public,
-  );
-
-  polyfillGlobal(
-    'PerformanceEventTiming',
-    () =>
-      require('../webapis/performance/EventTiming')
-        .PerformanceEventTiming_public,
-  );
+  // Creating `performance` already loads these modules.
+  const {
+    EventCounts,
+    PerformanceEventTiming,
+  } = require('../webapis/performance/EventTiming');
+  const PerformanceEntry =
+    require('../webapis/performance/PerformanceEntry').default;
+  for (const [name, value] of Object.entries({
+    EventCounts,
+    Performance,
+    PerformanceEntry,
+    PerformanceEventTiming,
+  })) {
+    Object.defineProperty(globalThis, name, {
+      value,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+  }
 
   polyfillGlobal(
     'PerformanceLongTaskTiming',
-    () =>
-      require('../webapis/performance/LongTasks')
-        .PerformanceLongTaskTiming_public,
+    () => require('../webapis/performance/LongTasks').PerformanceLongTaskTiming,
   );
 
   polyfillGlobal(
@@ -64,8 +60,7 @@ export default function setUpPerformance() {
 
   polyfillGlobal(
     'PerformanceMeasure',
-    () =>
-      require('../webapis/performance/UserTiming').PerformanceMeasure_public,
+    () => require('../webapis/performance/UserTiming').PerformanceMeasure,
   );
 
   polyfillGlobal(
@@ -78,19 +73,16 @@ export default function setUpPerformance() {
     'PerformanceObserverEntryList',
     () =>
       require('../webapis/performance/PerformanceObserver')
-        .PerformanceObserverEntryList_public,
+        .PerformanceObserverEntryList,
   );
 
   polyfillGlobal(
     'PerformanceResourceTiming',
-    () =>
-      require('../webapis/performance/ResourceTiming')
-        .PerformanceResourceTiming_public,
+    () => require('../webapis/performance/ResourceTiming').default,
   );
 
   polyfillGlobal(
     'TaskAttributionTiming',
-    () =>
-      require('../webapis/performance/LongTasks').TaskAttributionTiming_public,
+    () => require('../webapis/performance/LongTasks').TaskAttributionTiming,
   );
 }

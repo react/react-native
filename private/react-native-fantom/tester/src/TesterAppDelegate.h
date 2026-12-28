@@ -10,6 +10,7 @@
 #include <react/renderer/core/ReactPrimitives.h>
 #include <react/runtime/ReactInstanceConfig.h>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,12 +19,14 @@
 #include "TesterMountingManager.h"
 
 namespace facebook::jsi {
+class Array;
 class Runtime;
-}
+} // namespace facebook::jsi
 
 namespace facebook::react {
 
 class FantomTimerRegistry;
+class NativeErrorCapture;
 class ReactHost;
 class StubQueue;
 class RunLoopObserverManager;
@@ -88,6 +91,8 @@ class TesterAppDelegate {
 
   std::vector<std::string> getConsoleLogs();
 
+  jsi::Array captureNativeErrors(jsi::Runtime &runtime, const std::function<void()> &callback);
+
   std::unique_ptr<ReactHost> reactHost_;
   std::weak_ptr<StubQueue> queue_;
 
@@ -101,6 +106,8 @@ class TesterAppDelegate {
 
  private:
   void runUITick();
+
+  std::shared_ptr<NativeErrorCapture> nativeErrorCapture_;
 
   std::function<void()> onAnimationRender_{nullptr};
 

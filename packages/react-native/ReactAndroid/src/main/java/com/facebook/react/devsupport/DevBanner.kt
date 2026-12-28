@@ -204,7 +204,7 @@ internal open class DevBanner(private val reactInstanceDevHelper: ReactInstanceD
       )
       // A new message resizes the window about its center. Without this, the system animates that
       // move, so the capsule grows from its old left edge and then slides back to center.
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         val popupRoot = content.rootView
         (popupRoot.layoutParams as? WindowManager.LayoutParams)?.let {
           it.setCanPlayMoveAnimation(false)

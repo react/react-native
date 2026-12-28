@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include <yoga/Yoga.h>
 #include <yoga/algorithm/FlexDirection.h>
 #include <yoga/event/event.h>
@@ -29,6 +31,22 @@ bool calculateLayoutInternal(
     SizingMode heightSizingMode,
     float ownerWidth,
     float ownerHeight,
+    bool performLayout,
+    LayoutPassReason reason,
+    LayoutData& layoutMarkerData,
+    uint32_t depth,
+    uint32_t generationCount);
+
+std::optional<float> calculateLayoutImpl(
+    yoga::Node* node,
+    float availableWidth,
+    float availableHeight,
+    Direction ownerDirection,
+    SizingMode widthSizingMode,
+    SizingMode heightSizingMode,
+    float ownerWidth,
+    float ownerHeight,
+    bool hasDefiniteHeight,
     bool performLayout,
     LayoutPassReason reason,
     LayoutData& layoutMarkerData,

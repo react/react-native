@@ -113,6 +113,11 @@ interface DevServerInfo {
 export function getDevServer(): DevServerInfo;
 
 // #endregion
+// #region getShadowNodeFromDOMNode
+
+export {getNodeFromPublicInstance as getShadowNodeFromDOMNode} from '../types_generated/Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance';
+
+// #endregion
 // #region HMRClient
 
 /** Client that receives Fast Refresh updates and applies them at runtime. */

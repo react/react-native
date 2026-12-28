@@ -32,7 +32,7 @@ export default function saveScreenshotArtifacts(
       path.basename(path.dirname(receivedPath)),
       `${path.basename(receivedPath, '.png')}-${identity}`,
     );
-    const images = [
+    const images: Array<[string, ?string]> = [
       ['expected', result.isNew ? null : result.expectedPath],
       ['received', receivedPath],
       ['difference', result.differencePath],

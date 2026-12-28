@@ -160,14 +160,6 @@ class ShadowNodeFamily final : public jsi::NativeState {
 
  private:
   friend ShadowNode;
-  friend State;
-
-  /*
-   * Returns the most recent state if the given `state` is obsolete,
-   * otherwise returns `nullptr`.
-   * To be used by `State` only.
-   */
-  std::shared_ptr<const State> getMostRecentStateIfObsolete(const State &state) const;
 
   EventDispatcher::Weak eventDispatcher_;
   std::shared_ptr<const State> mostRecentState_;

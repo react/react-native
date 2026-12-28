@@ -41,9 +41,9 @@ class HostPlatformViewProps : public BaseViewProps {
   std::optional<NativeDrawable> nativeBackground{};
   std::optional<NativeDrawable> nativeForeground{};
 
-  bool focusable{false};
   bool needsOffscreenAlphaCompositing{false};
   bool renderToHardwareTextureAndroid{false};
+  Float removeClippedSubviewsMargin{0};
   bool screenReaderFocusable{false};
 
   std::optional<int> nextFocusDown{};

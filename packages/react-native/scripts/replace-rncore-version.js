@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -21,19 +22,19 @@ const LAST_BUILD_FILENAME = 'React-Core-prebuilt/.last_build_configuration';
 // Not a valid configuration, so finding it means the swap did not finish.
 const REPLACEMENT_IN_PROGRESS = 'in-progress';
 
-function validateBuildConfiguration(configuration /*: string */) {
+function validateBuildConfiguration(/** @type {string} */ configuration) {
   if (!['Debug', 'Release'].includes(configuration)) {
     throw new Error(`Invalid configuration ${configuration}`);
   }
 }
 
-function validateVersion(version /*: ?string */) {
+function validateVersion(/** @type {string | null | undefined} */ version) {
   if (version == null || version === '') {
     throw new Error('Version cannot be empty');
   }
 }
 
-function shouldReplaceRnCoreConfiguration(configuration /*: string */) {
+function shouldReplaceRnCoreConfiguration(/** @type {string} */ configuration) {
   const fileExists = fs.existsSync(LAST_BUILD_FILENAME);
 
   if (fileExists) {
@@ -60,11 +61,8 @@ function shouldReplaceRnCoreConfiguration(configuration /*: string */) {
   return true;
 }
 
-function replaceRNCoreConfiguration(
-  configuration /*: string */,
-  version /*: string */,
-  podsRoot /*: string */,
-) /*: void */ {
+/** @type {(configuration: string, version: string, podsRoot: string) => void} */
+function replaceRNCoreConfiguration(configuration, version, podsRoot) {
   // Filename comes from rncore.rb
   const tarballURLPath = `${podsRoot}/ReactNativeCore-artifacts/reactnative-core-${version.toLowerCase()}-${configuration.toLowerCase()}.tar.gz`;
 
@@ -130,19 +128,20 @@ function replaceRNCoreConfiguration(
   }
 }
 
-function updateLastBuildConfiguration(configuration /*: string */) {
+function updateLastBuildConfiguration(/** @type {string} */ configuration) {
   console.log(`Updating ${LAST_BUILD_FILENAME} with ${configuration}`);
   fs.writeFileSync(LAST_BUILD_FILENAME, configuration);
 }
 
-function markReplacementInProgress() /*: void */ {
+/** @type {() => void} */
+function markReplacementInProgress() {
   fs.writeFileSync(LAST_BUILD_FILENAME, REPLACEMENT_IN_PROGRESS);
 }
 
 function main(
-  configuration /*: string */,
-  version /*: string */,
-  podsRoot /*: string */,
+  /** @type {string} */ configuration,
+  /** @type {string} */ version,
+  /** @type {string} */ podsRoot,
 ) {
   validateBuildConfiguration(configuration);
   validateVersion(version);

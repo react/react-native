@@ -43,16 +43,17 @@ export function getCxxValueFromDefaultValue(
   }
 }
 
-export function getCxxFollyDynamicAccessorFromDefaultValue(
+export function getCxxValueFromFollyDynamic(
   defaultValue: FeatureFlagValue,
+  dynamicName: string,
 ): string {
   switch (typeof defaultValue) {
     case 'boolean':
-      return 'getBool';
+      return `${dynamicName}.getBool()`;
     case 'number':
-      return 'getDouble';
+      return `${dynamicName}.isInt() ? static_cast<double>(${dynamicName}.getInt()) : ${dynamicName}.getDouble()`;
     case 'string':
-      return 'getString';
+      return `${dynamicName}.getString()`;
     default:
       throw new Error(`Unsupported default value type: ${typeof defaultValue}`);
   }

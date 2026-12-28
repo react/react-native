@@ -226,11 +226,7 @@ const springImpl = function (
       },
 
       _isUsingNativeDriver: function (): boolean {
-        return (
-          NativeAnimatedHelper.isNativeDriverForced() ||
-          config.useNativeDriver ||
-          false
-        );
+        return NativeAnimatedHelper.shouldUseNativeDriver(config);
       },
     }
   );
@@ -286,11 +282,7 @@ const timingImpl = function (
       },
 
       _isUsingNativeDriver: function (): boolean {
-        return (
-          NativeAnimatedHelper.isNativeDriverForced() ||
-          config.useNativeDriver ||
-          false
-        );
+        return NativeAnimatedHelper.shouldUseNativeDriver(config);
       },
     }
   );
@@ -334,11 +326,7 @@ const decayImpl = function (
       },
 
       _isUsingNativeDriver: function (): boolean {
-        return (
-          NativeAnimatedHelper.isNativeDriverForced() ||
-          config.useNativeDriver ||
-          false
-        );
+        return NativeAnimatedHelper.shouldUseNativeDriver(config);
       },
     }
   );

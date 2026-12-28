@@ -1,4 +1,5 @@
 {
+  "parserOpts": {"flow": "all"},
   "plugins": [
     "flow-parser/babel-plugin",
     "@babel/plugin-transform-flow-strip-types",

@@ -12,7 +12,7 @@ import convertPropToBasicTypes from '../convertPropToBasicTypes';
 import {compareTypes} from '../TypeDiffing.js';
 import {getTestSchema} from './utilities/getTestSchema.js';
 
-function getModule(...filenameComponents: Array<string>) {
+function getModule(...filenameComponents) {
   const schema = getTestSchema(
     __dirname,
     '__fixtures__',
@@ -25,15 +25,15 @@ function getModule(...filenameComponents: Array<string>) {
   const methods = module.spec.methods;
   const emitters = module.spec.eventEmitters;
 
-  function methodLookup(methodName: string) {
+  function methodLookup(methodName) {
     return methods.find(method => method.name === methodName).typeAnnotation;
   }
 
-  function methodParamLookup(methodName: string) {
+  function methodParamLookup(methodName) {
     return methodLookup(methodName).params[0].typeAnnotation;
   }
 
-  function emitterLookup(emitterName: string) {
+  function emitterLookup(emitterName) {
     return emitters.find(emitter => emitter.name === emitterName)
       .typeAnnotation;
   }
@@ -41,7 +41,7 @@ function getModule(...filenameComponents: Array<string>) {
   return [aliasMap, methodParamLookup, methodLookup, emitterLookup, enumMap];
 }
 
-function getComponent(...filenameComponents: Array<string>) {
+function getComponent(...filenameComponents) {
   const schema = getTestSchema(
     __dirname,
     '__fixtures__',
@@ -54,12 +54,12 @@ function getComponent(...filenameComponents: Array<string>) {
 
   const {commands} = firstComponent;
 
-  function commandLookup(commandName: string) {
+  function commandLookup(commandName) {
     return commands.find(command => command.name === commandName)
       .typeAnnotation;
   }
 
-  function propLookup(propName: string) {
+  function propLookup(propName) {
     // This conversion is done in VersionDiffing, so we need to emulate it here.
     return convertPropToBasicTypes(
       firstComponent.props.find(prop => prop.name === propName).typeAnnotation,

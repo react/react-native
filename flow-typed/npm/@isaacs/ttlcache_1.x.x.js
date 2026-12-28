@@ -90,7 +90,7 @@ declare module '@isaacs/ttlcache' {
      * Iterating over the cache itself yields the same results as
      * `cache.entries()`
      */
-    @@iterator(): Iterator<[K, V]>;
+    [Symbol.iterator](): Iterator<[K, V]>;
 
     /**
      * Cancel the timer and stop automatically expiring entries.

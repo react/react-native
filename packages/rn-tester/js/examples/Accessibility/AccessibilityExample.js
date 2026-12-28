@@ -22,6 +22,7 @@ import * as React from 'react';
 import {createRef, useEffect, useRef, useState} from 'react';
 import {
   AccessibilityInfo,
+  ActivityIndicator,
   Alert,
   Button,
   Image,
@@ -1507,7 +1508,7 @@ class EnabledExample extends React.Component<
   state: {isEnabled: boolean} = {
     isEnabled: false,
   };
-  _subscription: EventSubscription;
+  _subscription: EventSubscription | undefined;
   componentDidMount(): null | Promise<unknown> {
     this._subscription = AccessibilityInfo.addEventListener(
       this.props.eventListener,
@@ -2269,6 +2270,16 @@ function AriaHiddenExample(): React.Node {
         source={require('../../assets/like.png')}
         style={styles.button}
       />
+
+      <ScrollView aria-hidden={ariaHidden} style={{maxHeight: 60}}>
+        <RNTesterText>
+          {ariaHidden
+            ? 'ScrollView content that should be hidden'
+            : 'ScrollView content that should be accessible'}
+        </RNTesterText>
+      </ScrollView>
+
+      <ActivityIndicator aria-hidden={ariaHidden} />
     </View>
   );
 }

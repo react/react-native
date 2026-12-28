@@ -15,9 +15,8 @@ export type ExtendedError = Error &
     componentStack?: ?string,
     isComponentError?: boolean,
     type?: string,
-    // Note: A field keyed by the Symbol ExceptionsManager.decoratedExtraDataKey is also read from ExtendedErrors.
-    // This field isn't documented in the types as Flow does not support this usecase, but it's effectively:
-    // [decoratedExtraDataKey]?: {[string]: mixed},
+    // Keyed by ExceptionsManager.decoratedExtraDataKey.
+    RN$ErrorExtraDataKey?: {[key: string]: unknown},
 
     // Included for native errors
     cause?: {

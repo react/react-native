@@ -13,8 +13,11 @@ import NativeToastAndroid from './NativeToastAndroid';
 /**
  * Displays Android toast messages.
  *
+ * ToastAndroid is deprecated and will be removed in a future release.
+ *
  * @see https://reactnative.dev/docs/toastandroid
  * @platform android
+ * @deprecated
  */
 
 const ToastAndroidConstants = NativeToastAndroid.getConstants();

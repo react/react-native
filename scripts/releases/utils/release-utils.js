@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -12,11 +13,10 @@
 
 const {echo, exec, exit, test} = require('shelljs');
 
-/*::
-type BuildType = 'dry-run' | 'release' | 'nightly';
-*/
+/** @typedef {'dry-run' | 'release' | 'nightly'} BuildType */
 
-function generateAndroidArtifacts(releaseVersion /*: string */) {
+/** @type {(releaseVersion: string) => void} */
+function generateAndroidArtifacts(releaseVersion) {
   // -------- Generating Android Artifacts
   echo('Generating Android artifacts inside /tmp/maven-local');
   if (exec('./gradlew publishAllToMavenTempLocal').code) {
@@ -54,10 +54,8 @@ function generateAndroidArtifacts(releaseVersion /*: string */) {
   });
 }
 
-function publishAndroidArtifactsToMaven(
-  releaseVersion /*: string */,
-  buildType /*: BuildType */,
-) {
+/** @type {(releaseVersion: string, buildType: BuildType) => void} */
+function publishAndroidArtifactsToMaven(releaseVersion, buildType) {
   // We want to gate ourselves against accidentally publishing a 1.x or a 1000.x on
   // maven central which will break the semver for our artifacts.
   if (buildType === 'release' && releaseVersion.startsWith('0.')) {
@@ -81,10 +79,8 @@ function publishAndroidArtifactsToMaven(
   echo('Finished publishing Android artifacts to Maven Central');
 }
 
-function publishExternalArtifactsToMaven(
-  releaseVersion /*: string */,
-  buildType /*: BuildType */,
-) {
+/** @type {(releaseVersion: string, buildType: BuildType) => void} */
+function publishExternalArtifactsToMaven(releaseVersion, buildType) {
   // We want to gate ourselves against accidentally publishing a 1.x or a 1000.x on
   // maven central which will break the semver for our artifacts.
   if (buildType === 'release' && releaseVersion.startsWith('0.')) {
@@ -117,7 +113,8 @@ function publishExternalArtifactsToMaven(
   echo('Finished publishing external artifacts to Maven Central');
 }
 
-function failIfTagExists(version /*: string */, buildType /*: BuildType */) {
+/** @type {(version: string, buildType: BuildType) => void} */
+function failIfTagExists(version, buildType) {
   // When dry-run in stable branch, the tag already exists.
   // We are bypassing the tag-existence check when in a dry-run to have the CI pass
   if (buildType === 'dry-run') {
@@ -132,7 +129,8 @@ function failIfTagExists(version /*: string */, buildType /*: BuildType */) {
   }
 }
 
-function checkIfTagExists(version /*: string */) {
+/** @type {(version: string) => boolean} */
+function checkIfTagExists(version) {
   const {code, stdout} = exec('git tag -l', {silent: true});
   if (code !== 0) {
     throw new Error('Failed to retrieve the list of tags');

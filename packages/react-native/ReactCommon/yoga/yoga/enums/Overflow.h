@@ -19,11 +19,12 @@ enum class Overflow : uint8_t {
   Visible = YGOverflowVisible,
   Hidden = YGOverflowHidden,
   Scroll = YGOverflowScroll,
+  Clip = YGOverflowClip,
 };
 
 template <>
 constexpr int32_t ordinalCount<Overflow>() {
-  return 3;
+  return 4;
 }
 
 constexpr Overflow scopedEnum(YGOverflow unscoped) {

@@ -34,8 +34,19 @@ module.exports = {
     return require('./Libraries/Components/ActivityIndicator/ActivityIndicator')
       .default;
   },
+  /**
+   * @deprecated Button is deprecated and will be removed in a future release.
+   * Build your own button with Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get Button() {
+    warnOnce(
+      'button-deprecated',
+      'Button is deprecated and will be removed in a future release. ' +
+        'Build your own button with Pressable instead. ' +
+        'See https://reactnative.dev/docs/pressable',
+    );
     return require('./Libraries/Components/Button').default;
   },
   /**
@@ -175,20 +186,40 @@ module.exports = {
   get TextInput() {
     return require('./Libraries/Components/TextInput/TextInput').default;
   },
+  /**
+   * @deprecated TouchableHighlight is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableHighlight() {
     return require('./Libraries/Components/Touchable/TouchableHighlight')
       .default;
   },
+  /**
+   * @deprecated TouchableNativeFeedback is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableNativeFeedback() {
     return require('./Libraries/Components/Touchable/TouchableNativeFeedback')
       .default;
   },
+  /**
+   * @deprecated TouchableOpacity is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableOpacity() {
     return require('./Libraries/Components/Touchable/TouchableOpacity').default;
   },
+  /**
+   * @deprecated TouchableWithoutFeedback is deprecated and will be removed in a future release.
+   * Use Pressable instead.
+   * See https://reactnative.dev/docs/pressable
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get TouchableWithoutFeedback() {
     return require('./Libraries/Components/Touchable/TouchableWithoutFeedback')
@@ -247,8 +278,15 @@ module.exports = {
     return require('./Libraries/Components/AccessibilityInfo/AccessibilityInfo')
       .default;
   },
+  /**
+   * @deprecated ActionSheetIOS is deprecated and will be removed in a future release.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get ActionSheetIOS() {
+    warnOnce(
+      'action-sheet-ios-deprecated',
+      'ActionSheetIOS is deprecated and will be removed in a future release.',
+    );
     return require('./Libraries/ActionSheetIOS/ActionSheetIOS').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
@@ -349,6 +387,16 @@ module.exports = {
     return require('./Libraries/ReactNative/RendererProxy').findNodeHandle;
   },
   // $FlowFixMe[unsafe-getters-setters]
+  get flushSync() {
+    // Only available in the canary and experimental release levels for now.
+    if (
+      !require('./src/private/featureflags/ReactNativeFeatureFlags').enableFlushSync()
+    ) {
+      return undefined;
+    }
+    return require('./Libraries/ReactNative/RendererProxy').flushSync;
+  },
+  // $FlowFixMe[unsafe-getters-setters]
   get I18nManager() {
     return require('./Libraries/ReactNative/I18nManager').default;
   },
@@ -392,8 +440,19 @@ module.exports = {
   get PanResponder() {
     return require('./Libraries/Interaction/PanResponder').default;
   },
+  /**
+   * @deprecated PermissionsAndroid is deprecated and will be removed in a future release.
+   * Use 'react-native-permissions' instead.
+   * See https://github.com/zoontek/react-native-permissions
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get PermissionsAndroid() {
+    warnOnce(
+      'permissions-android-deprecated',
+      'PermissionsAndroid is deprecated and will be removed in a future release. ' +
+        "Use 'react-native-permissions' instead. " +
+        'See https://github.com/zoontek/react-native-permissions',
+    );
     return require('./Libraries/PermissionsAndroid/PermissionsAndroid').default;
   },
   // $FlowFixMe[unsafe-getters-setters]
@@ -456,8 +515,15 @@ module.exports = {
   get Systrace() {
     return require('./Libraries/Performance/Systrace');
   },
+  /**
+   * @deprecated ToastAndroid is deprecated and will be removed in a future release.
+   */
   // $FlowFixMe[unsafe-getters-setters]
   get ToastAndroid() {
+    warnOnce(
+      'toast-android-deprecated',
+      'ToastAndroid is deprecated and will be removed in a future release.',
+    );
     return require('./Libraries/Components/ToastAndroid/ToastAndroid').default;
   },
   // $FlowFixMe[unsafe-getters-setters]

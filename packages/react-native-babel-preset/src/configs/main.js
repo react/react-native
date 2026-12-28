@@ -116,18 +116,12 @@ const getPreset = (src, options, babel) => {
     transformProfile === 'hermes-stable' ||
     transformProfile === 'hermes-canary';
 
-  // Preserve class syntax and related features for Hermes V1 profiles.
+  // Preserve class syntax, including fields, private elements and static
+  // blocks, for Hermes V1 profiles.
   const preserveClasses = isHermesProfile;
 
-  // Private fields can only be preserved when the surrounding class syntax is
-  // also preserved. Babel's class transform requires the private transforms.
-  const preserveClassPrivate =
-    preserveClasses &&
-    TRUE_VALS.has(
-      options.customTransformOptions?.unstable_preserveClassPrivate,
-    );
-
-  // Preserve async/await syntax if the experiment is enabled.
+  // Preserve async/await syntax if the experiment is enabled. Async generators
+  // are still lowered: Hermes compiles them only behind a compiler flag.
   const preserveAsync = TRUE_VALS.has(
     options.customTransformOptions?.unstable_preserveAsync,
   );
@@ -183,6 +177,11 @@ const getPreset = (src, options, babel) => {
   if (!disableImportExportTransform) {
     extraPlugins.push(
       [require('@babel/plugin-proposal-export-default-from')],
+      // Defers evaluating `import defer * as ns` modules within the CommonJS
+      // transform. A caller that lowers imports itself sees the declaration.
+      // It treats any other import of the same module as eager, so it must run
+      // after the TypeScript transform has removed type-only imports.
+      [require('@babel/plugin-proposal-import-defer')],
       [
         require('@babel/plugin-transform-modules-commonjs'),
         {
@@ -202,9 +201,12 @@ const getPreset = (src, options, babel) => {
     extraPlugins.push([require('@babel/plugin-transform-classes')]);
   }
 
-  extraPlugins.push([
-    require('@babel/plugin-transform-named-capturing-groups-regex'),
-  ]);
+  // Hermes V1 supports named capture groups natively.
+  if (!isHermesProfile) {
+    extraPlugins.push([
+      require('@babel/plugin-transform-named-capturing-groups-regex'),
+    ]);
+  }
 
   if (!preserveDestructuring) {
     extraPlugins.push([
@@ -212,11 +214,15 @@ const getPreset = (src, options, babel) => {
       {useBuiltIns: true},
     ]);
   }
-  if (!preserveAsync && (isNull || src.indexOf('async') !== -1)) {
+  if (isNull || src.indexOf('async') !== -1) {
     extraPlugins.push([
       require('@babel/plugin-transform-async-generator-functions'),
     ]);
-    extraPlugins.push([require('@babel/plugin-transform-async-to-generator')]);
+    if (!preserveAsync) {
+      extraPlugins.push([
+        require('@babel/plugin-transform-async-to-generator'),
+      ]);
+    }
   }
   if (
     isNull ||
@@ -251,6 +257,12 @@ const getPreset = (src, options, babel) => {
     ]);
   }
 
+  const flowParserPluginOptions = {
+    parseLangTypes: 'flow',
+    reactRuntimeTarget: '19',
+    ...options.hermesParserOptions,
+  };
+
   return {
     comments: false,
     compact: options.compact !== false,
@@ -264,24 +276,22 @@ const getPreset = (src, options, babel) => {
         ],
       },
       {
+        parserOpts: {
+          // The mode `flow-parser/babel-plugin` uses when this is unset.
+          flow:
+            (flowParserPluginOptions.parseLangTypes ?? 'all') === 'all'
+              ? 'all'
+              : 'detect',
+        },
         plugins: [
-          [
-            require('flow-parser/babel-plugin'),
-            {
-              parseLangTypes: 'flow',
-              reactRuntimeTarget: '19',
-              ...options.hermesParserOptions,
-            },
-          ],
+          [require('flow-parser/babel-plugin'), flowParserPluginOptions],
           ...(preserveBlockScoping
             ? []
             : [[require('@babel/plugin-transform-block-scoping')]]),
           ...(preserveClasses
             ? []
-            : [[require('@babel/plugin-transform-class-properties'), {loose}]]),
-          ...(preserveClassPrivate
-            ? []
             : [
+                [require('@babel/plugin-transform-class-properties'), {loose}],
                 [require('@babel/plugin-transform-class-static-block')],
                 [require('@babel/plugin-transform-private-methods'), {loose}],
                 [

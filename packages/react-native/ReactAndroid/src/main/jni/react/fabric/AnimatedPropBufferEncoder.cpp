@@ -9,6 +9,8 @@
 
 #include <folly/Conv.h>
 #include <react/renderer/animationbackend/AnimatedPropsSerializer.h>
+#include <react/renderer/graphics/Transform.h>
+#include <react/renderer/graphics/ValueUnit.h>
 #include <array>
 #include <numbers>
 #include <optional>
@@ -383,24 +385,409 @@ bool packDynamicEntryToBuffers(
   }
 }
 
+template <typename T>
+const T& getPropValue(const AnimatedPropBase& animatedProp) {
+  return static_cast<const AnimatedProp<T>&>(animatedProp).value;
+}
+
+bool packValueUnit(
+    const ValueUnit& valueUnit,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  switch (valueUnit.unit) {
+    case UnitType::Point:
+      intBuffer.push_back(CMD_UNIT_PX);
+      doubleBuffer.push_back(static_cast<double>(valueUnit.value));
+      return true;
+    case UnitType::Percent:
+      intBuffer.push_back(CMD_UNIT_PERCENT);
+      doubleBuffer.push_back(static_cast<double>(valueUnit.value));
+      return true;
+    case UnitType::Undefined:
+      return false;
+  }
+  return false;
+}
+
+bool packTypedTransformScalar(
+    int command,
+    const ValueUnit& valueUnit,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  if (valueUnit.unit != UnitType::Point) {
+    return false;
+  }
+  intBuffer.push_back(command);
+  doubleBuffer.push_back(static_cast<double>(valueUnit.value));
+  return true;
+}
+
+bool packTypedTransformOperation(
+    const TransformOperation& operation,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  switch (operation.type) {
+    case TransformOperationType::Identity:
+      return true;
+
+    case TransformOperationType::Perspective:
+      return packTypedTransformScalar(
+          CMD_TRANSFORM_PERSPECTIVE, operation.x, intBuffer, doubleBuffer);
+
+    case TransformOperationType::Scale:
+      if (operation.x == operation.y &&
+          (operation.x == operation.z || operation.z.value == 1.0f)) {
+        return packTypedTransformScalar(
+            CMD_TRANSFORM_SCALE, operation.x, intBuffer, doubleBuffer);
+      }
+      if (operation.z.value != 1.0f) {
+        return false;
+      }
+      if (operation.x.value != 1.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_SCALE_X, operation.x, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      if (operation.y.value != 1.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_SCALE_Y, operation.y, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      return true;
+
+    case TransformOperationType::Translate:
+      if (operation.z.value != 0.0f) {
+        return false;
+      }
+      if (operation.x.value != 0.0f) {
+        intBuffer.push_back(CMD_TRANSFORM_TRANSLATE_X);
+        if (!packValueUnit(operation.x, intBuffer, doubleBuffer)) {
+          return false;
+        }
+      }
+      if (operation.y.value != 0.0f) {
+        intBuffer.push_back(CMD_TRANSFORM_TRANSLATE_Y);
+        if (!packValueUnit(operation.y, intBuffer, doubleBuffer)) {
+          return false;
+        }
+      }
+      return true;
+
+    case TransformOperationType::Rotate:
+      if (operation.x.value != 0.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_ROTATE_X, operation.x, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      if (operation.y.value != 0.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_ROTATE_Y, operation.y, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      if (operation.z.value != 0.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_ROTATE_Z, operation.z, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      return true;
+
+    case TransformOperationType::Skew:
+      if (operation.z.value != 0.0f) {
+        return false;
+      }
+      if (operation.x.value != 0.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_SKEW_X, operation.x, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      if (operation.y.value != 0.0f &&
+          !packTypedTransformScalar(
+              CMD_TRANSFORM_SKEW_Y, operation.y, intBuffer, doubleBuffer)) {
+        return false;
+      }
+      return true;
+
+    case TransformOperationType::Arbitrary:
+      return false;
+  }
+  return false;
+}
+
+bool packTypedTransformToBuffers(
+    const Transform& transform,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  bool hasArbitrary = false;
+  bool hasPercent = false;
+  for (const auto& operation : transform.operations) {
+    if (operation.type == TransformOperationType::Arbitrary) {
+      hasArbitrary = true;
+    } else if (
+        operation.x.unit == UnitType::Percent ||
+        operation.y.unit == UnitType::Percent ||
+        operation.z.unit == UnitType::Percent) {
+      hasPercent = true;
+    }
+  }
+  if (hasArbitrary) {
+    if (hasPercent) {
+      return false;
+    }
+    intBuffer.push_back(CMD_START_OF_TRANSFORM);
+    intBuffer.push_back(CMD_TRANSFORM_MATRIX);
+    for (const Float element : transform.matrix) {
+      doubleBuffer.push_back(static_cast<double>(element));
+    }
+    intBuffer.push_back(CMD_END_OF_TRANSFORM);
+    return true;
+  }
+
+  intBuffer.push_back(CMD_START_OF_TRANSFORM);
+  for (const auto& operation : transform.operations) {
+    if (!packTypedTransformOperation(operation, intBuffer, doubleBuffer)) {
+      return false;
+    }
+  }
+  intBuffer.push_back(CMD_END_OF_TRANSFORM);
+  return true;
+}
+
+bool packTypedBorderRadiusCorner(
+    int command,
+    const std::optional<ValueUnit>& corner,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  if (!corner.has_value()) {
+    return true;
+  }
+  if (corner->unit != UnitType::Point) {
+    return false;
+  }
+  intBuffer.push_back(command);
+  intBuffer.push_back(CMD_UNIT_PX);
+  doubleBuffer.push_back(static_cast<double>(corner->value));
+  return true;
+}
+
+bool packTypedBorderRadiiToBuffers(
+    const CascadedBorderRadii& borderRadii,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  return packTypedBorderRadiusCorner(
+             CMD_BORDER_RADIUS, borderRadii.all, intBuffer, doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_TOP_LEFT_RADIUS,
+             borderRadii.topLeft,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_TOP_RIGHT_RADIUS,
+             borderRadii.topRight,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_TOP_START_RADIUS,
+             borderRadii.topStart,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_TOP_END_RADIUS,
+             borderRadii.topEnd,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_BOTTOM_LEFT_RADIUS,
+             borderRadii.bottomLeft,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_BOTTOM_RIGHT_RADIUS,
+             borderRadii.bottomRight,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_BOTTOM_START_RADIUS,
+             borderRadii.bottomStart,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_BOTTOM_END_RADIUS,
+             borderRadii.bottomEnd,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_START_START_RADIUS,
+             borderRadii.startStart,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_START_END_RADIUS,
+             borderRadii.startEnd,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_END_START_RADIUS,
+             borderRadii.endStart,
+             intBuffer,
+             doubleBuffer) &&
+      packTypedBorderRadiusCorner(
+             CMD_BORDER_END_END_RADIUS,
+             borderRadii.endEnd,
+             intBuffer,
+             doubleBuffer);
+}
+
+void packTypedBorderColorEdge(
+    int command,
+    const std::optional<SharedColor>& color,
+    std::vector<int>& intBuffer) {
+  if (color.has_value() && *color) {
+    intBuffer.push_back(command);
+    intBuffer.push_back(static_cast<int32_t>(**color));
+  }
+}
+
+bool packTypedBorderColorsToBuffers(
+    const CascadedBorderColors& borderColors,
+    std::vector<int>& intBuffer) {
+  if ((borderColors.block.has_value() && *borderColors.block) ||
+      (borderColors.blockStart.has_value() && *borderColors.blockStart) ||
+      (borderColors.blockEnd.has_value() && *borderColors.blockEnd) ||
+      (borderColors.horizontal.has_value() && *borderColors.horizontal) ||
+      (borderColors.vertical.has_value() && *borderColors.vertical) ||
+      (borderColors.inline_.has_value() && *borderColors.inline_) ||
+      (borderColors.inlineStart.has_value() && *borderColors.inlineStart) ||
+      (borderColors.inlineEnd.has_value() && *borderColors.inlineEnd)) {
+    return false;
+  }
+  packTypedBorderColorEdge(CMD_BORDER_COLOR, borderColors.all, intBuffer);
+  packTypedBorderColorEdge(CMD_BORDER_TOP_COLOR, borderColors.top, intBuffer);
+  packTypedBorderColorEdge(
+      CMD_BORDER_BOTTOM_COLOR, borderColors.bottom, intBuffer);
+  packTypedBorderColorEdge(CMD_BORDER_LEFT_COLOR, borderColors.left, intBuffer);
+  packTypedBorderColorEdge(
+      CMD_BORDER_RIGHT_COLOR, borderColors.right, intBuffer);
+  packTypedBorderColorEdge(
+      CMD_BORDER_START_COLOR, borderColors.start, intBuffer);
+  packTypedBorderColorEdge(CMD_BORDER_END_COLOR, borderColors.end, intBuffer);
+  return true;
+}
+
+bool packTypedFloatToBuffers(
+    int command,
+    Float value,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  intBuffer.push_back(command);
+  doubleBuffer.push_back(static_cast<double>(value));
+  return true;
+}
+
+bool packTypedColorToBuffers(
+    int command,
+    const SharedColor& color,
+    std::vector<int>& intBuffer) {
+  if (!color) {
+    return false;
+  }
+  intBuffer.push_back(command);
+  intBuffer.push_back(static_cast<int32_t>(*color));
+  return true;
+}
+
+bool packTypedPropToBuffers(
+    const AnimatedPropBase& animatedProp,
+    std::vector<int>& intBuffer,
+    std::vector<double>& doubleBuffer) {
+  switch (animatedProp.propName) {
+    case OPACITY:
+      return packTypedFloatToBuffers(
+          CMD_OPACITY,
+          getPropValue<Float>(animatedProp),
+          intBuffer,
+          doubleBuffer);
+    case SHADOW_OPACITY:
+      return packTypedFloatToBuffers(
+          CMD_SHADOW_OPACITY,
+          getPropValue<Float>(animatedProp),
+          intBuffer,
+          doubleBuffer);
+    case SHADOW_RADIUS:
+      return packTypedFloatToBuffers(
+          CMD_SHADOW_RADIUS,
+          getPropValue<Float>(animatedProp),
+          intBuffer,
+          doubleBuffer);
+    case OUTLINE_OFFSET:
+      return packTypedFloatToBuffers(
+          CMD_OUTLINE_OFFSET,
+          getPropValue<Float>(animatedProp),
+          intBuffer,
+          doubleBuffer);
+    case OUTLINE_WIDTH:
+      return packTypedFloatToBuffers(
+          CMD_OUTLINE_WIDTH,
+          getPropValue<Float>(animatedProp),
+          intBuffer,
+          doubleBuffer);
+    case Z_INDEX:
+      // Skipped on the synchronous path to match AnimatedPropSerializer.
+      return true;
+    case BACKGROUND_COLOR:
+      return packTypedColorToBuffers(
+          CMD_BACKGROUND_COLOR,
+          getPropValue<SharedColor>(animatedProp),
+          intBuffer);
+    case SHADOW_COLOR:
+      return packTypedColorToBuffers(
+          CMD_SHADOW_COLOR, getPropValue<SharedColor>(animatedProp), intBuffer);
+    case OUTLINE_COLOR:
+      return packTypedColorToBuffers(
+          CMD_OUTLINE_COLOR,
+          getPropValue<SharedColor>(animatedProp),
+          intBuffer);
+    case BORDER_RADII:
+      return packTypedBorderRadiiToBuffers(
+          getPropValue<CascadedBorderRadii>(animatedProp),
+          intBuffer,
+          doubleBuffer);
+    case BORDER_COLOR:
+      return packTypedBorderColorsToBuffers(
+          getPropValue<CascadedBorderColors>(animatedProp), intBuffer);
+    case TRANSFORM:
+      return packTypedTransformToBuffers(
+          getPropValue<Transform>(animatedProp), intBuffer, doubleBuffer);
+    default:
+      return false;
+  }
+}
+
 bool packAnimatedPropsToBuffers(
     const AnimatedProps& animatedProps,
     std::vector<int>& intBuffer,
     std::vector<double>& doubleBuffer) {
-  if (!animatedProps.props.empty()) {
-    return false;
-  }
   if (animatedProps.rawProps) {
     std::optional<folly::dynamic> converted;
     const auto* rawProps = animatedProps.rawProps->getDynamic();
     if (rawProps == nullptr) {
       rawProps = &converted.emplace(animatedProps.rawProps->toDynamic());
     }
+    if (!rawProps->isObject()) {
+      return false;
+    }
     for (const auto& [key, value] : rawProps->items()) {
       if (!packDynamicEntryToBuffers(
               key.getString(), value, intBuffer, doubleBuffer)) {
         return false;
       }
+    }
+  }
+  for (const auto& animatedProp : animatedProps.props) {
+    if (animatedProp == nullptr) {
+      continue;
+    }
+    if (!packTypedPropToBuffers(*animatedProp, intBuffer, doubleBuffer)) {
+      return false;
     }
   }
   return true;

@@ -14,7 +14,6 @@ import android.view.ViewGroup
 import com.facebook.common.logging.FLog
 import com.facebook.infer.annotation.Assertions
 import com.facebook.react.common.ReactConstants
-import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.TouchTargetHelper.ViewTarget
 import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.uimanager.events.PointerEvent
@@ -91,19 +90,13 @@ public class JSPointerDispatcher(private val rootViewGroup: ViewGroup) {
     val listeningForUp =
         isAnyoneListeningForBubblingEvent(activeHitPath, EVENT.UP, EVENT.UP_CAPTURE)
     if (listeningForUp) {
-      val activeHitPathViewIds: List<Int>? =
-          if (ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()) {
-            eventState.hitPathViewIdsForActivePointer
-          } else {
-            null
-          }
       eventDispatcher.dispatchEvent(
           PointerEvent.obtain(
               PointerEventHelper.POINTER_UP,
               activeTargetTag,
               eventState,
               motionEvent,
-              activeHitPathViewIds,
+              eventState.hitPathViewIdsForActivePointer,
           ),
       )
     }
@@ -216,19 +209,13 @@ public class JSPointerDispatcher(private val rootViewGroup: ViewGroup) {
     val listeningForDown =
         isAnyoneListeningForBubblingEvent(activeHitPath, EVENT.DOWN, EVENT.DOWN_CAPTURE)
     if (listeningForDown) {
-      val activeHitPathViewIds: List<Int>? =
-          if (ReactNativeFeatureFlags.cxxNativeAnimatedEnabled()) {
-            eventState.hitPathViewIdsForActivePointer
-          } else {
-            null
-          }
       eventDispatcher.dispatchEvent(
           PointerEvent.obtain(
               PointerEventHelper.POINTER_DOWN,
               activeTargetTag,
               eventState,
               motionEvent,
-              activeHitPathViewIds,
+              eventState.hitPathViewIdsForActivePointer,
           ),
       )
     }

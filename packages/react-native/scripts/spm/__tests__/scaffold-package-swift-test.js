@@ -26,7 +26,7 @@ const path = require('node:path');
 
 // Minimal PodspecModel fixture builder so each test stays focused on the
 // field it exercises.
-function podspec(overrides /*: Object */ = {}) {
+function podspec(overrides: Object = {}) {
   return {
     name: 'react-native-foo',
     version: '1.0',

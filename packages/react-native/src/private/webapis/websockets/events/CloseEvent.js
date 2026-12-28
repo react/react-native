@@ -16,6 +16,7 @@
 import type {EventInit} from '../../dom/events/Event';
 
 import Event from '../../dom/events/Event';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 
 export interface CloseEventInit extends EventInit {
   readonly wasClean?: boolean;
@@ -51,3 +52,5 @@ export default class CloseEvent extends Event {
     return this._reason;
   }
 }
+
+setWebInterfaceToStringTag(CloseEvent.prototype, 'CloseEvent');

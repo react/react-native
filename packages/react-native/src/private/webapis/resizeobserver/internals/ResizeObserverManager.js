@@ -19,7 +19,8 @@
  */
 
 import type ReactNativeElement from '../../dom/nodes/ReactNativeElement';
-import type ResizeObserver, {
+import type ResizeObserver from '../ResizeObserver';
+import type {
   ResizeObserverBoxOptions,
   ResizeObserverCallback,
 } from '../ResizeObserver';
@@ -274,6 +275,7 @@ function doNotifyResizeObservers(hasResizeLoopError: boolean): void {
     try {
       callback.call(observer, entriesForObserver, observer);
     } catch (error) {
+      // TODO: Use reportError once it is available and does not crash the app.
       console.error(error);
     }
   }

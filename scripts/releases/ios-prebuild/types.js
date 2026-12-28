@@ -8,7 +8,6 @@
  * @format
  */
 
-/*::
 export type Folder = RegExp;
 
 export type Files = Readonly<{
@@ -34,7 +33,7 @@ export type Settings = Readonly<{
   cxxCompilerFlags?: ReadonlyArray<string>,
   linkedLibraries?: ReadonlyArray<string>,
   publicHeaderFiles: string,
-  linkerSettings?: ReadonlyArray<string>
+  linkerSettings?: ReadonlyArray<string>,
 }>;
 
 export type Dependency = Readonly<{
@@ -49,24 +48,23 @@ export type Dependency = Readonly<{
 }>;
 
 export type Platform =
-  'ios' |
-  'ios-simulator' |
-  'macos' |
-  'mac-catalyst' |
-  'tvos' |
-  'tvos-simulator' |
-  'xros' |
-  'xros-simulator';
+  | 'ios'
+  | 'ios-simulator'
+  | 'macos'
+  | 'mac-catalyst'
+  | 'tvos'
+  | 'tvos-simulator'
+  | 'xros'
+  | 'xros-simulator';
 
 export type Destination =
-  'iOS' |
-  'iOS Simulator' |
-  'macOS' |
-  'macOS,variant=Mac Catalyst' |
-  'tvOS' |
-  'tvOS Simulator' |
-  'visionOS' |
-  'visionOS Simulator';
-*/
+  | 'iOS'
+  | 'iOS Simulator'
+  | 'macOS'
+  | 'macOS,variant=Mac Catalyst'
+  | 'tvOS'
+  | 'tvOS Simulator'
+  | 'visionOS'
+  | 'visionOS Simulator';
 
 module.exports = {};

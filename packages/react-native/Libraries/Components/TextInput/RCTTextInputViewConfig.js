@@ -77,6 +77,9 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     },
   },
   directEventTypes: {
+    topInsertInputSuggestion: {
+      registrationName: 'onInsertInputSuggestion',
+    },
     topScroll: {
       registrationName: 'onScroll',
     },
@@ -153,6 +156,8 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     lineBreakStrategyIOS: true,
     lineBreakModeIOS: true,
     smartInsertDelete: true,
+    conversationContext: true,
+    onInsertInputSuggestion: true,
     ...ConditionallyIgnoredEventHandlers({
       onChange: true,
       onSelectionChange: true,

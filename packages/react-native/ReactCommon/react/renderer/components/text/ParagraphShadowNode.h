@@ -15,6 +15,7 @@
 #include <react/renderer/components/text/ParagraphEventEmitter.h>
 #include <react/renderer/components/text/ParagraphProps.h>
 #include <react/renderer/components/text/ParagraphState.h>
+#include <react/renderer/components/text/TextLayoutLinesProvider.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManager.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManagerExtended.h>
 
@@ -29,7 +30,8 @@ extern const char ParagraphComponentName[];
  */
 class ParagraphShadowNode
     : public ConcreteViewShadowNode<ParagraphComponentName, ParagraphProps, ParagraphEventEmitter, ParagraphState>,
-      public BaseTextShadowNode {
+      public BaseTextShadowNode,
+      public TextLayoutLinesProvider {
  public:
   using ConcreteViewShadowNode::ConcreteViewShadowNode;
 
@@ -56,6 +58,16 @@ class ParagraphShadowNode
   Size measureContent(const LayoutContext &layoutContext, const LayoutConstraints &layoutConstraints) const override;
 
   Float baseline(const LayoutContext &layoutContext, Size size) const override;
+
+  /*
+   * The lines of the last layout, measured when the paragraph has an
+   * `onTextLayout` handler. Null otherwise, and in a revision with new props
+   * or children until it is laid out.
+   */
+  std::shared_ptr<const LinesMeasurements> getLinesMeasurements() const override
+  {
+    return linesMeasurements_;
+  }
 
   /*
    * Internal representation of the nested content of the node in a format
@@ -134,6 +146,8 @@ class ParagraphShadowNode
    * JNI global reference).
    */
   mutable std::vector<std::shared_ptr<const MeasuredPreparedTextLayout>> measuredLayouts_;
+
+  std::shared_ptr<const LinesMeasurements> linesMeasurements_;
 };
 
 } // namespace facebook::react

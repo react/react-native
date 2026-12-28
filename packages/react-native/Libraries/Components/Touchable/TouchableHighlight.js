@@ -24,6 +24,11 @@ import warnOnce from '../../Utilities/warnOnce';
 import * as React from 'react';
 import {cloneElement} from 'react';
 
+/**
+ * TouchableHighlight is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @deprecated
+ */
 export type TouchableHighlightInstance = HostInstance;
 
 type AndroidProps = Readonly<{
@@ -64,7 +69,13 @@ type TouchableHighlightBaseProps = Readonly<{
   hostRef?: React.RefSetter<TouchableHighlightInstance>,
 }>;
 
-/** @build-types emit-as-interface Uniwind compatibility */
+/**
+ * TouchableHighlight is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
+ * @build-types emit-as-interface Uniwind compatibility
+ */
 export type TouchableHighlightProps = Readonly<{
   ...TouchableWithoutFeedbackProps,
   ...AndroidProps,
@@ -356,9 +367,11 @@ class TouchableHighlightImpl extends React.Component<
  *
  * Must have exactly one child (not zero or more than one). If you wish to have several child components, wrap them in a View.
  *
- * If you need more extensive and future-proof touch handling, use `Pressable`.
+ * TouchableHighlight is deprecated and will be removed in a future release.
+ * Use `Pressable` instead.
  *
- * @see https://reactnative.dev/docs/touchablehighlight
+ * @see https://reactnative.dev/docs/pressable
+ * @deprecated
  */
 const TouchableHighlight: component(
   ref?: React.RefSetter<TouchableHighlightInstance>,

@@ -109,6 +109,20 @@ const styles = StyleSheet.create({
   verticalContainer: {
     justifyContent: 'space-around',
   },
+  filterOrderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  filterOrderBox: {
+    width: 50,
+    height: 50,
+    backgroundColor: '#32a840',
+  },
+  filterOrderLabel: {
+    flex: 1,
+    marginLeft: 24,
+  },
 });
 
 exports.title = 'Filter';
@@ -286,6 +300,15 @@ exports.examples = [
     },
   },
   {
+    title: 'Filter order',
+    description:
+      'Filters apply in the order they are written, and a repeated filter applies again',
+    name: 'filter-order',
+    render(): React.Node {
+      return <FilterOrderExample />;
+    },
+  },
+  {
     title: 'Filters with state updates',
     description: 'Turn brightness(1.5) on and off every 5 seconds',
     render(): React.Node {
@@ -309,6 +332,26 @@ exports.examples = [
     },
   },
 ] as Array<RNTesterModuleExample>;
+
+const FILTER_ORDER_CASES = [
+  'drop-shadow(8px 8px 0px red) grayscale(1)',
+  'grayscale(1) drop-shadow(8px 8px 0px red)',
+  'drop-shadow(8px 8px 0px red) drop-shadow(8px 8px 0px blue)',
+  'hue-rotate(90deg) saturate(1) contrast(1) blur(0.5px) drop-shadow(8px 8px 0px red) grayscale(1)',
+];
+
+function FilterOrderExample(): React.Node {
+  return (
+    <View testID="filter-test-order">
+      {FILTER_ORDER_CASES.map(filter => (
+        <View key={filter} style={styles.filterOrderRow}>
+          <View style={[styles.filterOrderBox, {filter}]} />
+          <Text style={styles.filterOrderLabel}>{filter}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 const AnimatedBlurExample = () => {
   const animatedValue = useAnimatedValue(0);

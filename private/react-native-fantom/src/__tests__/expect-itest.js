@@ -674,6 +674,12 @@ describe('expect', () => {
   );
 
   describe('jest.fn()', () => {
+    it('ignores arguments other than the implementation', () => {
+      const [mock] = [() => 'original'].map(jest.fn);
+      expect(mock()).toBe('original');
+      mock.mockRestore();
+      expect(mock()).toBeUndefined();
+    });
     it('tracks execution of functions without implementations', () => {
       const fn = jest.fn();
 
@@ -818,6 +824,377 @@ describe('expect', () => {
       expect(fn.mock.contexts).toEqual([instance]);
       expect(fn.mock.contexts[0]).toBe(instance);
       expect(fn.mock.results).toEqual([{value: undefined, isThrow: false}]);
+    });
+  });
+
+  describe('jest.spyOn()', () => {
+    it('calls the original method with the receiver and arguments', () => {
+      class Multiplier {
+        factor: number = 3;
+
+        multiply(value: number): number {
+          return this.factor * value;
+        }
+      }
+
+      const target = new Multiplier();
+      const other = new Multiplier();
+      const original = Multiplier.prototype.multiply;
+      const spy = jest.spyOn(target, 'multiply');
+
+      expect(jest.spyOn(target, 'multiply')).toBe(spy);
+      expect(target.multiply(2)).toBe(6);
+      expect(spy).toHaveBeenCalledWith(2);
+      expect(spy.mock.contexts[0]).toBe(target);
+      expect(other.multiply(4)).toBe(12);
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      spy.mockRestore();
+      expect(
+        Object.getOwnPropertyDescriptor(target, 'multiply'),
+      ).toBeUndefined();
+      expect(target.multiply).toBe(original);
+    });
+
+    it('passes through thrown values and can replace and restore a method', () => {
+      const target = {
+        fail(): string {
+          throw new Error('original failure');
+        },
+      };
+      const descriptor = Object.getOwnPropertyDescriptor(target, 'fail');
+      const spy = jest.spyOn(target, 'fail');
+      expect(() => target.fail()).toThrow('original failure');
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      expect(spy.mockImplementation(() => 'replacement')).toBe(spy);
+      expect(target.fail()).toBe('replacement');
+      expect(spy.mockReturnValue('new value')).toBe(spy);
+      expect(target.fail()).toBe('new value');
+      expect(spy).toHaveBeenCalledTimes(3);
+
+      spy.mockRestore();
+      expect(spy).not.toHaveBeenCalled();
+      expect(Object.getOwnPropertyDescriptor(target, 'fail')).toEqual(
+        descriptor,
+      );
+      expect(() => target.fail()).toThrow('original failure');
+    });
+
+    it('forwards construction of classes and derived classes', () => {
+      class Item {
+        name: string;
+        constructor(name: string) {
+          this.name = name;
+        }
+      }
+      const target = {Item};
+      const spy = jest.spyOn(target, 'Item');
+      class SpecialItem extends target.Item {}
+
+      const item = new target.Item('plain');
+      const specialItem = new SpecialItem('special');
+      expect(item).toBeInstanceOf(Item);
+      expect(item).toBeInstanceOf(target.Item);
+      expect(specialItem).toBeInstanceOf(Item);
+      expect(specialItem).toBeInstanceOf(SpecialItem);
+      expect(item.name).toBe('plain');
+      expect(specialItem.name).toBe('special');
+      expect(spy).toHaveBeenCalledWith('plain');
+      expect(spy).toHaveBeenCalledWith('special');
+      expect(spy.mock.instances[0]).toBe(item);
+      expect(spy.mock.contexts[1]).toBe(specialItem);
+      spy.mockRestore();
+      expect(target.Item).toBe(Item);
+    });
+
+    it('returns an existing mock without wrapping it', () => {
+      const fn = jest.fn();
+      const target = {fn};
+      expect(jest.spyOn(target, 'fn')).toBe(fn);
+    });
+
+    it('spies on a method exposed through a getter', () => {
+      const method = (value: number) => value + 1;
+      const target = {method};
+      Object.defineProperty(target, 'method', {
+        configurable: true,
+        get: () => method,
+      });
+      const spy = jest.spyOn(target, 'method');
+      expect(target.method(3)).toBe(4);
+      expect(spy).toHaveBeenCalledWith(3);
+      spy.mockRestore();
+      expect(target.method).toBe(method);
+    });
+
+    it('spies on inherited getters and setters without changing their prototype', () => {
+      class Box {
+        contents: string = 'initial';
+
+        // flowlint-next-line unsafe-getters-setters:off
+        get value(): string {
+          return this.contents;
+        }
+
+        // flowlint-next-line unsafe-getters-setters:off
+        set value(value: string) {
+          this.contents = value;
+        }
+      }
+
+      const target = new Box();
+      const other = new Box();
+      const get = jest.spyOn(target, 'value', 'get');
+      const set = jest.spyOn(target, 'value', 'set');
+
+      target.value = 'updated';
+      expect(set).toHaveBeenCalledWith('updated');
+      expect(other.value).toBe('initial');
+      expect(get).not.toHaveBeenCalled();
+      expect(target.value).toBe('updated');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      get.mockRestore();
+      expect(target.value).toBe('updated');
+      expect(get).not.toHaveBeenCalled();
+      target.value = 'updated again';
+      expect(set).toHaveBeenCalledTimes(2);
+      set.mockRestore();
+      expect(Object.getOwnPropertyDescriptor(target, 'value')).toBeUndefined();
+      expect(target.value).toBe('updated again');
+    });
+
+    it('rejects missing properties, non-functions, and missing accessors', () => {
+      const target = {value: 1};
+      expect(() => jest.spyOn(target, 'missing')).toThrow(
+        'Property missing does not exist',
+      );
+      expect(() => jest.spyOn(target, 'value')).toThrow(
+        'Property value is not a function',
+      );
+      expect(() => jest.spyOn(target, 'value', 'get')).toThrow(
+        'Property value does not have a get accessor',
+      );
+    });
+  });
+
+  describe('global mock utilities', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('recognizes standalone mocks and spies, but not ordinary values', () => {
+      const target = {method: () => 'original'};
+      expect(jest.isMockFunction(target.method)).toBe(false);
+      expect(jest.isMockFunction(undefined)).toBe(false);
+      expect(jest.isMockFunction({})).toBe(false);
+      expect(jest.isMockFunction(jest.fn())).toBe(true);
+      expect(jest.isMockFunction(jest.spyOn(target, 'method'))).toBe(true);
+    });
+
+    it('clears call history without changing implementations', () => {
+      const fn = jest.fn((value: number) => value + 1);
+      const target = {method: () => 'original'};
+      const spy = jest.spyOn(target, 'method');
+      fn(1);
+      target.method();
+      const previous = fn.mock;
+
+      expect(jest.clearAllMocks()).toBe(jest);
+      expect(fn).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
+      expect(fn.mock).not.toBe(previous);
+      expect(fn.mock.contexts).toEqual([]);
+      expect(fn.mock.instances).toEqual([]);
+      expect(fn.mock.results).toEqual([]);
+      expect(fn.mock.lastCall).toBeUndefined();
+      expect(fn(2)).toBe(3);
+      expect(target.method()).toBe('original');
+      expect(fn).toHaveBeenCalledWith(2);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('resets implementations without uninstalling spies or property replacements', () => {
+      const fn = jest.fn(() => 'standalone');
+      const target = {method: () => 'original', value: true};
+      const spy = jest.spyOn(target, 'method').mockReturnValue('mocked');
+      jest.replaceProperty(target, 'value', false);
+      fn();
+      target.method();
+
+      expect(jest.resetAllMocks()).toBe(jest);
+      expect(fn).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
+      expect(fn()).toBeUndefined();
+      expect(target.method).toBe(spy);
+      expect(target.method()).toBeUndefined();
+      expect(target.value).toBe(false);
+
+      jest.resetAllMocks();
+      fn.mockReturnValue('new');
+      expect(fn()).toBe('new');
+      jest.restoreAllMocks();
+      expect(target.method()).toBe('original');
+      expect(target.value).toBe(true);
+    });
+
+    it('clears or resets one mock without affecting others', () => {
+      const fn = jest.fn(() => 'first');
+      const other = jest.fn(() => 'other');
+      fn();
+      other();
+      expect(fn.mockClear()).toBe(fn);
+      expect(fn).not.toHaveBeenCalled();
+      expect(fn()).toBe('first');
+      expect(fn.mockReset()).toBe(fn);
+      expect(fn).not.toHaveBeenCalled();
+      expect(fn()).toBeUndefined();
+      expect(other).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('jest.restoreAllMocks()', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('restores methods and both accessors of a property', () => {
+      const target = {method: () => 'original', value: 0};
+      let value = 1;
+      Object.defineProperty(target, 'value', {
+        configurable: true,
+        get: () => value,
+        set: (next: number) => {
+          value = next;
+        },
+      });
+
+      jest.spyOn(target, 'method').mockReturnValue('mocked');
+      jest.spyOn(target, 'value', 'get').mockReturnValue(99);
+      jest.spyOn(target, 'value', 'set').mockImplementation(() => {});
+      target.value = 2;
+      expect(target.method()).toBe('mocked');
+      expect(target.value).toBe(99);
+      expect(value).toBe(1);
+
+      expect(jest.restoreAllMocks()).toBe(jest);
+      expect(target.method()).toBe('original');
+      expect(target.value).toBe(1);
+      target.value = 3;
+      expect(target.value).toBe(3);
+    });
+
+    it('does not reset standalone mocks or retained spy references', () => {
+      const standalone = jest.fn(() => 'standalone');
+      const target = {method: () => 'original'};
+      const spy = jest.spyOn(target, 'method').mockReturnValue('mocked');
+      standalone();
+      target.method();
+
+      jest.restoreAllMocks();
+      expect(standalone).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(standalone()).toBe('standalone');
+      expect(spy()).toBe('mocked');
+      expect(target.method()).toBe('original');
+    });
+
+    it('does not restore a property again after its spy is restored', () => {
+      const target = {method: () => 'original'};
+      const oldSpy = jest.spyOn(target, 'method');
+      jest.restoreAllMocks();
+
+      const newSpy = jest.spyOn(target, 'method').mockReturnValue('new spy');
+      oldSpy.mockRestore();
+      expect(target.method()).toBe('new spy');
+
+      newSpy.mockRestore();
+      const replacement = () => 'replacement';
+      target.method = replacement;
+      jest.restoreAllMocks();
+      expect(target.method).toBe(replacement);
+    });
+  });
+
+  describe('jest.replaceProperty()', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('reuses the handle and restores the original value after repeated replacements', () => {
+      const target = {value: 'original'};
+      const replacement = jest.replaceProperty(target, 'value', 'first');
+      expect(target.value).toBe('first');
+      expect(replacement.replaceValue('second')).toBe(replacement);
+      expect(jest.replaceProperty(target, 'value', 'third')).toBe(replacement);
+      expect(target.value).toBe('third');
+      replacement.restore();
+      expect(target.value).toBe('original');
+    });
+
+    it('updates a function-valued replacement by key or through its handle', () => {
+      const target: {handler: null | (() => number)} = {handler: null};
+      const first = () => 1;
+      const second = () => 2;
+      const replacement = jest.replaceProperty(target, 'handler', first);
+      expect(target.handler).toBe(first);
+      expect(jest.replaceProperty(target, 'handler', second)).toBe(replacement);
+      expect(target.handler).toBe(second);
+      replacement.replaceValue(first);
+      expect(target.handler).toBe(first);
+      jest.restoreAllMocks();
+      expect(target.handler).toBeNull();
+    });
+
+    it('does not let a restored handle replace the property again', () => {
+      const target = {value: 'original'};
+      const replacement = jest.replaceProperty(target, 'value', 'first');
+      jest.restoreAllMocks();
+      expect(() => replacement.replaceValue('stale')).toThrow(
+        'Property value has already been restored',
+      );
+      expect(target.value).toBe('original');
+    });
+
+    it('restores inherited and own properties together with method spies', () => {
+      const parent = {inherited: 1};
+      const target: {inherited?: number, own: number, method: () => number} = {
+        own: 2,
+        method: () => 3,
+      };
+      Object.setPrototypeOf(target, parent);
+      jest.replaceProperty(target, 'inherited', 10);
+      jest.replaceProperty(target, 'own', 20);
+      jest.spyOn(target, 'method').mockReturnValue(30);
+      expect(parent.inherited).toBe(1);
+      expect(Object.getOwnPropertyDescriptor(target, 'inherited')?.value).toBe(
+        10,
+      );
+      expect(target.own).toBe(20);
+      expect(target.method()).toBe(30);
+
+      jest.restoreAllMocks();
+      expect(
+        Object.getOwnPropertyDescriptor(target, 'inherited'),
+      ).toBeUndefined();
+      expect(target.own).toBe(2);
+      expect(target.method()).toBe(3);
+    });
+
+    it('rejects missing, non-configurable, read-only, accessor, and function properties', () => {
+      const target: {[key: string]: unknown} = {method: () => 1};
+      Object.defineProperties(target, {
+        fixed: {value: 1},
+        readOnly: {configurable: true, value: 1},
+        accessor: {configurable: true, get: () => 1},
+      });
+      for (const [key, message] of [
+        ['missing', 'Property missing does not exist'],
+        ['fixed', 'Property fixed is not configurable'],
+        ['readOnly', 'Property readOnly is not writable'],
+        [
+          'accessor',
+          'Property accessor is an accessor; use jest.spyOn instead',
+        ],
+        ['method', 'Property method is a function; use jest.spyOn instead'],
+      ]) {
+        expect(() => jest.replaceProperty(target, key, 2)).toThrow(message);
+      }
     });
   });
 

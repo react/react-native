@@ -12,6 +12,7 @@ import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
 
 import ModalOnShow from './ModalOnShow';
 import ModalPresentation from './ModalPresentation';
+import ModalSiblingHandoff from './ModalSiblingHandoff';
 
 export const displayName: ?string = undefined;
 export const framework = 'React';
@@ -20,6 +21,7 @@ export const category = 'UI';
 export const documentationURL = 'https://reactnative.dev/docs/modal';
 export const description = 'Component for presenting modal views.';
 export const examples: Array<RNTesterModuleExample> = [
+  ModalSiblingHandoff,
   ModalPresentation,
   ModalOnShow,
 ];

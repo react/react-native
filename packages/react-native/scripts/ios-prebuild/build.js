@@ -4,13 +4,10 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
-
-/*::
-import type {BuildFlavor, Destination} from './types';
-*/
 
 const {createLogger} = require('./utils');
 const {execSync} = require('node:child_process');
@@ -20,13 +17,13 @@ const {globSync} = require('tinyglobby');
 
 const buildLog = createLogger('SPM');
 
-function computeProductsFolder(outputFolder /*: string */) /*: string */ {
+/** @type {(outputFolder: string) => string} */
+function computeProductsFolder(outputFolder) {
   return path.join(outputFolder, 'Build', 'Products');
 }
 
-function computeFrameworkPaths(
-  productsFolder /*: string */,
-) /*: Array<string> */ {
+/** @type {(productsFolder: string) => Array<string>} */
+function computeFrameworkPaths(productsFolder) {
   // The frameworks are in the products folder under a platform/buildType folder and are directories ending with .framework
   const frameworks = globSync('**/*.framework', {
     cwd: productsFolder,
@@ -61,12 +58,13 @@ function computeFrameworkPaths(
 const MERGEABLE_SETTINGS =
   "'MERGEABLE_LIBRARY=$(MERGEABLE_LIBRARY_$(MACH_O_TYPE))' MERGEABLE_LIBRARY_mh_dylib=YES";
 
+/** @type {(buildType: import('./types').BuildFlavor, platform: import('./types').Destination, outputFolder: string, mergeable: boolean) => string} */
 function getSwiftPackageBuildCommand(
-  buildType /*: BuildFlavor */,
-  platform /*: Destination */,
-  outputFolder /*: string */,
-  mergeable /*: boolean */,
-) /*: string */ {
+  buildType,
+  platform,
+  outputFolder,
+  mergeable,
+) {
   const command =
     `xcodebuild -scheme React -destination "generic/platform=${platform}" -derivedDataPath "${outputFolder}" ` +
     `-configuration "${buildType}" SKIP_INSTALL=NO BUILD_LIBRARY_FOR_DISTRIBUTION=YES OTHER_SWIFT_FLAGS="-no-verify-emitted-module-interface" ` +
@@ -81,13 +79,14 @@ function getSwiftPackageBuildCommand(
   return mergeable ? `${releaseCommand} ${MERGEABLE_SETTINGS}` : releaseCommand;
 }
 
+/** @type {(rootFolder: string, buildFolder: string, buildType: import('./types').BuildFlavor, platform: import('./types').Destination, outputFolder: string, mergeable: boolean) => void} */
 function buildSwiftPackage(
-  rootFolder /*: string */,
-  buildFolder /*: string */,
-  buildType /*: BuildFlavor */,
-  platform /*: Destination */,
-  outputFolder /*: string */,
-  mergeable /*: boolean */,
+  rootFolder,
+  buildFolder,
+  buildType,
+  platform,
+  outputFolder,
+  mergeable,
 ) {
   const buildCommand = getSwiftPackageBuildCommand(
     buildType,

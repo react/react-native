@@ -36,5 +36,8 @@ target_link_libraries(rrc_modal
         rrc_view
         yoga
 )
+if(ANDROID)
+    target_link_libraries(rrc_modal fbjni reactnativejni)
+endif()
 target_compile_reactnative_options(rrc_modal PRIVATE)
 target_compile_options(rrc_modal PRIVATE -Wpedantic)

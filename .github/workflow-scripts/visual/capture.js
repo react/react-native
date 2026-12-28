@@ -14,16 +14,25 @@
  * job rather than once per flow. Flows that fail are rerun, and only those,
  * on later attempts. Screenshots that then differ from the baseline, or
  * have none, are retaken once (see retake.js).
+ *
+ * Maestro only writes `takeScreenshot` files inside each run's own output
+ * folder, as `<run>/<timestamp>/<flow>/takeScreenshot/<path>.png`. Flows write
+ * to `${VISUAL_OUTPUT_DIR}/<test ID>`, so with `VISUAL_OUTPUT_DIR` set to a
+ * relative folder name, each run's screenshots are copied from there into the
+ * output directory.
  */
 
 const {readAndroidEnvironment, readIosEnvironment} = require('./manifest');
-const {retakeScreenshots} = require('./retake');
+const {retakeScreenshots, screenshotIds} = require('./retake');
 const {storageLocation} = require('./storage');
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const MAESTRO = path.join(process.env.HOME ?? '', '.maestro/bin/maestro');
+// Where the workflow uploads Maestro's logs from, so each run's logs are kept.
+const RUNS_DIR = path.join(process.env.HOME ?? '', '.maestro/tests');
+const SCREENSHOT_FOLDER = 'visual';
 const DEFAULT_ATTEMPTS = 3;
 const ATTEMPT_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -95,20 +104,63 @@ function failedFlowsFromJUnit(report, flows) {
   return failed;
 }
 
-function maestroArgs({flows, appId, outputDir, reportPath, udid, attempt}) {
+function maestroArgs({flows, appId, runDir, reportPath, udid, attempt}) {
   return [
     ...(udid != null ? [`--udid=${udid}`] : []),
     'test',
     ...flows,
     '--format=junit',
     `--output=${reportPath}`,
+    `--test-output-dir=${runDir}`,
     '-e',
     `APP_ID=${appId}`,
     '-e',
-    `VISUAL_OUTPUT_DIR=${outputDir}`,
+    `VISUAL_OUTPUT_DIR=${SCREENSHOT_FOLDER}`,
     // The first attempt installs the driver. Retries reuse it.
     ...(attempt > 1 ? ['--no-reinstall-driver'] : []),
   ];
+}
+
+/**
+ * Copies the screenshots a Maestro run wrote under `runDir` into `outputDir`,
+ * replacing any from an earlier run.
+ */
+function collectScreenshots(runDir, outputDir) {
+  if (!fs.existsSync(runDir)) {
+    return;
+  }
+  for (const run of fs.readdirSync(runDir, {withFileTypes: true})) {
+    if (!run.isDirectory()) {
+      continue;
+    }
+    const runPath = path.join(runDir, run.name);
+    for (const flow of fs.readdirSync(runPath, {withFileTypes: true})) {
+      const screenshots = path.join(
+        runPath,
+        flow.name,
+        'takeScreenshot',
+        SCREENSHOT_FOLDER,
+      );
+      if (flow.isDirectory() && fs.existsSync(screenshots)) {
+        fs.cpSync(screenshots, outputDir, {recursive: true});
+      }
+    }
+  }
+}
+
+/**
+ * The `flows` that take screenshots but have none in `outputDir`. A flow can
+ * pass without its screenshots reaching `outputDir`, for example if Maestro
+ * changes where it writes them, so these count as failed.
+ */
+function flowsMissingScreenshots(flows, outputDir) {
+  return flows.filter(flow => {
+    const ids = screenshotIds(fs.readFileSync(flow, 'utf8'));
+    return (
+      ids.length > 0 &&
+      !ids.some(id => fs.existsSync(path.join(outputDir, `${id}.png`)))
+    );
+  });
 }
 
 function installApp(platform, appPath, udid) {
@@ -138,6 +190,28 @@ function runAttempt(args) {
     throw result.error;
   }
   return result.status;
+}
+
+/**
+ * Runs `flows` in one Maestro invocation and copies their screenshots into
+ * `outputDir`. Returns Maestro's exit status.
+ */
+function runMaestro({
+  flows,
+  appId,
+  udid,
+  attempt,
+  reportPath,
+  runName,
+  outputDir,
+}) {
+  const runDir = path.join(RUNS_DIR, runName);
+  fs.rmSync(runDir, {recursive: true, force: true});
+  const status = runAttempt(
+    maestroArgs({flows, appId, runDir, reportPath, udid, attempt}),
+  );
+  collectScreenshots(runDir, outputDir);
+  return status;
 }
 
 function writeSummary(lines) {
@@ -172,16 +246,15 @@ async function main(args = process.argv.slice(2)) {
     console.info(
       `Attempt ${attempt}/${attempts}: ${pending.length} flow(s) in one Maestro run`,
     );
-    const status = runAttempt(
-      maestroArgs({
-        flows: pending,
-        appId,
-        outputDir,
-        reportPath,
-        udid,
-        attempt,
-      }),
-    );
+    const status = runMaestro({
+      flows: pending,
+      appId,
+      udid,
+      attempt,
+      reportPath,
+      runName: `visual-attempt-${attempt}`,
+      outputDir,
+    });
     const report = fs.existsSync(reportPath)
       ? fs.readFileSync(reportPath, 'utf8')
       : '';
@@ -190,6 +263,13 @@ async function main(args = process.argv.slice(2)) {
       // Maestro failed without attributing it to a flow, for example because
       // it could not reach the device. Retrying won't help.
       throw new Error(`Maestro exited with ${status} without a failed flow`);
+    }
+    for (const flow of flowsMissingScreenshots(
+      pending.filter(candidate => !failed.includes(candidate)),
+      outputDir,
+    )) {
+      console.error(`${flow} passed, but none of its screenshots were found`);
+      failed.push(flow);
     }
     summary.push(
       `Attempt ${attempt}: ${pending.length - failed.length} of ${pending.length} flow(s) passed in ${Math.round((Date.now() - started) / 1000)} s`,
@@ -218,16 +298,15 @@ async function main(args = process.argv.slice(2)) {
         outputDir,
         publicBaseUrl,
         runFlows: (flows, retakeDir) =>
-          runAttempt(
-            maestroArgs({
-              flows,
-              appId,
-              outputDir: retakeDir,
-              reportPath: path.resolve('visual-capture-report-retake.xml'),
-              udid,
-              attempt: attempts + 1,
-            }),
-          ),
+          runMaestro({
+            flows,
+            appId,
+            udid,
+            attempt: attempts + 1,
+            reportPath: path.resolve('visual-capture-report-retake.xml'),
+            runName: 'visual-retake',
+            outputDir: retakeDir,
+          }),
       });
       if (lines.length > 0) {
         summary.push('', ...lines);
@@ -257,4 +336,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = {collectFlows, failedFlowsFromJUnit, maestroArgs};
+module.exports = {
+  collectFlows,
+  collectScreenshots,
+  failedFlowsFromJUnit,
+  flowsMissingScreenshots,
+  maestroArgs,
+};

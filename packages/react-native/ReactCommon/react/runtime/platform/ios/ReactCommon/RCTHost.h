@@ -27,6 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 typedef NSURL *_Nullable (^RCTHostBundleURLProvider)(void);
 
+using RCTHostBundleURLCompletion = void (^)(NSURL *_Nullable bundleURL);
+using RCTHostAsyncBundleURLProvider = void (^)(RCTHostBundleURLCompletion completion);
+
 // Runtime API
 
 @protocol RCTHostDelegate <NSObject>
@@ -83,6 +86,19 @@ typedef std::shared_ptr<facebook::react::JSRuntimeFactory> (^RCTHostJSEngineProv
                             launchOptions:(nullable NSDictionary *)launchOptions
                       bundleConfiguration:(RCTBundleConfiguration *)bundleConfiguration
                      devMenuConfiguration:(RCTDevMenuConfiguration *)devMenuConfiguration NS_DESIGNATED_INITIALIZER;
+
+/**
+ * The provider resolves the bundle URL asynchronously and may call its completion on any queue. `start` and `reload`
+ * still create the instance synchronously; the instance loads the bundle once the URL is resolved.
+ */
+- (instancetype)initWithAsyncBundleURLProvider:(RCTHostAsyncBundleURLProvider)provider
+                                  hostDelegate:(id<RCTHostDelegate>)hostDelegate
+                    turboModuleManagerDelegate:(id<RCTTurboModuleManagerDelegate>)turboModuleManagerDelegate
+                              jsEngineProvider:(RCTHostJSEngineProvider)jsEngineProvider
+                                 launchOptions:(nullable NSDictionary *)launchOptions
+                           bundleConfiguration:(RCTBundleConfiguration *)bundleConfiguration
+                          devMenuConfiguration:(RCTDevMenuConfiguration *)devMenuConfiguration
+    NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithBundleURLProvider:(RCTHostBundleURLProvider)provider
                              hostDelegate:(id<RCTHostDelegate>)hostDelegate

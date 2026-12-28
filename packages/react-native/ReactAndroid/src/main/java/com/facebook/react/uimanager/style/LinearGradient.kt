@@ -85,7 +85,8 @@ internal class LinearGradient(val direction: Direction, val colorStops: List<Col
                 stops
               }
 
-      if (direction != null && colorStops != null) {
+      // Android's gradient shaders need at least two colors.
+      if (direction != null && colorStops != null && colorStops.count { it.color != null } >= 2) {
         return LinearGradient(direction, colorStops)
       }
 

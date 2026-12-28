@@ -17,11 +17,11 @@ import com.facebook.common.util.UriUtil
 import com.facebook.datasource.BaseDataSubscriber
 import com.facebook.datasource.DataSource
 import com.facebook.datasource.DataSubscriber
-import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.fbreact.specs.NativeImageLoaderAndroidSpec
 import com.facebook.imagepipeline.common.RotationOptions
 import com.facebook.imagepipeline.core.DownsampleMode
 import com.facebook.imagepipeline.core.ImagePipeline
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.imagepipeline.image.CloseableImage
 import com.facebook.imagepipeline.image.EncodedImage
 import com.facebook.imagepipeline.request.ImageRequest
@@ -52,7 +52,11 @@ internal class ImageLoaderModule : NativeImageLoaderAndroidSpec, LifecycleEventL
     get() = callerContextFactory?.getOrCreateCallerContext("", "") ?: field
 
   private var imagePipeline: ImagePipeline
-    get() = _imagePipeline ?: Fresco.getImagePipeline()
+    get() =
+        _imagePipeline
+            ?: checkNotNull(ImagePipelineFactory.getImagePipelineOrNull()) {
+              "ImagePipelineFactory was not initialized!"
+            }
     set(value) {
       _imagePipeline = value
     }

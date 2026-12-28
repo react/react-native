@@ -15,6 +15,7 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 
 export interface DOMRectInit {
   x?: ?number;
@@ -33,9 +34,13 @@ function castToNumber(value: unknown): number {
  * This is a (mostly) spec-compliant version of `DOMRectReadOnly` (https://developer.mozilla.org/en-US/docs/Web/API/DOMRectReadOnly).
  */
 export default class DOMRectReadOnly {
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #x: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #y: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #width: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   #height: number;
 
   constructor(x: ?number, y: ?number, width: ?number, height: ?number) {
@@ -198,3 +203,5 @@ export default class DOMRectReadOnly {
 setPlatformObject(DOMRectReadOnly, {
   clone: rect => new DOMRectReadOnly(rect.x, rect.y, rect.width, rect.height),
 });
+
+setWebInterfaceToStringTag(DOMRectReadOnly.prototype, 'DOMRectReadOnly');

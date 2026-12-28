@@ -18,6 +18,7 @@ import {
 } from '../../src/private/webapis/dom/events/EventHandlerAttributes';
 import EventTarget from '../../src/private/webapis/dom/events/EventTarget';
 import DOMException from '../../src/private/webapis/errors/DOMException';
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import NativeFileReaderModule from './NativeFileReaderModule';
 import {toByteArray} from 'base64-js';
 
@@ -41,6 +42,7 @@ class FileReader extends EventTarget {
   LOADING: number = LOADING;
   DONE: number = DONE;
 
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _readyState: ReadyState;
   _error: ?DOMException;
   _result: ?ReaderResult;
@@ -300,5 +302,7 @@ class FileReader extends EventTarget {
     setEventHandlerAttribute(this, 'progress', listener);
   }
 }
+
+setWebInterfaceToStringTag(FileReader.prototype, 'FileReader');
 
 export default FileReader;

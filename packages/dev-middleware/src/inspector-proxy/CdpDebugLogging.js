@@ -38,9 +38,10 @@ function getCDPLogPrefix(destination: CDPMessageDestination): string {
 }
 
 export default class CdpDebugLogging {
-  #cdpMessagesLoggingBatchingFn: {
-    [key: CDPMessageDestination]: (message: string) => void,
-  } = {
+  #cdpMessagesLoggingBatchingFn: Record<
+    CDPMessageDestination,
+    (message: string) => void,
+  > = {
     DebuggerToProxy: () => {},
     ProxyToDebugger: () => {},
     DeviceToProxy: () => {},
@@ -54,9 +55,10 @@ export default class CdpDebugLogging {
   }
 
   #initializeThrottledCDPMessageLogging(): void {
-    const batchingCounters: {
-      [key: CDPMessageDestination]: {count: number, size: number},
-    } = {
+    const batchingCounters: Record<
+      CDPMessageDestination,
+      {count: number, size: number},
+    > = {
       DebuggerToProxy: {count: 0, size: 0},
       ProxyToDebugger: {count: 0, size: 0},
       DeviceToProxy: {count: 0, size: 0},

@@ -11,7 +11,6 @@
 #include <unordered_map>
 #include <variant>
 
-#include <cxxreact/JSExecutor.h>
 #include <cxxreact/ReactMarker.h>
 #include <jsi/JSIDynamic.h>
 #include <jsi/instrumentation.h>

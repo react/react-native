@@ -32,6 +32,18 @@ describe('FileReader', function () {
     jest.restoreAllMocks();
   });
 
+  it('has the Web interface brand', () => {
+    expect(String(new FileReader())).toBe('[object FileReader]');
+    expect(
+      Object.getOwnPropertyDescriptor(FileReader.prototype, Symbol.toStringTag),
+    ).toEqual({
+      configurable: true,
+      enumerable: false,
+      value: 'FileReader',
+      writable: false,
+    });
+  });
+
   it('should read blob as text', async () => {
     const e = await new Promise<Event>((resolve, reject) => {
       const reader = new FileReader();

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -20,9 +21,9 @@ const PACKAGE_SWIFT_TEMPLATE_PATH = path.join(
 );
 
 function generatePackageSwift(
-  projectRoot /*: string */,
-  outputDir /*: string */,
-  reactNativePath /*: string */,
+  /** @type {string} */ projectRoot,
+  /** @type {string} */ outputDir,
+  /** @type {string} */ reactNativePath,
 ) {
   const fullOutputPath = path.join(projectRoot, outputDir);
   fs.mkdirSync(outputDir, {recursive: true});

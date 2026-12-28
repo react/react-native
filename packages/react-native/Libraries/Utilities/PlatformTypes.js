@@ -23,7 +23,7 @@ export type PlatformSelectSpec<T> =
   | OptionalPlatformSelectSpec<T>;
 
 type IOSPlatform = {
-  __constants: null,
+  __constants: ?IOSPlatform['constants'],
 
   /** The platform identifier. Always `'ios'` on iOS. */
   OS: 'ios',
@@ -102,7 +102,7 @@ type IOSPlatform = {
 };
 
 type AndroidPlatform = {
-  __constants: null,
+  __constants: ?AndroidPlatform['constants'],
 
   /** The platform identifier. Always `'android'` on Android. */
   OS: 'android',
@@ -172,7 +172,7 @@ type AndroidPlatform = {
 };
 
 type WindowsPlatform = {
-  __constants: null,
+  __constants: ?WindowsPlatform['constants'],
   OS: 'windows',
   // $FlowFixMe[unsafe-getters-setters]
   get Version(): number,
@@ -204,7 +204,7 @@ type WindowsPlatform = {
 };
 
 type MacOSPlatform = {
-  __constants: null,
+  __constants: ?MacOSPlatform['constants'],
   OS: 'macos',
   // $FlowFixMe[unsafe-getters-setters]
   get Version(): string,

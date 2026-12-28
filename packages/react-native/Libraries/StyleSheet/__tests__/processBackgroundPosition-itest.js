@@ -504,4 +504,33 @@ describe('processBackgroundPosition', () => {
   it('should handle 0 as a valid position', () => {
     expect(processBackgroundPosition('0 0')).toEqual([{top: 0, left: 0}]);
   });
+
+  it('should parse center left with percentage', () => {
+    expect(processBackgroundPosition('center left 25%')).toEqual([
+      {top: '50%', left: '25%'},
+    ]);
+  });
+
+  it('should parse center right with px', () => {
+    expect(processBackgroundPosition('center right 10px')).toEqual([
+      {top: '50%', right: 10},
+    ]);
+  });
+
+  it('should parse top with percentage center', () => {
+    expect(processBackgroundPosition('top 25% center')).toEqual([
+      {top: '25%', left: '50%'},
+    ]);
+  });
+
+  it('should parse bottom with px center', () => {
+    expect(processBackgroundPosition('bottom 10px center')).toEqual([
+      {bottom: 10, left: '50%'},
+    ]);
+  });
+
+  it('should handle an offset without a preceding edge keyword', () => {
+    expect(processBackgroundPosition('10px left top')).toEqual([]);
+    expect(processBackgroundPosition('center 10px top')).toEqual([]);
+  });
 });

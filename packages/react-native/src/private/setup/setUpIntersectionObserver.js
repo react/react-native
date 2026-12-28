@@ -29,6 +29,6 @@ export default function setUpIntersectionObserver() {
     'IntersectionObserverEntry',
     () =>
       require('../webapis/intersectionobserver/IntersectionObserverEntry')
-        .IntersectionObserverEntry_public,
+        .default,
   );
 }

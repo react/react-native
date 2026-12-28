@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <react/renderer/css/CSSColor.h>
 #include <react/renderer/css/CSSValueParser.h>
+#include <string>
 #include <string_view>
 
 namespace facebook::react {
@@ -64,6 +65,38 @@ TEST(CSSColor, hex_color_values) {
   EXPECT_EQ(std::get<CSSColor>(hexAlphaTestValue).g, 255);
   EXPECT_EQ(std::get<CSSColor>(hexAlphaTestValue).b, 255);
   EXPECT_EQ(std::get<CSSColor>(hexAlphaTestValue).a, 204);
+}
+
+TEST(CSSColor, hex_color_digit_validation) {
+  static_assert(
+      parseCSSHexColor<CSSColor>("1aB") ==
+      CSSColor{.r = 0x11, .g = 0xaa, .b = 0xbb, .a = 0xff});
+  static_assert(
+      parseCSSHexColor<CSSColor>("1aB7") ==
+      CSSColor{.r = 0x11, .g = 0xaa, .b = 0xbb, .a = 0x77});
+  static_assert(
+      parseCSSHexColor<CSSColor>("01aB23") ==
+      CSSColor{.r = 0x01, .g = 0xab, .b = 0x23, .a = 0xff});
+  static_assert(
+      parseCSSHexColor<CSSColor>("01aB2398") ==
+      CSSColor{.r = 0x01, .g = 0xab, .b = 0x23, .a = 0x98});
+
+  for (const auto value : {"", "1", "12", "12345", "1234567", "123456789"}) {
+    EXPECT_FALSE(parseCSSHexColor<CSSColor>(value)) << value;
+  }
+
+  for (const std::string_view value : {"1aB", "1aB7", "01aB23", "01aB2398"}) {
+    auto input = std::string{value};
+    for (size_t index = 0; index < input.size(); ++index) {
+      for (char invalid :
+           {'\0', '/', ':', '@', 'G', '`', 'g', '\x80', '\xff'}) {
+        input[index] = invalid;
+        EXPECT_FALSE(parseCSSHexColor<CSSColor>(input))
+            << value << " at index " << index;
+      }
+      input[index] = value[index];
+    }
+  }
 }
 
 TEST(CSSColor, named_colors) {

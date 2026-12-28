@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @flow strict-local
- * @fantom_flags enableFlexboxAutoMinSizeInStrictMode:*
+ * @fantom_flags enableFlexboxAutoMinSizeInStrictMode:* enablePercentHeightAgainstDefiniteOwnerInStrictMode:* enableFlexItemPercentMinMaxAgainstContainerInStrictMode:*
  * @format
  */
 
@@ -21,6 +21,7 @@ import {
   View,
   experimental_LayoutConformance as LayoutConformance,
 } from 'react-native';
+import {ReactNativeFeatureFlags} from 'react-native/react-private-interface';
 
 type Mode = 'strict' | 'compatibility';
 
@@ -69,4 +70,87 @@ test('strict mode lays out its subtree without the stretch flex-basis errata', (
 // Compatibility is also the default, so check it under a strict subtree.
 test('compatibility mode inside strict mode brings the stretch flex-basis errata back', () => {
   expect(renderRowWidth('compatibility', 'strict')).toBe(60);
+});
+
+function renderPercentHeight(mode: Mode): number {
+  const root = Fantom.createRoot();
+  const childRef = createRef<HostInstance>();
+
+  Fantom.runTask(() => {
+    root.render(
+      <LayoutConformance mode={mode}>
+        <View
+          style={{
+            height: 300,
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+          }}>
+          <View style={{width: 100}}>
+            <View collapsable={false} ref={childRef} style={{height: '50%'}}>
+              <View style={{height: 100}} />
+            </View>
+          </View>
+        </View>
+      </LayoutConformance>,
+    );
+  });
+
+  const height = nullthrows(childRef.current).getBoundingClientRect().height;
+  root.destroy();
+  return height;
+}
+
+if (
+  ReactNativeFeatureFlags.enablePercentHeightAgainstDefiniteOwnerInStrictMode()
+) {
+  test('strict mode uses the content height when the owner height is indefinite', () => {
+    expect(renderPercentHeight('strict')).toBe(100);
+  });
+} else {
+  test('strict mode resolves percentages against the available height by default', () => {
+    expect(renderPercentHeight('strict')).toBe(150);
+  });
+}
+
+test('compatibility mode still resolves percentages against the available height', () => {
+  expect(renderPercentHeight('compatibility')).toBe(150);
+});
+
+function renderPercentFlexItemBounds(mode: Mode): number {
+  const root = Fantom.createRoot();
+  const growerRef = createRef<HostInstance>();
+
+  Fantom.runTask(() => {
+    root.render(
+      <LayoutConformance mode={mode}>
+        <View style={{height: 300}}>
+          <View style={{height: 200}}>
+            <View collapsable={false} style={{minHeight: '25%'}} />
+            <View collapsable={false} style={{height: 120, maxHeight: '25%'}} />
+            <View
+              collapsable={false}
+              ref={growerRef}
+              style={{flexBasis: 0, flexGrow: 1, minHeight: 0}}
+            />
+          </View>
+        </View>
+      </LayoutConformance>,
+    );
+  });
+
+  const height = nullthrows(growerRef.current).getBoundingClientRect().height;
+  root.destroy();
+  return height;
+}
+
+test('strict mode gates which height is used for percentage flex item bounds', () => {
+  const enabled =
+    ReactNativeFeatureFlags.enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+  // The two bounds each take 25% of either the 200-point container or its
+  // 300-point owner during flex sizing. The grower gets the remainder.
+  expect(renderPercentFlexItemBounds('strict')).toBe(enabled ? 100 : 50);
+});
+
+test('compatibility mode keeps owner-based percentage flex item bounds', () => {
+  expect(renderPercentFlexItemBounds('compatibility')).toBe(50);
 });

@@ -16,6 +16,7 @@
 // 2. Enabling these same features in parser passes that consume the OUTPUT of
 //    the Metro Babel transformer.
 const passthroughSyntaxPlugins = [
+  [require('@babel/plugin-syntax-import-defer')],
   [require('@babel/plugin-syntax-nullish-coalescing-operator')],
   [require('@babel/plugin-syntax-optional-chaining')],
 ];

@@ -9,6 +9,8 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 export type DOMHighResTimeStamp = number;
 export type PerformanceEntryType =
@@ -28,7 +30,7 @@ export interface PerformanceEntryInit {
   readonly duration: DOMHighResTimeStamp;
 }
 
-export class PerformanceEntry {
+class PerformanceEntry {
   // We don't use private fields because they're significantly slower to
   // initialize on construction and to access.
   // We also need these to be protected so they can be initialized in subclasses
@@ -75,17 +77,19 @@ export class PerformanceEntry {
   }
 }
 
-export const PerformanceEntry_public: typeof PerformanceEntry =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceEntry() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceEntry': Illegal constructor",
-    );
-  };
+export function createPerformanceEntry(
+  entryType: PerformanceEntryType,
+  init: PerformanceEntryInit,
+): PerformanceEntry {
+  return new PerformanceEntry(entryType, init);
+}
 
-PerformanceEntry_public.prototype = PerformanceEntry.prototype;
+export default withIllegalConstructor(
+  PerformanceEntry,
+) as typeof PerformanceEntry;
 
 setPlatformObject(PerformanceEntry);
 
 export type PerformanceEntryList = ReadonlyArray<PerformanceEntry>;
+
+setWebInterfaceToStringTag(PerformanceEntry.prototype, 'PerformanceEntry');

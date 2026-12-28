@@ -15,6 +15,7 @@ import type {
   ComponentProvider,
   ComponentProviderInstrumentationHook,
   Registry,
+  RootConfig,
   RootViewStyleProvider,
   Runnable,
   Runnables,
@@ -73,11 +74,19 @@ export function registerConfig(config: Array<AppConfig>): void {
           'either `run` or `component`, but `%s` has neither.',
         appConfig.appKey,
       );
-      registerComponent(
-        appConfig.appKey,
-        appConfig.component,
-        appConfig.section,
-      );
+      if (appConfig.section === true) {
+        registerSection(
+          appConfig.appKey,
+          appConfig.component,
+          appConfig.renderRootOptions,
+        );
+      } else {
+        registerComponent(
+          appConfig.appKey,
+          appConfig.component,
+          appConfig.renderRootOptions,
+        );
+      }
     }
   });
 }
@@ -85,15 +94,42 @@ export function registerConfig(config: Array<AppConfig>): void {
 /**
  * Registers a root component for the given app key. Once registered, the
  * native system can run the app by calling `runApplication` with the same
- * key.
+ * key. A root configuration customizes the Fabric root when it is created;
+ * omitted options keep their defaults. To register a section, use
+ * `registerSection` instead of passing a boolean.
  *
  * See https://reactnative.dev/docs/appregistry#registercomponent
  */
 export function registerComponent(
   appKey: string,
   componentProvider: ComponentProvider,
-  section?: boolean,
+  rootConfigOrDeprecatedSection?: RootConfig | boolean,
 ): string {
+  if (typeof rootConfigOrDeprecatedSection === 'boolean') {
+    console.warn(
+      'Passing a boolean to AppRegistry.registerComponent is deprecated. ' +
+        'Use AppRegistry.registerSection to register a section.',
+    );
+    if (rootConfigOrDeprecatedSection) {
+      registerSection(appKey, componentProvider);
+    } else {
+      registerComponentInternal(appKey, componentProvider);
+    }
+  } else {
+    registerComponentInternal(
+      appKey,
+      componentProvider,
+      rootConfigOrDeprecatedSection,
+    );
+  }
+  return appKey;
+}
+
+function registerComponentInternal(
+  appKey: string,
+  componentProvider: ComponentProvider,
+  rootConfig?: RootConfig,
+): void {
   runnables[appKey] = (appParameters, displayMode) => {
     const renderApplication = require('./renderApplication').default;
     renderApplication({
@@ -111,12 +147,9 @@ export function registerComponent(
       isLogBox: appKey === 'LogBox',
       debugName: appKey,
       displayMode,
+      renderRootOptions: rootConfig,
     });
   };
-  if (section === true) {
-    sections[appKey] = runnables[appKey];
-  }
-  return appKey;
 }
 
 /**
@@ -128,13 +161,16 @@ export function registerRunnable(appKey: string, run: Runnable): string {
 }
 
 /**
- * Registers a component as a navigable section.
+ * Registers a component as a navigable section. `renderRootOptions` customizes
+ * the Fabric root when it is created; omitted options keep their defaults.
  */
 export function registerSection(
   appKey: string,
   component: ComponentProvider,
+  renderRootOptions?: RootConfig,
 ): void {
-  registerComponent(appKey, component, true);
+  registerComponentInternal(appKey, component, renderRootOptions);
+  sections[appKey] = runnables[appKey];
 }
 
 /**

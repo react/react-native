@@ -108,6 +108,15 @@ jobs:
             echo "::error::Release build embeds a Debug React.framework ($COUNT getDebugProps symbols, expected none)"
             exit 1
           fi
+      # Reuses the first build's derived data: the test is that a library added
+      # after a build is compiled without a clean build.
+      - name: Add a native library and build again (Debug)
+        if: matrix.flavor == 'Debug'
+        shell: bash
+        working-directory: ${{ env.APP_IOS_DIR }}
+        run: |
+          "$GITHUB_WORKSPACE/.github/workflow-scripts/spm-add-lib-incremental.sh" \
+            . "$XCODE_PROJECT" "$XCODE_SCHEME" build/spm-e2e-dd
       - name: Take HelloWorld back to CocoaPods
         if: matrix.flavor == 'Debug'
         shell: bash

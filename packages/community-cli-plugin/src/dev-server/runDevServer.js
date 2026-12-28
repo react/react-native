@@ -149,7 +149,7 @@ async function runDevServer(
     secure: args.https,
     secureCert: args.cert,
     secureKey: args.key,
-    unstable_extraMiddleware: [pluginMiddleware, middleware],
+    unstable_priorityMiddleware: [pluginMiddleware, middleware],
     websocketEndpoints: {
       ...pluginWebsocketEndpoints,
       ...websocketEndpoints,

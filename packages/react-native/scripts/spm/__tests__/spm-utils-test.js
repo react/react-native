@@ -419,7 +419,7 @@ describe('resolveInstalledRnVersion', () => {
     fs.rmSync(tempDir, {recursive: true, force: true});
   });
 
-  function writeRn(dir /*: string */, version /*: string */) {
+  function writeRn(dir: string, version: string) {
     const rnDir = path.join(dir, 'node_modules', 'react-native');
     fs.mkdirSync(rnDir, {recursive: true});
     fs.writeFileSync(
@@ -478,7 +478,7 @@ describe('remotePackageConfig', () => {
     }
   });
 
-  function writeRn(version /*: string */) {
+  function writeRn(version: string) {
     const rnDir = path.join(tempDir, 'node_modules', 'react-native');
     fs.mkdirSync(rnDir, {recursive: true});
     fs.writeFileSync(
@@ -487,13 +487,13 @@ describe('remotePackageConfig', () => {
     );
   }
 
-  function writePersisted(obj /*: Object */) {
+  function writePersisted(obj: Object) {
     const cfgPath = path.join(tempDir, REMOTE_CONFIG_REL);
     fs.mkdirSync(path.dirname(cfgPath), {recursive: true});
     fs.writeFileSync(cfgPath, JSON.stringify(obj));
   }
 
-  function readPersisted() /*: Object */ {
+  function readPersisted(): Object {
     return JSON.parse(
       fs.readFileSync(path.join(tempDir, REMOTE_CONFIG_REL), 'utf8'),
     );

@@ -382,6 +382,7 @@ describe('sync scripts', () => {
     let fakeNode;
     let rnDir;
     let syncLog;
+    let output;
 
     // Does to the generated dir what a real sync does: on a mismatch it prints
     // the errors, records them, refreshes the stamp, and exits 2.
@@ -392,6 +393,7 @@ if [ "$1" = "--print" ]; then
 fi
 echo sync >> "$FAKE_SYNC_LOG"
 DIR="$SRCROOT/build/generated/autolinking"
+[ -n "$FAKE_MANIFEST" ] && printf '%s' "$FAKE_MANIFEST" > "$DIR/Package.swift"
 date > "$DIR/.spm-sync-stamp"
 if [ -n "$FAKE_MISMATCH" ]; then
   echo "$FAKE_MISMATCH" >&2
@@ -438,9 +440,9 @@ rm -f "$DIR/.spm-plugin-mismatch"
       fs.rmSync(root, {recursive: true, force: true});
     });
 
-    function build({mismatch}) {
+    function build({mismatch, manifest = '', phase = script}) {
       fs.writeFileSync(syncLog, '');
-      const result = spawnSync('/bin/bash', ['-c', script], {
+      const result = spawnSync('/bin/bash', ['-c', phase], {
         encoding: 'utf8',
         env: {
           PATH: process.env.PATH,
@@ -450,9 +452,10 @@ rm -f "$DIR/.spm-plugin-mismatch"
           FAKE_RN_DIR: rnDir,
           FAKE_SYNC_LOG: syncLog,
           FAKE_MISMATCH: mismatch ? MISMATCH : '',
+          FAKE_MANIFEST: manifest,
         },
       });
-      const output = result.stdout + result.stderr;
+      output = result.stdout + result.stderr;
       return {
         status: result.status,
         errors: output.split(MISMATCH).length - 1,
@@ -544,11 +547,43 @@ rm -f "$DIR/.spm-plugin-mismatch"
         syncs: 0,
       });
     });
+
+    describe('the Autolinked manifest', () => {
+      const manifestPath = () => path.join(generatedDir, 'Package.swift');
+
+      it('the build phase fails when its sync changes the manifest', () => {
+        fs.writeFileSync(manifestPath(), 'RNScreens\n');
+        const manifest = 'RNScreens\nRNSVG\n';
+        expect(build({mismatch: false, manifest}).status).toBe(1);
+        expect(output).toContain(
+          'error: React Native SwiftPM: native modules changed. Build again.',
+        );
+        expect(build({mismatch: false, manifest}).status).toBe(0);
+      });
+
+      it('the build phase passes when its sync leaves the manifest unchanged', () => {
+        fs.writeFileSync(manifestPath(), 'RNScreens\n');
+        expect(build({mismatch: false, manifest: 'RNScreens\n'})).toEqual({
+          status: 0,
+          errors: 0,
+          syncs: 1,
+        });
+      });
+
+      it('the pre-action does not sync when the manifest exists', () => {
+        fs.writeFileSync(manifestPath(), 'RNScreens\n');
+        const preAction = buildSchemePreActionScript(baked);
+        expect(build({mismatch: false, phase: preAction})).toEqual({
+          status: 0,
+          errors: 0,
+          syncs: 0,
+        });
+      });
+    });
   });
 
-  it('is deterministic, shared with the pre-action, and valid POSIX shell', () => {
+  it('is deterministic and valid POSIX shell', () => {
     expect(buildSyncAutolinkingScript(baked)).toBe(script);
-    expect(buildSchemePreActionScript(baked)).toBe(script);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-sync-script-'));
     const file = path.join(dir, 'sync.sh');
     fs.writeFileSync(file, script);

@@ -48,6 +48,14 @@ class StyleSizeLength {
         : StyleSizeLength{FloatOptional{fraction}, Unit::Stretch};
   }
 
+  // The `fit-content(<length>)` of a grid track, which unlike the fit-content
+  // keyword carries a limit
+  constexpr static StyleSizeLength fitContent(float limit) {
+    return yoga::isUndefined(limit) || yoga::isinf(limit)
+        ? undefined()
+        : StyleSizeLength{FloatOptional{limit}, Unit::FitContent};
+  }
+
   constexpr static StyleSizeLength ofAuto() {
     return StyleSizeLength{{}, Unit::Auto};
   }

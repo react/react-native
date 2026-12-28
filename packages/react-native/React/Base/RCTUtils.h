@@ -12,7 +12,22 @@
 #import <React/RCTAssert.h>
 #import <React/RCTDefines.h>
 
+#ifdef __cplusplus
+#include <string>
+#endif
+
 NS_ASSUME_NONNULL_BEGIN
+
+#ifdef __cplusplus
+inline std::string RCTStringFromNSString(NSString *_Nullable string)
+{
+  NSData *data = [string dataUsingEncoding:NSUTF8StringEncoding];
+  if (data.length == 0) {
+    return "";
+  }
+  return std::string{static_cast<const char *>(data.bytes), data.length};
+}
+#endif
 
 // Whether the New Architecture is enabled or not
 RCT_EXTERN BOOL RCTIsNewArchEnabled(void);

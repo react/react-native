@@ -187,7 +187,7 @@ export default class AnimatedProps extends AnimatedNode {
   }
 
   __getNativeAnimatedEventTuples(): ReadonlyArray<[string, AnimatedEvent]> {
-    const tuples = [];
+    const tuples: Array<[string, AnimatedEvent]> = [];
 
     const keys = Object.keys(this._props);
     for (let ii = 0, length = keys.length; ii < length; ii++) {
@@ -299,11 +299,8 @@ export default class AnimatedProps extends AnimatedNode {
   }
 
   #connectShadowNode(target: TargetView): void {
-    if (
-      !ReactNativeFeatureFlags.cxxNativeAnimatedEnabled() ||
-      //eslint-disable-next-line
-      !ReactNativeFeatureFlags.useSharedAnimatedBackend()
-    ) {
+    //eslint-disable-next-line
+    if (!ReactNativeFeatureFlags.useSharedAnimatedBackend()) {
       return;
     }
 

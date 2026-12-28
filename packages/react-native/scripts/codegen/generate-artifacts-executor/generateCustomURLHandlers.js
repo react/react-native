@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -26,14 +27,17 @@ const MODULES_PROTOCOLS_MM_TEMPLATE_PATH = path.join(
 );
 
 function generateCustomURLHandlers(
-  libraries /*: ReadonlyArray<$FlowFixMe> */,
-  outputDir /*: string */,
+  /** @type {ReadonlyArray<$FlowFixMe>} */ libraries,
+  /** @type {string} */ outputDir,
 ) {
   const iosAnnotations = parseiOSAnnotations(libraries);
 
-  const imageURLLoaderModules = new Set /*::<string>*/();
-  const imageDataDecoderModules = new Set /*::<string>*/();
-  const urlRequestHandlersModules = new Set /*::<string>*/();
+  /** @type {Set<string>} */
+  const imageURLLoaderModules = new Set();
+  /** @type {Set<string>} */
+  const imageDataDecoderModules = new Set();
+  /** @type {Set<string>} */
+  const urlRequestHandlersModules = new Set();
 
   // $FlowFixMe[missing-local-annot]]
   const wrapInArrayIfNecessary = value =>

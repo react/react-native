@@ -315,7 +315,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     if (DEBUG_MODE) {
       FLog.e(TAG, "finalize[$id] delete cached spannable")
     }
-    TextLayoutManager.deleteCachedSpannableForTag(id)
+    TextLayoutManager.deleteCachedSpannableForTag(UIManagerHelper.getReactContext(this), id)
   }
 
   // After the text changes inside an EditText, TextView checks if a layout() has been requested.
@@ -1288,7 +1288,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
         sb.length,
         Spannable.SPAN_INCLUSIVE_INCLUSIVE,
     )
-    TextLayoutManager.setCachedSpannableForTag(id, sb)
+    TextLayoutManager.setCachedSpannableForTag(UIManagerHelper.getReactContext(this), id, sb)
   }
 
   public fun setEventDispatcher(eventDispatcher: EventDispatcher?) {

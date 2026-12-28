@@ -11,6 +11,8 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
+import {ReactNativeVersion} from 'react-native';
+
 declare var PerformanceObserverEntryList: unknown;
 declare var EventCounts: unknown;
 
@@ -60,7 +62,9 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
     });
 
     it('should define navigator as configurable and enumerable but not writable', () => {
-      expectGlobalDescriptorToMatch('navigator', {
+      const instance = globalThis.navigator;
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'navigator')).toEqual({
+        value: instance,
         enumerable: true,
         configurable: true,
         writable: false,
@@ -109,6 +113,196 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
   });
 
   describe('Web APIs', () => {
+    it('should define Web interface brands on their prototypes', () => {
+      for (const [name, constructor] of Object.entries({
+        AbortController,
+        AbortSignal,
+        Blob,
+        CharacterData,
+        CustomEvent,
+        Document,
+        DOMException,
+        DOMRect,
+        DOMRectList,
+        DOMRectReadOnly,
+        Element,
+        Event,
+        EventCounts,
+        EventTarget,
+        File,
+        FormData,
+        Headers,
+        HTMLCollection,
+        HTMLElement,
+        Node,
+        NodeList,
+        Performance,
+        PerformanceEntry,
+        PerformanceEventTiming,
+        PerformanceLongTaskTiming,
+        PerformanceMark,
+        PerformanceMeasure,
+        PerformanceObserver,
+        PerformanceObserverEntryList,
+        PerformanceResourceTiming,
+        Request,
+        Response,
+        TaskAttributionTiming,
+        Text,
+        URL,
+        URLSearchParams,
+        WebSocket,
+        XMLHttpRequest,
+      })) {
+        const prototype = Object.getOwnPropertyDescriptor(
+          constructor,
+          'prototype',
+        )?.value;
+        expect(
+          Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          value: name,
+          writable: false,
+        });
+      }
+    });
+
+    it('should brand the XMLHttpRequest upload object', () => {
+      expect(String(new XMLHttpRequest().upload)).toBe(
+        '[object XMLHttpRequestUpload]',
+      );
+    });
+
+    it('should expose the public constructors on Web API prototypes', () => {
+      for (const constructor of [
+        AbortSignal,
+        CharacterData,
+        Document,
+        DOMRectList,
+        Element,
+        EventCounts,
+        HTMLCollection,
+        HTMLElement,
+        Node,
+        NodeList,
+        Performance,
+        PerformanceEntry,
+        PerformanceEventTiming,
+        PerformanceLongTaskTiming,
+        PerformanceMeasure,
+        PerformanceObserverEntryList,
+        PerformanceResourceTiming,
+        TaskAttributionTiming,
+        Text,
+      ]) {
+        const prototype = Object.getOwnPropertyDescriptor(
+          constructor,
+          'prototype',
+        )?.value;
+        expect(
+          Object.getOwnPropertyDescriptor(prototype, 'constructor'),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: constructor,
+        });
+      }
+    });
+
+    describe('navigator', () => {
+      it('should expose navigator as an instance of the global Navigator', () => {
+        expect(globalThis.navigator).toBeInstanceOf(globalThis.Navigator);
+        expect(navigator.constructor).toBe(globalThis.Navigator);
+        expect(String(navigator)).toBe('[object Navigator]');
+        expect(
+          Object.getOwnPropertyDescriptor(
+            globalThis.Navigator.prototype,
+            Symbol.toStringTag,
+          ),
+        ).toEqual({
+          configurable: true,
+          enumerable: false,
+          value: 'Navigator',
+          writable: false,
+        });
+      });
+
+      it('should not allow constructing a Navigator directly', () => {
+        expect(() => new globalThis.Navigator()).toThrow(
+          "Failed to construct 'Navigator': Illegal constructor",
+        );
+      });
+
+      it('should expose the full React Native version as the user agent', () => {
+        expect(globalThis.navigator.userAgent).toBe(
+          `ReactNative/${ReactNativeVersion.getVersionString()}`,
+        );
+        expect(Object.getOwnPropertyDescriptor(navigator, 'userAgent')).toBe(
+          undefined,
+        );
+        const descriptor = Object.getOwnPropertyDescriptor(
+          globalThis.Navigator.prototype,
+          'userAgent',
+        );
+        expect(descriptor?.configurable).toBe(true);
+        expect(descriptor?.enumerable).toBe(true);
+        expect(typeof descriptor?.get).toBe('function');
+      });
+
+      describe('userAgent overrides', () => {
+        const originalWarn = console.warn;
+        let target: {userAgent?: string};
+
+        beforeEach(() => {
+          // Use a separate receiver so the global navigator is not modified.
+          target = {};
+          Object.setPrototypeOf(target, navigator);
+          Object.defineProperty(console, 'warn', {value: jest.fn()});
+        });
+
+        afterEach(() => {
+          Object.defineProperty(console, 'warn', {value: originalWarn});
+        });
+
+        it('should keep assignments working and warn once in development', () => {
+          target.userAgent = 'Example/1.0';
+          expect(target.userAgent).toBe('Example/1.0');
+          target.userAgent = 'Example/2.0';
+          expect(target.userAgent).toBe('Example/2.0');
+          const otherTarget: {userAgent?: string} = {};
+          Object.setPrototypeOf(otherTarget, navigator);
+          otherTarget.userAgent = 'Example/3.0';
+          expect(otherTarget.userAgent).toBe('Example/3.0');
+          expect(console.warn).toHaveBeenCalledTimes(1);
+          expect(console.warn).toHaveBeenCalledWith(
+            'Direct assignment to navigator.userAgent is deprecated and will stop working in a future React Native release. ' +
+              "To override it, use Object.defineProperty(navigator, 'userAgent', {configurable: true, value: customValue}) instead.",
+          );
+        });
+
+        it('should allow an explicit override without warning', () => {
+          Object.defineProperty(target, 'userAgent', {
+            configurable: true,
+            value: 'Example/1.0',
+          });
+          expect(target.userAgent).toBe('Example/1.0');
+          expect(console.warn).not.toHaveBeenCalled();
+        });
+      });
+
+      it('should keep product as a writable own property', () => {
+        expect(Object.getOwnPropertyDescriptor(navigator, 'product')).toEqual({
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: 'ReactNative',
+        });
+      });
+    });
+
     describe('Structured data', () => {
       it('should provide DOMException', () => {
         const exception = new DOMException('message', 'DataCloneError');
@@ -367,6 +561,42 @@ describe('setUpDefaultReactNativeEnvironment (globals)', () => {
         expect(typeof navigator).toBe('object');
         expect(navigator).not.toBeNull();
       });
+    });
+  });
+
+  describe('window as EventTarget', () => {
+    const onEvent = jest.fn((event: Event) => {
+      event.preventDefault();
+    });
+
+    afterEach(() => {
+      window.removeEventListener('window-test', onEvent);
+    });
+
+    it('makes window an instance of EventTarget', () => {
+      class DerivedEventTarget extends EventTarget {}
+
+      expect(window instanceof EventTarget).toBe(true);
+      expect(globalThis instanceof EventTarget).toBe(true);
+      expect(window instanceof DerivedEventTarget).toBe(false);
+      expect(new DerivedEventTarget() instanceof EventTarget).toBe(true);
+      expect(new EventTarget() instanceof DerivedEventTarget).toBe(false);
+      expect({} instanceof EventTarget).toBe(false);
+      expect(typeof window.addEventListener).toBe('function');
+      expect(typeof window.removeEventListener).toBe('function');
+      expect(typeof window.dispatchEvent).toBe('function');
+    });
+
+    it('dispatches events to window listeners and honors cancellation', () => {
+      window.addEventListener('window-test', onEvent);
+      const event = new Event('window-test', {cancelable: true});
+      expect(window.dispatchEvent(event)).toBe(false);
+      expect(onEvent.mock.calls).toEqual([[event]]);
+      expect(event.defaultPrevented).toBe(true);
+
+      window.removeEventListener('window-test', onEvent);
+      expect(window.dispatchEvent(new Event('window-test'))).toBe(true);
+      expect(onEvent).toHaveBeenCalledTimes(1);
     });
   });
 });

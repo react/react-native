@@ -14,6 +14,8 @@
 #include <react/renderer/core/conversions.h>
 #include <react/utils/ContextContainer.h>
 
+#include "JFabricUIManager.h"
+
 namespace facebook::react {
 
 Size measureHostComponent(
@@ -25,18 +27,17 @@ Size measureHostComponent(
 
   auto fabricUIManager =
       contextContainer->at<jni::alias_ref<jobject>>("FabricUIManager");
-  static const auto measure =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-          ->getMethod<jlong(
-              jint,
-              jstring,
-              ReadableMap::javaobject,
-              ReadableMap::javaobject,
-              ReadableMap::javaobject,
-              jfloat,
-              jfloat,
-              jfloat,
-              jfloat)>("measure");
+  static const auto measure = JFabricUIManager::javaClassStatic()
+                                  ->getMethod<jlong(
+                                      jint,
+                                      jstring,
+                                      ReadableMap::javaobject,
+                                      ReadableMap::javaobject,
+                                      ReadableMap::javaobject,
+                                      jfloat,
+                                      jfloat,
+                                      jfloat,
+                                      jfloat)>("measure");
 
   auto toReadableMap =
       [](folly::dynamic& value) -> jni::local_ref<ReadableMap::javaobject> {

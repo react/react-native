@@ -12,6 +12,9 @@
 #include <cstring>
 #include "AnimatedProps.h"
 
+#include <react/renderer/components/view/conversions.h>
+#include <react/renderer/core/RawValue.h>
+
 namespace facebook::react {
 
 void mergeAnimatedRawProps(
@@ -75,7 +78,7 @@ void AnimatedPropsRegistry::update(
       const auto& animatedProps = mutation.props;
       auto it = pendingMap.find(tag);
       if (it == pendingMap.end()) {
-        it = pendingMap.insert_or_assign(tag, std::make_unique<PropsSnapshot>())
+        it = pendingMap.insert_or_assign(tag, std::make_shared<PropsSnapshot>())
                  .first;
       }
       auto& snapshot = it->second;
@@ -113,49 +116,172 @@ void AnimatedPropsRegistry::initializeSurface(SurfaceId surfaceId) {
   surfaceContexts_.try_emplace(surfaceId);
 }
 
-std::pair<
-    std::unordered_set<std::shared_ptr<const ShadowNodeFamily>>&,
-    SnapshotMap&>
+std::pair<std::shared_ptr<const FamilySet>, std::shared_ptr<const SnapshotMap>>
 AnimatedPropsRegistry::getMap(SurfaceId surfaceId) {
   auto lock = std::lock_guard(mutex_);
   auto& [pendingMap, map, pendingFamilies, families] =
       surfaceContexts_[surfaceId];
 
-  for (auto& family : pendingFamilies) {
-    families.insert(family);
+  if (!pendingFamilies.empty()) {
+    auto nextFamilies = families ? std::make_shared<FamilySet>(*families)
+                                 : std::make_shared<FamilySet>();
+    nextFamilies->merge(pendingFamilies);
+    pendingFamilies.clear();
+    families = std::move(nextFamilies);
   }
-  for (auto& [tag, propsSnapshot] : pendingMap) {
-    auto currentIt = map.find(tag);
-    if (currentIt == map.end()) {
-      map.insert_or_assign(tag, std::move(propsSnapshot));
-    } else {
-      auto& currentSnapshot = currentIt->second;
-      if (propsSnapshot->rawProps) {
-        if (currentSnapshot->rawProps) {
-          mergeAnimatedRawProps(
-              *currentSnapshot->rawProps, *propsSnapshot->rawProps);
-        } else {
-          currentSnapshot->rawProps = std::move(propsSnapshot->rawProps);
-        }
-      }
-      if (propsSnapshot->text) {
-        currentSnapshot->text = std::move(propsSnapshot->text);
-      }
-      if (!currentSnapshot->props) {
-        currentSnapshot->props = std::move(propsSnapshot->props);
-        currentSnapshot->propNames = std::move(propsSnapshot->propNames);
+  if (!pendingMap.empty()) {
+    auto nextMap = map ? std::make_shared<SnapshotMap>(*map)
+                       : std::make_shared<SnapshotMap>();
+    for (auto& [tag, propsSnapshot] : pendingMap) {
+      auto currentIt = nextMap->find(tag);
+      if (currentIt == nextMap->end()) {
+        nextMap->insert_or_assign(tag, std::move(propsSnapshot));
       } else {
-        for (auto& propName : propsSnapshot->propNames) {
-          currentSnapshot->propNames.insert(propName);
-          updateProp(propName, *currentSnapshot->props, *propsSnapshot);
+        const auto& currentSnapshot = currentIt->second;
+        auto merged = std::make_shared<PropsSnapshot>();
+        if (currentSnapshot->rawProps) {
+          merged->rawProps =
+              std::make_unique<folly::dynamic>(*currentSnapshot->rawProps);
         }
+        if (propsSnapshot->rawProps) {
+          if (merged->rawProps) {
+            mergeAnimatedRawProps(*merged->rawProps, *propsSnapshot->rawProps);
+          } else {
+            merged->rawProps = std::move(propsSnapshot->rawProps);
+          }
+        }
+        if (propsSnapshot->text) {
+          merged->text = std::move(propsSnapshot->text);
+        } else {
+          merged->text = currentSnapshot->text;
+        }
+        if (!currentSnapshot->props) {
+          merged->props = std::move(propsSnapshot->props);
+          merged->propNames = std::move(propsSnapshot->propNames);
+        } else {
+          merged->props =
+              std::make_unique<BaseViewProps>(*currentSnapshot->props);
+          merged->propNames = currentSnapshot->propNames;
+          for (auto& propName : propsSnapshot->propNames) {
+            merged->propNames.insert(propName);
+            updateProp(propName, *merged->props, *propsSnapshot);
+          }
+        }
+        currentIt->second = std::move(merged);
+      }
+    }
+    pendingMap.clear();
+    map = std::move(nextMap);
+  }
+
+  return {families, map};
+}
+
+namespace {
+
+struct AnimatedTransform {
+  std::optional<Transform> transform;
+  std::optional<TransformOrigin> transformOrigin;
+  std::optional<folly::dynamic> rawTransform;
+  std::optional<folly::dynamic> rawTransformOrigin;
+
+  // Called with the newest snapshot first, so the first value found wins.
+  void collect(const PropsSnapshot& snapshot) {
+    if (snapshot.props) {
+      if (!transform && snapshot.propNames.contains(TRANSFORM)) {
+        transform = snapshot.props->transform;
+      }
+      if (!transformOrigin && snapshot.propNames.contains(TRANSFORM_ORIGIN)) {
+        transformOrigin = snapshot.props->transformOrigin;
+      }
+    }
+    if (snapshot.rawProps && snapshot.rawProps->isObject()) {
+      if (const auto* value = snapshot.rawProps->get_ptr("transform");
+          !rawTransform && value != nullptr) {
+        rawTransform = *value;
+      }
+      if (const auto* value = snapshot.rawProps->get_ptr("transformOrigin");
+          !rawTransformOrigin && value != nullptr) {
+        rawTransformOrigin = *value;
       }
     }
   }
-  pendingMap.clear();
-  pendingFamilies.clear();
+};
 
-  return {families, map};
+// A null raw value resets the prop to its default, like on commit.
+template <typename T>
+T parseRawValue(
+    const ShadowNode& shadowNode,
+    const ContextContainer& contextContainer,
+    const folly::dynamic& raw) {
+  auto result = T{};
+  if (!raw.isNull()) {
+    fromRawValue(
+        PropsParserContext{shadowNode.getSurfaceId(), contextContainer},
+        RawValue(raw),
+        result);
+  }
+  return result;
+}
+
+} // namespace
+
+std::optional<Transform> AnimatedPropsRegistry::getTransformOverride(
+    const LayoutableShadowNode& shadowNode) const {
+  auto animated = AnimatedTransform{};
+  {
+    auto lock = std::lock_guard(mutex_);
+    auto contextIt = surfaceContexts_.find(shadowNode.getSurfaceId());
+    if (contextIt == surfaceContexts_.end()) {
+      return std::nullopt;
+    }
+    const auto& surfaceContext = contextIt->second;
+    const auto tag = shadowNode.getTag();
+    if (auto it = surfaceContext.pendingMap.find(tag);
+        it != surfaceContext.pendingMap.end()) {
+      animated.collect(*it->second);
+    }
+    if (surfaceContext.map) {
+      if (auto it = surfaceContext.map->find(tag);
+          it != surfaceContext.map->end()) {
+        animated.collect(*it->second);
+      }
+    }
+  }
+
+  // Raw values can only be parsed with a ContextContainer, which a node may
+  // lack (e.g. in tests). Without one, the committed values are used instead.
+  const auto contextContainer = shadowNode.getContextContainer();
+  if (contextContainer == nullptr) {
+    animated.rawTransform.reset();
+    animated.rawTransformOrigin.reset();
+  }
+
+  if (!animated.transform && !animated.rawTransform &&
+      !animated.transformOrigin && !animated.rawTransformOrigin) {
+    return std::nullopt;
+  }
+
+  // The commit hook applies the raw props first and the typed props over
+  // them, so a typed value wins.
+  const auto* viewProps =
+      dynamic_cast<const BaseViewProps*>(shadowNode.getProps().get());
+
+  auto transform = animated.transform ? std::move(*animated.transform)
+      : animated.rawTransform
+      ? parseRawValue<Transform>(
+            shadowNode, *contextContainer, *animated.rawTransform)
+      : viewProps != nullptr ? viewProps->transform
+                             : Transform{};
+  auto transformOrigin = animated.transformOrigin ? *animated.transformOrigin
+      : animated.rawTransformOrigin
+      ? parseRawValue<TransformOrigin>(
+            shadowNode, *contextContainer, *animated.rawTransformOrigin)
+      : viewProps != nullptr ? viewProps->transformOrigin
+                             : TransformOrigin{};
+
+  return BaseViewProps::resolveTransform(
+      shadowNode.getLayoutMetrics().frame.size, transform, transformOrigin);
 }
 
 void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {
@@ -163,8 +289,8 @@ void AnimatedPropsRegistry::clear(SurfaceId surfaceId) {
   if (auto it = surfaceContexts_.find(surfaceId);
       it != surfaceContexts_.end()) {
     auto& surfaceContext = it->second;
-    surfaceContext.families.clear();
-    surfaceContext.map.clear();
+    surfaceContext.families.reset();
+    surfaceContext.map.reset();
   }
 }
 

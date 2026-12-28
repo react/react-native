@@ -8,6 +8,8 @@
  * @format
  */
 
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
+
 // Small subset from whatwg-url: https://github.com/jsdom/whatwg-url/tree/master/src
 // The reference code bloat comes from Unicode issues with URLs, so those won't work here.
 export class URLSearchParams {
@@ -153,3 +155,5 @@ export class URLSearchParams {
       .join('&');
   }
 }
+
+setWebInterfaceToStringTag(URLSearchParams.prototype, 'URLSearchParams');

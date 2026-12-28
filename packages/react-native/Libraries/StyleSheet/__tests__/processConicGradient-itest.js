@@ -10,7 +10,11 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import type {BackgroundImageValue} from '../StyleSheetTypes';
+import type {ProcessedColorValue} from '../processColor';
+import type {
+  BackgroundImageValue,
+  GradientBackgroundImageValue,
+} from '../StyleSheetTypes';
 
 import processBackgroundImage from '../processBackgroundImage';
 import processColor from '../processColor';
@@ -22,7 +26,7 @@ describe('conic gradient processing', () => {
   for (const [input, from, position] of [
     ['conic-gradient(from\t90deg, red, blue)', 90, {left: '50%', top: '50%'}],
     ['conic-gradient(at\tcenter, red, blue)', 0, {left: '50%', top: '50%'}],
-  ]) {
+  ] as Array<[string, number, {left: string, top: string}]>) {
     it(`accepts whitespace in ${input}`, () => {
       expect(processBackgroundImage(input)).toEqual([
         {
@@ -80,7 +84,7 @@ describe('conic gradient processing', () => {
     ['-0.25turn', -90],
     ['2turn', 720],
     ['.5deg', 0.5],
-  ]) {
+  ] as Array<[string, number]>) {
     it(`converts ${angle} in string and object syntax`, () => {
       const inputs: Array<string | ReadonlyArray<BackgroundImageValue>> = [
         `conic-gradient(from ${angle}, red, blue)`,
@@ -159,7 +163,23 @@ describe('conic gradient processing', () => {
         {color: blue, position: '100%'},
       ],
     ],
-  ]) {
+  ] as Array<
+    [
+      string,
+
+      (
+        | Array<{color: ?ProcessedColorValue, position: string}>
+        | Array<
+            | {color: null, position: string}
+            | {color: ?ProcessedColorValue, position: null},
+          >
+        | Array<
+            | {color: null, position: string}
+            | {color: ?ProcessedColorValue, position: string},
+          >
+      ),
+    ],
+  >) {
     it(`preserves color stops for ${css}`, () => {
       expect(processBackgroundImage(`conic-gradient(${css})`)).toEqual([
         {
@@ -270,7 +290,7 @@ describe('conic gradient processing', () => {
   }
 
   it('does not mutate reusable style objects', () => {
-    const input: ReadonlyArray<BackgroundImageValue> = [
+    const input: ReadonlyArray<GradientBackgroundImageValue> = [
       {
         type: 'conic-gradient',
         from: '.25turn',

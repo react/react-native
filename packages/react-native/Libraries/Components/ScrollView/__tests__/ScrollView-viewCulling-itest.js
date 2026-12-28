@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @fantom_flags enableViewCulling:true
+ * @fantom_flags enableDirectSubtreeMutations:*
  * @flow strict-local
  * @format
  */

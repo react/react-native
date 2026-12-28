@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -15,14 +16,6 @@ const {
   unstable_createBundleCommandParser,
 } = require('@react-native/community-cli-plugin');
 const {execSync} = require('node:child_process');
-
-/*::
-type BundleOptions = {
-  configCmd?: string,
-  loadConfig?: string,
-  ...
-};
-*/
 
 const baseOptions = [
   {
@@ -42,7 +35,7 @@ const {
 } = unstable_createBundleCommandParser(baseOptions);
 
 function formatOptions(
-  options /*: ReadonlyArray<Readonly<{description?: string, name: string, ...}>> */,
+  /** @type {ReadonlyArray<Readonly<{description?: string, name: string, ...}>>} */ options,
 ) {
   return options
     .map(option => `  ${option.name.padEnd(35)} ${option.description ?? ''}`)
@@ -56,16 +49,17 @@ ${formatOptions(baseOptions)}
 `);
 }
 
-async function main(argv /*: ReadonlyArray<string> */ = process.argv.slice(2)) {
+async function main(
+  /** @type {ReadonlyArray<string>} */ argv = process.argv.slice(2),
+) {
   if (argv.includes('--help')) {
     printHelp();
     return;
   }
 
   bundleCommandParser.parse(argv, {from: 'user'});
-  const options = bundleCommandParser
-    .opts /*::<BundleOptions>*/
-    ();
+  /** @type {{configCmd?: string, loadConfig?: string, ...}} */
+  const options = bundleCommandParser.opts();
 
   let config = null;
   if (options.loadConfig != null) {
