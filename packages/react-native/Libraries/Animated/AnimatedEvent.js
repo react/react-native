@@ -27,50 +27,115 @@ export type EventConfig<T> = {
   useNativeDriver: boolean,
   platformConfig?: PlatformConfig,
 };
+export type NativeEventMapping = {
+  animatedValue: AnimatedValue,
+  constantValue: number,
+};
+
+export class AnimatedSetValueOnEvent extends AnimatedValue {
+  #target: AnimatedValue;
+  #value: number;
+
+  constructor(target: AnimatedValue, value: number) {
+    super(0);
+    invariant(
+      target instanceof AnimatedValue,
+      'Animated.setValueOnEvent requires an Animated.Value target.',
+    );
+    invariant(
+      Number.isFinite(value),
+      'Animated.setValueOnEvent requires a finite numeric value.',
+    );
+    this.#target = target;
+    this.#value = value;
+  }
+
+  __makeNative(platformConfig?: ?PlatformConfig): void {
+    this.#target.__makeNative(platformConfig);
+  }
+
+  __getNativeTag(): number {
+    return this.#target.__getNativeTag();
+  }
+
+  __getNativeEventMapping(): EventMapping {
+    return {
+      animatedValueTag: this.__getNativeTag(),
+      constantValue: this.#value,
+    };
+  }
+
+  __setValue(): void {
+    this.#target.setValue(this.#value);
+  }
+}
 
 export function attachNativeEventImpl(
   // $FlowFixMe[unclear-type]
   viewRef: any,
   eventName: string,
-  argMapping: ReadonlyArray<?Mapping>,
+  argMapping: ReadonlyArray<?Mapping> | NativeEventMapping | AnimatedEvent,
   platformConfig: ?PlatformConfig,
 ): {detach: () => void} {
+  if (argMapping instanceof AnimatedEvent) {
+    argMapping.__attach(viewRef, eventName);
+    return {
+      detach() {
+        argMapping.__detach(viewRef, eventName);
+      },
+    };
+  }
+
   // Find animated values in `argMapping` and create an array representing their
   // key path inside the `nativeEvent` object. Ex.: ['contentOffset', 'x'].
   const eventMappings: Array<EventMapping> = [];
 
-  const traverse = (value: unknown, path: Array<string>) => {
-    if (value instanceof AnimatedValue) {
-      value.__makeNative(platformConfig);
-
-      eventMappings.push({
-        nativeEventPath: path,
-        animatedValueTag: value.__getNativeTag(),
-      });
-    } else if (value instanceof AnimatedValueXY) {
-      traverse(value.x, path.concat('x'));
-      traverse(value.y, path.concat('y'));
-    } else if (typeof value === 'object') {
-      for (const key in value) {
-        traverse(value[key], path.concat(key));
+  if (!Array.isArray(argMapping)) {
+    invariant(
+      Number.isFinite(argMapping.constantValue),
+      'attachNativeEvent requires a finite constantValue.',
+    );
+    argMapping.animatedValue.__makeNative(platformConfig);
+    eventMappings.push({
+      animatedValueTag: argMapping.animatedValue.__getNativeTag(),
+      constantValue: argMapping.constantValue,
+    });
+  } else {
+    const traverse = (value: unknown, path: Array<string>) => {
+      if (value instanceof AnimatedSetValueOnEvent) {
+        value.__makeNative(platformConfig);
+        eventMappings.push(value.__getNativeEventMapping());
+      } else if (value instanceof AnimatedValue) {
+        value.__makeNative(platformConfig);
+        eventMappings.push({
+          animatedValueTag: value.__getNativeTag(),
+          nativeEventPath: path,
+        });
+      } else if (value instanceof AnimatedValueXY) {
+        traverse(value.x, path.concat('x'));
+        traverse(value.y, path.concat('y'));
+      } else if (typeof value === 'object') {
+        for (const key in value) {
+          traverse(value[key], path.concat(key));
+        }
       }
-    }
-  };
+    };
 
-  const firstMapping = argMapping[0];
-  const nativeEventMapping =
-    firstMapping != null &&
-    !(firstMapping instanceof AnimatedValue) &&
-    !(firstMapping instanceof AnimatedValueXY)
-      ? firstMapping.nativeEvent
-      : null;
-  invariant(
-    nativeEventMapping != null,
-    'Native driven events only support animated values contained inside `nativeEvent`.',
-  );
+    const firstMapping = argMapping[0];
+    const nativeEventMapping =
+      firstMapping != null &&
+      !(firstMapping instanceof AnimatedValue) &&
+      !(firstMapping instanceof AnimatedValueXY)
+        ? firstMapping.nativeEvent
+        : null;
+    invariant(
+      nativeEventMapping != null,
+      'Native driven events only support animated values contained inside `nativeEvent`.',
+    );
 
-  // Assume that the event containing `nativeEvent` is always the first argument.
-  traverse(nativeEventMapping, []);
+    // Assume that the event containing `nativeEvent` is always the first argument.
+    traverse(nativeEventMapping, []);
+  }
 
   const viewTag = findNodeHandle(viewRef);
   if (viewTag != null) {
@@ -103,6 +168,9 @@ export function attachNativeEventImpl(
 function validateMapping(argMapping: ReadonlyArray<?Mapping>, args: any) {
   // $FlowFixMe[unclear-type]
   const validate = (recMapping: ?Mapping, recEvt: any, key: string) => {
+    if (recMapping instanceof AnimatedSetValueOnEvent) {
+      return;
+    }
     if (recMapping instanceof AnimatedValue) {
       invariant(
         typeof recEvt === 'number',
@@ -244,7 +312,9 @@ export class AnimatedEvent {
         // $FlowFixMe[unclear-type]
         recEvt: any,
       ) => {
-        if (recMapping instanceof AnimatedValue) {
+        if (recMapping instanceof AnimatedSetValueOnEvent) {
+          recMapping.__setValue();
+        } else if (recMapping instanceof AnimatedValue) {
           if (typeof recEvt === 'number') {
             recMapping.setValue(recEvt);
           }

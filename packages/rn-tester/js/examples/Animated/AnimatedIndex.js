@@ -22,6 +22,7 @@ import MovingBoxExample from './MovingBoxExample';
 import PanGestureExample from './PanGestureExample';
 import PressabilityWithNativeDrivers from './PressabilityWithNativeDrivers';
 import RotatingImagesExample from './RotatingImagesExample';
+import SetValueOnEventExample from './SetValueOnEventExample';
 import TransformBounceExample from './TransformBounceExample';
 import TransformStylesExample from './TransformStylesExample';
 
@@ -48,6 +49,7 @@ export default {
     ContinuousInteractionsExample,
     CombineExample,
     PressabilityWithNativeDrivers,
+    SetValueOnEventExample,
     PanGestureExample,
   ],
 } as RNTesterModule;

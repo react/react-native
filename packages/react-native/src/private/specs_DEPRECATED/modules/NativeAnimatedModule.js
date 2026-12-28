@@ -17,10 +17,15 @@ type EndResult = {finished: boolean, value?: number, offset?: number, ...};
 type EndCallback = (result: EndResult) => void;
 type SaveValueCallback = (value: number) => void;
 
-export type EventMapping = {
-  nativeEventPath: Array<string>,
-  animatedValueTag: ?number,
-};
+export type EventMapping =
+  | {
+      nativeEventPath: Array<string>,
+      animatedValueTag: ?number,
+    }
+  | {
+      animatedValueTag: number,
+      constantValue: number,
+    };
 
 // The config has different keys depending on the type of the Node
 // TODO(T54896888): Make these types strict

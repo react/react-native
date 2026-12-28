@@ -189,6 +189,7 @@ export default {
   stagger,
   loop,
   event: AnimatedImplementation.event,
+  setValueOnEvent: AnimatedImplementation.setValueOnEvent,
   createAnimatedComponent,
   attachNativeEvent: attachNativeEventImpl,
   forkEvent: AnimatedImplementation.forkEvent,

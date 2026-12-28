@@ -20,6 +20,7 @@ internal class EventAnimationDriver(
     @JvmField var eventName: String,
     @JvmField internal var viewTag: Int,
     private val eventPath: List<String>,
+    private val constantValue: Double?,
     @JvmField internal var valueNode: ValueAnimatedNode,
 ) : RCTModernEventEmitter {
   @Deprecated("Use the overload with eventTimestamp parameter instead.")
@@ -32,6 +33,11 @@ internal class EventAnimationDriver(
       params: WritableMap?,
       @EventCategoryDef category: Int,
   ) {
+    if (constantValue != null) {
+      valueNode.nodeValue = constantValue
+      return
+    }
+
     requireNotNull(params) { "Native animated events must have event data." }
 
     // Get the new value for the node by looking into the event map using the provided event path.

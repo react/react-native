@@ -448,11 +448,20 @@ void NativeAnimatedNodesManager::addAnimatedEventToView(
   const auto animatedValueTag = (eventMapping.count("animatedValueTag") != 0u)
       ? static_cast<Tag>(eventMapping["animatedValueTag"].asInt())
       : 0;
-  const auto& pathList = eventMapping["nativeEventPath"];
-  auto numPaths = pathList.size();
-  std::vector<std::string> eventPath(numPaths);
-  for (size_t i = 0; i < numPaths; i++) {
-    eventPath[i] = pathList[i].asString();
+  std::unique_ptr<EventAnimationDriver> driver;
+  if (eventMapping.count("constantValue") != 0u &&
+      !eventMapping["constantValue"].isNull()) {
+    driver = std::make_unique<EventAnimationDriver>(
+        eventMapping["constantValue"].asDouble(), animatedValueTag);
+  } else {
+    const auto& pathList = eventMapping["nativeEventPath"];
+    const auto numPaths = pathList.size();
+    std::vector<std::string> eventPath(numPaths);
+    for (size_t i = 0; i < numPaths; i++) {
+      eventPath[i] = pathList[i].asString();
+    }
+    driver =
+        std::make_unique<EventAnimationDriver>(eventPath, animatedValueTag);
   }
 
   const auto key = EventAnimationDriverKey{
@@ -460,13 +469,10 @@ void NativeAnimatedNodesManager::addAnimatedEventToView(
       .eventName = EventEmitter::normalizeEventType(eventName)};
   if (auto driversIter = eventDrivers_.find(key);
       driversIter != eventDrivers_.end()) {
-    auto& drivers = driversIter->second;
-    drivers.emplace_back(
-        std::make_unique<EventAnimationDriver>(eventPath, animatedValueTag));
+    driversIter->second.emplace_back(std::move(driver));
   } else {
-    std::vector<std::unique_ptr<EventAnimationDriver>> drivers(1);
-    drivers[0] =
-        std::make_unique<EventAnimationDriver>(eventPath, animatedValueTag);
+    std::vector<std::unique_ptr<EventAnimationDriver>> drivers;
+    drivers.emplace_back(std::move(driver));
     eventDrivers_.insert({key, std::move(drivers)});
   }
 }

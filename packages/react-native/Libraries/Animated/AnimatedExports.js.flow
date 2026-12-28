@@ -116,6 +116,21 @@ export const divide = AnimatedImplementation.divide;
 export const event = AnimatedImplementation.event;
 
 /**
+ * Creates a native-driven event handler that writes `value` to `target` each
+ * time the event fires. The native driver is always used. If provided,
+ * `listener` receives the original event on the JavaScript thread.
+ *
+ * ```js
+ * <Animated.View
+ *   onFocus={Animated.setValueOnEvent(focusValue, 1, event => {
+ *     console.log(event.nativeEvent);
+ *   })}
+ * />
+ * ```
+ */
+export const setValueOnEvent = AnimatedImplementation.setValueOnEvent;
+
+/**
  * Advanced imperative API for snooping on animated events that are passed in
  * through props. Use values directly where possible.
  *
