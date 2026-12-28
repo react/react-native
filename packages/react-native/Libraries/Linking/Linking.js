@@ -46,7 +46,7 @@ class LinkingImpl extends NativeEventEmitter<LinkingEventDefinitions> {
    * check `canOpenURL` first. For web URLs, the protocol ("http://",
    * "https://") must be set accordingly.
    */
-  openURL(url: string): Promise<void> {
+  async openURL(url: string): Promise<void> {
     this._validateURL(url);
     if (Platform.OS === 'android') {
       return nullthrows(NativeIntentAndroid).openURL(url);
@@ -61,7 +61,7 @@ class LinkingImpl extends NativeEventEmitter<LinkingEventDefinitions> {
    * iOS 9, your app needs to provide the `LSApplicationQueriesSchemes`
    * key inside Info.plist.
    */
-  canOpenURL(url: string): Promise<boolean> {
+  async canOpenURL(url: string): Promise<boolean> {
     this._validateURL(url);
     if (Platform.OS === 'android') {
       return nullthrows(NativeIntentAndroid).canOpenURL(url);
