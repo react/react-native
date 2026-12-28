@@ -7,7 +7,19 @@
 
 #include "JReadableMapBuffer.h"
 
+#include <stdexcept>
+
 namespace facebook::react {
+
+namespace {
+
+struct JByteBufferMapBuffer
+    : public jni::JavaClass<JByteBufferMapBuffer, JMapBuffer> {
+  static auto constexpr kJavaDescriptor =
+      "Lcom/facebook/react/common/mapbuffer/ByteBufferMapBuffer;";
+};
+
+} // namespace
 
 jni::local_ref<jni::JByteBuffer> JReadableMapBuffer::importByteBuffer() {
   // TODO T83483191: Reevaluate what's the best approach here (allocateDirect vs
@@ -26,6 +38,44 @@ JReadableMapBuffer::createWithContents(MapBuffer&& map) {
   auto javaPart = newObjectJavaArgs(cxxPart->importByteBuffer(), 0);
   setNativePointer(javaPart, std::move(cxxPart));
   return javaPart;
+}
+
+JReadableMapBuffer::ScopedMapBuffer::ScopedMapBuffer(MapBuffer& map) {
+  react_native_assert((map.bytes_.size() != 0) && "Error no content in map");
+  if (map.bytes_.empty()) {
+    throw std::invalid_argument("Cannot borrow an empty MapBuffer");
+  }
+  static auto cls = JByteBufferMapBuffer::javaClassStatic();
+  static auto wrapMethod =
+      cls->getStaticMethod<JByteBufferMapBuffer::javaobject(
+          jni::JByteBuffer::javaobject)>("wrap");
+  // Resolve close() eagerly during construction so the noexcept destructor
+  // never triggers a throwing fbjni method lookup or JMethod::operator().
+  static jmethodID closeMethodId = cls->getMethod<void()>("close").getId();
+  closeMethodId_ = closeMethodId;
+  auto directBuffer =
+      jni::JByteBuffer::wrapBytes(map.bytes_.data(), map.bytes_.size());
+  auto wrapped = wrapMethod(cls, directBuffer.get());
+  javaMapBuffer_ = jni::static_ref_cast<JMapBuffer::javaobject>(wrapped);
+}
+
+JReadableMapBuffer::ScopedMapBuffer::~ScopedMapBuffer() noexcept {
+  if (!javaMapBuffer_ || closeMethodId_ == nullptr) {
+    return;
+  }
+  JNIEnv* env = jni::Environment::current();
+  jthrowable pendingException = env->ExceptionOccurred();
+  if (pendingException != nullptr) {
+    env->ExceptionClear();
+  }
+  env->CallVoidMethod(javaMapBuffer_.get(), closeMethodId_);
+  if (env->ExceptionCheck() == JNI_TRUE) {
+    env->ExceptionClear();
+  }
+  if (pendingException != nullptr) {
+    env->Throw(pendingException);
+    env->DeleteLocalRef(pendingException);
+  }
 }
 
 JReadableMapBuffer::JReadableMapBuffer(MapBuffer&& map)
