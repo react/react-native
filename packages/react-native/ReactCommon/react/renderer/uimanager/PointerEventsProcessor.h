@@ -9,13 +9,13 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
 
 #include <jsi/jsi.h>
+#include <react/renderer/uimanager/PointerEventTypes.h>
 #include <react/renderer/uimanager/PointerHoverTracker.h>
 #include <react/renderer/uimanager/UIManager.h>
 
@@ -45,7 +45,6 @@ using DispatchEvent = std::function<void(
     ReactEventPriority priority,
     const EventPayload &payload)>;
 
-using PointerIdentifier = int32_t;
 using CaptureTargetOverrideRegistry = std::unordered_map<PointerIdentifier, std::weak_ptr<const ShadowNode>>;
 
 using ActivePointerRegistry = std::unordered_map<PointerIdentifier, ActivePointer>;

@@ -9,6 +9,8 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <memory>
+
 #include <react/renderer/core/EventPayload.h>
 #include <react/renderer/core/ReactPrimitives.h>
 #include <react/renderer/debug/DebugStringConvertible.h>
@@ -16,6 +18,8 @@
 #include <react/timing/primitives.h>
 
 namespace facebook::react {
+
+struct NativePointerHover;
 
 struct PointerEvent : public EventPayload {
   /*
@@ -117,6 +121,10 @@ struct PointerEvent : public EventPayload {
    * The time when the event occurred.
    */
   HighResTimeStamp timeStamp{};
+
+  // Internal routing data, not part of the JS payload.
+  std::shared_ptr<const NativePointerHover> nativeHover{};
+  bool isTargetlessPointerEnd{false};
 
   /*
    * EventPayload implementations

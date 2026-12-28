@@ -18,6 +18,9 @@
 #include <react/renderer/core/StatePipe.h>
 #include <react/renderer/core/StateUpdate.h>
 #include <memory>
+#include <vector>
+
+#include <react/renderer/core/RawEvent.h>
 
 namespace facebook::react {
 
@@ -32,6 +35,17 @@ class EventDispatcher {
  public:
   using Shared = std::shared_ptr<const EventDispatcher>;
   using Weak = std::weak_ptr<const EventDispatcher>;
+
+  enum class OriginalEventPolicy {
+    NativeCanConsume,
+    NativeAndJS,
+    JSOnly,
+  };
+
+  struct NativeEventDerivation {
+    std::vector<RawEvent> events;
+    OriginalEventPolicy originalEventPolicy{OriginalEventPolicy::NativeCanConsume};
+  };
 
   EventDispatcher(
       const EventQueueProcessor &eventProcessor,
