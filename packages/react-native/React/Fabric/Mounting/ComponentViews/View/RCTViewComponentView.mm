@@ -1931,14 +1931,18 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   self.currentContainerView.layer.mask = nil;
   if (self.currentContainerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+    // Matches the curve of a border drawn as an image, which is always circular.
+    const CALayerCornerCurve clipCornerCurve = hasCircularCornerBorder
+        ? kCACornerCurveCircular
+        : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+    CGFloat maskedRadius = 0;
+    CACornerMask maskedCorners = kRCTAllCorners;
     if (!clipToPaddingBox) {
-      CGFloat maskedRadius = 0;
-      CACornerMask maskedCorners = kRCTAllCorners;
       if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
         self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
         self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
-      } else if (RCTGetMaskedCorners(
-                     borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+        self.currentContainerView.layer.cornerCurve = clipCornerCurve;
+      } else if (RCTGetMaskedCorners(borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
         self.currentContainerView.layer.cornerRadius = maskedRadius;
         self.currentContainerView.layer.maskedCorners = maskedCorners;
         self.currentContainerView.layer.cornerCurve = kCACornerCurveCircular;
@@ -1974,6 +1978,14 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         }
       }
     } else if (
+        !areBorderRadiiCircular(borderMetrics.borderRadii) && borderMetrics.borderWidths.isUniform() &&
+        borderMetrics.borderWidths.left == 0 &&
+        RCTGetMaskedCorners(borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+      // Without a border, the padding box is the border box.
+      self.currentContainerView.layer.cornerRadius = maskedRadius;
+      self.currentContainerView.layer.maskedCorners = maskedCorners;
+      self.currentContainerView.layer.cornerCurve = kCACornerCurveCircular;
+    } else if (
         !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0 ||
         !areBorderRadiiCircular(borderMetrics.borderRadii)) {
       CALayer *maskLayer = [self createMaskLayer:RCTCGRectFromRect(_layoutMetrics.getPaddingFrame())
@@ -1986,6 +1998,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     } else {
       self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
       self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
+      self.currentContainerView.layer.cornerCurve = clipCornerCurve;
     }
   }
 }

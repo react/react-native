@@ -282,6 +282,8 @@ unmountAndReturnAssertMessage(RCTViewComponentView *parent, UIView<RCTComponentV
   auto maskedFilteredProps = std::make_shared<ViewProps>();
   maskedFilteredProps->yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
   maskedFilteredProps->borderRadii.topLeft = ValueUnit{12, UnitType::Point};
+  // Different radii, so the clip needs a mask rather than `maskedCorners`.
+  maskedFilteredProps->borderRadii.topRight = ValueUnit{6, UnitType::Point};
   maskedFilteredProps->filter = {FilterFunction{.type = FilterType::Blur, .parameters = 2.0f}};
   applyProps(view, maskedFilteredProps);
 
