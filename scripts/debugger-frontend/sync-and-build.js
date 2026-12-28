@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -40,9 +41,7 @@ const config = {
   },
 };
 
-/*::
-import type {CommitBackend} from './commit-backend';
-*/
+/** @typedef {import('./commit-backend').CommitBackend} CommitBackend */
 
 async function main() {
   const {
@@ -160,16 +159,22 @@ async function checkRequiredTools() {
   process.stdout.write('\n');
 }
 
+/** @type {(
+ *   packagePath: string,
+ *   scratchPath: string,
+ *   localCheckoutPath: string | null | undefined,
+ *   options: Readonly<{
+ *     branch: string,
+ *     gclientSyncOptions: Readonly<{nohooks: boolean}>,
+ *     noBuild: boolean,
+ *   }>,
+ * ) => Promise<{checkoutPath: string}>} */
 async function buildDebuggerFrontend(
-  packagePath /*: string */,
-  scratchPath /*: string */,
-  localCheckoutPath /*: ?string */,
-  {branch, gclientSyncOptions, noBuild} /*: Readonly<{
-    branch: string,
-    gclientSyncOptions: Readonly<{nohooks: boolean}>,
-    noBuild: boolean,
-  }>*/,
-) /*: Promise<{checkoutPath: string}> */ {
+  packagePath,
+  scratchPath,
+  localCheckoutPath,
+  {branch, gclientSyncOptions, noBuild},
+) {
   let checkoutPath;
   if (localCheckoutPath == null) {
     const scratchCheckoutPath = path.join(scratchPath, 'devtools-frontend');
@@ -210,8 +215,8 @@ async function buildDebuggerFrontend(
 }
 
 async function checkoutDevToolsFrontend(
-  checkoutPath /*: string */,
-  branch /*: string */,
+  /** @type {string} */ checkoutPath,
+  /** @type {string} */ branch,
 ) {
   process.stdout.write('Checking out devtools-frontend\n');
   await fs.mkdir(checkoutPath, {recursive: true});
@@ -243,9 +248,9 @@ async function checkoutDevToolsFrontend(
 }
 
 async function setupGclientWorkspace(
-  scratchPath /*: string */,
-  checkoutPath /*: string */,
-  {nohooks} /*: Readonly<{nohooks: boolean}> */,
+  /** @type {string} */ scratchPath,
+  /** @type {string} */ checkoutPath,
+  /** @type {Readonly<{nohooks: boolean}>} */ {nohooks},
 ) {
   process.stdout.write('Setting up gclient workspace' + '\n');
   await spawnSafe(
@@ -269,9 +274,10 @@ async function setupGclientWorkspace(
   process.stdout.write('\n');
 }
 
-async function performReleaseBuild(
-  checkoutPath /*: string */,
-) /*: Promise<{buildPath: string, gnArgsSummary: string}> */ {
+/** @type {(
+ *   checkoutPath: string,
+ * ) => Promise<{buildPath: string, gnArgsSummary: string}>} */
+async function performReleaseBuild(checkoutPath) {
   process.stdout.write('Performing release build of devtools-frontend' + '\n');
   const buildPath = path.join(checkoutPath, 'out/Release');
   await fs.mkdir(buildPath, {recursive: true});
@@ -299,7 +305,7 @@ async function performReleaseBuild(
   return {gnArgsSummary, buildPath};
 }
 
-async function cleanPackageFiles(destPathInPackage /*: string */) {
+async function cleanPackageFiles(/** @type {string} */ destPathInPackage) {
   process.stdout.write(
     'Cleaning stale generated files in debugger-frontend' + '\n',
   );
@@ -308,8 +314,8 @@ async function cleanPackageFiles(destPathInPackage /*: string */) {
 }
 
 async function copyFrontendFilesToPackage(
-  buildPath /*: string */,
-  destPathInPackage /*: string */,
+  /** @type {string} */ buildPath,
+  /** @type {string} */ destPathInPackage,
 ) {
   process.stdout.write(
     'Copying built devtools-frontend files to debugger-frontend' + '\n\n',
@@ -333,8 +339,8 @@ async function copyFrontendFilesToPackage(
 }
 
 async function copyLicenseToPackage(
-  checkoutPath /*: string */,
-  destPathInPackage /*: string */,
+  /** @type {string} */ checkoutPath,
+  /** @type {string} */ destPathInPackage,
 ) {
   process.stdout.write(
     'Copying LICENSE from devtools-frontend to debugger-frontend package\n\n',
@@ -346,15 +352,16 @@ async function copyLicenseToPackage(
 }
 
 async function generateBuildInfo(
-  info /*: Readonly<{
-  checkoutPath: string,
-  isLocalCheckout: boolean,
-  branch: string,
-  packagePath: string,
-  gclientSyncOptions: Readonly<{nohooks: boolean}>,
-  gnArgsSummary: string,
-  noBuild: boolean,
-}> */,
+  /** @type {Readonly<{
+   *   checkoutPath: string,
+   *   isLocalCheckout: boolean,
+   *   branch: string,
+   *   packagePath: string,
+   *   gclientSyncOptions: Readonly<{nohooks: boolean}>,
+   *   gnArgsSummary: string,
+   *   noBuild: boolean,
+   * }>} */
+  info,
 ) {
   process.stdout.write('Generating BUILD_INFO for debugger-frontend\n\n');
   const gitStatusLines = execSync('git status --porcelain', {
@@ -404,7 +411,10 @@ async function generateBuildInfo(
     SignedSource.signFile(contents),
   );
 }
-async function cleanup(scratchPath /*: string */, keepScratch /*: boolean */) {
+async function cleanup(
+  /** @type {string} */ scratchPath,
+  /** @type {boolean} */ keepScratch,
+) {
   if (!keepScratch) {
     process.stdout.write('Cleaning up temporary files\n\n');
     await rimraf.sync(scratchPath);
@@ -414,14 +424,15 @@ async function cleanup(scratchPath /*: string */, keepScratch /*: boolean */) {
     );
   }
 }
-async function spawnSafe(
-  cmd /*: string */,
-  args /*: Array<string> */ = [],
-  opts /*: child_process$spawnSyncOpts */ = {},
-) /*: Promise<{
-  stdout: string | Buffer,
-  stderr: string | Buffer,
-}> */ {
+/** @type {(
+ *   cmd: string,
+ *   args?: Array<string>,
+ *   opts?: child_process$spawnSyncOpts,
+ * ) => Promise<{
+ *   stdout: string | Buffer,
+ *   stderr: string | Buffer,
+ * }>} */
+async function spawnSafe(cmd, args = [], opts = {}) {
   process.stdout.write(` > ${cmd} ${args.join(' ')}\n`);
   if (supportsColor.stdout) {
     process.stdout.write(ansiStyles.dim.open);
@@ -454,10 +465,8 @@ async function spawnSafe(
   }
 }
 
-async function checkCanCommit(
-  packagePath /*: string */,
-  commitBackend /*: CommitBackend */,
-) {
+/** @type {(packagePath: string, commitBackend: CommitBackend) => Promise<void>} */
+async function checkCanCommit(packagePath, commitBackend) {
   process.stdout.write('Checking that we can commit' + '\n');
   const [statusCmd, statusArgs] = commitBackend.status;
   const {stdout} = await spawnSafe(statusCmd, statusArgs, {
@@ -472,9 +481,8 @@ async function checkCanCommit(
   }
 }
 
-async function readGitRevision(
-  packagePath /*: string*/,
-) /*: Promise<string> */ {
+/** @type {(packagePath: string) => Promise<string>} */
+async function readGitRevision(packagePath) {
   const buildInfo = await fs.readFile(
     path.join(packagePath, 'BUILD_INFO'),
     'utf8',
@@ -486,11 +494,12 @@ async function readGitRevision(
   )[1];
 }
 
-function generateChangelogTable(
-  checkoutPath /*: string */,
-  baseRevision /*: string */,
-  newRevision /*: string */,
-) /*: string */ {
+/** @type {(
+ *   checkoutPath: string,
+ *   baseRevision: string,
+ *   newRevision: string,
+ * ) => string} */
+function generateChangelogTable(checkoutPath, baseRevision, newRevision) {
   process.stdout.write('Generating changelog table\n');
   let changelogTable = '';
   // Get commits between base and new revision, excluding commits brought in by merges
@@ -548,23 +557,24 @@ function generateChangelogTable(
   return changelogTable;
 }
 
-async function commitSync(
-  {
-    baseGitRevision,
-    checkoutPath,
-    commitBackend,
-    noBuild,
-    packagePath,
-    scratchPath,
-  } /*: Readonly<{
-    baseGitRevision: string,
-    checkoutPath: string,
-    commitBackend: CommitBackend,
-    noBuild: boolean,
-    packagePath: string,
-    scratchPath: string,
-  }> */,
-) {
+/**
+ * @type {(options: Readonly<{
+ *   baseGitRevision: string,
+ *   checkoutPath: string,
+ *   commitBackend: CommitBackend,
+ *   noBuild: boolean,
+ *   packagePath: string,
+ *   scratchPath: string,
+ * }>) => Promise<void>}
+ */
+async function commitSync({
+  baseGitRevision,
+  checkoutPath,
+  commitBackend,
+  noBuild,
+  packagePath,
+  scratchPath,
+}) {
   process.stdout.write('Committing updated files\n');
   const baseGitRevisionShort = baseGitRevision.slice(0, 7);
   const newGitRevision = await readGitRevision(packagePath);

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -21,12 +22,10 @@ const path = require('node:path');
  * codesign rejects it with "unsealed contents present in the root directory".
  * Its bundle seal was already invalid before the strip, so only the binary is
  * re-signed.
+ *
+ * @type {(frameworkPath: string, binaryName: string, log: (message: string) => void) => void}
  */
-function stripLocalSymbols(
-  frameworkPath /*: string */,
-  binaryName /*: string */,
-  log /*: (message: string) => void */,
-) {
+function stripLocalSymbols(frameworkPath, binaryName, log) {
   const binaryPath = fs.realpathSync(path.join(frameworkPath, binaryName));
   const wasSigned = isSigned(frameworkPath);
   log(`Stripping local symbols: ${binaryPath}`);
@@ -42,7 +41,8 @@ function stripLocalSymbols(
   }
 }
 
-function isSigned(frameworkPath /*: string */) /*: boolean */ {
+/** @type {(frameworkPath: string) => boolean} */
+function isSigned(frameworkPath) {
   try {
     execFileSync('codesign', ['-d', frameworkPath], {stdio: 'ignore'});
     return true;
@@ -51,7 +51,8 @@ function isSigned(frameworkPath /*: string */) /*: boolean */ {
   }
 }
 
-function hasUnsealableRoot(frameworkPath /*: string */) /*: boolean */ {
+/** @type {(frameworkPath: string) => boolean} */
+function hasUnsealableRoot(frameworkPath) {
   if (!fs.existsSync(path.join(frameworkPath, 'Versions'))) {
     return false;
   }

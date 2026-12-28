@@ -48,6 +48,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -163,6 +164,38 @@ class DeviceInfoModuleTest {
   }
 
   @Test
+  fun updateFontScale_emitsTheNewFontScale_whenItChangedWithoutAHostResume() {
+    givenScreenDisplayMetricsFromResources()
+    RuntimeEnvironment.setFontScale(1.0f)
+    deviceInfoModule = spy(DeviceInfoModule(reactContext))
+    deviceInfoModule.typedExportedConstants
+
+    RuntimeEnvironment.setFontScale(1.5f)
+    deviceInfoModule.updateFontScale()
+
+    val captor = ArgumentCaptor.forClass(WritableMap::class.java)
+    verify(reactContext, times(1))
+        .emitDeviceEvent(ArgumentMatchers.eq("didUpdateDimensions"), captor.capture())
+    val windowMap = checkNotNull(captor.value.getMap("windowPhysicalPixels"))
+    val screenMap = checkNotNull(captor.value.getMap("screenPhysicalPixels"))
+    assertThat(windowMap.getDouble("fontScale")).isEqualTo(1.5)
+    assertThat(screenMap.getDouble("fontScale")).isEqualTo(1.5)
+  }
+
+  @Test
+  fun updateFontScale_doesNotEmit_whenTheFontScaleIsUnchanged() {
+    givenScreenDisplayMetricsFromResources()
+    RuntimeEnvironment.setFontScale(1.5f)
+    deviceInfoModule = spy(DeviceInfoModule(reactContext))
+    deviceInfoModule.typedExportedConstants
+
+    deviceInfoModule.updateFontScale()
+
+    verify(reactContext, times(0))
+        .emitDeviceEvent(ArgumentMatchers.anyString(), ArgumentMatchers.any())
+  }
+
+  @Test
   fun getWindowDisplayMetrics_usesBoundsWhenEdgeToEdgeOn() {
     isEdgeToEdgeFeatureFlagOn = true
 
@@ -229,6 +262,12 @@ class DeviceInfoModuleTest {
 
   private fun givenDisplayMetricsHolderContains(fakeDisplayMetrics: WritableMap?) {
     doReturn(fakeDisplayMetrics).whenever(deviceInfoModule).getDisplayMetricsWritableMap()
+  }
+
+  private fun givenScreenDisplayMetricsFromResources() {
+    displayMetricsHolder
+        .`when`<DisplayMetrics> { DisplayMetricsHolder.getScreenDisplayMetrics() }
+        .thenAnswer { reactContext.resources.displayMetrics }
   }
 
   private fun mockCalculator(activity: Activity, bounds: Rect): WindowMetricsCalculator {

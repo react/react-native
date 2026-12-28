@@ -16,48 +16,52 @@ import * as Fantom from '@react-native/fantom';
 import * as React from 'react';
 import {Animated} from 'react-native';
 
-function mockNativeAnimatedHelperAPI() {
-  const mocks = {
-    connectAnimatedNodeToView: jest.fn(),
-    disconnectAnimatedNodeFromView: jest.fn(),
-  };
-  // $FlowFixMe[cannot-write] - Switch to `jest.spyOn` when supported.
-  // $FlowFixMe[unsafe-object-assign]
-  Object.assign(NativeAnimatedHelper.API, mocks);
-  return mocks;
-}
+describe('native view connections', () => {
+  let connectSpy: JestMockFn<Array<unknown>, void>;
+  let disconnectSpy: JestMockFn<Array<unknown>, void>;
 
-test('connects and disconnects views', () => {
-  const mocks = mockNativeAnimatedHelperAPI();
-  const opacity = new Animated.Value(0);
-
-  const root = Fantom.createRoot();
-
-  Fantom.runTask(() => {
-    root.render(<Animated.View style={{opacity}} />);
-  });
-  expect(mocks.connectAnimatedNodeToView).not.toBeCalled();
-  expect(mocks.disconnectAnimatedNodeFromView).not.toBeCalled();
-
-  Fantom.runTask(() => {
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: 1000,
-      useNativeDriver: true,
-    }).start();
-  });
-  expect(mocks.connectAnimatedNodeToView).toBeCalledTimes(1);
-  expect(mocks.disconnectAnimatedNodeFromView).not.toBeCalled();
-
-  Fantom.runTask(() => {
-    root.destroy();
+  beforeEach(() => {
+    connectSpy = jest
+      .spyOn(NativeAnimatedHelper.API, 'connectAnimatedNodeToView')
+      .mockImplementation(() => {});
+    disconnectSpy = jest
+      .spyOn(NativeAnimatedHelper.API, 'disconnectAnimatedNodeFromView')
+      .mockImplementation(() => {});
   });
 
-  expect(mocks.connectAnimatedNodeToView).toBeCalledTimes(1);
-  expect(mocks.disconnectAnimatedNodeFromView).toBeCalledTimes(1);
+  afterEach(() => jest.restoreAllMocks());
 
-  // TODO: investigate why previous task enqueues more tasks.
-  Fantom.runWorkLoop();
+  test('connects and disconnects views', () => {
+    const opacity = new Animated.Value(0);
+
+    const root = Fantom.createRoot();
+
+    Fantom.runTask(() => {
+      root.render(<Animated.View style={{opacity}} />);
+    });
+    expect(connectSpy).not.toBeCalled();
+    expect(disconnectSpy).not.toBeCalled();
+
+    Fantom.runTask(() => {
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 1000,
+        useNativeDriver: true,
+      }).start();
+    });
+    expect(connectSpy).toBeCalledTimes(1);
+    expect(disconnectSpy).not.toBeCalled();
+
+    Fantom.runTask(() => {
+      root.destroy();
+    });
+
+    expect(connectSpy).toBeCalledTimes(1);
+    expect(disconnectSpy).toBeCalledTimes(1);
+
+    // TODO: investigate why previous task enqueues more tasks.
+    Fantom.runWorkLoop();
+  });
 });
 
 describe('AnimatedProps#__getValue', () => {

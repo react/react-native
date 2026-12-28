@@ -17,6 +17,7 @@
 #endif
 
 #include <react/renderer/core/ShadowNodeFamily.h>
+#include <atomic>
 
 namespace facebook::react {
 
@@ -40,6 +41,13 @@ class State {
   explicit State(StateData::Shared data, ShadowNodeFamily::Weak family);
 
  public:
+  /*
+   * Copies every member, as the implicit copy operations would if
+   * `isObsolete_` were not atomic.
+   */
+  State(const State &other);
+  State &operator=(const State &other);
+
   virtual ~State() = default;
 
   /*
@@ -102,11 +110,11 @@ class State {
 
   /*
    * Indicates that the state was committed once and then was replaced by a
-   * newer one.
-   * To be used by `StateCoordinator` only.
-   * Protected by mutex inside `StateCoordinator`.
+   * newer one. `ShadowNodeFamily::setMostRecentState` sets it under the
+   * family's mutex, and it never goes back to false. Readers load it without
+   * the mutex and lock the mutex only to read the newer state.
    */
-  mutable bool isObsolete_{false};
+  mutable std::atomic<bool> isObsolete_{false};
 
   /*
    * Revision of the State object.

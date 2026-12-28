@@ -4,23 +4,19 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 // As far as Flow is concerned, this package is Node-only.
-/*::
-export type * from './node';
-const Node = require('./node');
-declare module.exports: typeof Node;
-*/
+/** @typedef {import('./node').DebuggerShellPreparationResult} DebuggerShellPreparationResult */
 
 // Because Electron doesn't support package.json `exports`, we need to
 // switch at runtime.
-if ('electron' in process.versions) {
-  // $FlowFixMe[invalid-export]
-  module.exports = require('./electron');
-} else {
-  // $FlowFixMe[invalid-export]
-  module.exports = require('./node');
-}
+/** @type {typeof import('./node')} */
+module.exports =
+  'electron' in process.versions
+    ? // $FlowFixMe[incompatible-type]
+      require('./electron')
+    : require('./node');

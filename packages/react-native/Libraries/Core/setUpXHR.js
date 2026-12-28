@@ -42,7 +42,5 @@ polyfillGlobal(
 );
 polyfillGlobal(
   'AbortSignal',
-  () =>
-    require('../../src/private/webapis/dom/abort-api/AbortSignal')
-      .AbortSignal_public,
+  () => require('../../src/private/webapis/dom/abort-api/AbortSignal').default,
 );

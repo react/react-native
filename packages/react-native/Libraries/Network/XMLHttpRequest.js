@@ -24,6 +24,7 @@ import {
 } from '../../src/private/webapis/dom/events/EventHandlerAttributes';
 import EventTarget from '../../src/private/webapis/dom/events/EventTarget';
 import {dispatchTrustedEvent} from '../../src/private/webapis/dom/events/internals/EventTargetInternals';
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import ProgressEvent from '../../src/private/webapis/xhr/events/ProgressEvent';
 import {type EventSubscription} from '../vendor/emitter/EventEmitter';
 
@@ -179,17 +180,22 @@ class XMLHttpRequest extends EventTarget {
   upload: XMLHttpRequestEventTarget = new XMLHttpRequestEventTarget();
 
   _requestId: ?number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _subscriptions: Array<EventSubscription>;
 
   _aborted: boolean = false;
   _cachedResponse: Response;
   _hasError: boolean = false;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _headers: {[key: string]: string};
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _lowerCaseResponseHeaders: {[key: string]: string};
   _method: ?string = null;
   _perfKey: ?string = null;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _responseType: ResponseType;
   _response: string = '';
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _sent: boolean;
   _url: ?string = null;
   _timedOut: boolean = false;
@@ -823,5 +829,11 @@ class XMLHttpRequest extends EventTarget {
     setEventHandlerAttribute(this, 'readystatechange', listener);
   }
 }
+
+setWebInterfaceToStringTag(
+  XMLHttpRequestEventTarget.prototype,
+  'XMLHttpRequestUpload',
+);
+setWebInterfaceToStringTag(XMLHttpRequest.prototype, 'XMLHttpRequest');
 
 export default XMLHttpRequest;

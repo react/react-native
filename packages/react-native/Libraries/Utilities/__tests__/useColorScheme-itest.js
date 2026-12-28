@@ -17,17 +17,12 @@ import * as Fantom from '@react-native/fantom';
 import * as React from 'react';
 
 describe('useColorScheme', () => {
-  const originalGetColorScheme = Appearance.getColorScheme;
-
-  afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    Appearance.getColorScheme = originalGetColorScheme;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('returns the color scheme reported by Appearance', () => {
-    const getColorScheme = jest.fn(() => 'dark');
-    // $FlowFixMe[cannot-write]
-    Appearance.getColorScheme = getColorScheme;
+    const getColorSchemeSpy = jest
+      .spyOn(Appearance, 'getColorScheme')
+      .mockReturnValue('dark');
 
     let observed;
     function TestComponent() {
@@ -40,7 +35,7 @@ describe('useColorScheme', () => {
       root.render(<TestComponent />);
     });
 
-    expect(getColorScheme).toHaveBeenCalled();
+    expect(getColorSchemeSpy).toHaveBeenCalled();
     expect(observed).toBe('dark');
   });
 

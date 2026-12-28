@@ -32,7 +32,7 @@ const PREFETCH_DISTANCE = '500px';
 const ITEM_COUNT = 50;
 const MAX_MESSAGES = 50;
 
-const MODE_EXPLANATIONS: {[mode: MarginMode]: string} = {
+const MODE_EXPLANATIONS: Record<MarginMode, string> = {
   rootMargin: `rootMargin: '${PREFETCH_DISTANCE} 0px' expands the viewport, but the items are still clipped by the ScrollView, so each one is only reported once it is actually visible. Too late to prefetch.`,
   scrollMargin: `scrollMargin: '${PREFETCH_DISTANCE} 0px' expands the clipping area of the ScrollView, so each item is reported ${PREFETCH_DISTANCE} before it scrolls into view.`,
 };

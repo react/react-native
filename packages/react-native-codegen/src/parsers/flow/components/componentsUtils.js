@@ -17,8 +17,7 @@ const {verifyPropNotAlreadyDefined} = require('../../parsers-commons');
 const {getTypeArguments} = require('../../utils');
 const {getValueFromTypes} = require('../utils.js');
 
-// $FlowFixMe[unsupported-variance-annotation]
-function getTypeAnnotationForArray<out T>(
+function getTypeAnnotationForArray<T>(
   name: string,
   typeAnnotation: $FlowFixMe,
   defaultValue: $FlowFixMe | null,
@@ -219,8 +218,7 @@ function flattenProperties(
     .filter(Boolean);
 }
 
-// $FlowFixMe[unsupported-variance-annotation]
-function getTypeAnnotation<out T>(
+function getTypeAnnotation<T>(
   name: string,
   annotation: $FlowFixMe | ASTNode,
   defaultValue: $FlowFixMe | null,

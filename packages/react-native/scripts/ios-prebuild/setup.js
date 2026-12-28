@@ -4,16 +4,19 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
-
-/*:: import type {BuildFlavor} from './types'; */
 
 const {
   generateFBReactNativeSpecIOS,
 } = require('../codegen/generate-artifacts-executor/generateFBReactNativeSpecIOS');
 const {prepareHermesArtifactsAsync} = require('./hermes');
+const {
+  isPerfettoEnabled,
+  preparePerfettoArtifactsAsync,
+} = require('./perfetto');
 const {
   prepareReactNativeDependenciesArtifactsAsync,
 } = require('./reactNativeDependencies');
@@ -22,12 +25,8 @@ const {execSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-async function setup(
-  root /*:string*/,
-  buildFolder /*: string */,
-  currentVersion /*: string */,
-  buildType /*: BuildFlavor */,
-) {
+/** @type {(root: string, buildFolder: string, currentVersion: string, buildType: import('./types').BuildFlavor) => Promise<void>} */
+async function setup(root, buildFolder, currentVersion, buildType) {
   // First of all, let's run codegen to make sure that we have the FBreactNativeSpec files in the prebuilds
   generateFBReactNativeSpecIOS('.');
 
@@ -44,6 +43,10 @@ async function setup(
   await prepareHermesArtifactsAsync(currentVersion, buildType);
 
   await prepareReactNativeDependenciesArtifactsAsync(currentVersion, buildType);
+
+  if (isPerfettoEnabled()) {
+    await preparePerfettoArtifactsAsync(buildFolder);
+  }
 
   // CODEGEN
   const codegenPath = path.join(root, '.build/codegen');
@@ -125,6 +128,10 @@ async function setup(
     'ReactCommon/react/renderer/graphics/platform/ios',
     'ReactCommon/react/renderer/graphics',
   );
+  link(
+    'ReactCommon/react/renderer/graphics/platform/apple',
+    'ReactCommon/react/renderer/graphics',
+  );
   link('ReactCommon/react/nativemodule/core', 'ReactCommon');
   link('ReactCommon/react/nativemodule/core/React', 'React');
   link('ReactCommon/react/nativemodule/core/platform/ios', 'ReactCommon');
@@ -151,7 +158,8 @@ async function setup(
   link('.build/codegen/build/generated/ios', 'ReactCodegen');
 }
 
-function lstatSyncIfExists(filePath /*: string */) /*: ?fs.Stats */ {
+/** @type {(filePath: string) => fs.Stats | null | undefined} */
+function lstatSyncIfExists(filePath) {
   try {
     return fs.lstatSync(filePath);
   } catch (e) {
@@ -167,21 +175,18 @@ function lstatSyncIfExists(filePath /*: string */) /*: ?fs.Stats */ {
  * files of a source folder into the prebuild's flat include tree, recursing
  * into subfolders. A folder without any header file directly in it contributes
  * nothing but is still traversed.
+ *
+ * @type {(root: string, linksFolder: string, log: (message: string) => void) => (fromPath: string, includePath?: string | null | undefined) => void}
  */
-function createHeaderLinker(
-  root /*: string */,
-  linksFolder /*: string */,
-  log /*: (message: string) => void */,
-) /*: (fromPath: string, includePath?: ?string) => void */ {
+function createHeaderLinker(root, linksFolder, log) {
   // Several call sites flatten distinct source folders onto one target folder,
   // and a few of those collide on a basename. The first source staged in a pass
   // owns the target; the compiler has been seeing that header all along.
-  const claimed /*: Set<string> */ = new Set();
+  /** @type {Set<string>} */
+  const claimed = new Set();
 
-  const linkFolder = (
-    fromPath /*: string */,
-    includePath /*: ?string */,
-  ) /*: void */ => {
+  /** @type {(fromPath: string, includePath: string | null | undefined) => void} */
+  const linkFolder = (fromPath, includePath) => {
     const source = path.resolve(root, fromPath);
     const target = path.resolve(linksFolder, includePath ?? fromPath);
 

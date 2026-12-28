@@ -16,6 +16,7 @@
 import type {EventInit} from '../../dom/events/Event';
 
 import Event from '../../dom/events/Event';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 
 export interface MessageEventInit extends EventInit {
   readonly data?: unknown;
@@ -55,3 +56,5 @@ export default class MessageEvent extends Event {
     return this._lastEventId;
   }
 }
+
+setWebInterfaceToStringTag(MessageEvent.prototype, 'MessageEvent');

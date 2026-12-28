@@ -38,9 +38,17 @@ export function getBuckOptionsForHermes(
     case HermesVariant.Hermes:
       return [...baseOptions, '-c hermes.static_hermes=legacy'];
     case HermesVariant.StaticHermesStable:
-      return [...baseOptions, '-c hermes.static_hermes=stable'];
+      return [
+        ...baseOptions,
+        '-c hermes.static_hermes=stable',
+        '--modifier=fbsource//xplat/hermes_common:internal_javascript_native[enabled]',
+      ];
     case HermesVariant.StaticHermesExperimental:
-      return [...baseOptions, '-c hermes.static_hermes=trunk'];
+      return [
+        ...baseOptions,
+        '-c hermes.static_hermes=trunk',
+        '--modifier=fbsource//xplat/hermes_common:internal_javascript_native[enabled]',
+      ];
   }
 }
 
@@ -208,6 +216,8 @@ export function runCommand(
   );
 
   const result: AsyncCommandResult = {
+    // $FlowFixMe[incompatible-type]
+    // $FlowFixMe[incompatible-variance]
     childProcess,
     done: new Promise(resolve => {
       childProcess.on('close', (code: number, signal: string) => {
@@ -294,7 +304,7 @@ function getCommandAndArgsWithFDB(
   command: string,
   args: Array<string>,
   useFDB: boolean,
-) {
+): [string, Array<string>] {
   if (useFDB) {
     return ['fdb', [command].concat(args)];
   } else {

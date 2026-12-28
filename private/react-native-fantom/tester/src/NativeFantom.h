@@ -78,6 +78,8 @@ class NativeFantom : public NativeFantomCxxSpec<NativeFantom> {
  public:
   NativeFantom(TesterAppDelegate &appDelegate, std::shared_ptr<CallInvoker> jsInvoker);
 
+  jsi::Array captureNativeErrors(jsi::Runtime &runtime, const jsi::Function &callback);
+
   SurfaceId startSurface(
       jsi::Runtime &runtime,
       double viewportWidth,

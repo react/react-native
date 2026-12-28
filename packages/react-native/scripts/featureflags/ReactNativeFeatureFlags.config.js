@@ -71,23 +71,12 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    cxxNativeAnimatedEnabled: {
-      defaultValue: true,
+    deferPreparedLayoutReactTagsToMountAndroid: {
+      defaultValue: false,
       metadata: {
-        dateAdded: '2025-03-14',
+        dateAdded: '2026-12-04',
         description:
-          'Use a C++ implementation of Native Animated instead of the platform implementation.',
-        expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'stable',
-    },
-    defaultTextToOverflowHidden: {
-      defaultValue: true,
-      metadata: {
-        dateAdded: '2026-02-13',
-        description:
-          'When enabled, sets the default overflow style for Text components to hidden instead of visible.',
+          'When enabled, cached PreparedLayout objects are shared across ParagraphShadowNodes without creating new JNI global references for differing React tags; new React tags are attached via a local JNI reference on mount.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -136,17 +125,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'experimental',
     },
-    disableImageViewPreallocationAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-07',
-        description:
-          'Force disable view preallocation for images triggered from createNode off the main thread on Android',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
     disableMountItemReorderingAndroid: {
       defaultValue: false,
       metadata: {
@@ -154,39 +132,6 @@ const definitions: FeatureFlagDefinitions = {
         description:
           'Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread',
         expectedReleaseValue: true,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    disableSubviewClippingAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-05',
-        description:
-          'Force disable subview clipping for ReactViewGroup on Android',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    disableTextLayoutManagerCacheAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-05-28',
-        description:
-          'Turns off the global measurement cache used by TextLayoutManager on Android.',
-        expectedReleaseValue: false,
-        purpose: 'experimentation',
-      },
-      ossReleaseStage: 'none',
-    },
-    disableViewPreallocationAndroid: {
-      defaultValue: false,
-      metadata: {
-        dateAdded: '2025-11-07',
-        description:
-          'Force disable view preallocation triggered from createNode off the main thread on Android',
-        expectedReleaseValue: false,
         purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
@@ -214,19 +159,30 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    enableAndroidTextMeasurementOptimizations: {
-      defaultValue: true,
+    enableAliasedTextRoleInheritance: {
+      defaultValue: false,
       metadata: {
-        dateAdded: '2025-07-01',
+        dateAdded: '2026-10-30',
         description:
-          'Enables various optimizations throughout the path of measuring text on Android.',
+          'When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableAnimatedTransformsInLayoutQueries: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-23',
+        description:
+          'When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
     },
     enableAsyncDiskCacheCheckInMultiSourceImageAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-09-27',
         description:
@@ -273,6 +229,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2025-04-29',
         description:
           'Enables destructor calls for ShadowTreeRevision in the background to reduce UI thread work.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableDirectSubtreeMutations: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'Emits Fabric mount and unmount mutations for whole subtrees directly into the output list.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -341,6 +308,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFlexItemPercentMinMaxAgainstContainerInStrictMode: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          "Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.",
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFlexboxAutoMinSizeInStrictMode: {
       defaultValue: false,
       metadata: {
@@ -351,6 +329,16 @@ const definitions: FeatureFlagDefinitions = {
         purpose: 'experimentation',
       },
       ossReleaseStage: 'experimental',
+    },
+    enableFlushSync: {
+      defaultValue: false,
+      metadata: {
+        description:
+          'Exposes `flushSync` from the `react-native` package, with the same semantics as `flushSync` from `react-dom`.',
+        expectedReleaseValue: true,
+        purpose: 'release',
+      },
+      ossReleaseStage: 'canary',
     },
     enableFollowUpMountItemDispatchAndroid: {
       defaultValue: false,
@@ -385,11 +373,44 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSTextStorageWithoutNotifications: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2026-11-19',
+        description:
+          'Lays text out on iOS with a text storage that posts no text storage notifications, so that measuring text on the JavaScript thread does not wait for an observer on the main queue.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableIOSViewClipToPaddingBox: {
       defaultValue: false,
       metadata: {
         dateAdded: '2024-08-30',
         description: 'iOS Views will clip to their padding box vs border box',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIOSViewNativeUniformBorder: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-21',
+        description:
+          'iOS Views draw a solid border with one width, one color and equal circular corners with Core Animation instead of a border image, also when the View does not clip its content.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableIdleTimerStopAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-18',
+        description:
+          'On Android, stop polling frame callbacks for JavaScript timers when the queue is empty.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -401,6 +422,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2025-06-21',
         description:
           'When enabled, Android will build and initiate image prefetch requests on ImageShadowNode::layout',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableImagePrepareForDisplayIOS: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'When enabled, an iOS image that is requested with a size and decoded at full size (not downscaled to its view) is prepared for display on the background decode queue, instead of being decoded lazily on the main thread when Core Animation first draws it.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -437,17 +469,17 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'none',
+      ossReleaseStage: 'stable',
     },
     enableImperativeEvents: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         description:
           'When enabled, ReactNativeElement and ReadOnlyText expose the public EventTarget API (addEventListener, removeEventListener, dispatchEvent). When disabled, those methods are removed from those final classes.',
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
     },
     enableImperativeFocus: {
       defaultValue: false,
@@ -466,6 +498,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2026-08-07',
         description:
           'Android views that declare a gesture-responder handler (e.g. PanResponder) register a no-op touch listener so they can be recognized as interactable.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableInteractiveInlineButtons: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-10-30',
+        description:
+          'When enabled, inline text with a button role produces a ClickableSpan (like a link).',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -566,12 +609,34 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enablePercentHeightAgainstDefiniteOwnerInStrictMode: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          'Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enablePreallocatedPropsDiffOnInsertAndroid: {
       defaultValue: false,
       metadata: {
         dateAdded: '2026-09-30',
         description:
           'When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enablePreparedTextAccessibilityCharacterLocations: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'Expose accessibility character locations for prepared text on Android 14 and later.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -606,10 +671,10 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'release',
       },
-      ossReleaseStage: 'none',
+      ossReleaseStage: 'canary',
     },
     enableSwiftUIBasedFilters: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-07-30',
         description:
@@ -617,7 +682,19 @@ const definitions: FeatureFlagDefinitions = {
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
-      ossReleaseStage: 'canary',
+      ossReleaseStage: 'stable',
+    },
+    enableTimerSleepAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-18',
+        description:
+          'On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+      skipJSAPI: true,
     },
     enableViewCulling: {
       defaultValue: false,
@@ -713,6 +790,17 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2024-06-18',
         description:
           'Uses the default event priority instead of the discreet event priority by default when dispatching events from Fabric to React.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    fixMultilineContentJumpAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-27',
+        description:
+          'Flushes TextInput state updates synchronously on Android when a multiline input changes line count, so the new height mounts in the same frame instead of the content jumping. Pairs with enableFollowUpMountItemDispatchAndroid for updates that happen during mount dispatch.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -912,6 +1000,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    serializeModalPresentationIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'Queue overlapping iOS Modal presentations per presenting view controller until the active modal finishes dismissing.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'canary',
+    },
     shouldPressibilityUseW3CPointerEventsForHover: {
       defaultValue: false,
       metadata: {
@@ -966,6 +1065,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    skipUnhandledImageLoadEventsAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-06',
+        description:
+          'When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     syncAndroidClipBoundsWithOverflow: {
       defaultValue: false,
       metadata: {
@@ -1008,16 +1118,6 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
-    useAlwaysAvailableJSErrorHandling: {
-      defaultValue: false,
-      metadata: {
-        description:
-          'In Bridgeless mode, use the always available javascript error reporting pipeline.',
-        expectedReleaseValue: true,
-        purpose: 'release',
-      },
-      ossReleaseStage: 'none',
-    },
     useFabricInterop: {
       defaultValue: true,
       metadata: {
@@ -1025,6 +1125,17 @@ const definitions: FeatureFlagDefinitions = {
           'Should this application enable the Fabric Interop Layer for Android? If yes, the application will behave so that it can accept non-Fabric components and render them on Fabric. This toggle is controlling extra logic such as custom event dispatching that are needed for the Fabric Interop Layer to work correctly.',
         expectedReleaseValue: false,
         purpose: 'operational',
+      },
+      ossReleaseStage: 'none',
+    },
+    useJavaPreparedLayoutCacheAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-04',
+        description:
+          'When enabled, PreparedLayout instances are stored in a Java-heap cache keyed by opaque ID (managed by C++ handle lifetime) rather than held via JNI global references.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
     },
@@ -1188,6 +1299,28 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2025-07-02',
         description:
           'Use the deferred cell render update mechanism for focus change in FlatList.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    delayPressInInScrollView: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-11-27',
+        description:
+          'Delay `onPressIn` of `Pressable` placed inside a `ScrollView`, so press feedback does not show when the touch turns into a scroll.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableStableFabricTextIdentity: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-02',
+        description:
+          'Preserve Fabric text node identity when the text contents change.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

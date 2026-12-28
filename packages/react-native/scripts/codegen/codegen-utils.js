@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -20,7 +21,8 @@
  *
  * @return an object that can generate the code for the New Architecture.
  */
-function getCodegen() /*: $FlowFixMe */ {
+/** @type {() => $FlowFixMe} */
+function getCodegen() {
   let RNCodegen;
   try {
     // $FlowFixMe[cannot-resolve-module]
@@ -35,7 +37,8 @@ function getCodegen() /*: $FlowFixMe */ {
   return RNCodegen;
 }
 
-function getCombineJSToSchema() /*: $FlowFixMe */ {
+/** @type {() => $FlowFixMe} */
+function getCombineJSToSchema() {
   let combineJSToSchema;
   try {
     // $FlowFixMe[cannot-resolve-module]

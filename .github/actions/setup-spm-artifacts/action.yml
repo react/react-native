@@ -6,7 +6,7 @@ description: >-
   command that follows.
 inputs:
   working-directory:
-    description: The app directory that `npx react-native spm download` runs from.
+    description: The app directory that `npx --no-install react-native spm download` runs from.
     required: true
 runs:
   using: composite
@@ -50,8 +50,8 @@ runs:
       run: |
         RN_CORE_TARBALL_PATH=/tmp/rc-release/ReactCoreRelease.xcframework.tar.gz \
         RN_DEPS_TARBALL_PATH=/tmp/deps-release/ReactNativeDependenciesRelease.xcframework.tar.gz \
-          npx react-native spm download --artifacts /tmp/spm-artifacts
+          npx --no-install react-native spm download --artifacts /tmp/spm-artifacts
         rm -rf /tmp/spm-artifacts/debug
         RN_CORE_TARBALL_PATH=/tmp/rc-debug/ReactCoreDebug.xcframework.tar.gz \
         RN_DEPS_TARBALL_PATH=/tmp/deps-debug/ReactNativeDependenciesDebug.xcframework.tar.gz \
-          npx react-native spm download --artifacts /tmp/spm-artifacts
+          npx --no-install react-native spm download --artifacts /tmp/spm-artifacts

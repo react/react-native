@@ -48,6 +48,80 @@ TEST(ViewTest, constexprBaseTraits) {
           rootTraits.get() | ShadowNodeTraits::Trait::Unstable_uncullableView));
 }
 
+TEST(ViewTest, cloningPreservesOrRecomputesTraits) {
+  auto builder = simpleComponentBuilder();
+
+  // clang-format off
+  auto element =
+      Element<ViewShadowNode>()
+        .tag(1)
+        .props([] {
+          auto viewProps = std::make_shared<ViewProps>();
+          viewProps->opacity = 0.5;
+          viewProps->collapsableChildren = false;
+          return viewProps;
+        })
+        .children({
+          Element<ViewShadowNode>().tag(2)
+        });
+  // clang-format on
+
+  auto viewShadowNode = builder.build(element);
+
+  auto expectTraits = [](const ShadowNode& node,
+                         bool formsView,
+                         bool formsStackingContext,
+                         bool childrenFormStackingContext) {
+    auto traits = node.getTraits();
+    EXPECT_EQ(traits.check(ShadowNodeTraits::Trait::FormsView), formsView);
+    EXPECT_EQ(
+        traits.check(ShadowNodeTraits::Trait::FormsStackingContext),
+        formsStackingContext);
+    EXPECT_EQ(
+        traits.check(ShadowNodeTraits::Trait::ChildrenFormStackingContext),
+        childrenFormStackingContext);
+  };
+
+  expectTraits(*viewShadowNode, true, true, true);
+
+  // Children-only clone (`fragment.props == nullptr`) preserves traits.
+  auto childrenOnlyClone = viewShadowNode->clone(
+      {.props = ShadowNodeFragment::propsPlaceholder(),
+       .children = ShadowNode::emptySharedShadowNodeSharedList()});
+  expectTraits(*childrenOnlyClone, true, true, true);
+
+  // Cloning with new props recomputes traits accurately.
+  auto backgroundProps = std::make_shared<ViewProps>();
+  backgroundProps->backgroundColor = blackColor();
+  auto backgroundClone = childrenOnlyClone->clone({.props = backgroundProps});
+  expectTraits(*backgroundClone, true, false, false);
+
+  // Children-only clone preserves the mixed traits.
+  auto backgroundChildrenClone = backgroundClone->clone(
+      {.props = ShadowNodeFragment::propsPlaceholder(),
+       .children = std::make_shared<
+           const std::vector<std::shared_ptr<const ShadowNode>>>(
+           viewShadowNode->getChildren())});
+  expectTraits(*backgroundChildrenClone, true, false, false);
+
+  // Cloning with default props unsets all three traits.
+  auto defaultClone =
+      backgroundChildrenClone->clone({.props = std::make_shared<ViewProps>()});
+  expectTraits(*defaultClone, false, false, false);
+
+  // Empty-fragment clone (`fragment.props == nullptr`) preserves unset traits.
+  auto emptyClone = defaultClone->clone({});
+  expectTraits(*emptyClone, false, false, false);
+
+  // Cloning with stacking-context and non-collapsable-children props sets them
+  // again.
+  auto stackingProps = std::make_shared<ViewProps>();
+  stackingProps->opacity = 0.5;
+  stackingProps->collapsableChildren = false;
+  auto stackingClone = emptyClone->clone({.props = stackingProps});
+  expectTraits(*stackingClone, true, true, true);
+}
+
 class YogaDirtyFlagTest : public ::testing::Test {
  protected:
   ComponentBuilder builder_;
@@ -347,6 +421,79 @@ TEST_F(YogaDirtyFlagTest, showingHiddenNodeMustDirtyItAndLayOutItsChildren) {
       shownRootShadowNode->getChildren().at(1)->getChildren().at(0));
   EXPECT_EQ(child->getLayoutMetrics().displayType, DisplayType::Flex);
   EXPECT_EQ(child->getLayoutMetrics().frame.size.width, 42);
+}
+
+TEST_F(YogaDirtyFlagTest, settingUnchangedSizeMustNotDirtyYogaNode) {
+  /*
+   * Component descriptors call `setSize` from `adopt`, which runs on every
+   * clone. Setting the size a node already has must *not* dirty its Yoga node,
+   * otherwise every commit that clones it re-runs layout.
+   */
+  auto setSize = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setSize({.width = 100, .height = 200});
+    return newShadowNode;
+  };
+
+  auto sizedRootShadowNode =
+      rootShadowNode_->cloneTree(innerShadowNode_->getFamily(), setSize);
+
+  /*
+   * Changing the size *must* dirty the Yoga node.
+   */
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*sizedRootShadowNode).layoutIfNeeded());
+
+  auto newRootShadowNode =
+      sizedRootShadowNode->cloneTree(innerShadowNode_->getFamily(), setSize);
+
+  EXPECT_FALSE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
+
+  /*
+   * Changing only one dimension *must* dirty the Yoga node too.
+   */
+  auto setHeightOnly = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setSize({.width = 100, .height = 250});
+    return newShadowNode;
+  };
+
+  auto resizedRootShadowNode = newRootShadowNode->cloneTree(
+      innerShadowNode_->getFamily(), setHeightOnly);
+
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*resizedRootShadowNode).layoutIfNeeded());
+}
+
+TEST_F(YogaDirtyFlagTest, settingUnchangedPositionTypeMustNotDirtyYogaNode) {
+  /*
+   * Setting the position type a node already has must *not* dirty its Yoga
+   * node.
+   */
+  auto setPositionType = [](const ShadowNode& oldShadowNode) {
+    auto newShadowNode = oldShadowNode.clone({});
+    static_cast<YogaLayoutableShadowNode&>(*newShadowNode)
+        .setPositionType(YGPositionTypeAbsolute);
+    return newShadowNode;
+  };
+
+  auto absoluteRootShadowNode = rootShadowNode_->cloneTree(
+      innerShadowNode_->getFamily(), setPositionType);
+
+  /*
+   * Changing the position type *must* dirty the Yoga node.
+   */
+  EXPECT_TRUE(
+      static_cast<RootShadowNode&>(*absoluteRootShadowNode).layoutIfNeeded());
+
+  auto newRootShadowNode = absoluteRootShadowNode->cloneTree(
+      innerShadowNode_->getFamily(), setPositionType);
+
+  EXPECT_FALSE(
+      static_cast<RootShadowNode&>(*newRootShadowNode).layoutIfNeeded());
 }
 
 TEST_F(YogaDirtyFlagTest, clonedPropsPreserveAspectRatio) {

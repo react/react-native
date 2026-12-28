@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -83,7 +84,10 @@ async function build() {
   process.exitCode = ok ? 0 : 1;
 }
 
-async function buildPackage(packageName /*: string */, prepack /*: boolean */) {
+async function buildPackage(
+  /** @type {string} */ packageName,
+  /** @type {boolean} */ prepack,
+) {
   try {
     process.stdout.write(
       `${packageName} ${styleText('dim', '.').repeat(72 - packageName.length)} `,
@@ -158,15 +162,17 @@ async function buildPackage(packageName /*: string */, prepack /*: boolean */) {
 }
 
 async function buildFile(
-  file /*: string */,
-  options /*: {silent?: boolean, destPath?: string}*/ = {},
+  /** @type {string} */ file,
+  /** @type {{silent?: boolean, destPath?: string}} */ options = {},
 ) {
   const {silent = false} = options;
   const packageName = getPackageName(file);
   const buildPath = getBuildPath(file);
   const {emitFlowDefs, emitTypeScriptDefs} = getBuildOptions(packageName);
 
-  const logResult = ({copied, desc} /*: {copied: boolean, desc?: string} */) =>
+  const logResult = (
+    /** @type {{copied: boolean, desc?: string}} */ {copied, desc},
+  ) =>
     silent ||
     console.log(
       styleText('dim', '  - ') +
@@ -226,13 +232,6 @@ async function buildFile(
   logResult({copied: true});
 }
 
-/*::
-type PackageJson = {
-  name: string,
-  exports?: {[subpath: string]: string | unknown},
-};
-*/
-
 /**
  * Get the set of Flow entry points to build.
  *
@@ -245,15 +244,17 @@ type PackageJson = {
  *              ┌─►index.js
  * index.flow.js├─►index.d.ts
  *              └─►index.js.flow
+ * @type {(packageName: string) => Promise<Set<string>>}
  */
-async function getEntryPoints(
-  packageName /*: string */,
-) /*: Promise<Set<string>> */ {
+async function getEntryPoints(packageName) {
   const packagePath = path.resolve(PACKAGES_DIR, packageName, 'package.json');
-  const pkg /*: PackageJson */ = JSON.parse(
-    await fs.readFile(packagePath, 'utf8'),
-  );
-  const entryPoints /*: Set<string> */ = new Set();
+  /** @type {{
+   *   name: string,
+   *   exports?: {[subpath: string]: string | unknown},
+   * }} */
+  const pkg = JSON.parse(await fs.readFile(packagePath, 'utf8'));
+  /** @type {Set<string>} */
+  const entryPoints = new Set();
 
   if (pkg.exports == null) {
     throw new Error(
@@ -267,7 +268,8 @@ async function getEntryPoints(
   const exportsEntries = Object.entries(pkg.exports);
 
   for (const [subpath, targetOrConditionsObject] of exportsEntries) {
-    const targets /*: string[] */ = [];
+    /** @type {string[]} */
+    const targets = [];
     if (
       typeof targetOrConditionsObject === 'object' &&
       targetOrConditionsObject != null
@@ -352,11 +354,13 @@ This is needed so users can directly import this entry point from the monorepo.`
   return entryPoints;
 }
 
-function getPackageName(file /*: string */) /*: string */ {
+/** @type {(file: string) => string} */
+function getPackageName(file) {
   return path.relative(PACKAGES_DIR, file).split(path.sep)[0];
 }
 
-function getBuildPath(file /*: string */) /*: string */ {
+/** @type {(file: string) => string} */
+function getBuildPath(file) {
   const packageDir = path.join(PACKAGES_DIR, getPackageName(file));
 
   return path.join(
@@ -367,7 +371,7 @@ function getBuildPath(file /*: string */) /*: string */ {
   );
 }
 
-function validateTypeScriptDefs(packageName /*: string */) {
+function validateTypeScriptDefs(/** @type {string} */ packageName) {
   const files = globSync('**/*.d.ts', {
     cwd: path.resolve(PACKAGES_DIR, packageName, BUILD_DIR),
     absolute: true,

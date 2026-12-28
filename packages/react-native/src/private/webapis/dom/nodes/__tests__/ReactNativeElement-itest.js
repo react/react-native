@@ -1348,6 +1348,17 @@ describe('ReactNativeElement', () => {
 
   describe('legacy methods', () => {
     describe('blur', () => {
+      let blurTextInputSpy: JestMockFn<Array<unknown>, void>;
+
+      beforeEach(() => {
+        // Fantom does not execute the native view command.
+        blurTextInputSpy = jest
+          .spyOn(TextInputState, 'blurTextInput')
+          .mockImplementation(() => {});
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
       test('blur() invokes TextInputState', () => {
         const root = Fantom.createRoot();
         const nodeRef = createRef<HostInstance>();
@@ -1358,21 +1369,27 @@ describe('ReactNativeElement', () => {
 
         const node = nullthrows(nodeRef.current);
 
-        const blurTextInput = jest.fn();
-
-        // We don't support view commands in Fantom yet, so we have to mock this.
-        TextInputState.blurTextInput = blurTextInput;
-
         Fantom.runTask(() => {
           node.blur();
         });
 
-        expect(blurTextInput).toHaveBeenCalledTimes(1);
-        expect(blurTextInput.mock.calls).toEqual([[node]]);
+        expect(blurTextInputSpy).toHaveBeenCalledTimes(1);
+        expect(blurTextInputSpy.mock.calls).toEqual([[node]]);
       });
     });
 
     describe('focus', () => {
+      let focusTextInputSpy: JestMockFn<Array<unknown>, void>;
+
+      beforeEach(() => {
+        // Fantom does not execute the native view command.
+        focusTextInputSpy = jest
+          .spyOn(TextInputState, 'focusTextInput')
+          .mockImplementation(() => {});
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
       test('focus() invokes TextInputState', () => {
         const root = Fantom.createRoot();
         const ref = createRef<HostInstance>();
@@ -1383,17 +1400,12 @@ describe('ReactNativeElement', () => {
 
         const node = nullthrows(ref.current);
 
-        const focusTextInput = jest.fn();
-
-        // We don't support view commands in Fantom yet, so we have to mock this.
-        TextInputState.focusTextInput = focusTextInput;
-
         Fantom.runTask(() => {
           node.focus();
         });
 
-        expect(focusTextInput).toHaveBeenCalledTimes(1);
-        expect(focusTextInput.mock.calls).toEqual([[node]]);
+        expect(focusTextInputSpy).toHaveBeenCalledTimes(1);
+        expect(focusTextInputSpy.mock.calls).toEqual([[node]]);
       });
     });
 

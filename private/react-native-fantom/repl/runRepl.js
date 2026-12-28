@@ -228,7 +228,9 @@ export default async function runRepl(): Promise<void> {
       pending = state;
 
       const buffer = Buffer.from(payload, 'utf8');
+      // $FlowFixMe[incompatible-use]
       stdin.write(String(buffer.length) + '\n');
+      // $FlowFixMe[incompatible-use]
       stdin.write(buffer);
     });
   }
@@ -276,6 +278,7 @@ export default async function runRepl(): Promise<void> {
 
   async function shutdownAndExit(code: number): Promise<void> {
     try {
+      // $FlowFixMe[incompatible-use]
       stdin.end();
     } catch {}
     try {

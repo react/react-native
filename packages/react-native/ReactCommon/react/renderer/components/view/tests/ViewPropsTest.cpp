@@ -55,4 +55,14 @@ TEST(ViewPropsTest, removed_shadow_offset_returns_to_its_default) {
   EXPECT_EQ(removed.shadowOffset.height, defaultShadowOffset.height);
 }
 
+TEST(ViewPropsTest, parses_focusable) {
+  EXPECT_FALSE(ViewProps().focusable);
+
+  auto focusable = parse(folly::dynamic::object("focusable", true));
+  ASSERT_TRUE(focusable.focusable);
+
+  auto removed = parse(folly::dynamic::object("focusable", nullptr), focusable);
+  EXPECT_FALSE(removed.focusable);
+}
+
 } // namespace facebook::react

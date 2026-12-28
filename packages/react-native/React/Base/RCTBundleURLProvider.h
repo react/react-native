@@ -46,17 +46,32 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSString *)packagerServerHostPort;
 
 /**
+ * Asynchronous version of `packagerServerHost` that does not block the calling thread while it checks whether the
+ * packager is running. The completion handler is called on an arbitrary queue.
+ */
+- (void)packagerServerHostWithCompletion:(void (^)(NSString *__nullable host))completion;
+
+/**
+ * Asynchronous version of `packagerServerHostPort` that does not block the calling thread while it checks whether the
+ * packager is running. The completion handler is called on an arbitrary queue.
+ */
+- (void)packagerServerHostPortWithCompletion:(void (^)(NSString *__nullable hostPort))completion;
+
+/**
  * Returns if there's a packager running at the given host port.
  * The port is optional, if not specified, kRCTBundleURLProviderDefaultPort will be used
  */
-+ (BOOL)isPackagerRunning:(NSString *)hostPort;
++ (BOOL)isPackagerRunning:(NSString *)hostPort
+    __deprecated_msg("Blocks the calling thread. Use isPackagerRunningAsync:completion: instead.");
 
 /**
  * Returns if there's a packager running at the given scheme://host:port.
  * The port is optional, if not specified, kRCTBundleURLProviderDefaultPort will be used
  * The scheme is also optional, if not specified, a default http protocol will be used
  */
-+ (BOOL)isPackagerRunning:(NSString *)hostPort scheme:(NSString *__nullable)scheme;
++ (BOOL)isPackagerRunning:(NSString *)hostPort
+                   scheme:(NSString *__nullable)scheme
+    __deprecated_msg("Blocks the calling thread. Use isPackagerRunningAsync:scheme:completion: instead.");
 
 /**
  * Asynchronously checks if there's a packager running at the given host:port.

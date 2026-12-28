@@ -244,7 +244,7 @@ describe('generateAutolinkedPackageSwift (aggregator)', () => {
 // ---------------------------------------------------------------------------
 
 describe('generateSynthPackageSwift', () => {
-  function baseSpec(overrides /*: ?Object */) {
+  function baseSpec(overrides: ?Object) {
     return {
       swiftName: 'MyDep',
       exclude: [],

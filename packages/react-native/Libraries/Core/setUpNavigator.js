@@ -4,24 +4,22 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow strict
+ * @flow strict-local
  * @format
  */
 
 'use strict';
 
-const {polyfillObjectProperty} = require('../Utilities/PolyfillFunctions');
+import defineLazyObjectProperty from '../Utilities/defineLazyObjectProperty';
+import {polyfillGlobal} from '../Utilities/PolyfillFunctions';
 
-const navigator = global.navigator;
-if (navigator === undefined) {
-  // $FlowExpectedError[cannot-write] The global isn't writable anywhere but here, where we define it.
-  Object.defineProperty(global, 'navigator', {
-    value: {product: 'ReactNative'},
-    configurable: true,
-    enumerable: true,
-    writable: false,
-  });
-} else {
-  // see https://github.com/facebook/react-native/issues/10881
-  polyfillObjectProperty(navigator, 'product', () => 'ReactNative');
-}
+defineLazyObjectProperty(globalThis, 'navigator', {
+  get: () =>
+    require('../../src/private/webapis/html/navigator/Navigator').createNavigator(),
+  writable: false,
+});
+
+polyfillGlobal(
+  'Navigator',
+  () => require('../../src/private/webapis/html/navigator/Navigator').default,
+);

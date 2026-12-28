@@ -264,6 +264,18 @@ public constructor(
     view.setShouldNotifyLoadEvents(shouldNotifyLoadEvents)
   }
 
+  /**
+   * Which load event handlers JS has. With `skipUnhandledImageLoadEventsAndroid` on, the image
+   * sends only those load events once any of these props is set; until then it sends all of them.
+   */
+  @ReactPropGroup(names = ["onLoadStart", "onProgress", "onLoad", "onLoadEnd", "onError"])
+  public fun setLoadEventHandler(view: ReactImageView, index: Int, hasHandler: Dynamic) {
+    view.setHasLoadEventHandler(
+        LOAD_EVENT_TYPES[index],
+        hasHandler.type == ReadableType.Boolean && hasHandler.asBoolean(),
+    )
+  }
+
   @ReactProp(name = "headers")
   public fun setHeaders(view: ReactImageView, headers: ReadableMap?) {
     if (headers != null) {
@@ -289,6 +301,15 @@ public constructor(
   }
 
   public companion object {
+    private val LOAD_EVENT_TYPES =
+        intArrayOf(
+            ImageLoadEvent.ON_LOAD_START,
+            ImageLoadEvent.ON_PROGRESS,
+            ImageLoadEvent.ON_LOAD,
+            ImageLoadEvent.ON_LOAD_END,
+            ImageLoadEvent.ON_ERROR,
+        )
+
     public const val REACT_CLASS: String = "RCTImageView"
 
     private const val REGISTRATION_NAME: String = "registrationName"

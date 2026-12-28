@@ -8,6 +8,8 @@
  * @format
  */
 
+import type {EventSubscription} from '../EventEmitter/NativeEventEmitter';
+
 import NativeEventEmitter from '../EventEmitter/NativeEventEmitter';
 import Platform from '../Utilities/Platform';
 import NativeWebSocketModule from './NativeWebSocketModule';
@@ -19,7 +21,7 @@ const originalRCTWebSocketSendBinary = NativeWebSocketModule.sendBinary;
 const originalRCTWebSocketClose = NativeWebSocketModule.close;
 
 let eventEmitter;
-let subscriptions;
+let subscriptions: Array<EventSubscription>;
 
 let closeCallback;
 let sendCallback;
@@ -138,7 +140,6 @@ const WebSocketInterceptor = {
    */
   _registerEvents() {
     subscriptions = [
-      // $FlowFixMe[incompatible-type]
       eventEmitter.addListener('websocketMessage', ev => {
         if (onMessageCallback) {
           onMessageCallback(
@@ -149,19 +150,16 @@ const WebSocketInterceptor = {
           );
         }
       }),
-      // $FlowFixMe[incompatible-type]
       eventEmitter.addListener('websocketOpen', ev => {
         if (onOpenCallback) {
           onOpenCallback(ev.id);
         }
       }),
-      // $FlowFixMe[incompatible-type]
       eventEmitter.addListener('websocketClosed', ev => {
         if (onCloseCallback) {
           onCloseCallback({code: ev.code, reason: ev.reason}, ev.id);
         }
       }),
-      // $FlowFixMe[incompatible-type]
       eventEmitter.addListener('websocketFailed', ev => {
         if (onErrorCallback) {
           onErrorCallback({message: ev.message}, ev.id);

@@ -30,6 +30,8 @@
 import type {EventCallback} from '../events/EventTarget';
 
 import DOMException from '../../errors/DOMException';
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../../webidl/withIllegalConstructor';
 import Event from '../events/Event';
 import {
   getEventHandlerAttribute,
@@ -46,7 +48,7 @@ const REASON_KEY = Symbol('reason');
  * The signal class.
  * @see https://dom.spec.whatwg.org/#abortsignal
  */
-export class AbortSignal extends EventTarget {
+class AbortSignal extends EventTarget {
   /**
    *
    * Returns an AbortSignal instance whose abort reason is set to reason if not undefined; otherwise to an "AbortError" DOMException.
@@ -206,30 +208,6 @@ Object.defineProperties(AbortSignal.prototype, {
 });
 
 // `toString()` should return `"[object AbortSignal]"`
-Object.defineProperty(AbortSignal.prototype, Symbol.toStringTag, {
-  configurable: true,
-  value: 'AbortSignal',
-});
+setWebInterfaceToStringTag(AbortSignal.prototype, 'AbortSignal');
 
-/**
- * AbortSignal cannot be constructed directly.
- * So this wrapper is used to achieve such behavior
- */
-export const AbortSignal_public: typeof AbortSignal =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function AbortSignal() {
-    throw new TypeError(
-      "Failed to construct 'AbortSignal': Illegal constructor",
-    );
-  };
-
-// Copy static properties ('length', 'name', 'prototype', 'abort', 'any', 'timeout') so that callers accessing them via the public constructor (e.g. `AbortSignal.timeout(0)`) still work.
-Object.getOwnPropertyNames(AbortSignal).forEach(methodName => {
-  Object.defineProperty(
-    AbortSignal_public,
-    methodName,
-    // $FlowExpectedError[incompatible-type]
-    Object.getOwnPropertyDescriptor(AbortSignal, methodName),
-  );
-});
+export default withIllegalConstructor(AbortSignal) as typeof AbortSignal;

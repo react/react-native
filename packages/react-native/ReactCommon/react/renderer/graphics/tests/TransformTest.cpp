@@ -9,8 +9,37 @@
 
 #include <gtest/gtest.h>
 #include <cmath>
+#include <limits>
 
 using namespace facebook::react;
+
+TEST(TransformTest, matrixEqualityUsesFloatingPointComparison) {
+  auto first = Transform::Identity();
+  auto second = Transform::Identity();
+  second.matrix[4] = -0.0;
+  EXPECT_EQ(first, second);
+
+  first.matrix[4] = second.matrix[4] = std::numeric_limits<Float>::quiet_NaN();
+  EXPECT_NE(first, second);
+}
+
+TEST(TransformTest, multiplyingByIdentityKeepsInfiniteEntries) {
+  auto transform =
+      Transform::Translate(std::numeric_limits<Float>::infinity(), 0, 0);
+  EXPECT_EQ((transform * Transform::Identity()).matrix, transform.matrix);
+  EXPECT_EQ((Transform::Identity() * transform).matrix, transform.matrix);
+}
+
+TEST(TransformTest, multipliesColumnsInTransformOrder) {
+  auto translate = Transform::Translate(10, 20, 30);
+  auto scale = Transform::Scale(2, 3, 4);
+  Vector vector{1, 2, 3, 1};
+  auto result = (translate * scale) * vector;
+  EXPECT_EQ(result.x, 12);
+  EXPECT_EQ(result.y, 26);
+  EXPECT_EQ(result.z, 42);
+  EXPECT_EQ(result.w, 1);
+}
 
 TEST(TransformTest, transformingSize) {
   auto size = facebook::react::Size{100, 200};

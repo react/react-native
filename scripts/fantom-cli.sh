@@ -33,9 +33,7 @@ esac
 if [[ -f "BUCK" && -z "$FANTOM_FORCE_OSS_BUILD" ]]; then
   export JS_DIR='..'
 else
-  if [[ ! -f "private/react-native-fantom/build/tester/fantom_tester" ]]; then
-    yarn workspace @react-native/fantom build
-  fi
+  yarn workspace @react-native/fantom build --if-needed
   export FANTOM_FORCE_OSS_BUILD=1
 fi
 

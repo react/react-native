@@ -421,7 +421,7 @@ class FlatListExample extends React.PureComponent<Props, State> {
     }));
   };
 
-  _listRef: FlatList<unknown> | null;
+  _listRef: FlatList<unknown> | null | undefined;
 }
 
 const styles = StyleSheet.create({

@@ -17,8 +17,15 @@ import type {
   ExtensionTrackEntryPayload,
 } from './UserTimingExtensibility';
 
-import {PerformanceEntry} from './PerformanceEntry';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../webidl/withIllegalConstructor';
+import PerformanceEntry from './PerformanceEntry';
 import NativePerformance from './specs/NativePerformance';
+
+const PerformanceEntryBase: typeof PerformanceEntry =
+  getInternalConstructor(PerformanceEntry);
 
 const {now} = NativePerformance;
 
@@ -39,7 +46,7 @@ export interface PerformanceMeasureInit extends PerformanceEntryInit {
   readonly detail?: DetailType;
 }
 
-class PerformanceMarkTemplate extends PerformanceEntry {
+class PerformanceMarkTemplate extends PerformanceEntryBase {
   // We don't use private fields because they're significantly slower to
   // initialize on construction and to access.
   __detail: DetailType;
@@ -82,8 +89,13 @@ export const PerformanceMark: typeof PerformanceMarkTemplate =
   };
 
 PerformanceMark.prototype = PerformanceMarkTemplate.prototype;
+Object.defineProperty(PerformanceMark.prototype, 'constructor', {
+  value: PerformanceMark,
+  configurable: true,
+  writable: true,
+});
 
-class PerformanceMeasureTemplate extends PerformanceEntry {
+class PerformanceMeasureTemplate extends PerformanceEntryBase {
   // We don't use private fields because they're significantly slower to
   // initialize on construction and to access.
   __detail: DetailType;
@@ -102,7 +114,7 @@ class PerformanceMeasureTemplate extends PerformanceEntry {
 }
 
 // We do the same here as we do for `PerformanceMark` for performance reasons.
-export const PerformanceMeasure: typeof PerformanceMeasureTemplate =
+const PerformanceMeasure: typeof PerformanceMeasureTemplate =
   // $FlowExpectedError[incompatible-type]
   function PerformanceMeasure(
     this: PerformanceMeasureTemplate,
@@ -118,13 +130,15 @@ export const PerformanceMeasure: typeof PerformanceMeasureTemplate =
 
 PerformanceMeasure.prototype = PerformanceMeasureTemplate.prototype;
 
-export const PerformanceMeasure_public: typeof PerformanceMeasure =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceMeasure() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceMeasure': Illegal constructor",
-    );
-  };
+export function createPerformanceMeasure(
+  init: PerformanceMeasureInit,
+): PerformanceMeasureTemplate {
+  return new PerformanceMeasure(init);
+}
 
-PerformanceMeasure_public.prototype = PerformanceMeasure.prototype;
+const PublicPerformanceMeasure: typeof PerformanceMeasure =
+  withIllegalConstructor(PerformanceMeasure);
+export {PublicPerformanceMeasure as PerformanceMeasure};
+
+setWebInterfaceToStringTag(PerformanceMark.prototype, 'PerformanceMark');
+setWebInterfaceToStringTag(PerformanceMeasure.prototype, 'PerformanceMeasure');

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ba133ff3d53077a74e57be7f3b53ddd6>>
+ * @generated SignedSource<<92af03c0bc41e2b84d8f902f091f56de>>
  */
 
 /**
@@ -54,14 +54,9 @@ bool NativeReactNativeFeatureFlags::cdpInteractionMetricsEnabled(
   return ReactNativeFeatureFlags::cdpInteractionMetricsEnabled();
 }
 
-bool NativeReactNativeFeatureFlags::cxxNativeAnimatedEnabled(
+bool NativeReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid(
     jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::cxxNativeAnimatedEnabled();
-}
-
-bool NativeReactNativeFeatureFlags::defaultTextToOverflowHidden(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::defaultTextToOverflowHidden();
+  return ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::deferTextInputTruncationIOS(
@@ -84,29 +79,9 @@ bool NativeReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroi
   return ReactNativeFeatureFlags::disableIdleMountItemFrameCallbackRearmAndroid();
 }
 
-bool NativeReactNativeFeatureFlags::disableImageViewPreallocationAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableImageViewPreallocationAndroid();
-}
-
 bool NativeReactNativeFeatureFlags::disableMountItemReorderingAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::disableMountItemReorderingAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableSubviewClippingAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableSubviewClippingAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableTextLayoutManagerCacheAndroid();
-}
-
-bool NativeReactNativeFeatureFlags::disableViewPreallocationAndroid(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::disableViewPreallocationAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::enableAccessibilityOrder(
@@ -119,9 +94,14 @@ bool NativeReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid(
   return ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid();
 }
 
-bool NativeReactNativeFeatureFlags::enableAndroidTextMeasurementOptimizations(
+bool NativeReactNativeFeatureFlags::enableAliasedTextRoleInheritance(
     jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::enableAndroidTextMeasurementOptimizations();
+  return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
+}
+
+bool NativeReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries();
 }
 
 bool NativeReactNativeFeatureFlags::enableAsyncDiskCacheCheckInMultiSourceImageAndroid(
@@ -147,6 +127,11 @@ bool NativeReactNativeFeatureFlags::enableCustomFocusSearchOnClippedElementsAndr
 bool NativeReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableDestroyShadowTreeRevisionAsync();
+}
+
+bool NativeReactNativeFeatureFlags::enableDirectSubtreeMutations(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableDirectSubtreeMutations();
 }
 
 bool NativeReactNativeFeatureFlags::enableDoubleMeasurementFixAndroid(
@@ -179,9 +164,19 @@ bool NativeReactNativeFeatureFlags::enableFabricLogs(
   return ReactNativeFeatureFlags::enableFabricLogs();
 }
 
+bool NativeReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+}
+
 bool NativeReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode();
+}
+
+bool NativeReactNativeFeatureFlags::enableFlushSync(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableFlushSync();
 }
 
 bool NativeReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid(
@@ -199,14 +194,34 @@ bool NativeReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine(
   return ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine();
 }
 
+bool NativeReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIOSTextStorageWithoutNotifications();
+}
+
 bool NativeReactNativeFeatureFlags::enableIOSViewClipToPaddingBox(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
 }
 
+bool NativeReactNativeFeatureFlags::enableIOSViewNativeUniformBorder(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
+}
+
+bool NativeReactNativeFeatureFlags::enableIdleTimerStopAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableIdleTimerStopAndroid();
+}
+
 bool NativeReactNativeFeatureFlags::enableImagePrefetchingAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableImagePrefetchingAndroid();
+}
+
+bool NativeReactNativeFeatureFlags::enableImagePrepareForDisplayIOS(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableImagePrepareForDisplayIOS();
 }
 
 bool NativeReactNativeFeatureFlags::enableImageTransparentTintColor(
@@ -237,6 +252,11 @@ bool NativeReactNativeFeatureFlags::enableImperativeFocus(
 bool NativeReactNativeFeatureFlags::enableInteractableResponderViews(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enableInteractableResponderViews();
+}
+
+bool NativeReactNativeFeatureFlags::enableInteractiveInlineButtons(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enableInteractiveInlineButtons();
 }
 
 bool NativeReactNativeFeatureFlags::enableInteropViewManagerClassLookUpOptimizationIOS(
@@ -284,9 +304,19 @@ bool NativeReactNativeFeatureFlags::enableNativeCSSParsing(
   return ReactNativeFeatureFlags::enableNativeCSSParsing();
 }
 
+bool NativeReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+}
+
 bool NativeReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid();
+}
+
+bool NativeReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::enablePreparedTextAccessibilityCharacterLocations();
 }
 
 bool NativeReactNativeFeatureFlags::enablePreparedTextLayout(
@@ -352,6 +382,11 @@ bool NativeReactNativeFeatureFlags::fixBorderlessRippleAndroid(
 bool NativeReactNativeFeatureFlags::fixMappingOfEventPrioritiesBetweenFabricAndReact(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::fixMappingOfEventPrioritiesBetweenFabricAndReact();
+}
+
+bool NativeReactNativeFeatureFlags::fixMultilineContentJumpAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::fixMultilineContentJumpAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::fixProgrammaticScrollMomentumEventsIOS(
@@ -444,6 +479,11 @@ bool NativeReactNativeFeatureFlags::redBoxV2IOS(
   return ReactNativeFeatureFlags::redBoxV2IOS();
 }
 
+bool NativeReactNativeFeatureFlags::serializeModalPresentationIOS(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::serializeModalPresentationIOS();
+}
+
 bool NativeReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover();
@@ -469,6 +509,11 @@ bool NativeReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator(
   return ReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator();
 }
 
+bool NativeReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid();
+}
+
 bool NativeReactNativeFeatureFlags::syncAndroidClipBoundsWithOverflow(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::syncAndroidClipBoundsWithOverflow();
@@ -489,14 +534,14 @@ bool NativeReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThr
   return ReactNativeFeatureFlags::updateRuntimeShadowNodeReferencesOnCommitThread();
 }
 
-bool NativeReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling(
-    jsi::Runtime& /*runtime*/) {
-  return ReactNativeFeatureFlags::useAlwaysAvailableJSErrorHandling();
-}
-
 bool NativeReactNativeFeatureFlags::useFabricInterop(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::useFabricInterop();
+}
+
+bool NativeReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::useJavaPreparedLayoutCacheAndroid();
 }
 
 bool NativeReactNativeFeatureFlags::useNativeViewConfigsInBridgelessMode(

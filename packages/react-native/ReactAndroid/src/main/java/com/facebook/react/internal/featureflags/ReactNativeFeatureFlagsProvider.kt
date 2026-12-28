@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<33bd0d69031266aecf69a8b4b216936f>>
+ * @generated SignedSource<<a3e84f25499078197606506f75119a9a>>
  */
 
 /**
@@ -27,9 +27,7 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun cdpInteractionMetricsEnabled(): Boolean
 
-  @DoNotStrip public fun cxxNativeAnimatedEnabled(): Boolean
-
-  @DoNotStrip public fun defaultTextToOverflowHidden(): Boolean
+  @DoNotStrip public fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean
 
   @DoNotStrip public fun deferTextInputTruncationIOS(): Boolean
 
@@ -39,21 +37,15 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun disableIdleMountItemFrameCallbackRearmAndroid(): Boolean
 
-  @DoNotStrip public fun disableImageViewPreallocationAndroid(): Boolean
-
   @DoNotStrip public fun disableMountItemReorderingAndroid(): Boolean
-
-  @DoNotStrip public fun disableSubviewClippingAndroid(): Boolean
-
-  @DoNotStrip public fun disableTextLayoutManagerCacheAndroid(): Boolean
-
-  @DoNotStrip public fun disableViewPreallocationAndroid(): Boolean
 
   @DoNotStrip public fun enableAccessibilityOrder(): Boolean
 
   @DoNotStrip public fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean
 
-  @DoNotStrip public fun enableAndroidTextMeasurementOptimizations(): Boolean
+  @DoNotStrip public fun enableAliasedTextRoleInheritance(): Boolean
+
+  @DoNotStrip public fun enableAnimatedTransformsInLayoutQueries(): Boolean
 
   @DoNotStrip public fun enableAsyncDiskCacheCheckInMultiSourceImageAndroid(): Boolean
 
@@ -64,6 +56,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableCustomFocusSearchOnClippedElementsAndroid(): Boolean
 
   @DoNotStrip public fun enableDestroyShadowTreeRevisionAsync(): Boolean
+
+  @DoNotStrip public fun enableDirectSubtreeMutations(): Boolean
 
   @DoNotStrip public fun enableDoubleMeasurementFixAndroid(): Boolean
 
@@ -77,7 +71,11 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableFabricLogs(): Boolean
 
+  @DoNotStrip public fun enableFlexItemPercentMinMaxAgainstContainerInStrictMode(): Boolean
+
   @DoNotStrip public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean
+
+  @DoNotStrip public fun enableFlushSync(): Boolean
 
   @DoNotStrip public fun enableFollowUpMountItemDispatchAndroid(): Boolean
 
@@ -85,9 +83,17 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableIOSTextBaselineOffsetPerLine(): Boolean
 
+  @DoNotStrip public fun enableIOSTextStorageWithoutNotifications(): Boolean
+
   @DoNotStrip public fun enableIOSViewClipToPaddingBox(): Boolean
 
+  @DoNotStrip public fun enableIOSViewNativeUniformBorder(): Boolean
+
+  @DoNotStrip public fun enableIdleTimerStopAndroid(): Boolean
+
   @DoNotStrip public fun enableImagePrefetchingAndroid(): Boolean
+
+  @DoNotStrip public fun enableImagePrepareForDisplayIOS(): Boolean
 
   @DoNotStrip public fun enableImageTransparentTintColor(): Boolean
 
@@ -100,6 +106,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableImperativeFocus(): Boolean
 
   @DoNotStrip public fun enableInteractableResponderViews(): Boolean
+
+  @DoNotStrip public fun enableInteractiveInlineButtons(): Boolean
 
   @DoNotStrip public fun enableInteropViewManagerClassLookUpOptimizationIOS(): Boolean
 
@@ -119,7 +127,11 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableNativeCSSParsing(): Boolean
 
+  @DoNotStrip public fun enablePercentHeightAgainstDefiniteOwnerInStrictMode(): Boolean
+
   @DoNotStrip public fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean
+
+  @DoNotStrip public fun enablePreparedTextAccessibilityCharacterLocations(): Boolean
 
   @DoNotStrip public fun enablePreparedTextLayout(): Boolean
 
@@ -128,6 +140,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableResizeObserverByDefault(): Boolean
 
   @DoNotStrip public fun enableSwiftUIBasedFilters(): Boolean
+
+  @DoNotStrip public fun enableTimerSleepAndroid(): Boolean
 
   @DoNotStrip public fun enableViewCulling(): Boolean
 
@@ -146,6 +160,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun fixBorderlessRippleAndroid(): Boolean
 
   @DoNotStrip public fun fixMappingOfEventPrioritiesBetweenFabricAndReact(): Boolean
+
+  @DoNotStrip public fun fixMultilineContentJumpAndroid(): Boolean
 
   @DoNotStrip public fun fixProgrammaticScrollMomentumEventsIOS(): Boolean
 
@@ -183,6 +199,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun redBoxV2IOS(): Boolean
 
+  @DoNotStrip public fun serializeModalPresentationIOS(): Boolean
+
   @DoNotStrip public fun shouldPressibilityUseW3CPointerEventsForHover(): Boolean
 
   @DoNotStrip public fun shouldTriggerResponderTransferOnScrollAndroid(): Boolean
@@ -193,6 +211,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun skipUnchangedChildrenInDifferentiator(): Boolean
 
+  @DoNotStrip public fun skipUnhandledImageLoadEventsAndroid(): Boolean
+
   @DoNotStrip public fun syncAndroidClipBoundsWithOverflow(): Boolean
 
   @DoNotStrip public fun traceTurboModulePromiseRejectionsOnAndroid(): Boolean
@@ -201,9 +221,9 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun updateRuntimeShadowNodeReferencesOnCommitThread(): Boolean
 
-  @DoNotStrip public fun useAlwaysAvailableJSErrorHandling(): Boolean
-
   @DoNotStrip public fun useFabricInterop(): Boolean
+
+  @DoNotStrip public fun useJavaPreparedLayoutCacheAndroid(): Boolean
 
   @DoNotStrip public fun useNativeViewConfigsInBridgelessMode(): Boolean
 

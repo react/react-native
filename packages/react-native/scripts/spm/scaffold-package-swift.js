@@ -4,22 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*::
-import type {
-  AutolinkedDep,
-  AutolinkingIosPlatform,
-  PodspecModel,
-  PreprocessorDefine,
-  ScaffoldResult,
-  SpmScaffoldSpec,
-} from './spm-types';
-*/
 
 /**
  * scaffold-package-swift.js — generates a `Package.swift` into
@@ -157,7 +147,8 @@ const SCAFFOLD_PREFIX_HEADER_CONTENTS = `// AUTO-SCAFFOLDED by react-native spm 
 // Names of deps the scaffolder always refuses to touch — `react-native`
 // itself is handled by the xcframework subpackage, never as an autolinked
 // target.
-const NEVER_SCAFFOLD /*: ReadonlySet<string> */ = new Set(['react-native']);
+/** @type {ReadonlySet<string>} */
+const NEVER_SCAFFOLD = new Set(['react-native']);
 
 // React-core / React-Fabric / etc. dependency names collapse to a single
 // invariant React header-product set. The app target links the prebuilt
@@ -178,7 +169,8 @@ const REACT_CORE_DEP_PREFIXES = [
   'hermes-engine',
 ];
 
-function isReactCoreDep(name /*: string */) /*: boolean */ {
+/** @type {(name: string) => boolean} */
+function isReactCoreDep(name) {
   return REACT_CORE_DEP_PREFIXES.some(p => name.startsWith(p));
 }
 
@@ -189,7 +181,8 @@ function isReactCoreDep(name /*: string */) /*: boolean */ {
 // the per-app React-GeneratedCode package — so it implicitly depends on React
 // core even when its podspec only wires that via `install_modules_dependencies`
 // (which we strip). Safe/quiet: a missing or unparseable package.json → false.
-function depHasCodegenConfig(depRoot /*: string */) /*: boolean */ {
+/** @type {(depRoot: string) => boolean} */
+function depHasCodegenConfig(depRoot) {
   try {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(depRoot, 'package.json'), 'utf8'),
@@ -204,19 +197,15 @@ function depHasCodegenConfig(depRoot /*: string */) /*: boolean */ {
 // used to expand a CocoaPods `path/**` recursive header search path into the
 // concrete dirs SPM needs (SPM has no recursive search-path syntax). Skips
 // VCS / build / dependency noise.
-function collectSubdirs(
-  depRoot /*: string */,
-  base /*: string */,
-) /*: Array<string> */ {
-  const SKIP /*: Set<string> */ = new Set([
-    'node_modules',
-    'Pods',
-    'build',
-    '.git',
-  ]);
-  const out /*: Array<string> */ = [];
-  const walk = (absDir /*: string */, relDir /*: string */) => {
-    let entries /*: Array<{name: string, isDirectory(): boolean}> */ = [];
+/** @type {(depRoot: string, base: string) => Array<string>} */
+function collectSubdirs(depRoot, base) {
+  /** @type {Set<string>} */
+  const SKIP = new Set(['node_modules', 'Pods', 'build', '.git']);
+  /** @type {Array<string>} */
+  const out = [];
+  const walk = (/** @type {string} */ absDir, /** @type {string} */ relDir) => {
+    /** @type {Array<{name: string, isDirectory(): boolean}>} */
+    let entries = [];
     try {
       // $FlowFixMe[incompatible-type] Dirent typing
       entries = fs.readdirSync(absDir, {withFileTypes: true});
@@ -224,8 +213,9 @@ function collectSubdirs(
       return;
     }
     for (const e of entries) {
+      /** @type {string} */
       // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in stubs
-      const name /*: string */ = e.name;
+      const name = e.name;
       if (!e.isDirectory() || name.startsWith('.') || SKIP.has(name)) continue;
       const rel = relDir === '.' ? name : `${relDir}/${name}`;
       out.push(rel);
@@ -246,18 +236,26 @@ function collectSubdirs(
  * against the dep root, buckets dependencies, drops unknown tokens with a
  * warning.
  */
+/**
+ * @type {(
+ *   model: import('./spm-types').PodspecModel,
+ *   dep: import('./spm-types').AutolinkedDep,
+ *   podToNpm?: Map<string, string>,
+ *   swiftNameByNpm?: Map<string, string>,
+ * ) => import('./spm-types').SpmScaffoldSpec}
+ */
 function translatePodspecToSpmTarget(
-  model /*: PodspecModel */,
-  dep /*: AutolinkedDep */,
+  model,
+  dep,
   // Maps a podspec name (e.g. "RNWorklets") to the npm package name of an
   // autolinked sibling (e.g. "react-native-worklets"). Lets us wire a
   // `s.dependency "RNWorklets"` — a pod-style name the `react-native-*`
   // heuristic can't recognize — to the right sibling package. Empty by default.
-  podToNpm /*: Map<string, string> */ = new Map(),
+  podToNpm = new Map(),
   // npm name → resolved Swift name for every autolinked dep, so a sibling
   // reference honors that sibling's `spm.name` instead of re-deriving it.
-  swiftNameByNpm /*: Map<string, string> */ = new Map(),
-) /*: SpmScaffoldSpec */ {
+  swiftNameByNpm = new Map(),
+) {
   const warnings = [...model.warnings];
 
   // Whatever the autolinker resolved (see resolveSwiftName). It registers the
@@ -274,8 +272,9 @@ function translatePodspecToSpmTarget(
   // Header search paths — substitute Xcode build-setting tokens against the
   // dep root. Anything we can't substitute is dropped + warned (avoids
   // emitting `$(SOMETHING)` literally into the Swift file).
-  const headerSearchPaths /*: Array<string> */ = [];
-  const addSearchPath = (p /*: string */) => {
+  /** @type {Array<string>} */
+  const headerSearchPaths = [];
+  const addSearchPath = (/** @type {string} */ p) => {
     if (p.length > 0 && !headerSearchPaths.includes(p)) {
       headerSearchPaths.push(p);
     }
@@ -337,7 +336,8 @@ function translatePodspecToSpmTarget(
   // Sibling RN libs (autolinked or self-managed deps) flow through the
   // existing spm-deps mechanism. Unknown names are dropped with a warning.
   let coreReactNative = false;
-  const siblingNames /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const siblingNames = [];
   const selfPodspecName = model.name;
   for (const depName of model.dependencies) {
     // Cross-subspec refs like "react-native-safe-area-context/common" are a
@@ -452,7 +452,8 @@ function translatePodspecToSpmTarget(
   // includes (`<react/renderer/.../X.h>`) resolve via headerSearchPaths
   // instead. publicHeadersPath just has to point at a real dir containing
   // some .h files so SPM accepts the target definition.
-  let publicHeadersPath /*: ?string */ = null;
+  /** @type {string | null | undefined} */
+  let publicHeadersPath = null;
   // Prefer the namespace root (parent of a header_mappings_dir). SPM propagates
   // a target's publicHeadersPath to DEPENDENT packages as a search path, so
   // setting it to e.g. `Common/cpp` (parent of `Common/cpp/worklets`) is what
@@ -482,7 +483,8 @@ function translatePodspecToSpmTarget(
       }
     }
   }
-  let namespacedShimHeaders /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  let namespacedShimHeaders = [];
   if (publicHeadersPath == null) {
     // Root-level podspecs (`s.source_files = "*.{h,m,mm}"`) keep their
     // headers in the package root. CocoaPods exposes them to dependents as
@@ -504,7 +506,8 @@ function translatePodspecToSpmTarget(
     );
   }
 
-  const siblingSwiftNames /*: {[npmName: string]: string} */ = {};
+  /** @type {{[npmName: string]: string}} */
+  const siblingSwiftNames = {};
   for (const npmName of siblingNames) {
     const resolved = swiftNameByNpm.get(npmName);
     if (resolved != null) {
@@ -516,7 +519,8 @@ function translatePodspecToSpmTarget(
   // to the pod (scripts/cocoapods/new_architecture.rb), and libraries gate
   // their TurboModule/Fabric code on it. The helper is stripped before the
   // podspec is read, so restore the define here.
-  const preprocessorDefines /*: Array<PreprocessorDefine> */ =
+  /** @type {Array<import('./spm-types').PreprocessorDefine>} */
+  const preprocessorDefines =
     model.usesInstallModulesDependencies === true
       ? [
           ...model.preprocessorDefines,
@@ -547,26 +551,6 @@ function translatePodspecToSpmTarget(
 // Swift emission
 // ---------------------------------------------------------------------------
 
-/*::
-type EmitContext = {
-  // Identifier embedded as a comment so SPM's manifest hash bumps when the
-  // active xcframework slot changes (otherwise cached evaluations would
-  // keep pointing at the prior slot's headers).
-  cacheSlotLabel: ?string,
-  // Remote SPM package mode (url/version/identity) — see remotePackageConfig.
-  remote?: ?{url: string, version: string, identity: string},
-  // Relative path (posix, from the dep's package dir) to the app's codegen
-  // package (<appRoot>/build/generated/ios). Computed at scaffold time —
-  // safe because the file is re-scaffolded per app/cache slot, and any
-  // node_modules relayout implies a reinstall that drops the file anyway.
-  codegenPackageDir?: ?string,
-  // Relative path to the app's local xcframeworks package
-  // (<appRoot>/build/xcframeworks). Only referenced when remote == null.
-  localXcfwPackageDir?: ?string,
-  iosDeploymentTarget?: ?string,
-};
-*/
-
 /**
  * Renders the SpmScaffoldSpec to a complete Package.swift string suitable
  * for writing into `node_modules/<dep>/`. Fully declarative: all package
@@ -574,13 +558,20 @@ type EmitContext = {
  * discovery — the scaffolder knows both the dep dir and the app root, and
  * re-scaffolds whenever either could have moved).
  */
+/**
+ * @type {(
+ *   spec: import('./spm-types').SpmScaffoldSpec,
+ *   ctx?: import('./spm-types').EmitContext,
+ * ) => string}
+ */
 function emitScaffoldedPackageSwift(
-  spec /*: SpmScaffoldSpec */,
-  ctx /*:: ?: EmitContext */ = {cacheSlotLabel: null, remote: null},
-) /*: string */ {
+  spec,
+  ctx = {cacheSlotLabel: null, remote: null},
+) {
   const slotComment =
     ctx.cacheSlotLabel != null ? `\n// Cache slot: ${ctx.cacheSlotLabel}` : '';
-  const iosDeploymentTarget /*: string */ =
+  /** @type {string} */
+  const iosDeploymentTarget =
     ctx.iosDeploymentTarget ?? MIN_IOS_VERSION_SUPPORTED;
 
   // React headers need NO search paths — they come from the React /
@@ -598,7 +589,7 @@ function emitScaffoldedPackageSwift(
   // Preprocessor defines → `.define("NAME", to: "VALUE", .when(...))`. The
   // value is escaped as a Swift string literal because it may itself contain
   // quotes (e.g. a string-literal macro `-DFOO="[A:false]"`).
-  const swiftStr = (s /*: string */) =>
+  const swiftStr = (/** @type {string} */ s) =>
     `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
   const defineDirectives = (spec.preprocessorDefines ?? [])
     .map(d => {
@@ -613,7 +604,7 @@ function emitScaffoldedPackageSwift(
     })
     .join(', ');
 
-  const settingsEntries = (extra /*: Array<string> */) => {
+  const settingsEntries = (/** @type {Array<string>} */ extra) => {
     const parts = [
       defineDirectives,
       headerSearchPathDirectives,
@@ -659,8 +650,10 @@ function emitScaffoldedPackageSwift(
   // Dependencies block. Always declares ReactNative if any React-core dep
   // was in the podspec; sibling RN deps come from autolinking's existing
   // .package(path: ...) graph, under the names the autolinker resolved.
-  const packageDeps /*: Array<string> */ = [];
-  const targetDeps /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const packageDeps = [];
+  /** @type {Array<string>} */
+  const targetDeps = [];
   if (spec.coreReactNative) {
     // Remote mode: React Native comes from the remote package identity (no
     // app-layout knowledge). The per-app codegen package is generated INTO
@@ -795,7 +788,12 @@ const PODSPEC_KEY_ORIGINS = {
 
 // Null when the caller resolved the name without recording where it came from,
 // since the alternative is inventing an origin.
-function swiftNameOrigin(dep /*: AutolinkedDep */) /*: ?string */ {
+/**
+ * @type {(
+ *   dep: import('./spm-types').AutolinkedDep,
+ * ) => string | null | undefined}
+ */
+function swiftNameOrigin(dep) {
   switch (dep.swiftNameSource) {
     case 'config':
       return "its declared 'swiftpmConfig.name'";
@@ -814,11 +812,14 @@ function swiftNameOrigin(dep /*: AutolinkedDep */) /*: ?string */ {
  * spell, and a podspec-derived one is written into the library's package.json,
  * so it is not a decision to make silently.
  */
-function reportSwiftName(
-  dep /*: AutolinkedDep */,
-  swiftName /*: string */,
-  model /*: PodspecModel */,
-) /*: void */ {
+/**
+ * @type {(
+ *   dep: import('./spm-types').AutolinkedDep,
+ *   swiftName: string,
+ *   model: import('./spm-types').PodspecModel,
+ * ) => void}
+ */
+function reportSwiftName(dep, swiftName, model) {
   const origin = swiftNameOrigin(dep);
   if (origin == null) {
     return;
@@ -846,39 +847,17 @@ function reportSwiftName(
 // Per-dep orchestrator
 // ---------------------------------------------------------------------------
 
-/*::
-type ScaffoldContext = {
-  appRoot: string,
-  projectRoot: string,
-  reactNativeRoot: string,
-  // Forces overwrite of files carrying the scaffolder marker. Files
-  // WITHOUT the marker (user-edited, upstream-shipped) are never touched.
-  force: boolean,
-  // When true, no file is written — caller gets the would-be content and
-  // can preview.
-  dryRun: boolean,
-  // Slot label (e.g. "0.87.0-nightly-20260513-6e262624f/debug") embedded as
-  // a comment so SPM's manifest hash bumps on slot changes.
-  cacheSlotLabel: ?string,
-  // podspec-name → npm-name index over all autolinked deps, so pod-style
-  // `s.dependency` names (e.g. "RNWorklets") wire to the right sibling.
-  podToNpm?: Map<string, string>,
-  // npm-name → resolved Swift name over all autolinked deps, so sibling
-  // references honor each sibling's declared name.
-  swiftNameByNpm?: Map<string, string>,
-  remote: ?{url: string, version: string, identity: string},
-  iosDeploymentTarget?: ?string,
-};
-*/
-
 /**
  * Decides whether to scaffold one dep, runs the translation + emission,
  * writes the file (unless dryRun). Pure path/skip logic — all I/O via fs.
  */
-function scaffoldPackageSwiftForDep(
-  dep /*: AutolinkedDep */,
-  ctx /*: ScaffoldContext */,
-) /*: ScaffoldResult */ {
+/**
+ * @type {(
+ *   dep: import('./spm-types').AutolinkedDep,
+ *   ctx: import('./spm-types').ScaffoldContext,
+ * ) => import('./spm-types').ScaffoldResult}
+ */
+function scaffoldPackageSwiftForDep(dep, ctx) {
   const depName = dep.name;
 
   if (NEVER_SCAFFOLD.has(depName)) {
@@ -985,7 +964,8 @@ function scaffoldPackageSwiftForDep(
   }
 
   // autolinking.json may have provided podspecPath; otherwise search dep.root.
-  const podspecPath /*: ?string */ =
+  /** @type {string | null | undefined} */
+  const podspecPath =
     dep.platforms.ios.podspecPath ?? findPodspecs(dep.root)[0];
   if (podspecPath == null || !fs.existsSync(podspecPath)) {
     return {
@@ -1056,7 +1036,7 @@ function scaffoldPackageSwiftForDep(
     'libs',
     spec.swiftName,
   );
-  const relFromManifest = (...segments /*: Array<string> */) =>
+  const relFromManifest = (/** @type {Array<string>} */ ...segments) =>
     path
       .relative(symlinkDir, path.join(ctx.appRoot, ...segments))
       .split(path.sep)
@@ -1132,24 +1112,35 @@ function scaffoldPackageSwiftForDep(
  * file declares none; throws when it cannot be read or parsed. `onSkipped`
  * reports the entries dropped for having no iOS platform.
  */
-function collectAutolinkedDeps(
-  opts /*: {
-    autolinkingJsonPath: string,
-    remote: ?{url: string, version: string, identity: string},
-    onSkipped?: (name: string) => void,
-  } */,
-) /*: ?Array<AutolinkedDep> */ {
+/**
+ * @type {(opts: {
+ *   autolinkingJsonPath: string,
+ *   remote: {url: string, version: string, identity: string} | null | undefined,
+ *   onSkipped?: (name: string) => void,
+ * }) => Array<import('./spm-types').AutolinkedDep> | null | undefined}
+ */
+function collectAutolinkedDeps(opts) {
   const {autolinkingJsonPath, remote, onSkipped} = opts;
-  /*:: type AutolinkingJson = {dependencies?: ?{[key: string]: {root?: string, platforms?: {ios?: ?{...}, ...}, ...}}, ...}; */
-  const data /*: AutolinkingJson */ = JSON.parse(
-    fs.readFileSync(autolinkingJsonPath, 'utf8'),
-  );
+  /**
+   * @type {{
+   *   dependencies?: {
+   *     [key: string]: {
+   *       root?: string,
+   *       platforms?: {ios?: {...} | null | undefined, ...},
+   *       ...
+   *     },
+   *   } | null | undefined,
+   *   ...
+   * }}
+   */
+  const data = JSON.parse(fs.readFileSync(autolinkingJsonPath, 'utf8'));
   const deps = data.dependencies;
   if (deps == null) {
     return null;
   }
 
-  const directDeps /*: Array<AutolinkedDep> */ = [];
+  /** @type {Array<import('./spm-types').AutolinkedDep>} */
+  const directDeps = [];
   for (const name of Object.keys(deps)) {
     const raw = deps[name];
     if (raw == null) continue;
@@ -1159,8 +1150,9 @@ function collectAutolinkedDeps(
       onSkipped?.(name);
       continue;
     }
+    /** @type {import('./spm-types').AutolinkingIosPlatform} */
     // $FlowFixMe[incompatible-type] `ios` shape is runtime-validated above
-    const iosPlatform /*: AutolinkingIosPlatform */ = ios;
+    const iosPlatform = ios;
     directDeps.push({name, root, platforms: {ios: iosPlatform}});
   }
 
@@ -1208,9 +1200,14 @@ const PLATFORM_FLOOR_RE = /platforms: \[\.iOS\((\.v\d+|"[^"]*")\)/;
  * Only the platform line of a file carrying our own marker is rewritten; no
  * file is created. `from` is the previous token, verbatim (`15.1` or `.v15`).
  */
-function refreshScaffoldedPlatformFloors(
-  opts /*: {appRoot: string, autolinkingJsonPath?: string, iosDeploymentTarget: string} */,
-) /*: Array<{depName: string, path: string, from: string, to: string}> */ {
+/**
+ * @type {(opts: {
+ *   appRoot: string,
+ *   autolinkingJsonPath?: string,
+ *   iosDeploymentTarget: string,
+ * }) => Array<{depName: string, path: string, from: string, to: string}>}
+ */
+function refreshScaffoldedPlatformFloors(opts) {
   const {appRoot, iosDeploymentTarget} = opts;
   const autolinkingJsonPath =
     opts.autolinkingJsonPath ??
@@ -1220,7 +1217,8 @@ function refreshScaffoldedPlatformFloors(
   // Best-effort: an unreadable autolinking.json, a name collision or a
   // malformed remote config is the autolinker's error to report a moment
   // later, not this pass's.
-  let deps /*: ?Array<AutolinkedDep> */ = null;
+  /** @type {Array<import('./spm-types').AutolinkedDep> | null | undefined} */
+  let deps = null;
   try {
     deps = collectAutolinkedDeps({
       autolinkingJsonPath,
@@ -1274,31 +1272,17 @@ function refreshScaffoldedPlatformFloors(
 // Multi-dep orchestrator
 // ---------------------------------------------------------------------------
 
-/*::
-type ScaffoldAllOptions = {
-  appRoot: string,
-  projectRoot: string,
-  reactNativeRoot: string,
-  force?: boolean,
-  dryRun?: boolean,
-  cacheSlotLabel?: ?string,
-  autolinkingJsonPath?: string,
-  iosDeploymentTarget?: ?string,
-  // npm dep names to skip entirely — used when the user declined the
-  // confirmation prompt for first-time scaffolds. Skipped deps still
-  // appear in the returned results array with status='skipped-opt-out'.
-  skipDeps?: ReadonlyArray<string>,
-};
-*/
-
 /**
  * Walks autolinking.json, scaffolds each iOS-native dep, returns one
  * ScaffoldResult per dep. Caller (setup-apple-spm.js) prints a structured
  * summary.
  */
-function scaffoldAll(
-  opts /*: ScaffoldAllOptions */,
-) /*: Array<ScaffoldResult> */ {
+/**
+ * @type {(
+ *   opts: import('./spm-types').ScaffoldAllOptions,
+ * ) => Array<import('./spm-types').ScaffoldResult>}
+ */
+function scaffoldAll(opts) {
   const {appRoot, projectRoot, reactNativeRoot} = opts;
   const autolinkingJsonPath =
     opts.autolinkingJsonPath ??
@@ -1316,7 +1300,8 @@ function scaffoldAll(
   // ships no Package.swift would be flagged by the autolinker but never
   // scaffolded here — leaving `react-native spm scaffold` unable to clear the
   // autolinker's missing-manifest error.
-  const results /*: Array<ScaffoldResult> */ = [];
+  /** @type {Array<import('./spm-types').ScaffoldResult>} */
+  const results = [];
   // Outside collectAutolinkedDeps' own try: a malformed remote config
   // (RemoteVersionError) is a misconfiguration to surface, not an expansion
   // failure to degrade past.
@@ -1341,7 +1326,8 @@ function scaffoldAll(
   // "RNWorklets"`) can be wired to the sibling's package (react-native-worklets).
   // The podspec file basename is the pod name for RN-ecosystem libs (and is
   // cheap — no `pod ipc` pre-pass).
-  const podToNpm /*: Map<string, string> */ = new Map();
+  /** @type {Map<string, string>} */
+  const podToNpm = new Map();
   for (const dep of allDeps) {
     const podspecPath = dep.platforms?.ios?.podspecPath;
     if (typeof podspecPath === 'string' && podspecPath.length > 0) {
@@ -1358,14 +1344,16 @@ function scaffoldAll(
     }
   }
 
-  const swiftNameByNpm /*: Map<string, string> */ = new Map();
+  /** @type {Map<string, string>} */
+  const swiftNameByNpm = new Map();
   for (const dep of allDeps) {
     if (dep.swiftName != null) {
       swiftNameByNpm.set(dep.name, dep.swiftName);
     }
   }
 
-  const ctx /*: ScaffoldContext */ = {
+  /** @type {import('./spm-types').ScaffoldContext} */
+  const ctx = {
     appRoot,
     projectRoot,
     reactNativeRoot,
@@ -1377,7 +1365,8 @@ function scaffoldAll(
     swiftNameByNpm,
     remote,
   };
-  const skipSet /*: Set<string> */ = new Set(opts.skipDeps ?? []);
+  /** @type {Set<string>} */
+  const skipSet = new Set(opts.skipDeps ?? []);
 
   for (const dep of allDeps) {
     if (skipSet.has(dep.name)) {

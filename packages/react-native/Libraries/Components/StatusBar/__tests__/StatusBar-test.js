@@ -66,6 +66,32 @@ describe('StatusBar', () => {
     appearanceSpy.mockRestore();
     setStyleSpy.mockRestore();
   });
+  it('applies only the latest iOS stack entry in a microtask', async () => {
+    const NativeStatusBarManagerIOS =
+      require('../NativeStatusBarManagerIOS').default;
+    const setStyleSpy = jest.spyOn(NativeStatusBarManagerIOS, 'setStyle');
+    jest.useRealTimers();
+
+    let entry = StatusBar.pushStackEntry({barStyle: 'dark-content'});
+    try {
+      await Promise.resolve();
+      setStyleSpy.mockClear();
+
+      entry = StatusBar.replaceStackEntry(entry, {barStyle: 'default'});
+      const callsBeforeLatestUpdate = Promise.resolve().then(
+        () => setStyleSpy.mock.calls.length,
+      );
+      entry = StatusBar.replaceStackEntry(entry, {barStyle: 'light-content'});
+
+      expect(await callsBeforeLatestUpdate).toBe(0);
+      expect(setStyleSpy.mock.calls).toEqual([['light-content', false]]);
+    } finally {
+      StatusBar.popStackEntry(entry);
+      await Promise.resolve();
+      setStyleSpy.mockRestore();
+      jest.useFakeTimers();
+    }
+  });
   it('renders the statusbar but should not be visible', async () => {
     const component = await create(<StatusBar hidden={true} />);
     expect(component.toTree()?.props.hidden).toBe(true);

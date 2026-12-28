@@ -31,7 +31,6 @@
 #include <react/renderer/scheduler/SchedulerToolbox.h>
 #include <react/renderer/uimanager/primitives.h>
 #include <react/utils/ContextContainer.h>
-#include <string_view>
 
 namespace facebook::react {
 
@@ -790,17 +789,6 @@ void FabricUIManagerBinding::mergeReactRevision(SurfaceId surfaceId) {
 
 void FabricUIManagerBinding::schedulerDidRequestPreliminaryViewAllocation(
     const ShadowNode& shadowNode) {
-  using namespace std::literals::string_view_literals;
-
-  if (ReactNativeFeatureFlags::disableViewPreallocationAndroid()) {
-    return;
-  }
-
-  if (ReactNativeFeatureFlags::disableImageViewPreallocationAndroid() &&
-      std::string_view(shadowNode.getComponentName()) == "Image"sv) {
-    return;
-  }
-
   auto mountingManager = getMountingManager("preallocateView");
   if (!mountingManager) {
     return;
@@ -857,15 +845,19 @@ void FabricUIManagerBinding::schedulerDidSetIsJSResponder(
 void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateViewOnUIThread(
     Tag tag,
     const folly::dynamic& props) {
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
-    mountingManager_->synchronouslyUpdateViewOnUIThread(tag, props);
+  auto mountingManager =
+      getMountingManager("schedulerShouldSynchronouslyUpdateViewOnUIThread");
+  if (mountingManager) {
+    mountingManager->synchronouslyUpdateViewOnUIThread(tag, props);
   }
 }
 
 void FabricUIManagerBinding::schedulerShouldSynchronouslyUpdateAnimatedProps(
     const std::unordered_map<Tag, AnimatedProps>& updates) {
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() && mountingManager_) {
-    mountingManager_->synchronouslyUpdateAnimatedProps(updates);
+  auto mountingManager =
+      getMountingManager("schedulerShouldSynchronouslyUpdateAnimatedProps");
+  if (mountingManager) {
+    mountingManager->synchronouslyUpdateAnimatedProps(updates);
   }
 }
 

@@ -66,6 +66,7 @@ declare module '@babel/parser' {
     | 'classProperties'
     | 'decorators'
     | 'decorators-legacy'
+    | 'deferredImportEvaluation'
     | 'doExpressions'
     | 'dynamicImport'
     | 'estree'
@@ -88,6 +89,7 @@ declare module '@babel/parser' {
     | 'pipelineOperator'
     | 'placeholders'
     | 'privateIn'
+    | 'sourcePhaseImports'
     | 'throwExpressions'
     | 'topLevelAwait'
     | 'typescript'
@@ -154,6 +156,13 @@ declare module '@babel/parser' {
      * @default false
      */
     createParenthesizedExpressions?: boolean,
+
+    /**
+     * By default, `import(foo)` is parsed as a CallExpression with an Import callee.
+     * When this option is set to true, ImportExpression AST nodes are created instead.
+     * @default false
+     */
+    createImportExpressions?: boolean,
 
     /**
      * By default, Babel always throws an error when it finds some invalid code.
@@ -1255,6 +1264,7 @@ declare module '@babel/generator' {
     code?: string | {[filename: string]: string, ...},
   ) => GeneratorResult;
 
+  // $FlowFixMe[name-already-bound]
   declare export default (
     ast: BabelNode,
     options?: Options,

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -18,27 +19,6 @@ const {
 const {parseVersion} = require('./version-utils');
 const {exec} = require('shelljs');
 
-/*::
-import type { ExecOptsSync, ShellString } from 'shelljs';
-
-type BuildType = 'dry-run' | 'release' | 'nightly';
-type NpmInfo = {
-  version: string,
-  tag: ?string,
-}
-type PackageJSON = {
-  name: string,
-  version: string,
-  dependencies: {[key: string]: string},
-  devDependencies: {[key: string]: string},
-  ...
-}
-type NpmPackageOptions = {
-  tags: ?Array<string> | ?Array<?string>,
-  access?: ?('public' | 'restricted')
-}
-*/
-
 // Get `next` version from npm and +1 on the minor for `main` version
 function getMainVersion() {
   const versionStr = getPackageVersionStrByTag('react-native', 'next');
@@ -46,7 +26,13 @@ function getMainVersion() {
   return `${major}.${parseInt(minor, 10) + 1}.0`;
 }
 
-function getNpmInfo(buildType /*: BuildType */) /*: NpmInfo */ {
+/**
+ * @type {(buildType: 'dry-run' | 'release' | 'nightly') => {
+ *   version: string,
+ *   tag: string | null | undefined,
+ * }}
+ */
+function getNpmInfo(buildType) {
   const currentCommit = getCurrentCommit();
   const shortCommit = currentCommit.slice(0, 9);
 
@@ -70,7 +56,8 @@ function getNpmInfo(buildType /*: BuildType */) /*: NpmInfo */ {
   }
 
   if (buildType === 'release') {
-    let versionTag /*: string*/ = '';
+    /** @type {string} */
+    let versionTag = '';
     if (
       process.env.GITHUB_REF != null &&
       process.env.GITHUB_REF.includes('/tags/') &&
@@ -124,11 +111,17 @@ function getNpmInfo(buildType /*: BuildType */) /*: NpmInfo */ {
   throw new Error(`Unsupported build type: ${buildType}`);
 }
 
-function publishPackage(
-  packagePath /*: string */,
-  packageOptions /*: NpmPackageOptions */,
-  execOptions /*: ?ExecOptsSync */,
-) /*: ShellString */ {
+/**
+ * @type {(
+ *   packagePath: string,
+ *   packageOptions: {
+ *     tags: Array<string> | null | undefined | Array<string | null | undefined>,
+ *     access?: 'public' | 'restricted' | null | undefined,
+ *   },
+ *   execOptions: import('shelljs').ExecOptsSync | null | undefined,
+ * ) => import('shelljs').ShellString}
+ */
+function publishPackage(packagePath, packageOptions, execOptions) {
   const {tags, access} = packageOptions;
 
   let tagsFlag = '';
@@ -142,7 +135,8 @@ function publishPackage(
   }
 
   const accessFlag = access != null ? ` --access ${access}` : '';
-  const options /*: ExecOptsSync */ = execOptions
+  /** @type {import('shelljs').ExecOptsSync} */
+  const options = execOptions
     ? {...execOptions, cwd: packagePath}
     : {cwd: packagePath};
 
@@ -154,11 +148,10 @@ function publishPackage(
  * `tag`: npm tag like `latest` or `next`
  *
  * This will fetch version of `packageName` with npm tag specified
+ *
+ * @type {(packageName: string, tag: string | null | undefined) => string}
  */
-function getPackageVersionStrByTag(
-  packageName /*: string */,
-  tag /*: ?string */,
-) /*: string */ {
+function getPackageVersionStrByTag(packageName, tag) {
   const npmString =
     tag != null
       ? `npm view ${packageName}@${tag} version`

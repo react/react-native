@@ -98,7 +98,7 @@ describe('XMLHttpRequest', function () {
     expect(console.warn).toBeCalledWith(
       "The provided value 'arrayblobbuffertextfile' is not a valid 'responseType'.",
     );
-    console.warn.mockRestore();
+    jest.mocked(console.warn).mockRestore();
 
     xhr.responseType = 'arraybuffer';
     expect(xhr.responseType).toBe('arraybuffer');

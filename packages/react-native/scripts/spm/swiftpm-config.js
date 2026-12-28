@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -30,27 +31,8 @@ const {log, warn} = makeLogger('swiftpm-config');
  * read so nothing breaks mid-migration, but package.json wins field by field.
  */
 
-/*::
-export type SwiftpmNameOutcome =
-  | 'created'
-  | 'inserted'
-  | 'already-set'
-  | 'skipped'
-  | 'failed';
-// User-authored, so values stay unknown and are validated where consumed.
-export type SwiftpmConfig = {
-  readonly name?: unknown,
-  readonly dependencies?: unknown,
-  readonly autolinkingPlugin?: unknown,
-  readonly scaffold?: unknown,
-  readonly modules?: unknown,
-  readonly denyPlugins?: unknown,
-  ...
-};
-type RnConfig = {...};
-*/
-
-const SWIFTPM_FIELDS /*: ReadonlyArray<string> */ = [
+/** @type {ReadonlyArray<string>} */
+const SWIFTPM_FIELDS = [
   'name',
   'dependencies',
   'autolinkingPlugin',
@@ -60,12 +42,17 @@ const SWIFTPM_FIELDS /*: ReadonlyArray<string> */ = [
 ];
 
 // Config file paths already warned about, by kind of warning.
-const deprecationsReported /*: Set<string> */ = new Set();
-const unknownKeysReported /*: Set<string> */ = new Set();
+/** @type {Set<string>} */
+const deprecationsReported = new Set();
+/** @type {Set<string>} */
+const unknownKeysReported = new Set();
 
-function readPackageJson(
-  root /*: string */,
-) /*: ?{readonly [key: string]: unknown} */ {
+/**
+ * @type {(
+ *   root: string,
+ * ) => {readonly [key: string]: unknown} | null | undefined}
+ */
+function readPackageJson(root) {
   const pkgPath = path.join(root, 'package.json');
   if (!fs.existsSync(pkgPath)) {
     return null;
@@ -83,30 +70,39 @@ function readPackageJson(
 
 // A settings object, or null for anything else the author may have written
 // there — an array included, since its indices are not fields.
-function objectField(
-  source /*: ?{readonly [key: string]: unknown} */,
-  key /*: string */,
-) /*: ?SwiftpmConfig */ {
+/**
+ * @type {(
+ *   source: {readonly [key: string]: unknown} | null | undefined,
+ *   key: string,
+ * ) => import('./spm-types').SwiftpmConfig | null | undefined}
+ */
+function objectField(source, key) {
   const value = source?.[key];
   return value != null && typeof value === 'object' && !Array.isArray(value)
     ? value
     : null;
 }
 
-function declaredFields(
-  config /*: ?{readonly [key: string]: unknown} */,
-) /*: Array<string> */ {
+/**
+ * @type {(
+ *   config: {readonly [key: string]: unknown} | null | undefined,
+ * ) => Array<string>}
+ */
+function declaredFields(config) {
   return config == null
     ? []
     : SWIFTPM_FIELDS.filter(field => config[field] !== undefined);
 }
 
 // util.isDeepStrictEqual is missing from the Flow library definitions.
-function sameField(
-  a /*: ?{readonly [key: string]: unknown} */,
-  b /*: ?{readonly [key: string]: unknown} */,
-  field /*: string */,
-) /*: boolean */ {
+/**
+ * @type {(
+ *   a: {readonly [key: string]: unknown} | null | undefined,
+ *   b: {readonly [key: string]: unknown} | null | undefined,
+ *   field: string,
+ * ) => boolean}
+ */
+function sameField(a, b, field) {
   try {
     assert.deepStrictEqual(a?.[field], b?.[field]);
     return true;
@@ -115,14 +111,13 @@ function sameField(
   }
 }
 
-function stringList(value /*: unknown */) /*: Array<string> */ {
+/** @type {(value: unknown) => Array<string>} */
+function stringList(value) {
   return Array.isArray(value) ? value.filter(v => typeof v === 'string') : [];
 }
 
-function reportDeprecation(
-  root /*: string */,
-  fields /*: Array<string> */,
-) /*: void */ {
+/** @type {(root: string, fields: Array<string>) => void} */
+function reportDeprecation(root, fields) {
   const configPath = path.join(root, 'react-native.config.js');
   if (deprecationsReported.has(configPath)) {
     return;
@@ -137,10 +132,13 @@ function reportDeprecation(
 // A misspelled field would otherwise do nothing at all. Unknown keys are only
 // reported, never rejected: a library may declare a field a newer React Native
 // knows and this one does not.
-function reportUnknownKeys(
-  root /*: string */,
-  config /*: SwiftpmConfig */,
-) /*: void */ {
+/**
+ * @type {(
+ *   root: string,
+ *   config: import('./spm-types').SwiftpmConfig,
+ * ) => void}
+ */
+function reportUnknownKeys(root, config) {
   const pkgPath = path.join(root, 'package.json');
   const unknown = Object.keys(config).filter(
     key => !SWIFTPM_FIELDS.includes(key),
@@ -160,10 +158,13 @@ function reportUnknownKeys(
  * from its package.json over the deprecated `spm` block of its already-loaded
  * react-native.config.js. Null when the package declares neither.
  */
-function readSwiftpmConfig(
-  root /*: string */,
-  rnConfig /*: ?RnConfig */,
-) /*: ?SwiftpmConfig */ {
+/**
+ * @type {(
+ *   root: string,
+ *   rnConfig: import('./spm-types').RnConfig | null | undefined,
+ * ) => import('./spm-types').SwiftpmConfig | null | undefined}
+ */
+function readSwiftpmConfig(root, rnConfig) {
   const fromPackageJson = objectField(readPackageJson(root), 'swiftpmConfig');
   if (fromPackageJson != null) {
     reportUnknownKeys(root, fromPackageJson);
@@ -186,7 +187,8 @@ function readSwiftpmConfig(
 }
 
 // The file's own indentation, so writing a field back does not reformat it.
-function detectIndent(source /*: string */) /*: string */ {
+/** @type {(source: string) => string} */
+function detectIndent(source) {
   return /\n([ \t]+)"/.exec(source)?.[1] ?? '  ';
 }
 
@@ -196,11 +198,14 @@ function detectIndent(source /*: string */) /*: string */ {
  * its SwiftPM name from a podspec. A name the author already chose is never
  * overwritten.
  */
-function writeSwiftpmName(
-  root /*: string */,
-  swiftName /*: string */,
-  options /*:: ?: {dryRun?: boolean} */,
-) /*: SwiftpmNameOutcome */ {
+/**
+ * @type {(
+ *   root: string,
+ *   swiftName: string,
+ *   options?: {dryRun?: boolean},
+ * ) => import('./spm-types').SwiftpmNameOutcome}
+ */
+function writeSwiftpmName(root, swiftName, options) {
   if (!isValidSwiftName(swiftName)) {
     return 'skipped';
   }

@@ -9,6 +9,7 @@
  */
 
 import type {DisplayMetrics} from '../../../packages/react-native/Libraries/Utilities/Dimensions';
+import type {NativeErrorReport} from '../../../packages/react-native/src/private/testing/fantom/specs/NativeFantom';
 import type {HostPlatform} from './Constants';
 import type {
   FantomRenderedOutput,
@@ -283,6 +284,16 @@ ErrorUtils.setGlobalHandler((error: unknown, _isFatal: boolean) => {
 });
 
 /**
+ * Captures reports received by the native JS error handler during `callback`.
+ * The callback is synchronous, and normal error reporting is not suppressed.
+ */
+export function captureNativeErrors(
+  callback: () => void,
+): ReadonlyArray<NativeErrorReport> {
+  return NativeFantom.captureNativeErrors(callback);
+}
+
+/**
  * Runs a task on the event loop.
  * React must run inside of event loop to ensure scheduling environment is closer to production.
  *
@@ -372,9 +383,11 @@ export function getDefinedEventHandlers(
     return [];
   }
   // WARNING: This uses React private API (fiber internals).
-  const memoizedProps = (
-    instanceHandle as {memoizedProps?: {[key: string]: unknown}}
-  ).memoizedProps;
+  const memoizedProps = // $FlowFixMe[incompatible-indexer]
+    // $FlowFixMe[incompatible-variance]
+    // $FlowFixMe[incompatible-type]
+    (instanceHandle as {memoizedProps?: {[key: string]: unknown}})
+      .memoizedProps;
   if (memoizedProps == null) {
     return [];
   }

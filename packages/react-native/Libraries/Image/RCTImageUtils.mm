@@ -14,6 +14,7 @@
 
 #import <React/RCTLog.h>
 #import <React/RCTUtils.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 
 static CGFloat RCTCeilValue(CGFloat value, CGFloat scale)
 {
@@ -297,7 +298,9 @@ UIImage *__nullable RCTDecodeImageWithData(NSData *data, CGSize destSize, CGFloa
   CGSize sourceSize = {width.doubleValue, height.doubleValue};
   CFRelease(imageProperties);
 
-  if (CGSizeEqualToSize(destSize, CGSizeZero)) {
+  // No size (for example from `Image.prefetch`): the image isn't decoded for a view yet.
+  BOOL hasDestSize = !CGSizeEqualToSize(destSize, CGSizeZero);
+  if (!hasDestSize) {
     destSize = sourceSize;
     if (!destScale) {
       destScale = 1;
@@ -359,6 +362,17 @@ UIImage *__nullable RCTDecodeImageWithData(NSData *data, CGSize destSize, CGFloa
   // Return image
   UIImage *image = [UIImage imageWithCGImage:imageRef scale:destScale orientation:orientation];
   CGImageRelease(imageRef);
+
+  // A full-size image from `CGImageSourceCreateImageAtIndex` is decoded lazily, which Core Animation
+  // does on the main thread the first time the image is drawn. This function runs on a background
+  // queue, so decode it here instead. A thumbnail is already decoded. Without a destination size the
+  // image may never be shown (a prefetch), so it stays lazy rather than holding a full-size bitmap.
+  if (hasDestSize && !createThumbnail && facebook::react::ReactNativeFeatureFlags::enableImagePrepareForDisplayIOS()) {
+    UIImage *preparedImage = [image imageByPreparingForDisplay];
+    if (preparedImage) {
+      image = preparedImage;
+    }
+  }
   return image;
 }
 

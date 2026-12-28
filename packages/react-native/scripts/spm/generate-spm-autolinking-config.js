@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -31,30 +32,6 @@ const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-import type {CliConfigJson} from './spm-types';
-
-type CliRunnerResult = {
-  stdout: string,
-  stderr: string,
-  exitCode: number,
-};
-type CliRunner = (
-  command: Array<string>,
-  opts: {cwd: string},
-) => CliRunnerResult;
-type Options = {
-  projectRoot: string,
-  configCommand?: Array<string>,
-  cliRunner?: CliRunner,
-};
-type GenerateAutolinkingConfigResult = {
-  config: CliConfigJson,
-  outputPath: string,
-  rawJson: string,
-};
-*/
-
 const FALLBACK_CONFIG_COMMAND = [
   'npx',
   '--no-install',
@@ -62,10 +39,8 @@ const FALLBACK_CONFIG_COMMAND = [
   'config',
 ];
 
-function parseConfigCommandJson(
-  raw /*: string */,
-  source /*: string */,
-) /*: Array<string> */ {
+/** @type {(raw: string, source: string) => Array<string>} */
+function parseConfigCommandJson(raw, source) {
   let parsed;
   try {
     parsed = JSON.parse(raw);
@@ -88,9 +63,8 @@ function parseConfigCommandJson(
   return parsed;
 }
 
-function resolveDefaultConfigCommand(
-  projectRoot /*: string */,
-) /*: Array<string> */ {
+/** @type {(projectRoot: string) => Array<string>} */
+function resolveDefaultConfigCommand(projectRoot) {
   try {
     const pkgJsonPath = require.resolve(
       '@react-native-community/cli/package.json',
@@ -126,14 +100,16 @@ const ENV_CONFIG_COMMAND = 'RCT_SPM_AUTOLINKING_CONFIG_COMMAND';
 // The raw env override, or null when unset or blank. Exported so callers that
 // only need to know whether the override is in play (setup-apple-spm.js) share
 // this blankness rule instead of re-deriving it.
-function readEnvConfigCommand() /*: ?string */ {
+/** @type {() => string | null | undefined} */
+function readEnvConfigCommand() {
   const raw = process.env[ENV_CONFIG_COMMAND];
   return typeof raw === 'string' && raw.trim().length > 0 ? raw : null;
 }
 
 // The env override, parsed and validated, or null when unset or blank. Throws
 // on a set-but-invalid value — never silently degrades to the default.
-function resolveEnvConfigCommand() /*: ?Array<string> */ {
+/** @type {() => Array<string> | null | undefined} */
+function resolveEnvConfigCommand() {
   const raw = readEnvConfigCommand();
   return raw == null ? null : parseConfigCommandJson(raw, ENV_CONFIG_COMMAND);
 }
@@ -142,14 +118,18 @@ function resolveEnvConfigCommand() /*: ?Array<string> */ {
 // `configCommand` (e.g. from `--config-command`) is handled upstream by
 // generateAutolinkingConfig's destructuring default, so it never reaches here —
 // this only decides between the env-var override and the built-in default.
-function resolveConfigCommand(projectRoot /*: string */) /*: Array<string> */ {
+/** @type {(projectRoot: string) => Array<string>} */
+function resolveConfigCommand(projectRoot) {
   return resolveEnvConfigCommand() ?? resolveDefaultConfigCommand(projectRoot);
 }
 
-function defaultCliRunner(
-  command /*: Array<string> */,
-  opts /*: {cwd: string} */,
-) /*: CliRunnerResult */ {
+/**
+ * @type {(
+ *   command: Array<string>,
+ *   opts: {cwd: string},
+ * ) => import('./spm-types').CliRunnerResult}
+ */
+function defaultCliRunner(command, opts) {
   const result = spawnSync(command[0], command.slice(1), {
     cwd: opts.cwd,
     encoding: 'utf8',
@@ -163,9 +143,12 @@ function defaultCliRunner(
   };
 }
 
-function generateAutolinkingConfig(
-  opts /*: Options */,
-) /*: GenerateAutolinkingConfigResult */ {
+/**
+ * @type {(
+ *   opts: import('./spm-types').GenerateAutolinkingConfigOptions,
+ * ) => import('./spm-types').GenerateAutolinkingConfigResult}
+ */
+function generateAutolinkingConfig(opts) {
   const {
     projectRoot,
     configCommand = resolveConfigCommand(projectRoot),
@@ -187,7 +170,8 @@ function generateAutolinkingConfig(
   }
 
   const rawJson = result.stdout;
-  const config /*: CliConfigJson */ = JSON.parse(rawJson);
+  /** @type {import('./spm-types').CliConfigJson} */
+  const config = JSON.parse(rawJson);
 
   const iosSourceDir = config?.project?.ios?.sourceDir;
   if (typeof iosSourceDir !== 'string' || iosSourceDir.length === 0) {

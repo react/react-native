@@ -61,12 +61,15 @@ function easeInOut() {
 }
 
 export default class TimingAnimation extends Animation {
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _startTime: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _fromValue: number;
   _toValue: number;
   _duration: number;
   _delay: number;
   _easing: (value: number) => number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _onUpdate: (value: number) => void;
   _animationFrame: ?number;
   _timeout: ?ReturnType<typeof setTimeout>;

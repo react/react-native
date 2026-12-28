@@ -29,6 +29,7 @@ platforms:
       - '*/platform/cxx/*' # Should this be included in ReactCommon?
       - '*/platform/windows/*'
       - '*/platform/macos/*'
+      - '*/platform/apple/*'
       - '*/platform/ios/*'
       - '*/platform/tvos/*'
       - '*/platform/android/*'
@@ -63,6 +64,7 @@ platforms:
       - '*/platform/cxx/*'
       - '*/platform/windows/*'
       - '*/platform/macos/*'
+      - '*/platform/apple/*'
       - '*/platform/ios/*'
       - '*/platform/tvos/*'
     exclude_symbols:

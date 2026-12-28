@@ -376,16 +376,6 @@ using namespace facebook::react;
                                                                  jsInvoker:jsCallInvoker
                                              devMenuConfigurationDecorator:_devMenuConfigurationDecorator];
 
-#if RCT_DEV
-  /**
-   * Instantiating DevMenu has the side-effect of registering
-   * shortcuts for CMD + d, CMD + i,  and CMD + n via RCTDevMenu.
-   * Therefore, when TurboModules are enabled, we must manually create this
-   * NativeModule.
-   */
-  [_turboModuleManager moduleForName:"RCTDevMenu"];
-#endif // end RCT_DEV
-
   // Initialize RCTModuleRegistry so that TurboModules can require other TurboModules.
   [_bridgeModuleDecorator.moduleRegistry setTurboModuleRegistry:_turboModuleManager];
 
@@ -408,6 +398,17 @@ using namespace facebook::react;
       [self->_bridgeModuleDecorator.moduleRegistry moduleForName:[moduleName UTF8String]];
     }
 
+#if RCT_DEV
+    /**
+     * Instantiating DevMenu has the side-effect of registering
+     * shortcuts for CMD + d, CMD + i,  and CMD + n via RCTDevMenu.
+     * Therefore, when TurboModules are enabled, we must manually create this
+     * NativeModule. It requires main queue setup, so create it here rather than
+     * blocking the thread that started the instance on the main queue.
+     */
+    [self->_turboModuleManager moduleForName:"RCTDevMenu"];
+#endif // end RCT_DEV
+
     RCTScreenSize();
     RCTScreenScale();
     RCTSwitchSize();
@@ -426,13 +427,11 @@ using namespace facebook::react;
   contextContainer->insert(
       "RCTEventDispatcher",
       facebook::react::wrapManagedObject([_turboModuleManager moduleForName:"RCTEventDispatcher"]));
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled()) {
-    // Lets C++ Native Animated receive events that native code delivers only to RCTEventDispatcher
-    // observers, outside Fabric event emitters.
-    _eventDispatcherListeners = std::make_shared<EventEmitterListenerContainer>();
-    contextContainer->insert("RCTEventDispatcherListeners", _eventDispatcherListeners);
-    [[_turboModuleManager moduleForName:"RCTEventDispatcher"] addDispatchObserver:self];
-  }
+  // Lets C++ Native Animated receive events that native code delivers only to RCTEventDispatcher
+  // observers, outside Fabric event emitters.
+  _eventDispatcherListeners = std::make_shared<EventEmitterListenerContainer>();
+  contextContainer->insert("RCTEventDispatcherListeners", _eventDispatcherListeners);
+  [[_turboModuleManager moduleForName:"RCTEventDispatcher"] addDispatchObserver:self];
   contextContainer->insert("RCTBridgeModuleDecorator", facebook::react::wrapManagedObject(_bridgeModuleDecorator));
   contextContainer->insert(RuntimeSchedulerKey, std::weak_ptr<RuntimeScheduler>(_reactInstance->getRuntimeScheduler()));
   contextContainer->insert("RCTBridgeProxy", facebook::react::wrapManagedObject(bridgeProxy));
@@ -483,7 +482,16 @@ using namespace facebook::react;
 
     // Attempt to load bundle synchronously, fallback to asynchronously.
     [strongSelf->_performanceLogger markStartForTag:RCTPLScriptDownload];
-    [strongSelf _loadJSBundle:[strongSelf->_bridgeModuleDecorator.bundleManager bundleURL]];
+    __weak RCTJSThreadManager *weakJSThreadManager = strongSelf->_jsThreadManager;
+    [strongSelf->_delegate instance:strongSelf
+                   resolveBundleURL:^(NSURL *bundleURL) {
+                     [weakJSThreadManager dispatchToJSThread:^{
+                       __strong __typeof(self) loadingSelf = weakSelf;
+                       if (loadingSelf && loadingSelf->_valid) {
+                         [loadingSelf _loadJSBundle:bundleURL];
+                       }
+                     }];
+                   }];
   });
 
   [_performanceLogger markStopForTag:RCTPLReactInstanceInit];

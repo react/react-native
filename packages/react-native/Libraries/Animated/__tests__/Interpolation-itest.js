@@ -35,12 +35,7 @@ function createInterpolation<T extends InterpolationConfigSupportedOutputType>(
 }
 
 describe('Interpolation', () => {
-  const originalConsoleWarn = console.warn;
-
-  afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.warn = originalConsoleWarn;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('should work with defaults', () => {
     const interpolation = createInterpolation({
@@ -407,9 +402,7 @@ describe('Interpolation', () => {
   });
 
   it('should work with PlatformColor', () => {
-    const mockWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockWarn;
+    const mockWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
     const interpolation = createInterpolation({
       inputRange: [0, 1],
@@ -439,7 +432,9 @@ describe('Interpolation', () => {
     ['degrees', ['90deg', '180deg'], [Math.PI / 2, Math.PI]],
     ['numbers', [1024, Math.PI], [1024, Math.PI]],
     ['unknown', ['5foo', '10foo'], ['5foo', '10foo']],
-  ]) {
+  ] as Array<
+    [string, Array<number> | Array<string>, Array<number> | Array<string>],
+  >) {
     it(`should convert ${label} to numbers in the native config`, () => {
       const config = new AnimatedInterpolation(
         // $FlowFixMe[incompatible-type]

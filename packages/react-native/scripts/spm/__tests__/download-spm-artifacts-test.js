@@ -69,7 +69,7 @@ const CENTRAL = 'https://repo1.maven.org/maven2';
 // Shared fetch router used by the URL-resolution tests below. Each key is a
 // URL substring; the matched value describes the response. Anything unmatched
 // returns 404 (the "release not found, fall back to snapshot" path).
-function routerFetch(routes /*: {[string]: any} */) {
+function routerFetch(routes: {[string]: any}) {
   return jest.fn(async (url, opts) => {
     for (const [key, resp] of Object.entries(routes)) {
       if (String(url).includes(key)) {
@@ -101,7 +101,7 @@ function routerFetch(routes /*: {[string]: any} */) {
 // Creates a scratch dir with (optionally) a `node_modules/hermes-compiler`
 // package inside it, mimicking a real project root for
 // resolveLocalHermesCompilerVersion()'s require.resolve({paths: [rnRoot]}).
-function makeFakeRnRoot(hermesCompilerVersion /*: ?string */) /*: string */ {
+function makeFakeRnRoot(hermesCompilerVersion: ?string): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-root-'));
   if (hermesCompilerVersion != null) {
     const pkgDir = path.join(root, 'node_modules', 'hermes-compiler');
@@ -182,7 +182,7 @@ describe('resolveHermesArtifact', () => {
   // Mock fetch with a router: each entry's key is a URL substring; the value
   // describes the response. Anything not matched returns 404 (mimicking the
   // "release not found, try snapshot" path).
-  function mockFetch(routes /*: {[string]: any} */) {
+  function mockFetch(routes: {[string]: any}) {
     globalThis.fetch = routerFetch(routes);
   }
 
@@ -1163,7 +1163,7 @@ describe('validateArtifactsCache', () => {
   });
 
   // Writes artifacts.json plus the on-disk xcframework dir for each entry.
-  function seedCache(entries /*: {[string]: boolean} */) {
+  function seedCache(entries: {[string]: boolean}) {
     const json = {};
     for (const [name, onDisk] of Object.entries(entries)) {
       const xcfwPath = path.join(tempDir, `${name}.xcframework`);

@@ -9,9 +9,12 @@
 
 #import <RCTTestUtils/RCTMemoryUtils.h>
 #import <RCTTestUtils/ShimRCTInstance.h>
+#import <React/RCTBundleManager.h>
+#import <React/RCTDevMenu.h>
 #import <React/RCTLog.h>
 #import <React/RCTMockDef.h>
 #import <ReactCommon/RCTHermesInstance.h>
+#import <ReactCommon/RCTHost+Internal.h>
 #import <ReactCommon/RCTHost.h>
 #import <ReactCommon/RCTInstance.h>
 #import <ReactCommon/RCTTurboModuleManager.h>
@@ -103,6 +106,172 @@ static ShimRCTInstance *shimmedRCTInstance;
 
   RCT_MOCK_RESET(RCTHost, _RCTLogNativeInternal);
 }
+
+- (RCTHost *)makeHostWithAsyncBundleURLProvider:(RCTHostAsyncBundleURLProvider)provider
+{
+  return [self makeHostWithAsyncBundleURLProvider:provider
+                              bundleConfiguration:[RCTBundleConfiguration defaultConfiguration]];
+}
+
+- (RCTHost *)makeHostWithAsyncBundleURLProvider:(RCTHostAsyncBundleURLProvider)provider
+                            bundleConfiguration:(RCTBundleConfiguration *)bundleConfiguration
+{
+  return [[RCTHost alloc] initWithAsyncBundleURLProvider:provider
+                                            hostDelegate:_mockHostDelegate
+                              turboModuleManagerDelegate:OCMProtocolMock(@protocol(RCTTurboModuleManagerDelegate))
+                                        jsEngineProvider:^std::shared_ptr<facebook::react::JSRuntimeFactory>() {
+                                          return std::make_shared<facebook::react::RCTHermesInstance>();
+                                        }
+                                           launchOptions:nil
+                                     bundleConfiguration:bundleConfiguration
+                                    devMenuConfiguration:[RCTDevMenuConfiguration defaultConfiguration]];
+}
+
+// XCTest and OCMock assertion macros expand to C varargs calls and catch-by-value handlers.
+// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,misc-throw-by-value-catch-by-reference)
+- (void)testResolveBundleURLWithSyncProviderCompletesImmediately
+{
+  [_subject start];
+
+  __block BOOL resolved = NO;
+  [(id<RCTInstanceDelegate>)_subject instance:[OCMArg any]
+                             resolveBundleURL:^(NSURL *_) {
+                               resolved = YES;
+                             }];
+
+  XCTAssertTrue(resolved);
+}
+
+- (void)testStartWithAsyncProviderCreatesInstanceBeforeURLResolves
+{
+  __block RCTHostBundleURLCompletion providerCompletion = nil;
+  RCTHost *host = [self makeHostWithAsyncBundleURLProvider:^(RCTHostBundleURLCompletion completion) {
+    providerCompletion = completion;
+  }];
+
+  [host start];
+
+  XCTAssertEqual(shimmedRCTInstance.initCount, 1);
+  OCMVerify(OCMTimes(1), [_mockHostDelegate hostDidStart:host]);
+  XCTAssertNotNil(providerCompletion);
+}
+
+- (void)testResolveBundleURLWaitsForAsyncProvider
+{
+  __block RCTHostBundleURLCompletion providerCompletion = nil;
+  RCTHost *host = [self makeHostWithAsyncBundleURLProvider:^(RCTHostBundleURLCompletion completion) {
+    providerCompletion = completion;
+  }];
+  [host start];
+
+  __block NSURL *resolvedURL = nil;
+  [(id<RCTInstanceDelegate>)host instance:[OCMArg any]
+                         resolveBundleURL:^(NSURL *bundleURL) {
+                           resolvedURL = bundleURL;
+                         }];
+  XCTAssertNil(resolvedURL);
+
+  NSURL *bundleURL = [NSURL URLWithString:@"http://localhost:8081/index.bundle"];
+  providerCompletion(bundleURL);
+
+  XCTAssertEqualObjects(resolvedURL, bundleURL);
+  XCTAssertEqualObjects(host.bundleManager.bundleURL, bundleURL);
+}
+
+- (void)testReloadIgnoresSupersededAsyncResolution
+{
+  NSMutableArray<RCTHostBundleURLCompletion> *providerCompletions = [NSMutableArray new];
+  RCTHost *host = [self makeHostWithAsyncBundleURLProvider:^(RCTHostBundleURLCompletion completion) {
+    [providerCompletions addObject:completion];
+  }];
+  [host start];
+  [host reload];
+  XCTAssertEqual(providerCompletions.count, 2u);
+  XCTAssertEqual(shimmedRCTInstance.initCount, 2);
+
+  __block NSURL *resolvedURL = nil;
+  [(id<RCTInstanceDelegate>)host instance:[OCMArg any]
+                         resolveBundleURL:^(NSURL *bundleURL) {
+                           resolvedURL = bundleURL;
+                         }];
+
+  providerCompletions[0]([NSURL URLWithString:@"http://localhost:8081/stale.bundle"]);
+  XCTAssertNil(resolvedURL);
+
+  NSURL *bundleURL = [NSURL URLWithString:@"http://localhost:8081/index.bundle"];
+  providerCompletions[1](bundleURL);
+  XCTAssertEqualObjects(resolvedURL, bundleURL);
+}
+
+- (void)testSetBundleURLWinsOverPendingAsyncResolution
+{
+  __block RCTHostBundleURLCompletion providerCompletion = nil;
+  RCTHost *host = [self makeHostWithAsyncBundleURLProvider:^(RCTHostBundleURLCompletion completion) {
+    providerCompletion = completion;
+  }];
+  [host start];
+
+  __block NSURL *resolvedURL = nil;
+  [(id<RCTInstanceDelegate>)host instance:[OCMArg any]
+                         resolveBundleURL:^(NSURL *bundleURL) {
+                           resolvedURL = bundleURL;
+                         }];
+
+  NSURL *bundleURL = [NSURL URLWithString:@"http://localhost:8081/index.bundle"];
+  [host.bundleManager setBundleURL:bundleURL];
+  XCTAssertEqualObjects(resolvedURL, bundleURL);
+
+  providerCompletion([NSURL URLWithString:@"http://localhost:8081/stale.bundle"]);
+  XCTAssertEqualObjects(host.bundleManager.bundleURL, bundleURL);
+}
+
+- (void)testSwitchingToSyncProviderDropsPendingAsyncResolution
+{
+  __block RCTHostBundleURLCompletion providerCompletion = nil;
+  RCTHost *host = [self makeHostWithAsyncBundleURLProvider:^(RCTHostBundleURLCompletion completion) {
+    providerCompletion = completion;
+  }];
+  [host start];
+
+  NSURL *bundleURL = [NSURL URLWithString:@"http://localhost:8081/index.bundle"];
+  [host setBundleURLProvider:^NSURL * {
+    return bundleURL;
+  }];
+  [host reload];
+
+  __block NSURL *resolvedURL = nil;
+  [(id<RCTInstanceDelegate>)host instance:[OCMArg any]
+                         resolveBundleURL:^(NSURL *url) {
+                           resolvedURL = url;
+                         }];
+  XCTAssertEqualObjects(resolvedURL, bundleURL);
+
+  providerCompletion([NSURL URLWithString:@"http://localhost:8081/stale.bundle"]);
+  XCTAssertEqualObjects(host.bundleManager.bundleURL, bundleURL);
+}
+
+- (void)testAsyncResolutionAnswersWithBundleConfigurationURL
+{
+  __block RCTHostBundleURLCompletion providerCompletion = nil;
+  NSURL *bundleFileURL = [NSURL fileURLWithPath:@"/tmp/main.jsbundle"];
+  RCTHost *host = [self
+      makeHostWithAsyncBundleURLProvider:^(RCTHostBundleURLCompletion completion) {
+        providerCompletion = completion;
+      }
+                     bundleConfiguration:[[RCTBundleConfiguration alloc] initWithBundleFilePath:bundleFileURL]];
+  [host start];
+
+  __block NSURL *resolvedURL = nil;
+  [(id<RCTInstanceDelegate>)host instance:[OCMArg any]
+                         resolveBundleURL:^(NSURL *url) {
+                           resolvedURL = url;
+                         }];
+  providerCompletion([NSURL URLWithString:@"http://localhost:8081/index.bundle"]);
+
+  XCTAssertEqualObjects(resolvedURL, bundleFileURL);
+}
+
+// NOLINTEND(cppcoreguidelines-pro-type-vararg,misc-throw-by-value-catch-by-reference)
 
 - (void)testCallFunctionOnJSModule
 {

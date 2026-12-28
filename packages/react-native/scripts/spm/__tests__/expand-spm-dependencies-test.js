@@ -49,28 +49,28 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-function makeReadConfig(configs /*: {[string]: ?Object} */) {
-  return (root /*: string */) =>
+function makeReadConfig(configs: {[string]: ?Object}) {
+  return (root: string) =>
     Object.prototype.hasOwnProperty.call(configs, root) ? configs[root] : null;
 }
 
 // The two config readers, from one set of fixtures. Injected so these cases stay
 // pure; readSwiftpmConfig itself is covered in swiftpm-config-test.js.
-function fixtures(configs /*: {[string]: ?Object} */) {
+function fixtures(configs: {[string]: ?Object}) {
   const readConfig = makeReadConfig(configs);
   return {readConfig, readSwiftpmConfig: root => readConfig(root)?.spm ?? null};
 }
 
-function makeResolveDep(resolutions /*: {[string]: ?string} */) {
-  return (name /*: string */) =>
+function makeResolveDep(resolutions: {[string]: ?string}) {
+  return (name: string) =>
     Object.prototype.hasOwnProperty.call(resolutions, name)
       ? resolutions[name]
       : null;
 }
 
 // Keyed by dep root, valued with the podspec facts the reader would return.
-function makeReadPodspec(podspecs /*: {[string]: ?Object} */) {
-  return (root /*: string */) =>
+function makeReadPodspec(podspecs: {[string]: ?Object}) {
+  return (root: string) =>
     Object.prototype.hasOwnProperty.call(podspecs, root)
       ? podspecs[root]
       : null;
@@ -267,7 +267,7 @@ describe('expandSpmDependencies', () => {
 
   it('passes the declaring dep root as the second argument to resolveDep (for Node resolution paths)', () => {
     const direct = [{name: 'apple', root: '/apple', platforms: {ios: {}}}];
-    let receivedFromRoot /*: ?string */ = null;
+    let receivedFromRoot: ?string = null;
     expandSpmDependencies(direct, {
       ...fixtures({
         '/apple': {spm: {dependencies: ['common']}},

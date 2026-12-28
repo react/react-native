@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f06aa9c4b4027083a00720ea796a5d43>>
+ * @generated SignedSource<<a7cd3a725655c021a667354f6c51cae2>>
  */
 
 /**
@@ -65,22 +65,13 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::cdpInteractionMetricsEnabled();
   }
 
-  bool cxxNativeAnimatedEnabled() override {
-    auto value = values_["cxxNativeAnimatedEnabled"];
+  bool deferPreparedLayoutReactTagsToMountAndroid() override {
+    auto value = values_["deferPreparedLayoutReactTagsToMountAndroid"];
     if (!value.isNull()) {
       return value.getBool();
     }
 
-    return ReactNativeFeatureFlagsDefaults::cxxNativeAnimatedEnabled();
-  }
-
-  bool defaultTextToOverflowHidden() override {
-    auto value = values_["defaultTextToOverflowHidden"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::defaultTextToOverflowHidden();
+    return ReactNativeFeatureFlagsDefaults::deferPreparedLayoutReactTagsToMountAndroid();
   }
 
   bool deferTextInputTruncationIOS() override {
@@ -119,15 +110,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::disableIdleMountItemFrameCallbackRearmAndroid();
   }
 
-  bool disableImageViewPreallocationAndroid() override {
-    auto value = values_["disableImageViewPreallocationAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableImageViewPreallocationAndroid();
-  }
-
   bool disableMountItemReorderingAndroid() override {
     auto value = values_["disableMountItemReorderingAndroid"];
     if (!value.isNull()) {
@@ -135,33 +117,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::disableMountItemReorderingAndroid();
-  }
-
-  bool disableSubviewClippingAndroid() override {
-    auto value = values_["disableSubviewClippingAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableSubviewClippingAndroid();
-  }
-
-  bool disableTextLayoutManagerCacheAndroid() override {
-    auto value = values_["disableTextLayoutManagerCacheAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableTextLayoutManagerCacheAndroid();
-  }
-
-  bool disableViewPreallocationAndroid() override {
-    auto value = values_["disableViewPreallocationAndroid"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::disableViewPreallocationAndroid();
   }
 
   bool enableAccessibilityOrder() override {
@@ -182,13 +137,22 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableAccumulatedUpdatesInRawPropsAndroid();
   }
 
-  bool enableAndroidTextMeasurementOptimizations() override {
-    auto value = values_["enableAndroidTextMeasurementOptimizations"];
+  bool enableAliasedTextRoleInheritance() override {
+    auto value = values_["enableAliasedTextRoleInheritance"];
     if (!value.isNull()) {
       return value.getBool();
     }
 
-    return ReactNativeFeatureFlagsDefaults::enableAndroidTextMeasurementOptimizations();
+    return ReactNativeFeatureFlagsDefaults::enableAliasedTextRoleInheritance();
+  }
+
+  bool enableAnimatedTransformsInLayoutQueries() override {
+    auto value = values_["enableAnimatedTransformsInLayoutQueries"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableAnimatedTransformsInLayoutQueries();
   }
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() override {
@@ -234,6 +198,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableDestroyShadowTreeRevisionAsync();
+  }
+
+  bool enableDirectSubtreeMutations() override {
+    auto value = values_["enableDirectSubtreeMutations"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableDirectSubtreeMutations();
   }
 
   bool enableDoubleMeasurementFixAndroid() override {
@@ -290,6 +263,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableFabricLogs();
   }
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode() override {
+    auto value = values_["enableFlexItemPercentMinMaxAgainstContainerInStrictMode"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFlexItemPercentMinMaxAgainstContainerInStrictMode();
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     auto value = values_["enableFlexboxAutoMinSizeInStrictMode"];
     if (!value.isNull()) {
@@ -297,6 +279,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableFlexboxAutoMinSizeInStrictMode();
+  }
+
+  bool enableFlushSync() override {
+    auto value = values_["enableFlushSync"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFlushSync();
   }
 
   bool enableFollowUpMountItemDispatchAndroid() override {
@@ -326,6 +317,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableIOSTextBaselineOffsetPerLine();
   }
 
+  bool enableIOSTextStorageWithoutNotifications() override {
+    auto value = values_["enableIOSTextStorageWithoutNotifications"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSTextStorageWithoutNotifications();
+  }
+
   bool enableIOSViewClipToPaddingBox() override {
     auto value = values_["enableIOSViewClipToPaddingBox"];
     if (!value.isNull()) {
@@ -335,6 +335,24 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableIOSViewClipToPaddingBox();
   }
 
+  bool enableIOSViewNativeUniformBorder() override {
+    auto value = values_["enableIOSViewNativeUniformBorder"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSViewNativeUniformBorder();
+  }
+
+  bool enableIdleTimerStopAndroid() override {
+    auto value = values_["enableIdleTimerStopAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIdleTimerStopAndroid();
+  }
+
   bool enableImagePrefetchingAndroid() override {
     auto value = values_["enableImagePrefetchingAndroid"];
     if (!value.isNull()) {
@@ -342,6 +360,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableImagePrefetchingAndroid();
+  }
+
+  bool enableImagePrepareForDisplayIOS() override {
+    auto value = values_["enableImagePrepareForDisplayIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableImagePrepareForDisplayIOS();
   }
 
   bool enableImageTransparentTintColor() override {
@@ -396,6 +423,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableInteractableResponderViews();
+  }
+
+  bool enableInteractiveInlineButtons() override {
+    auto value = values_["enableInteractiveInlineButtons"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableInteractiveInlineButtons();
   }
 
   bool enableInteropViewManagerClassLookUpOptimizationIOS() override {
@@ -479,6 +515,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableNativeCSSParsing();
   }
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode() override {
+    auto value = values_["enablePercentHeightAgainstDefiniteOwnerInStrictMode"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+  }
+
   bool enablePreallocatedPropsDiffOnInsertAndroid() override {
     auto value = values_["enablePreallocatedPropsDiffOnInsertAndroid"];
     if (!value.isNull()) {
@@ -486,6 +531,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enablePreallocatedPropsDiffOnInsertAndroid();
+  }
+
+  bool enablePreparedTextAccessibilityCharacterLocations() override {
+    auto value = values_["enablePreparedTextAccessibilityCharacterLocations"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePreparedTextAccessibilityCharacterLocations();
   }
 
   bool enablePreparedTextLayout() override {
@@ -522,6 +576,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableSwiftUIBasedFilters();
+  }
+
+  bool enableTimerSleepAndroid() override {
+    auto value = values_["enableTimerSleepAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableTimerSleepAndroid();
   }
 
   bool enableViewCulling() override {
@@ -603,6 +666,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::fixMappingOfEventPrioritiesBetweenFabricAndReact();
+  }
+
+  bool fixMultilineContentJumpAndroid() override {
+    auto value = values_["fixMultilineContentJumpAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::fixMultilineContentJumpAndroid();
   }
 
   bool fixProgrammaticScrollMomentumEventsIOS() override {
@@ -734,7 +806,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double preparedTextCacheSize() override {
     auto value = values_["preparedTextCacheSize"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::preparedTextCacheSize();
@@ -765,6 +837,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::redBoxV2IOS();
+  }
+
+  bool serializeModalPresentationIOS() override {
+    auto value = values_["serializeModalPresentationIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::serializeModalPresentationIOS();
   }
 
   bool shouldPressibilityUseW3CPointerEventsForHover() override {
@@ -812,6 +893,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::skipUnchangedChildrenInDifferentiator();
   }
 
+  bool skipUnhandledImageLoadEventsAndroid() override {
+    auto value = values_["skipUnhandledImageLoadEventsAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::skipUnhandledImageLoadEventsAndroid();
+  }
+
   bool syncAndroidClipBoundsWithOverflow() override {
     auto value = values_["syncAndroidClipBoundsWithOverflow"];
     if (!value.isNull()) {
@@ -848,15 +938,6 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::updateRuntimeShadowNodeReferencesOnCommitThread();
   }
 
-  bool useAlwaysAvailableJSErrorHandling() override {
-    auto value = values_["useAlwaysAvailableJSErrorHandling"];
-    if (!value.isNull()) {
-      return value.getBool();
-    }
-
-    return ReactNativeFeatureFlagsDefaults::useAlwaysAvailableJSErrorHandling();
-  }
-
   bool useFabricInterop() override {
     auto value = values_["useFabricInterop"];
     if (!value.isNull()) {
@@ -864,6 +945,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::useFabricInterop();
+  }
+
+  bool useJavaPreparedLayoutCacheAndroid() override {
+    auto value = values_["useJavaPreparedLayoutCacheAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::useJavaPreparedLayoutCacheAndroid();
   }
 
   bool useNativeViewConfigsInBridgelessMode() override {
@@ -923,7 +1013,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double viewCullingOutsetRatio() override {
     auto value = values_["viewCullingOutsetRatio"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::viewCullingOutsetRatio();
@@ -950,7 +1040,7 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
   double virtualViewPrerenderRatio() override {
     auto value = values_["virtualViewPrerenderRatio"];
     if (!value.isNull()) {
-      return value.getDouble();
+      return value.isInt() ? static_cast<double>(value.getInt()) : value.getDouble();
     }
 
     return ReactNativeFeatureFlagsDefaults::virtualViewPrerenderRatio();

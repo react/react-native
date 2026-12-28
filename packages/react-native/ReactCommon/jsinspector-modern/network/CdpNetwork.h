@@ -43,13 +43,18 @@ struct Response {
   Headers headers;
   std::string mimeType;
   int encodedDataLength;
+  bool fromDiskCache;
 
   /**
    * Convenience function to construct a `Response` from the generic
    * `ResponseInfo` input object.
    */
-  static Response
-  fromInputParams(const std::string &url, uint16_t status, const Headers &headers, int encodedDataLength);
+  static Response fromInputParams(
+      const std::string &url,
+      uint16_t status,
+      const Headers &headers,
+      int encodedDataLength,
+      bool fromDiskCache = false);
 
   folly::dynamic toDynamic() const;
 };
@@ -74,6 +79,15 @@ struct RequestWillBeSentParams {
   folly::dynamic initiator;
   bool redirectHasExtraInfo;
   std::optional<Response> redirectResponse;
+
+  folly::dynamic toDynamic() const;
+};
+
+/**
+ * https://chromedevtools.github.io/devtools-protocol/tot/Network/#event-requestServedFromCache
+ */
+struct RequestServedFromCacheParams {
+  std::string requestId;
 
   folly::dynamic toDynamic() const;
 };

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c3300a3944904f5129031e9159d17307>>
+ * @generated SignedSource<<a56c0a7590add662ffb8629e2f808e35>>
  */
 
 /**
@@ -42,9 +42,7 @@ class NativeReactNativeFeatureFlags
 
   bool cdpInteractionMetricsEnabled(jsi::Runtime& runtime);
 
-  bool cxxNativeAnimatedEnabled(jsi::Runtime& runtime);
-
-  bool defaultTextToOverflowHidden(jsi::Runtime& runtime);
+  bool deferPreparedLayoutReactTagsToMountAndroid(jsi::Runtime& runtime);
 
   bool deferTextInputTruncationIOS(jsi::Runtime& runtime);
 
@@ -54,21 +52,15 @@ class NativeReactNativeFeatureFlags
 
   bool disableIdleMountItemFrameCallbackRearmAndroid(jsi::Runtime& runtime);
 
-  bool disableImageViewPreallocationAndroid(jsi::Runtime& runtime);
-
   bool disableMountItemReorderingAndroid(jsi::Runtime& runtime);
-
-  bool disableSubviewClippingAndroid(jsi::Runtime& runtime);
-
-  bool disableTextLayoutManagerCacheAndroid(jsi::Runtime& runtime);
-
-  bool disableViewPreallocationAndroid(jsi::Runtime& runtime);
 
   bool enableAccessibilityOrder(jsi::Runtime& runtime);
 
   bool enableAccumulatedUpdatesInRawPropsAndroid(jsi::Runtime& runtime);
 
-  bool enableAndroidTextMeasurementOptimizations(jsi::Runtime& runtime);
+  bool enableAliasedTextRoleInheritance(jsi::Runtime& runtime);
+
+  bool enableAnimatedTransformsInLayoutQueries(jsi::Runtime& runtime);
 
   bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid(jsi::Runtime& runtime);
 
@@ -79,6 +71,8 @@ class NativeReactNativeFeatureFlags
   bool enableCustomFocusSearchOnClippedElementsAndroid(jsi::Runtime& runtime);
 
   bool enableDestroyShadowTreeRevisionAsync(jsi::Runtime& runtime);
+
+  bool enableDirectSubtreeMutations(jsi::Runtime& runtime);
 
   bool enableDoubleMeasurementFixAndroid(jsi::Runtime& runtime);
 
@@ -92,7 +86,11 @@ class NativeReactNativeFeatureFlags
 
   bool enableFabricLogs(jsi::Runtime& runtime);
 
+  bool enableFlexItemPercentMinMaxAgainstContainerInStrictMode(jsi::Runtime& runtime);
+
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
+
+  bool enableFlushSync(jsi::Runtime& runtime);
 
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
 
@@ -100,9 +98,17 @@ class NativeReactNativeFeatureFlags
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
 
+  bool enableIOSTextStorageWithoutNotifications(jsi::Runtime& runtime);
+
   bool enableIOSViewClipToPaddingBox(jsi::Runtime& runtime);
 
+  bool enableIOSViewNativeUniformBorder(jsi::Runtime& runtime);
+
+  bool enableIdleTimerStopAndroid(jsi::Runtime& runtime);
+
   bool enableImagePrefetchingAndroid(jsi::Runtime& runtime);
+
+  bool enableImagePrepareForDisplayIOS(jsi::Runtime& runtime);
 
   bool enableImageTransparentTintColor(jsi::Runtime& runtime);
 
@@ -115,6 +121,8 @@ class NativeReactNativeFeatureFlags
   bool enableImperativeFocus(jsi::Runtime& runtime);
 
   bool enableInteractableResponderViews(jsi::Runtime& runtime);
+
+  bool enableInteractiveInlineButtons(jsi::Runtime& runtime);
 
   bool enableInteropViewManagerClassLookUpOptimizationIOS(jsi::Runtime& runtime);
 
@@ -134,7 +142,11 @@ class NativeReactNativeFeatureFlags
 
   bool enableNativeCSSParsing(jsi::Runtime& runtime);
 
+  bool enablePercentHeightAgainstDefiniteOwnerInStrictMode(jsi::Runtime& runtime);
+
   bool enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime& runtime);
+
+  bool enablePreparedTextAccessibilityCharacterLocations(jsi::Runtime& runtime);
 
   bool enablePreparedTextLayout(jsi::Runtime& runtime);
 
@@ -161,6 +173,8 @@ class NativeReactNativeFeatureFlags
   bool fixBorderlessRippleAndroid(jsi::Runtime& runtime);
 
   bool fixMappingOfEventPrioritiesBetweenFabricAndReact(jsi::Runtime& runtime);
+
+  bool fixMultilineContentJumpAndroid(jsi::Runtime& runtime);
 
   bool fixProgrammaticScrollMomentumEventsIOS(jsi::Runtime& runtime);
 
@@ -198,6 +212,8 @@ class NativeReactNativeFeatureFlags
 
   bool redBoxV2IOS(jsi::Runtime& runtime);
 
+  bool serializeModalPresentationIOS(jsi::Runtime& runtime);
+
   bool shouldPressibilityUseW3CPointerEventsForHover(jsi::Runtime& runtime);
 
   bool shouldTriggerResponderTransferOnScrollAndroid(jsi::Runtime& runtime);
@@ -208,6 +224,8 @@ class NativeReactNativeFeatureFlags
 
   bool skipUnchangedChildrenInDifferentiator(jsi::Runtime& runtime);
 
+  bool skipUnhandledImageLoadEventsAndroid(jsi::Runtime& runtime);
+
   bool syncAndroidClipBoundsWithOverflow(jsi::Runtime& runtime);
 
   bool traceTurboModulePromiseRejectionsOnAndroid(jsi::Runtime& runtime);
@@ -216,9 +234,9 @@ class NativeReactNativeFeatureFlags
 
   bool updateRuntimeShadowNodeReferencesOnCommitThread(jsi::Runtime& runtime);
 
-  bool useAlwaysAvailableJSErrorHandling(jsi::Runtime& runtime);
-
   bool useFabricInterop(jsi::Runtime& runtime);
+
+  bool useJavaPreparedLayoutCacheAndroid(jsi::Runtime& runtime);
 
   bool useNativeViewConfigsInBridgelessMode(jsi::Runtime& runtime);
 

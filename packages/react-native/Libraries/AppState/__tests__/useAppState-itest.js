@@ -17,29 +17,24 @@ import * as Fantom from '@react-native/fantom';
 import * as React from 'react';
 
 describe('useAppState', () => {
-  const originalAddEventListener = AppState.addEventListener;
-  const originalCurrentState = AppState.currentState;
-
   let observed: AppStateStatus | void;
 
   afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    AppState.addEventListener = originalAddEventListener;
-    AppState.currentState = originalCurrentState;
+    jest.restoreAllMocks();
     observed = undefined;
   });
 
   function mockSubscription() {
     const handlers: Array<(v: AppStateStatus) => void> = [];
     const remove = jest.fn();
-    const addEventListener = jest.fn(
-      (type: string, handler: (v: AppStateStatus) => void) => {
-        handlers.push(handler);
-        return {remove};
-      },
-    );
-    // $FlowFixMe[cannot-write]
-    AppState.addEventListener = addEventListener;
+    const addEventListener = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation(
+        (type: string, handler: (v: AppStateStatus) => void) => {
+          handlers.push(handler);
+          return {remove};
+        },
+      );
     return {addEventListener, handlers, remove};
   }
 
@@ -59,7 +54,7 @@ describe('useAppState', () => {
   for (const state of ['active', 'background', 'inactive', 'extension']) {
     it(`returns '${state}' when AppState reports '${state}'`, () => {
       mockSubscription();
-      AppState.currentState = state;
+      jest.replaceProperty(AppState, 'currentState', state);
 
       const root = renderHook();
 
@@ -71,7 +66,7 @@ describe('useAppState', () => {
 
   it("returns 'unknown' when the current state is not yet known", () => {
     mockSubscription();
-    AppState.currentState = null;
+    jest.replaceProperty(AppState, 'currentState', null);
 
     const root = renderHook();
 
@@ -82,7 +77,11 @@ describe('useAppState', () => {
 
   it('subscribes to changes and re-renders with the new state', () => {
     const {addEventListener, handlers} = mockSubscription();
-    AppState.currentState = 'active';
+    const currentState = jest.replaceProperty(
+      AppState,
+      'currentState',
+      'active',
+    );
 
     const root = renderHook();
 
@@ -91,7 +90,7 @@ describe('useAppState', () => {
     expect(typeof addEventListener.mock.calls[0][1]).toBe('function');
     expect(observed).toBe('active');
 
-    AppState.currentState = 'background';
+    currentState.replaceValue('background');
     Fantom.runTask(() => {
       handlers.forEach(handler => handler('background'));
     });
@@ -102,7 +101,7 @@ describe('useAppState', () => {
 
   it('unsubscribes when the component unmounts', () => {
     const {remove} = mockSubscription();
-    AppState.currentState = 'active';
+    jest.replaceProperty(AppState, 'currentState', 'active');
 
     const root = renderHook();
     expect(observed).toBe('active');

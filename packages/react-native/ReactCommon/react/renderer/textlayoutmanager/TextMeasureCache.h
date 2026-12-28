@@ -9,6 +9,12 @@
 
 #include <react/cxxstableapi/FrameworksGuard.h>
 
+#include <bit>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <type_traits>
+
 #include <React/RendererCore.h>
 #include <React/Utils.h>
 #include <react/renderer/attributedstring/AttributedString.h>
@@ -130,6 +136,11 @@ inline bool areTextAttributesEquivalentLayoutWise(const TextAttributes &lhs, con
              lhs.fontVariationSettings,
              lhs.allowFontScaling,
              lhs.dynamicTypeRamp,
+             lhs.textTransform,
+             lhs.baseWritingDirection,
+             lhs.lineBreakStrategy,
+             lhs.lineBreakMode,
+             lhs.layoutDirection,
              lhs.alignment) ==
       std::tie(
              rhs.fontFamily,
@@ -139,38 +150,108 @@ inline bool areTextAttributesEquivalentLayoutWise(const TextAttributes &lhs, con
              rhs.fontVariationSettings,
              rhs.allowFontScaling,
              rhs.dynamicTypeRamp,
+             rhs.textTransform,
+             rhs.baseWritingDirection,
+             rhs.lineBreakStrategy,
+             rhs.lineBreakMode,
+             rhs.layoutDirection,
              rhs.alignment) &&
-      floatEquality(lhs.fontSize, rhs.fontSize) && floatEquality(lhs.fontSizeMultiplier, rhs.fontSizeMultiplier) &&
-      floatEquality(lhs.letterSpacing, rhs.letterSpacing) && floatEquality(lhs.lineHeight, rhs.lineHeight) &&
-      floatEquality(lhs.maxFontSizeMultiplier, rhs.maxFontSizeMultiplier);
+      exactFloatEquality(lhs.fontSize, rhs.fontSize) &&
+      exactFloatEquality(lhs.fontSizeMultiplier, rhs.fontSizeMultiplier) &&
+      exactFloatEquality(lhs.letterSpacing, rhs.letterSpacing) && exactFloatEquality(lhs.lineHeight, rhs.lineHeight) &&
+      exactFloatEquality(lhs.maxFontSizeMultiplier, rhs.maxFontSizeMultiplier) && lhs.textEffects == rhs.textEffects;
 }
 
-inline size_t textAttributesHashLayoutWise(const TextAttributes &textAttributes)
+namespace detail {
+
+// Give every NaN one encoding and collapse the signed zeros
+inline constexpr auto textCacheFloatBits = []<typename T>(T value) {
+  using Bits = std::conditional_t<sizeof(T) == sizeof(uint32_t), uint32_t, uint64_t>;
+  static_assert(std::numeric_limits<T>::is_iec559 && (sizeof(T) == sizeof(uint32_t) || sizeof(T) == sizeof(uint64_t)));
+  constexpr auto infinity = std::bit_cast<Bits>(std::numeric_limits<T>::infinity());
+  constexpr auto canonicalNaN = std::bit_cast<Bits>(std::numeric_limits<T>::quiet_NaN());
+  const auto bits = std::bit_cast<Bits>(value);
+  const auto magnitude = bits << 1;
+  return magnitude > (infinity << 1) ? canonicalNaN : (magnitude == 0 ? Bits{0} : bits);
+};
+
+inline void combineTextCacheFloatPair(size_t &seed, Float first, Float second)
 {
-  // Taking into account the same props as
-  // `areTextAttributesEquivalentLayoutWise` mentions.
-  // The optionals are folded into one presence mask rather than being chained individually, so
-  // that the properties a given text run does not set stay off the hash's dependency chain. This
-  // is the hot path: it runs on every measurement-cache probe.
-  size_t seed = 0;
-  facebook::react::hash_combine(
-      seed,
-      textAttributes.fontFamily,
-      textAttributes.fontSize,
-      textAttributes.fontSizeMultiplier,
-      textAttributes.maxFontSizeMultiplier,
-      textAttributes.letterSpacing,
-      textAttributes.lineHeight);
+  const auto firstBits = textCacheFloatBits(first);
+  const auto secondBits = textCacheFloatBits(second);
+  if constexpr (sizeof(Float) == sizeof(uint32_t) && sizeof(size_t) == sizeof(uint64_t)) {
+    const auto pair = (static_cast<uint64_t>(firstBits) << 32) | secondBits;
+    // Fold high bits down at different offsets so power-of-two bucket indexes see both floats
+    facebook::react::hash_combine(seed, pair ^ (pair >> 16) ^ (pair >> 47));
+  } else {
+    facebook::react::hash_combine(seed, firstBits, secondBits);
+  }
+}
+
+template <typename... DisplayOptionals>
+void combineTextCacheOptionals(size_t &seed, const TextAttributes &attributes, const DisplayOptionals &...display)
+{
   facebook::react::hash_combine_optionals(
       seed,
-      textAttributes.fontWeight,
-      textAttributes.fontStyle,
-      textAttributes.fontVariant,
-      textAttributes.fontVariationSettings,
-      textAttributes.allowFontScaling,
-      textAttributes.dynamicTypeRamp,
-      textAttributes.alignment);
+      attributes.fontWeight,
+      attributes.fontStyle,
+      attributes.fontVariant,
+      attributes.fontVariationSettings,
+      attributes.allowFontScaling,
+      attributes.dynamicTypeRamp,
+      attributes.alignment,
+      display...);
+}
+
+template <bool IncludeDisplayAttributes>
+size_t hashCacheTextAttributes(const TextAttributes &attributes)
+{
+  auto seed = std::hash<std::string>{}(attributes.fontFamily);
+  facebook::react::hash_combine(seed, textCacheFloatBits(attributes.maxFontSizeMultiplier));
+  combineTextCacheFloatPair(seed, attributes.fontSize, attributes.fontSizeMultiplier);
+  combineTextCacheFloatPair(seed, attributes.letterSpacing, attributes.lineHeight);
+  if constexpr (IncludeDisplayAttributes) {
+    size_t textEffectsHash = 0;
+    for (const auto &effect : attributes.textEffects) {
+      facebook::react::hash_combine(textEffectsHash, effect);
+    }
+    facebook::react::hash_combine(
+        seed,
+        attributes.foregroundColor,
+        attributes.backgroundColor,
+        attributes.textDecorationColor,
+        attributes.textShadowColor,
+        textEffectsHash);
+    combineTextCacheFloatPair(seed, attributes.opacity, attributes.textShadowRadius);
+    if (attributes.textShadowOffset) {
+      combineTextCacheFloatPair(seed, attributes.textShadowOffset->width, attributes.textShadowOffset->height);
+    }
+    combineTextCacheOptionals(
+        seed,
+        attributes,
+        attributes.textTransform,
+        attributes.baseWritingDirection,
+        attributes.lineBreakStrategy,
+        attributes.lineBreakMode,
+        attributes.textDecorationLineType,
+        attributes.textDecorationStyle,
+        attributes.isHighlighted,
+        attributes.isPressable,
+        attributes.layoutDirection,
+        attributes.accessibilityRole,
+        attributes.role);
+  } else {
+    combineTextCacheOptionals(seed, attributes);
+  }
   return seed;
+}
+
+} // namespace detail
+
+// Hash a subset of the attributes compared by areTextAttributesEquivalentLayoutWise
+inline size_t textAttributesHashLayoutWise(const TextAttributes &attributes)
+{
+  return detail::hashCacheTextAttributes<false>(attributes);
 }
 
 inline bool areAttributedStringFragmentsEquivalentLayoutWise(
@@ -187,7 +268,7 @@ inline bool areAttributedStringFragmentsEquivalentDisplayWise(
     const AttributedString::Fragment &lhs,
     const AttributedString::Fragment &rhs)
 {
-  return lhs.isContentEqual(rhs) &&
+  return lhs.string == rhs.string && lhs.textAttributes.equalsForTextCache(rhs.textAttributes) &&
       // LayoutMetrics of an attachment fragment affects the size of a measured
       // attributed string.
       (!lhs.isAttachment() || (lhs.parentShadowView.layoutMetrics == rhs.parentShadowView.layoutMetrics));
@@ -198,7 +279,9 @@ inline size_t attributedStringFragmentHashLayoutWise(const AttributedString::Fra
   // Here we are not taking `isAttachment` and `layoutMetrics` into account
   // because they are logically interdependent and this can break an invariant
   // between hash and equivalence functions (and cause cache misses).
-  return facebook::react::hash_combine(fragment.string, textAttributesHashLayoutWise(fragment.textAttributes));
+  auto seed = std::hash<std::string>{}(fragment.string);
+  facebook::react::hash_combine(seed, textAttributesHashLayoutWise(fragment.textAttributes));
+  return seed;
 }
 
 inline size_t attributedStringFragmentHashDisplayWise(const AttributedString::Fragment &fragment)
@@ -206,7 +289,9 @@ inline size_t attributedStringFragmentHashDisplayWise(const AttributedString::Fr
   // Here we are not taking `isAttachment` and `layoutMetrics` into account
   // because they are logically interdependent and this can break an invariant
   // between hash and equivalence functions (and cause cache misses).
-  return facebook::react::hash_combine(fragment.string, fragment.textAttributes);
+  auto seed = std::hash<std::string>{}(fragment.string);
+  facebook::react::hash_combine(seed, detail::hashCacheTextAttributes<true>(fragment.textAttributes));
+  return seed;
 }
 
 inline bool areAttributedStringsEquivalentLayoutWise(const AttributedString &lhs, const AttributedString &rhs)
@@ -272,22 +357,40 @@ inline size_t attributedStringHashDisplayWise(const AttributedString &attributed
 inline bool operator==(const TextMeasureCacheKey &lhs, const TextMeasureCacheKey &rhs)
 {
   return areAttributedStringsEquivalentLayoutWise(lhs.attributedString, rhs.attributedString) &&
-      lhs.paragraphAttributes == rhs.paragraphAttributes && lhs.layoutConstraints == rhs.layoutConstraints &&
-      floatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor);
+      lhs.paragraphAttributes.equalsForTextCache(rhs.paragraphAttributes) &&
+      lhs.layoutConstraints == rhs.layoutConstraints && exactFloatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor);
 }
 
 inline bool operator==(const LineMeasureCacheKey &lhs, const LineMeasureCacheKey &rhs)
 {
   return areAttributedStringsEquivalentLayoutWise(lhs.attributedString, rhs.attributedString) &&
-      lhs.paragraphAttributes == rhs.paragraphAttributes && lhs.size == rhs.size;
+      lhs.paragraphAttributes.equalsForTextCache(rhs.paragraphAttributes) && lhs.size == rhs.size;
 }
 
 inline bool operator==(const PreparedTextCacheKey &lhs, const PreparedTextCacheKey &rhs)
 {
   return areAttributedStringsEquivalentDisplayWise(lhs.attributedString, rhs.attributedString) &&
-      lhs.paragraphAttributes == rhs.paragraphAttributes && lhs.layoutConstraints == rhs.layoutConstraints &&
-      floatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor);
+      lhs.paragraphAttributes.equalsForTextCache(rhs.paragraphAttributes) &&
+      lhs.layoutConstraints == rhs.layoutConstraints && exactFloatEquality(lhs.pointScaleFactor, rhs.pointScaleFactor);
 }
+
+namespace detail {
+
+inline size_t hashConstrainedTextCacheKey(
+    size_t seed,
+    const ParagraphAttributes &paragraphAttributes,
+    const LayoutConstraints &constraints,
+    Float pointScaleFactor)
+{
+  facebook::react::hash_combine(
+      seed,
+      hashParagraphAttributes(paragraphAttributes, textCacheFloatBits),
+      constraints,
+      textCacheFloatBits(pointScaleFactor));
+  return seed;
+}
+
+} // namespace detail
 
 } // namespace facebook::react
 
@@ -297,7 +400,7 @@ template <>
 struct hash<facebook::react::TextMeasureCacheKey> {
   size_t operator()(const facebook::react::TextMeasureCacheKey &key) const
   {
-    return facebook::react::hash_combine(
+    return facebook::react::detail::hashConstrainedTextCacheKey(
         attributedStringHashLayoutWise(key.attributedString),
         key.paragraphAttributes,
         key.layoutConstraints,
@@ -310,7 +413,10 @@ struct hash<facebook::react::LineMeasureCacheKey> {
   size_t operator()(const facebook::react::LineMeasureCacheKey &key) const
   {
     return facebook::react::hash_combine(
-        attributedStringHashLayoutWise(key.attributedString), key.paragraphAttributes, key.size);
+        attributedStringHashLayoutWise(key.attributedString),
+        facebook::react::detail::hashParagraphAttributes(
+            key.paragraphAttributes, facebook::react::detail::textCacheFloatBits),
+        key.size);
   }
 };
 
@@ -318,7 +424,7 @@ template <>
 struct hash<facebook::react::PreparedTextCacheKey> {
   size_t operator()(const facebook::react::PreparedTextCacheKey &key) const
   {
-    return facebook::react::hash_combine(
+    return facebook::react::detail::hashConstrainedTextCacheKey(
         attributedStringHashDisplayWise(key.attributedString),
         key.paragraphAttributes,
         key.layoutConstraints,

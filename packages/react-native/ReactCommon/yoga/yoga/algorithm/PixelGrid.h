@@ -20,6 +20,10 @@ float roundValueToPixelGrid(
     bool forceCeil,
     bool forceFloor);
 
+// Round the layout results of a root node, but not its subtree, to the pixel
+// grid.
+void roundNodeToPixelGrid(yoga::Node* node);
+
 // Round the layout results of a node and its subtree to the pixel grid.
 void roundLayoutResultsToPixelGrid(
     yoga::Node* node,

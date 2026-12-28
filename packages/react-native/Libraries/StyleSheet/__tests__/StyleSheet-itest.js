@@ -14,17 +14,12 @@ import StyleSheet from '../StyleSheet';
 const setStyleAttributePreprocessor = StyleSheet.setStyleAttributePreprocessor;
 
 describe('setStyleAttributePreprocessor', () => {
-  const originalConsoleWarn = console.warn;
-
-  afterEach(() => {
-    // $FlowExpectedError[cannot-write]
-    console.warn = originalConsoleWarn;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('should not show warning when set preprocessor first time', () => {
-    const mockConsoleWarn = jest.fn();
-    // $FlowExpectedError[cannot-write]
-    console.warn = mockConsoleWarn;
+    const mockConsoleWarn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => {});
 
     setStyleAttributePreprocessor(
       'fontFamily',
@@ -34,9 +29,9 @@ describe('setStyleAttributePreprocessor', () => {
   });
 
   it('should show warning when overwrite the preprocessor', () => {
-    const mockConsoleWarn = jest.fn();
-    // $FlowExpectedError[cannot-write]
-    console.warn = mockConsoleWarn;
+    const mockConsoleWarn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => {});
 
     setStyleAttributePreprocessor(
       'fontFamily',

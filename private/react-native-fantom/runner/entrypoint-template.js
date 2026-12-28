@@ -57,6 +57,7 @@ module.exports = function entrypointTemplate({
  * @noflow
  */
 
+import '@react-native/fantom/src/memoryStats';
 import {registerTest} from '${setupModulePath}';
 import {setConstants} from '@react-native/fantom/src/Constants';
 

@@ -73,18 +73,8 @@ double roundValueToPixelGridDouble(
       : scaledValue / pointScaleFactor;
 }
 
-} // namespace
-
-float roundValueToPixelGrid(
-    const double value,
-    const double pointScaleFactor,
-    const bool forceCeil,
-    const bool forceFloor) {
-  return static_cast<float>(roundValueToPixelGridDouble(
-      value, pointScaleFactor, forceCeil, forceFloor));
-}
-
-void roundLayoutResultsToPixelGrid(
+template <bool withSubtree>
+void roundLayoutResults(
     yoga::Node* const node,
     const double absoluteLeft,
     const double absoluteTop) {
@@ -158,12 +148,36 @@ void roundLayoutResultsToPixelGrid(
                       absoluteNodeTop, pointScaleFactor, false, textRounding)));
   }
 
-  for (yoga::Node* child : node->getChildren()) {
-    if (child->getOwner() != node) {
-      continue;
+  if constexpr (withSubtree) {
+    for (yoga::Node* child : node->getChildren()) {
+      if (child->getOwner() != node) {
+        continue;
+      }
+      roundLayoutResults<true>(child, absoluteNodeLeft, absoluteNodeTop);
     }
-    roundLayoutResultsToPixelGrid(child, absoluteNodeLeft, absoluteNodeTop);
   }
+}
+
+} // namespace
+
+float roundValueToPixelGrid(
+    const double value,
+    const double pointScaleFactor,
+    const bool forceCeil,
+    const bool forceFloor) {
+  return static_cast<float>(roundValueToPixelGridDouble(
+      value, pointScaleFactor, forceCeil, forceFloor));
+}
+
+void roundNodeToPixelGrid(yoga::Node* const node) {
+  roundLayoutResults<false>(node, 0.0, 0.0);
+}
+
+void roundLayoutResultsToPixelGrid(
+    yoga::Node* const node,
+    const double absoluteLeft,
+    const double absoluteTop) {
+  roundLayoutResults<true>(node, absoluteLeft, absoluteTop);
 }
 
 } // namespace facebook::yoga

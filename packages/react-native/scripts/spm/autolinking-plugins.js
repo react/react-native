@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -89,15 +90,6 @@ const {isValidScriptPhaseId, isValidScriptPhaseName} = require('./spm-utils');
 const {readSwiftpmConfig} = require('./swiftpm-config');
 const path = require('node:path');
 
-/*:: import type {
-  AutolinkedDep,
-  PluginContext,
-  PluginResult,
-  PluginScriptPhase,
-  DiscoveredPlugin,
-} from './spm-types';
-*/
-
 /**
  * Discover plugins declared by autolinked deps. `readConfig(root)` returns the
  * dep's parsed react-native.config.js (or null), which is one of the two homes
@@ -105,13 +97,19 @@ const path = require('node:path');
  * or unloadable plugin throws, naming the dep — a framework silently dropping
  * its modules is worse than a loud stop.
  */
-function discoverPlugins(
-  deps /*: ReadonlyArray<AutolinkedDep> */,
-  readConfig /*: (root: string) => ?{readonly [key: string]: unknown} */,
-  denyList /*: ReadonlyArray<string> */ = [],
-) /*: Array<DiscoveredPlugin> */ {
+/**
+ * @type {(
+ *   deps: ReadonlyArray<import('./spm-types').AutolinkedDep>,
+ *   readConfig: (
+ *     root: string,
+ *   ) => {readonly [key: string]: unknown} | null | undefined,
+ *   denyList?: ReadonlyArray<string>,
+ * ) => Array<import('./spm-types').DiscoveredPlugin>}
+ */
+function discoverPlugins(deps, readConfig, denyList = []) {
   const denied = new Set(denyList);
-  const found /*: Array<DiscoveredPlugin> */ = [];
+  /** @type {Array<import('./spm-types').DiscoveredPlugin>} */
+  const found = [];
   for (const dep of deps) {
     if (denied.has(dep.name)) {
       continue;
@@ -130,7 +128,8 @@ function discoverPlugins(
       );
     }
     const pluginPath = path.resolve(dep.root, rel);
-    let fn /*: unknown */ = null;
+    /** @type {unknown} */
+    let fn = null;
     try {
       // $FlowFixMe[unsupported-syntax] dynamic require by computed path
       fn = require(pluginPath);
@@ -160,10 +159,11 @@ function discoverPlugins(
   return found;
 }
 
-const isNonEmptyString = (value /*: unknown */) /*: boolean */ =>
-  typeof value === 'string' && value.length > 0;
+/** @type {(value: unknown) => boolean} */
+const isNonEmptyString = value => typeof value === 'string' && value.length > 0;
 
-const isOptionalStringList = (value /*: unknown */) /*: boolean */ =>
+/** @type {(value: unknown) => boolean} */
+const isOptionalStringList = value =>
   value == null || (Array.isArray(value) && value.every(isNonEmptyString));
 
 /**
@@ -172,29 +172,60 @@ const isOptionalStringList = (value /*: unknown */) /*: boolean */ =>
  * return is rejected. Dedupe package + product deps by name so a plugin and an
  * npm dep that both reference the same package don't double-declare.
  */
+/**
+ * @type {(
+ *   plugins: ReadonlyArray<import('./spm-types').DiscoveredPlugin>,
+ *   context: import('./spm-types').PluginContext,
+ *   logger?: {warn: (msg: string) => void},
+ * ) => import('./spm-types').PluginResult}
+ */
 function invokePlugins(
-  plugins /*: ReadonlyArray<DiscoveredPlugin> */,
-  context /*: PluginContext */,
-  logger /*: {warn: (msg: string) => void} */ = {
+  plugins,
+  context,
+  logger = {
     warn: msg => console.warn(msg),
   },
-) /*: PluginResult */ {
-  const packageDependencies /*: Array<{name: string, path?: string, url?: string, version?: string}> */ =
-    [];
-  const productDependencies /*: Array<{name: string, package: string}> */ = [];
-  const generatedSources /*: Array<{path: string}> */ = [];
-  const flavoredFrameworks /*: Array<{id: string, frameworkName: string, linkage: 'dynamic', flavors: {debug: string, release: string}}> */ =
-    [];
-  const watchPaths /*: Array<string> */ = [];
-  const scriptPhases /*: Array<PluginScriptPhase> */ = [];
-  const seenPackages /*: Set<string> */ = new Set();
-  const seenProducts /*: Set<string> */ = new Set();
-  const seenFrameworkIds /*: Set<string> */ = new Set();
-  const seenFrameworkNames /*: Set<string> */ = new Set();
-  const seenScriptPhaseIds /*: Set<string> */ = new Set();
+) {
+  /**
+   * @type {Array<{
+   *   name: string,
+   *   path?: string,
+   *   url?: string,
+   *   version?: string,
+   * }>}
+   */
+  const packageDependencies = [];
+  /** @type {Array<{name: string, package: string}>} */
+  const productDependencies = [];
+  /** @type {Array<{path: string}>} */
+  const generatedSources = [];
+  /**
+   * @type {Array<{
+   *   id: string,
+   *   frameworkName: string,
+   *   linkage: 'dynamic',
+   *   flavors: {debug: string, release: string},
+   * }>}
+   */
+  const flavoredFrameworks = [];
+  /** @type {Array<string>} */
+  const watchPaths = [];
+  /** @type {Array<import('./spm-types').PluginScriptPhase>} */
+  const scriptPhases = [];
+  /** @type {Set<string>} */
+  const seenPackages = new Set();
+  /** @type {Set<string>} */
+  const seenProducts = new Set();
+  /** @type {Set<string>} */
+  const seenFrameworkIds = new Set();
+  /** @type {Set<string>} */
+  const seenFrameworkNames = new Set();
+  /** @type {Set<string>} */
+  const seenScriptPhaseIds = new Set();
 
   for (const {depName, pluginPath, plugin} of plugins) {
-    let result /*: unknown */ = null;
+    /** @type {unknown} */
+    let result = null;
     try {
       result = plugin(context);
     } catch (e) {
@@ -371,7 +402,8 @@ function invokePlugins(
         );
       }
       seenScriptPhaseIds.add(phase.id);
-      const normalized /*: PluginScriptPhase */ = {
+      /** @type {import('./spm-types').PluginScriptPhase} */
+      const normalized = {
         id: phase.id,
         name: phase.name,
         script: phase.script,

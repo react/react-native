@@ -98,7 +98,7 @@ export function transform(
   input: string,
   priorNames: Set<string>,
 ): TransformResult {
-  const ast = parse(input, {babel: false});
+  const ast = parse(input, {babel: false, flow: 'detect'});
   const declared = collectDeclaredNames(ast);
 
   let body = input;

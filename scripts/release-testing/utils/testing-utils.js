@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -19,10 +20,6 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {exec} = require('shelljs');
-
-/*::
-type BuildType = 'dry-run' | 'release' | 'nightly';
-*/
 
 /*
  * Android related utils - leverages android tooling
@@ -42,7 +39,7 @@ const getEmulators = () => {
   return emulatorsOutput.split(os.EOL).filter(name => name !== '');
 };
 
-const launchEmulator = (emulatorName /*: string */) => {
+const launchEmulator = (/** @type {string} */ emulatorName) => {
   // we need both options 'cause reasons:
   // from docs: "When using the detached option to start a long-running process, the process will not stay running in the background after the parent exits unless it is provided with a stdio configuration that is not connected to the parent. If the parent's stdio is inherited, the child will remain attached to the controlling terminal."
   // here: https://nodejs.org/api/child_process.html#optionsdetached
@@ -105,9 +102,10 @@ function maybeLaunchAndroidEmulator() {
 
 // inspired by CLI again https://github.com/react-native-community/cli/blob/main/packages/cli-tools/src/isPackagerRunning.ts
 
+/** @type {(packagerPort?: string) => 'running' | 'unrecognized' | 'not_running'} */
 function isPackagerRunning(
-  packagerPort /*: string */ = process.env.RCT_METRO_PORT ?? '8081',
-) /*: 'running' | 'unrecognized' | 'not_running' */ {
+  packagerPort = process.env.RCT_METRO_PORT ?? '8081',
+) {
   try {
     const status = exec(`curl http://localhost:${packagerPort}/status`, {
       silent: true,
@@ -120,7 +118,7 @@ function isPackagerRunning(
 }
 
 // this is a very limited implementation of how this should work
-function launchPackagerInSeparateWindow(folderPath /*: string */) {
+function launchPackagerInSeparateWindow(/** @type {string} */ folderPath) {
   const command = `tell application "Terminal" to do script "cd ${folderPath} && yarn start"`;
   exec(`osascript -e '${command}' >/dev/null <<EOF`);
 }
@@ -144,12 +142,17 @@ function checkPackagerRunning() {
  * Parameters:
  * - @ciToken a valid GHA Token.
  * - @branchName the branch of the name we want to use to fetch the artifacts.
+ * @type {(
+ *   ciToken: string | null | undefined,
+ *   branchName: string,
+ *   useLastSuccessfulPipeline: boolean,
+ * ) => Promise<typeof ghaArtifactsUtils | null | undefined>}
  */
 async function setupGHAArtifacts(
-  ciToken /*: ?string */,
-  branchName /*: string */,
-  useLastSuccessfulPipeline /*: boolean */,
-) /*: Promise<?typeof ghaArtifactsUtils> */ {
+  ciToken,
+  branchName,
+  useLastSuccessfulPipeline,
+) {
   if (ciToken == null) {
     return null;
   }
@@ -165,9 +168,9 @@ async function setupGHAArtifacts(
 }
 
 async function downloadArtifacts(
-  ciArtifacts /*: typeof ghaArtifactsUtils */,
-  mavenLocalPath /*: string */,
-  localNodeTGZPath /*: string */,
+  /** @type {typeof ghaArtifactsUtils} */ ciArtifacts,
+  /** @type {string} */ mavenLocalPath,
+  /** @type {string} */ localNodeTGZPath,
 ) {
   const mavenLocalURL = await ciArtifacts.artifactURLForMavenLocal();
   const reactNativeURLZip = await ciArtifacts.artifactURLForReactNative();
@@ -216,9 +219,9 @@ async function downloadArtifacts(
 }
 
 function buildArtifactsLocally(
-  releaseVersion /*: string */,
-  buildType /*: BuildType */,
-  reactNativePackagePath /*: string */,
+  /** @type {string} */ releaseVersion,
+  /** @type {'dry-run' | 'release' | 'nightly'} */ buildType,
+  /** @type {string} */ reactNativePackagePath,
 ) {
   // this is needed to generate the Android artifacts correctly
   const exitCode = exec(
@@ -246,15 +249,23 @@ function buildArtifactsLocally(
  * - @releaseVersion the version that is about to be released.
  * - @buildType the type of build we want to execute if we build locally.
  * - @reactNativePackagePath the path to the react native package within the repo.
+ * @type {(
+ *   ciArtifacts: typeof ghaArtifactsUtils | null | undefined,
+ *   mavenLocalPath: string,
+ *   localNodeTGZPath: string,
+ *   releaseVersion: string,
+ *   buildType: 'dry-run' | 'release' | 'nightly',
+ *   reactNativePackagePath: string,
+ * ) => Promise<{newLocalNodeTGZ: string}>}
  */
 async function prepareArtifacts(
-  ciArtifacts /*: ?typeof ghaArtifactsUtils */,
-  mavenLocalPath /*: string */,
-  localNodeTGZPath /*: string */,
-  releaseVersion /*: string */,
-  buildType /*: BuildType */,
-  reactNativePackagePath /*: string */,
-) /*: Promise<{newLocalNodeTGZ: string }> */ {
+  ciArtifacts,
+  mavenLocalPath,
+  localNodeTGZPath,
+  releaseVersion,
+  buildType,
+  reactNativePackagePath,
+) {
   if (ciArtifacts == null) {
     buildArtifactsLocally(releaseVersion, buildType, reactNativePackagePath);
 

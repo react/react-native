@@ -27,13 +27,14 @@ const rejectionTrackingOptions: NonNullable<Parameters<enable>[0]> = {
     if (rejection === undefined) {
       message = '';
     } else if (
-      /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+      /* $FlowFixMe[incompatible-type] Error exposed after fixing this typing
        * unsoundness in flow */
-      Object.prototype.toString.call(rejection) === '[object Error]'
+      (Object.prototype.toString as () => string).call(rejection) ===
+      '[object Error]'
     ) {
-      /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
+      /* $FlowFixMe[incompatible-type] Error exposed after fixing this typing
        * unsoundness in flow */
-      message = Error.prototype.toString.call(rejection);
+      message = (Error.prototype.toString as () => string).call(rejection);
     } else {
       try {
         message = require('pretty-format').format(rejection);

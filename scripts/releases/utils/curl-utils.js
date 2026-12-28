@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -15,14 +16,8 @@ const {promises: fs} = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-/*::
-type CurlResult = {
-  data: Buffer,
-  contentType?: string,
-};
-*/
-
-async function getWithCurl(url /*: string */) /*: Promise<CurlResult> */ {
+/** @type {(url: string) => Promise<{data: Buffer, contentType?: string}>} */
+async function getWithCurl(url) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'get-with-curl-'));
   const tempFile = path.join(tempDir, 'data');
   try {
@@ -53,7 +48,8 @@ async function getWithCurl(url /*: string */) /*: Promise<CurlResult> */ {
   }
 }
 
-function getTempDirPatternForTests() /*: RegExp */ {
+/** @type {() => RegExp} */
+function getTempDirPatternForTests() {
   return new RegExp(
     escapeRegex(path.join(os.tmpdir(), 'get-with-curl-')) +
       '.[^\\s' +
@@ -63,7 +59,8 @@ function getTempDirPatternForTests() /*: RegExp */ {
   );
 }
 
-function escapeRegex(str /*: string */) /*: string */ {
+/** @type {(str: string) => string} */
+function escapeRegex(str) {
   return str.replace(/[-[\]\\/{}()*+?.^$|]/g, '\\$&');
 }
 

@@ -492,4 +492,29 @@ describe('ReactNativeAttributePayload.diff', () => {
     ).toEqual({a: nextFunction});
     expect(process).toBeCalled();
   });
+
+  it('should return null immediately when prevProps and nextProps are identical', () => {
+    const diffA = jest.fn(() => true);
+    const props: {[key: string]: unknown} = {a: [1], style: {b: 2}};
+    expect(diff(props, props, {a: {diff: diffA}, style: {b: true}})).toEqual(
+      null,
+    );
+    expect(diffA).not.toBeCalled();
+  });
+
+  it('should still override earlier diffed keys when a later identical nested style object shares the key', () => {
+    const sharedOverride = {a: 2};
+    expect(
+      diff(
+        {style: [{a: 1}, sharedOverride]},
+        {style: [{a: 3}, sharedOverride]},
+        {style: {a: true}},
+      ),
+    ).toEqual({a: 2});
+  });
+
+  it('should return null for identical props containing NaN', () => {
+    const propsWithNaN: {[key: string]: unknown} = {opacity: NaN};
+    expect(diff(propsWithNaN, propsWithNaN, {opacity: true})).toEqual(null);
+  });
 });

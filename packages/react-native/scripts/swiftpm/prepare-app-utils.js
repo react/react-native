@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -23,11 +24,9 @@ const path = require('node:path');
  * @param {string} appPath - The root app path to search in
  * @param {string} xcodeProjectName - The name of the Xcode project file (e.g., 'HelloWorld.xcodeproj')
  * @returns {string} - The path to the directory containing the Xcode project
+ * @type {(appPath: string, xcodeProjectName: string) => string}
  */
-function findXcodeProjectDirectory(
-  appPath /*: string */,
-  xcodeProjectName /*: string */,
-) /*: string */ {
+function findXcodeProjectDirectory(appPath, xcodeProjectName) {
   try {
     // Use find command to search for the Xcode project
     const findCommand = `find "${appPath}" -name "${xcodeProjectName}" -type d -print`;
@@ -49,10 +48,9 @@ function findXcodeProjectDirectory(
 }
 /**
  * Run pod deintegrate from app directory
+ * @type {(appIosPath: string) => Promise<void>}
  */
-async function runPodDeintegrate(
-  appIosPath /*: string */,
-) /*: Promise<void> */ {
+async function runPodDeintegrate(appIosPath) {
   try {
     console.log(`Running pod deintegrate in: ${appIosPath}`);
     execSync('pod deintegrate', {
@@ -69,10 +67,9 @@ async function runPodDeintegrate(
 
 /**
  * Run iOS prebuild with environment variables
+ * @type {(reactNativePath: string) => Promise<void>}
  */
-async function runIosPrebuild(
-  reactNativePath /*: string */,
-) /*: Promise<void> */ {
+async function runIosPrebuild(reactNativePath) {
   console.log('Running iOS prebuild with prebuilt versions...');
 
   const env = {
@@ -95,10 +92,9 @@ async function runIosPrebuild(
 
 /**
  * Configure app for Swift integration
+ * @type {(reactNativePath: string) => Promise<void>}
  */
-async function configureAppForSwift(
-  reactNativePath /*: string */,
-) /*: Promise<void> */ {
+async function configureAppForSwift(reactNativePath) {
   try {
     console.log('Configuring app for Swift integration...');
 
@@ -173,10 +169,9 @@ async function configureAppForSwift(
 
 /**
  * Set BUILD_FROM_SOURCE to true in Package.swift
+ * @type {(reactNativePath: string) => Promise<void>}
  */
-async function setBuildFromSource(
-  reactNativePath /*: string */,
-) /*: Promise<void> */ {
+async function setBuildFromSource(reactNativePath) {
   const packageSwiftPath = path.join(reactNativePath, 'Package.swift');
 
   if (!fs.existsSync(packageSwiftPath)) {
@@ -214,10 +209,9 @@ async function setBuildFromSource(
 
 /**
  * Create hard links for React Native headers in React/includes
+ * @type {(reactNativePath: string) => Promise<void>}
  */
-async function createHardlinks(
-  reactNativePath /*: string */,
-) /*: Promise<void> */ {
+async function createHardlinks(reactNativePath) {
   try {
     console.log('Creating hard links for React Native headers...');
     const reactIncludesPath = path.join(reactNativePath, 'React');
@@ -240,12 +234,9 @@ async function createHardlinks(
 
 /**
  * Generate codegen artifacts using the executor
+ * @type {(reactNativePath: string, appPath: string, appIosPath: string) => Promise<void>}
  */
-async function generateCodegenArtifacts(
-  reactNativePath /*: string */,
-  appPath /*: string */,
-  appIosPath /*: string */,
-) /*: Promise<void> */ {
+async function generateCodegenArtifacts(reactNativePath, appPath, appIosPath) {
   try {
     console.log('Generating codegen artifacts...');
 
@@ -260,11 +251,9 @@ async function generateCodegenArtifacts(
 
 /**
  * Prepare app dependencies headers (3 separate calls)
+ * @type {(reactNativePath: string, appIosPath: string) => Promise<void>}
  */
-async function prepareHeaders(
-  reactNativePath /*: string */,
-  appIosPath /*: string */,
-) /*: Promise<void> */ {
+async function prepareHeaders(reactNativePath, appIosPath) {
   const outputFolder = path.join(
     appIosPath,
     'build',

@@ -186,15 +186,16 @@ std::vector<MapBuffer> MapBuffer::getMapBufferList(MapBuffer::Key key) const {
   mapBufferListLength =
       clampToBufferBounds(offset, mapBufferListLength, bytes_.size());
 
+  constexpr auto kLengthSize = static_cast<int32_t>(sizeof(int32_t));
   int32_t curLen = 0;
   while (curLen < mapBufferListLength) {
-    if (curLen + sizeof(int32_t) > mapBufferListLength) {
+    if (mapBufferListLength - curLen < kLengthSize) {
       break;
     }
 
     auto mapBufferLength =
         readUnaligned<int32_t>(bytes_.data(), offset + curLen);
-    curLen += sizeof(int32_t);
+    curLen += kLengthSize;
 
     mapBufferLength =
         clampToBufferBounds(offset + curLen, mapBufferLength, bytes_.size());

@@ -47,6 +47,8 @@ class ShadowInspectorNetworkReporter {
         redirectResponseHeaders: Map<String, String>,
     ) {}
 
+    @JvmStatic @Implementation fun reportServedFromCache(requestId: String) {}
+
     @JvmStatic
     @Implementation
     fun reportConnectionTiming(requestId: String, headers: Map<String, String>) {}
@@ -59,6 +61,7 @@ class ShadowInspectorNetworkReporter {
         responseStatus: Int,
         responseHeaders: Map<String, String>,
         expectedDataLength: Long,
+        fromDiskCache: Boolean,
     ) {}
 
     @JvmStatic @Implementation fun reportResponseEnd(requestId: String, encodedDataLength: Long) {}

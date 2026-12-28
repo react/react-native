@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -34,15 +35,16 @@ const argv = yargs
     'Please provide platform, schema path, and output directory.',
   ).argv;
 
-const GENERATORS /*: {[key: string]: ReadonlyArray<string>} */ = {
+/** @type {{[key: string]: ReadonlyArray<string>}} */
+const GENERATORS = {
   android: [],
   ios: ['providerIOS'],
 };
 
 function generateProvider(
-  platform /*: string */,
-  schemaListPath /*: string */,
-  outputDirectory /*: string */,
+  /** @type {string} */ platform,
+  /** @type {string} */ schemaListPath,
+  /** @type {string} */ outputDirectory,
 ) {
   const schemaListText = fs.readFileSync(schemaListPath, 'utf-8');
 
@@ -62,7 +64,8 @@ function generateProvider(
     throw new Error(`Can't parse schema to JSON. ${schemaListPath}`);
   }
 
-  const schemas /*: {[key: string]: $FlowFixMe} */ = {};
+  /** @type {{[key: string]: $FlowFixMe}} */
+  const schemas = {};
   try {
     for (const libraryName of Object.keys(schemaPaths)) {
       const tmpSchemaText = fs.readFileSync(schemaPaths[libraryName], 'utf-8');

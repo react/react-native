@@ -38,20 +38,16 @@ function dispatchInsetsChange(nodeRef: {current: HostInstance | null}) {
 }
 
 describe('experimental_onSafeAreaInsetsChange warning', () => {
-  const originalConsoleWarn = console.warn;
   let mockConsoleWarn: JestMockFn<ReadonlyArray<unknown>, void>;
   let mockClock: ?HighResTimeStampMock;
 
   beforeEach(() => {
-    mockConsoleWarn = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.warn = mockConsoleWarn;
+    mockConsoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockClock = Fantom.installHighResTimeStampMock();
   });
 
   afterEach(() => {
-    // $FlowFixMe[cannot-write]
-    console.warn = originalConsoleWarn;
+    jest.restoreAllMocks();
     mockClock?.uninstall();
     mockClock = null;
   });

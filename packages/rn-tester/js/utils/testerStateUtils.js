@@ -35,7 +35,8 @@ export const initialNavigationState: RNTesterNavigationState = {
 
 const filterEmptySections = (examplesList: ExamplesList): any => {
   const filteredSections: {
-    [key: 'apis' | 'components']: Array<SectionData<RNTesterModuleInfo>>,
+    apis?: Array<SectionData<RNTesterModuleInfo>>,
+    components?: Array<SectionData<RNTesterModuleInfo>>,
   } = {};
   const sectionKeys = Object.keys(examplesList);
 

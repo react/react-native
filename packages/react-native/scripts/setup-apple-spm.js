@@ -4,17 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*:: import type {
-  CliConfigJson,
-  GitignoreRecord,
-  SetupArgs,
-} from './spm/spm-types'; */
 
 /**
  * setup-apple-spm.js – Entry point for setting up Swift Package Manager support
@@ -158,15 +153,8 @@ const VALID_ACTIONS = new Set([
   'scaffold',
 ]);
 
-/*::
-type AutolinkingConfigResult = {
-  config: CliConfigJson,
-  outputPath: string,
-  rawJson: string,
-};
-*/
-
-function parseArgs(argv /*: Array<string> */) /*: SetupArgs */ {
+/** @type {(argv: Array<string>) => import('./spm/spm-types').SetupArgs} */
+function parseArgs(argv) {
   const parsed = yargs(argv)
     .version(false)
     .command('$0 [action]', 'Set up Apple SPM support')
@@ -279,9 +267,12 @@ const SPM_GITIGNORE_HEADER =
  * every entry is already there. The injector records them in the marker for
  * `spm deinit` to undo.
  */
-function missingGitignoreSpmEntries(
-  appRoot /*: string */,
-) /*: ?GitignoreRecord */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ * ) => import('./spm/spm-types').GitignoreRecord | null | undefined}
+ */
+function missingGitignoreSpmEntries(appRoot) {
   const gitignorePath = path.join(appRoot, '.gitignore');
   const exists = fs.existsSync(gitignorePath);
   const content = exists ? fs.readFileSync(gitignorePath, 'utf8') : '';
@@ -292,10 +283,13 @@ function missingGitignoreSpmEntries(
     : {created: !exists, lines: [SPM_GITIGNORE_HEADER, ...missing]};
 }
 
-function appendGitignoreSpmEntries(
-  appRoot /*: string */,
-  appended /*: GitignoreRecord */,
-) /*: void */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ *   appended: import('./spm/spm-types').GitignoreRecord,
+ * ) => void}
+ */
+function appendGitignoreSpmEntries(appRoot, appended) {
   const gitignorePath = path.join(appRoot, '.gitignore');
   const content = fs.existsSync(gitignorePath)
     ? fs.readFileSync(gitignorePath, 'utf8')
@@ -316,8 +310,8 @@ function appendGitignoreSpmEntries(
  * in a marker from before it existed, .gitignore is left untouched.
  */
 function removeGitignoreSpmEntries(
-  appRoot /*: string */,
-  record /*: ?GitignoreRecord */,
+  /** @type {string} */ appRoot,
+  /** @type {import('./spm/spm-types').GitignoreRecord | null | undefined} */ record,
 ) {
   const gitignorePath = path.join(appRoot, '.gitignore');
   if (
@@ -372,10 +366,8 @@ function removeGitignoreSpmEntries(
  * in this file. Non-TTY (CI / piped stdin) auto-confirms — every callsite
  * either opted into the action explicitly or is downstream of an opt-in.
  */
-function promptYesNo(
-  question /*: string */,
-  defaultYes /*: boolean */,
-) /*: Promise<boolean> */ {
+/** @type {(question: string, defaultYes: boolean) => Promise<boolean>} */
+function promptYesNo(question, defaultYes) {
   if (process.stdin.isTTY !== true) {
     return Promise.resolve(true);
   }
@@ -394,10 +386,20 @@ function promptYesNo(
   });
 }
 
-function resolveAction(
-  requestedAction /*: SetupArgs['action'] */,
-  appRoot /*: string */,
-) /*: 'add' | 'update' | 'deinit' | 'sync' | 'codegen' | 'download' | 'scaffold' */ {
+/**
+ * @type {(
+ *   requestedAction: import('./spm/spm-types').SetupArgs['action'],
+ *   appRoot: string,
+ * ) =>
+ *   | 'add'
+ *   | 'update'
+ *   | 'deinit'
+ *   | 'sync'
+ *   | 'codegen'
+ *   | 'download'
+ *   | 'scaffold'}
+ */
+function resolveAction(requestedAction, appRoot) {
   if (requestedAction != null) {
     return requestedAction;
   }
@@ -423,10 +425,8 @@ function resolveAction(
  * The caller decides whether to auto-redirect (non-destructive actions) or
  * refuse (destructive actions like `clean`).
  */
-function detectStandardRnLayoutRedirect(
-  appRoot /*: string */,
-  projectRoot /*: string */,
-) /*: string | null */ {
+/** @type {(appRoot: string, projectRoot: string) => string | null} */
+function detectStandardRnLayoutRedirect(appRoot, projectRoot) {
   // Only relevant when cwd === projectRoot (i.e. user is at the JS root
   // of their RN app). If they've already cd'd into a subdir, projectRoot
   // walks up to find package.json and the two paths differ — leave alone.
@@ -446,10 +446,16 @@ function detectStandardRnLayoutRedirect(
   return iosSubdir;
 }
 
-function resolveReactNativeRoot(
-  autolinkingConfigResult /*: ?AutolinkingConfigResult */,
-  projectRoot /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   autolinkingConfigResult:
+ *     | import('./spm/spm-types').AutolinkingConfigResult
+ *     | null
+ *     | undefined,
+ *   projectRoot: string,
+ * ) => string}
+ */
+function resolveReactNativeRoot(autolinkingConfigResult, projectRoot) {
   // Prefer the React Native path resolved by the CLI config we already run for
   // autolinking. Fall back to this script's package root for direct repo usage.
   let reactNativeRoot = path.resolve(__dirname, '..');
@@ -471,11 +477,14 @@ function resolveReactNativeRoot(
 // injection marker → node_modules/react-native/package.json. The pin makes
 // `--version` stick for later flagless runs, which would otherwise re-point the
 // project at a different artifact slot than the one it was wired to.
-function determineVersion(
-  args /*: SetupArgs */,
-  reactNativeRoot /*: string */,
-  appRoot /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   reactNativeRoot: string,
+ *   appRoot: string,
+ * ) => string}
+ */
+function determineVersion(args, reactNativeRoot, appRoot) {
   if (args.version != null) {
     return args.version;
   }
@@ -487,19 +496,29 @@ function determineVersion(
     );
     return pinned;
   }
-  const pkgJson /*: {version: string} */ = JSON.parse(
+  /** @type {{version: string}} */
+  const pkgJson = JSON.parse(
     fs.readFileSync(path.join(reactNativeRoot, 'package.json'), 'utf8'),
   );
   return pkgJson.version;
 }
 
+/**
+ * @type {(
+ *   projectRoot: string,
+ *   appRoot: string,
+ *   reactNativeRoot: string,
+ *   skipCodegen: boolean,
+ *   cxxApiDefines: ReadonlyArray<string>,
+ * ) => void}
+ */
 function runCodegenStep(
-  projectRoot /*: string */,
-  appRoot /*: string */,
-  reactNativeRoot /*: string */,
-  skipCodegen /*: boolean */,
-  cxxApiDefines /*: ReadonlyArray<string> */,
-) /*: void */ {
+  projectRoot,
+  appRoot,
+  reactNativeRoot,
+  skipCodegen,
+  cxxApiDefines,
+) {
   if (skipCodegen) {
     // Output dir may already exist from a previous run; still refresh the
     // SPM template so cache-slot changes propagate.
@@ -540,16 +559,26 @@ function runCodegenStep(
 // (node_modules is not committed), and ideally get it fixed upstream. There is
 // intentionally no prompt and no auto-restore — auto-scaffolding would hide the
 // error, and a wiped scaffold SHOULD re-surface it.
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   appRoot: string,
+ *   projectRoot: string,
+ *   reactNativeRoot: string,
+ *   iosDeploymentTarget: string,
+ * ) => Promise<void>}
+ */
 async function runScaffold(
-  args /*: SetupArgs */,
-  appRoot /*: string */,
-  projectRoot /*: string */,
-  reactNativeRoot /*: string */,
-  iosDeploymentTarget /*: string */,
-) /*: Promise<void> */ {
+  args,
+  appRoot,
+  projectRoot,
+  reactNativeRoot,
+  iosDeploymentTarget,
+) {
   // Resolve the cache slot identifier so the scaffolded files carry it as
   // a comment — that's how SPM's manifest hash bumps on slot transitions.
-  let cacheSlotLabel /*: ?string */ = null;
+  /** @type {string | null | undefined} */
+  let cacheSlotLabel = null;
   try {
     const rawVersion = determineVersion(args, reactNativeRoot, appRoot);
     const slotVersion = await resolveCacheSlotVersion(rawVersion);
@@ -586,7 +615,8 @@ async function runScaffold(
   if (written.length > 0) {
     log(`Scaffolded Package.swift for ${written.length} dep(s):`);
     // Silent for the outcomes that changed nothing ('already-set', 'skipped').
-    const nameOutcome = (outcome /*: ?string */) /*: string */ => {
+    /** @type {(outcome: string | null | undefined) => string} */
+    const nameOutcome = outcome => {
       if (outcome === 'created' || outcome === 'inserted') {
         return " — also recorded 'swiftpmConfig.name' in its package.json";
       }
@@ -624,12 +654,15 @@ async function runScaffold(
   }
 }
 
-async function ensureArtifactFlavor(
-  args /*: SetupArgs */,
-  rawVersion /*: string */,
-  slotVersion /*: string */,
-  flavor /*: 'debug' | 'release' */,
-) /*: Promise<string> */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   rawVersion: string,
+ *   slotVersion: string,
+ *   flavor: 'debug' | 'release',
+ * ) => Promise<string>}
+ */
+async function ensureArtifactFlavor(args, rawVersion, slotVersion, flavor) {
   if (args.artifacts != null && args.artifacts.endsWith('.xcframework')) {
     throw new Error(
       '--artifacts must be a directory containing debug/ and release/ slots; ' +
@@ -689,10 +722,13 @@ async function ensureArtifactFlavor(
   return resolvedArtifactsDir;
 }
 
-async function ensureBothArtifactFlavors(
-  args /*: SetupArgs */,
-  version /*: string */,
-) /*: Promise<{debug: string, release: string}> */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   version: string,
+ * ) => Promise<{debug: string, release: string}>}
+ */
+async function ensureBothArtifactFlavors(args, version) {
   // Resolve aliases/nightly labels exactly once so both flavors are guaranteed
   // to come from the same selected artifact version.
   const rawVersion = args.version ?? version;
@@ -713,11 +749,11 @@ async function ensureBothArtifactFlavors(
 }
 
 function generateXcframeworksPackage(
-  args /*: SetupArgs */,
-  appRoot /*: string */,
-  reactNativeRoot /*: string */,
-  version /*: string */,
-  artifactDirs /*: {debug: string, release: string} */,
+  /** @type {import('./spm/spm-types').SetupArgs} */ args,
+  /** @type {string} */ appRoot,
+  /** @type {string} */ reactNativeRoot,
+  /** @type {string} */ version,
+  /** @type {{debug: string, release: string}} */ artifactDirs,
 ) {
   log('Generating xcframeworks sub-package...');
   const packageArgs = [
@@ -735,7 +771,8 @@ function generateXcframeworksPackage(
 
 // True when the chosen pbxproj is still CocoaPods-integrated (its build configs
 // layer a `Pods-*.xcconfig`) — the real blocker for SPM injection.
-function pbxprojUsesCocoaPods(xcodeprojPath /*: string */) /*: boolean */ {
+/** @type {(xcodeprojPath: string) => boolean} */
+function pbxprojUsesCocoaPods(xcodeprojPath) {
   try {
     const t = fs.readFileSync(
       path.join(xcodeprojPath, 'project.pbxproj'),
@@ -747,7 +784,8 @@ function pbxprojUsesCocoaPods(xcodeprojPath /*: string */) /*: boolean */ {
   }
 }
 
-function cocoaPodsIntegratedMessage(xcodeprojPath /*: string */) /*: string */ {
+/** @type {(xcodeprojPath: string) => string} */
+function cocoaPodsIntegratedMessage(xcodeprojPath) {
   return (
     `${path.basename(xcodeprojPath)} is CocoaPods-integrated. To move it to ` +
     'SwiftPM, run `npx react-native spm add --deintegrate`. It runs ' +
@@ -767,12 +805,14 @@ const REACT_NATIVE_POD_SOURCE =
 // `pod('...')`), deduplicated, in order. A pod sourced from the react-native
 // package is part of React Native and left out, as is everything
 // use_react_native! brings in.
-function podfilePodNames(appRoot /*: string */) /*: Array<string> */ {
+/** @type {(appRoot: string) => Array<string>} */
+function podfilePodNames(appRoot) {
   const podfilePath = path.join(appRoot, 'Podfile');
   if (!fs.existsSync(podfilePath)) {
     return [];
   }
-  const statements /*: Array<string> */ = [];
+  /** @type {Array<string>} */
+  const statements = [];
   let continued = '';
   for (const line of fs.readFileSync(podfilePath, 'utf8').split('\n')) {
     // `#{` is Ruby string interpolation, not a comment. A line that ends in
@@ -786,7 +826,8 @@ function podfilePodNames(appRoot /*: string */) /*: Array<string> */ {
     }
   }
   statements.push(continued);
-  const names /*: Set<string> */ = new Set();
+  /** @type {Set<string>} */
+  const names = new Set();
   for (const statement of statements) {
     const match = /^\s*pod\s*\(?\s*(['"])(.+?)\1/.exec(statement);
     if (match != null && !REACT_NATIVE_POD_SOURCE.test(statement)) {
@@ -799,7 +840,8 @@ function podfilePodNames(appRoot /*: string */) /*: Array<string> */ {
 // Run `pod deintegrate` and leave the Podfile as it is, so `spm deinit` and
 // then `pod install` go back to CocoaPods. Requires CocoaPods on PATH
 // (fail-loud otherwise). Does NOT touch the .xcworkspace.
-function runDeintegrate(appRoot /*: string */) /*: void */ {
+/** @type {(appRoot: string) => void} */
+function runDeintegrate(appRoot) {
   try {
     execFileSync('pod', ['--version'], {stdio: 'ignore'});
   } catch {
@@ -817,10 +859,13 @@ function runDeintegrate(appRoot /*: string */) /*: void */ {
 // Pick the .xcodeproj to inject into: --xcodeproj override > a prior in-place
 // target (re-run) > the single .xcodeproj in appRoot. Returns an error string
 // (ambiguous / none) so the caller fails loud.
-function resolveInjectionTarget(
-  args /*: SetupArgs */,
-  appRoot /*: string */,
-) /*: {path: string, error?: void} | {error: string, path?: void} */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   appRoot: string,
+ * ) => {path: string, error?: void} | {error: string, path?: void}}
+ */
+function resolveInjectionTarget(args, appRoot) {
   if (args.xcodeprojPath != null) {
     const p = path.resolve(appRoot, args.xcodeprojPath);
     return fs.existsSync(p)
@@ -831,15 +876,18 @@ function resolveInjectionTarget(
   if (injected != null) {
     return {path: injected};
   }
-  const names /*: Array<string> */ = [];
-  let entries /*: Array<{name: string, isDirectory(): boolean}> */ = [];
+  /** @type {Array<string>} */
+  const names = [];
+  /** @type {Array<{name: string, isDirectory(): boolean}>} */
+  let entries = [];
   try {
     // $FlowFixMe[incompatible-type] Dirent typing
     entries = fs.readdirSync(appRoot, {withFileTypes: true});
   } catch {}
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const name /*: string */ = entry.name;
+    /** @type {string} */
+    const name = entry.name;
     if (name.endsWith('.xcodeproj')) {
       names.push(name);
     }
@@ -860,10 +908,13 @@ function resolveInjectionTarget(
 }
 
 /** The app's own floor for every manifest this run generates, logged once. */
-function resolveAppIosDeploymentTarget(
-  args /*: SetupArgs */,
-  appRoot /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   appRoot: string,
+ * ) => string}
+ */
+function resolveAppIosDeploymentTarget(args, appRoot) {
   const target = resolveInjectionTarget(args, appRoot);
   const xcodeprojPath = target.path ?? null;
   const read = resolveIosDeploymentTarget({
@@ -888,14 +939,27 @@ function resolveAppIosDeploymentTarget(
  * from-scratch generation). Fails loud rather than silently retargeting. With
  * `--deintegrate`, removes CocoaPods first.
  */
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   appRoot: string,
+ *   reactNativeRoot: string,
+ *   action: string,
+ *   cxxApiDefines: ReadonlyArray<string>,
+ *   gitignoreAppended:
+ *     | import('./spm/spm-types').GitignoreRecord
+ *     | null
+ *     | undefined,
+ * ) => Promise<void>}
+ */
 async function setupXcodeproj(
-  args /*: SetupArgs */,
-  appRoot /*: string */,
-  reactNativeRoot /*: string */,
-  action /*: string */,
-  cxxApiDefines /*: ReadonlyArray<string> */,
-  gitignoreAppended /*: ?GitignoreRecord */,
-) /*: Promise<void> */ {
+  args,
+  appRoot,
+  reactNativeRoot,
+  action,
+  cxxApiDefines,
+  gitignoreAppended,
+) {
   const target = resolveInjectionTarget(args, appRoot);
   if (target.error != null) {
     logError(`Cannot set up SPM: ${target.error}`);
@@ -982,10 +1046,8 @@ async function setupXcodeproj(
 
 // True when `git status --porcelain` reports the path dirty/untracked. Returns
 // null when git is unavailable or the path is outside a repo (no safety net).
-function gitTrackedAndClean(
-  appRoot /*: string */,
-  targetPath /*: string */,
-) /*: boolean | null */ {
+/** @type {(appRoot: string, targetPath: string) => boolean | null} */
+function gitTrackedAndClean(appRoot, targetPath) {
   try {
     const out = execFileSync(
       'git',
@@ -999,9 +1061,9 @@ function gitTrackedAndClean(
 }
 
 function logNextSteps(
-  projectRoot /*: string */,
-  appRoot /*: string */,
-  productName /*: string | null */,
+  /** @type {string} */ projectRoot,
+  /** @type {string} */ appRoot,
+  /** @type {string | null} */ productName,
 ) {
   const appPkgJson = readPackageJson(projectRoot);
   const rawName =
@@ -1026,10 +1088,8 @@ function logNextSteps(
 // `pod install`) and record the result in the injection marker; every other
 // action, including the build-time `sync`, reuses the recorded macros because
 // Xcode builds inherit neither the env vars nor the shell that set them.
-function resolveCxxApiDefines(
-  action /*: string */,
-  appRoot /*: string */,
-) /*: Array<string> */ {
+/** @type {(action: string, appRoot: string) => Array<string>} */
+function resolveCxxApiDefines(action, appRoot) {
   if (action === 'add' || action === 'update') {
     return CXX_API_DEFINES.filter(name => process.env[name] === '1');
   }
@@ -1042,10 +1102,13 @@ function resolveCxxApiDefines(
 // generateAutolinkingConfig fall back to RCT_SPM_AUTOLINKING_CONFIG_COMMAND and
 // then to the built-in default — so the pin has to be WITHHELD while the env
 // var is set, or a stale pin would outrank a developer's env override.
-function resolveExplicitConfigCommand(
-  args /*: SetupArgs */,
-  appRoot /*: string */,
-) /*: Array<string> | void */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ *   appRoot: string,
+ * ) => Array<string> | void}
+ */
+function resolveExplicitConfigCommand(args, appRoot) {
   if (args.configCommand != null) {
     return args.configCommand;
   }
@@ -1069,9 +1132,12 @@ function resolveExplicitConfigCommand(
 // re-deriving autolinking.json with the default command. null pins nothing and
 // preserves any earlier pin. An invalid env value throws, as the flag does,
 // though `add` has already failed closed on it by this point.
-function resolveConfigCommandToPin(
-  args /*: SetupArgs */,
-) /*: ?Array<string> */ {
+/**
+ * @type {(
+ *   args: import('./spm/spm-types').SetupArgs,
+ * ) => Array<string> | null | undefined}
+ */
+function resolveConfigCommandToPin(args) {
   return args.configCommand ?? resolveEnvConfigCommand();
 }
 
@@ -1088,13 +1154,14 @@ function resolveConfigCommandToPin(
 // A genuinely native-module-free app does NOT reach the error path: its command
 // exits 0 with valid, empty-dependency JSON, so generateAutolinkingConfig
 // returns normally and the empty-package path downstream stays valid.
-function generateAutolinkingConfigOrFailClosed(
-  opts /*: {
-    projectRoot: string,
-    configCommand?: Array<string>,
-    generate?: typeof generateAutolinkingConfig,
-  } */,
-) /*: ?AutolinkingConfigResult */ {
+/**
+ * @type {(opts: {
+ *   projectRoot: string,
+ *   configCommand?: Array<string>,
+ *   generate?: typeof generateAutolinkingConfig,
+ * }) => import('./spm/spm-types').AutolinkingConfigResult | null | undefined}
+ */
+function generateAutolinkingConfigOrFailClosed(opts) {
   const generate = opts.generate ?? generateAutolinkingConfig;
   try {
     return generate({
@@ -1118,7 +1185,8 @@ function generateAutolinkingConfigOrFailClosed(
   }
 }
 
-async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
+/** @type {(argv?: Array<string>) => Promise<void>} */
+async function main(argv) {
   let appRoot = process.cwd();
   const projectRoot = findProjectRoot(appRoot);
   const args = parseArgs(argv ?? process.argv.slice(2));
@@ -1208,7 +1276,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
     action === 'update' ||
     action === 'sync' ||
     action === 'scaffold';
-  let autolinkingConfigResult /*: ?AutolinkingConfigResult */ = null;
+  /** @type {import('./spm/spm-types').AutolinkingConfigResult | null | undefined} */
+  let autolinkingConfigResult = null;
   if (needsCliConfig) {
     log('Generating autolinking.json (CLI config)...');
     autolinkingConfigResult = generateAutolinkingConfigOrFailClosed({
@@ -1223,7 +1292,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
     }
     log(`Wrote ${path.relative(appRoot, autolinkingConfigResult.outputPath)}`);
   }
-  const iosDeploymentTarget /*: string */ = needsCliConfig
+  /** @type {string} */
+  const iosDeploymentTarget = needsCliConfig
     ? resolveAppIosDeploymentTarget(args, appRoot)
     : MIN_IOS_VERSION_SUPPORTED;
   const reactNativeRoot = resolveReactNativeRoot(

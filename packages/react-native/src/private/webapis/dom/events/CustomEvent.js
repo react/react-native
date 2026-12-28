@@ -15,6 +15,7 @@
 
 import type {EventInit} from './Event';
 
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 import Event from './Event';
 
 export interface CustomEventInit extends EventInit {
@@ -35,3 +36,5 @@ export default class CustomEvent extends Event {
     return this._detail;
   }
 }
+
+setWebInterfaceToStringTag(CustomEvent.prototype, 'CustomEvent');

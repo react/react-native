@@ -8,6 +8,7 @@
  * @format
  */
 
+import type {EventCounts} from './EventTiming';
 import type {
   DOMHighResTimeStamp,
   PerformanceEntryList,
@@ -16,13 +17,16 @@ import type {
 import type {
   DetailType,
   PerformanceMarkOptions,
+  PerformanceMeasure,
   PerformanceMeasureInit,
 } from './UserTiming';
 
 import DOMException from '../errors/DOMException';
 import structuredClone from '../structuredClone/structuredClone';
 import {setPlatformObject} from '../webidl/PlatformObjects';
-import {EventCounts} from './EventTiming';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
+import {createEventCounts} from './EventTiming';
 import {
   performanceEntryTypeToRaw,
   rawToPerformanceEntry,
@@ -30,7 +34,7 @@ import {
 import MemoryInfo from './MemoryInfo';
 import ReactNativeStartupTiming from './ReactNativeStartupTiming';
 import NativePerformance from './specs/NativePerformance';
-import {PerformanceMark, PerformanceMeasure} from './UserTiming';
+import {PerformanceMark, createPerformanceMeasure} from './UserTiming';
 
 export type PerformanceMeasureOptions =
   | Readonly<{
@@ -84,8 +88,8 @@ const getMarkTimeForMeasure = (markName: string): number => {
  * corresponding to the standard in
  * https://www.w3.org/TR/user-timing/#extensions-performance-interface
  */
-export default class Performance {
-  #eventCounts: EventCounts = new EventCounts();
+class Performance {
+  #eventCounts: EventCounts = createEventCounts();
 
   // $FlowFixMe[unsafe-getters-setters]
   get eventCounts(): EventCounts {
@@ -388,7 +392,7 @@ export default class Performance {
     // $FlowExpectedError[cannot-write]
     MEASURE_OPTIONS_REUSABLE_OBJECT.detail = resolvedDetail;
 
-    const entry = new PerformanceMeasure(MEASURE_OPTIONS_REUSABLE_OBJECT);
+    const entry = createPerformanceMeasure(MEASURE_OPTIONS_REUSABLE_OBJECT);
 
     reportMeasure(
       resolvedMeasureName,
@@ -452,15 +456,12 @@ export default class Performance {
   }
 }
 
-export const Performance_public: typeof Performance =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function Performance() {
-    throw new TypeError(
-      "Failed to construct 'Performance': Illegal constructor",
-    );
-  };
+export function createPerformance(): Performance {
+  return new Performance();
+}
 
-Performance_public.prototype = Performance.prototype;
+export default withIllegalConstructor(Performance) as typeof Performance;
 
 setPlatformObject(Performance);
+
+setWebInterfaceToStringTag(Performance.prototype, 'Performance');

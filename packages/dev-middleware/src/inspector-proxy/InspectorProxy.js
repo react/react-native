@@ -102,7 +102,7 @@ export default class InspectorProxy implements InspectorProxyQueries {
 
   #lastMessageTimestamp: number | null = null;
 
-  #eventLoopPerfTracker: EventLoopPerfTracker;
+  #eventLoopPerfTracker: EventLoopPerfTracker | undefined;
 
   constructor(
     serverBaseUrl: ReadonlyURL,
@@ -270,7 +270,6 @@ export default class InspectorProxy implements InspectorProxyQueries {
       type: 'node',
       devtoolsFrontendUrl,
       webSocketDebuggerUrl,
-      ...(page.vm != null ? {vm: page.vm} : null),
       deviceName: device.getName(),
       reactNative: {
         logicalDeviceId: deviceId,

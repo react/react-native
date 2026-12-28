@@ -23,11 +23,9 @@ declare export default class NodeList<T> implements Iterable<T>, ArrayLike<T> {
   ): void;
   keys(): IteratorObject<number>;
   values(): IteratorObject<T>;
-  @@iterator(): IteratorObject<T>;
+  [Symbol.iterator](): IteratorObject<T>;
 }
 
 declare export function createNodeList<T>(
   elements: ReadonlyArray<T>,
 ): NodeList<T>;
-
-declare export var NodeList_public: typeof NodeList;

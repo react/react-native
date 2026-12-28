@@ -259,9 +259,8 @@ describe('AbortController', () => {
 
     it("should throw a TypeError if 'this' is not an AbortController object", () => {
       expect(() => {
-        /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
-         * unsoundness in flow */
-        controller.abort.call({});
+        // $FlowExpectedError[incompatible-type] testing an invalid receiver
+        (controller.abort as () => void).call({});
       }).toThrow(
         "Expected 'this' to be an 'AbortController' object, but got object",
       );
@@ -370,7 +369,7 @@ describe('AbortController', () => {
       let thrown;
       try {
         // $FlowExpectedError[incompatible-type]
-        AbortSignal.any([valid.signal, {}]);
+        AbortSignal.any([valid.signal, {}] as [AbortSignal, {}]);
       } catch (error) {
         thrown = error;
       }
@@ -390,7 +389,7 @@ describe('AbortController', () => {
       let thrown;
       try {
         // $FlowExpectedError[incompatible-type]
-        AbortSignal.any([aborted.signal, {}]);
+        AbortSignal.any([aborted.signal, {}] as [AbortSignal, {}]);
       } catch (error) {
         thrown = error;
       }

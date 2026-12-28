@@ -60,18 +60,18 @@ const PRE_EXISTING_HEADER_SEARCH_PATHS = {
 
 // Seed a whole `KEY = value;` field (comments and stray whitespace included)
 // into both app-target configs.
-function withSetting(field /*: string */) {
+function withSetting(field: string) {
   return PLAIN.replaceAll(
     'PRODUCT_BUNDLE_IDENTIFIER = com.example.MyApp;',
     `${field}\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.example.MyApp;`,
   );
 }
 
-function withHeaderSearchPaths(value /*: string */) {
+function withHeaderSearchPaths(value: string) {
   return withSetting(`HEADER_SEARCH_PATHS = ${value};`);
 }
 
-function scaffoldApp(pbxproj /*: string */ = PLAIN) {
+function scaffoldApp(pbxproj: string = PLAIN) {
   const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-deinit-'));
   scaffoldedAppRoots.push(appRoot);
   const xcodeprojPath = path.join(appRoot, 'MyApp.xcodeproj');
@@ -87,7 +87,7 @@ function scaffoldApp(pbxproj /*: string */ = PLAIN) {
   return {appRoot, xcodeprojPath, rnRoot};
 }
 
-function seedArtifacts(appRoot /*: string */) {
+function seedArtifacts(appRoot: string) {
   const artifactRoot = path.join(appRoot, 'build', 'xcframeworks');
   fs.mkdirSync(artifactRoot, {recursive: true});
   fs.writeFileSync(
@@ -101,7 +101,7 @@ function seedArtifacts(appRoot /*: string */) {
 // sits in the app's node_modules, NOT next to react-native, and carries the
 // host hermesc binary. Returns its absolute path — the value the injector used
 // to bake into the project.
-function withHermesCompiler(appRoot /*: string */) {
+function withHermesCompiler(appRoot: string) {
   const pkgRoot = path.join(appRoot, 'node_modules', 'hermes-compiler');
   const binDir = path.join(pkgRoot, 'hermesc', 'osx-bin');
   fs.mkdirSync(binDir, {recursive: true});

@@ -203,7 +203,7 @@ public object TransformHelper {
     }
   }
 
-  private fun getTranslateForTransformOrigin(
+  internal fun getTranslateForTransformOrigin(
       viewWidth: Float,
       viewHeight: Float,
       transformOrigin: ReadableArray?,

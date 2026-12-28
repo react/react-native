@@ -103,8 +103,13 @@ ShadowNode::ShadowNode(
 
   propagateUncullableTraitsFromChildren();
 
-  // The first node of the family gets its state committed automatically.
-  family_->setMostRecentState(state_);
+  // The first node of the family gets its state committed automatically. A
+  // node without state has nothing to commit: its family never has a state.
+  if (state_ != nullptr) {
+    family_->setMostRecentState(state_);
+  } else {
+    react_native_assert(family_->getMostRecentState() == nullptr);
+  }
 }
 
 ShadowNode::ShadowNode(
@@ -327,7 +332,11 @@ void ShadowNode::propagateUncullableTraitsFromChildren() {
 
 void ShadowNode::setMounted(bool mounted) const {
   if (mounted) {
-    family_->setMostRecentState(getState());
+    if (state_ != nullptr) {
+      family_->setMostRecentState(state_);
+    } else {
+      react_native_assert(family_->getMostRecentState() == nullptr);
+    }
     family_->setMounted();
     hasBeenMounted_ = mounted;
   }

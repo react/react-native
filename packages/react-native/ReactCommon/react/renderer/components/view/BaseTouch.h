@@ -66,6 +66,13 @@ struct BaseTouch {
   HighResTimeStamp timeStamp{};
 
   /*
+   * Adds platform-specific fields to the touch's JS payload, after the shared
+   * fields are set. A platform's `HostPlatformTouch` declares its own
+   * `setPlatformPayloadOnObject` to add its fields; this one adds none.
+   */
+  void setPlatformPayloadOnObject(jsi::Object & /*object*/, jsi::Runtime & /*runtime*/) const {}
+
+  /*
    * The particular implementation of `Hasher` and (especially) `Comparator`
    * make sense only when `Touch` object is used as a *key* in indexed
    * collections. Because of that they are expressed as separate classes.

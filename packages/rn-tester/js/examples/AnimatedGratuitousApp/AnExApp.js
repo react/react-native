@@ -27,6 +27,7 @@ const CIRCLE_MARGIN = 18;
 const NUM_CIRCLES = 30;
 
 class Circle extends React.Component<any, any> {
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   longTimer: number;
 
   constructor(props: Object): void {

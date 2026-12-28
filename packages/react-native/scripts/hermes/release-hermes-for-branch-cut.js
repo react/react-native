@@ -5,6 +5,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -43,7 +44,8 @@ const HERMES_BRANCH = '250829098.0.0-stable';
 const HERMES_LABEL = 'Hermes';
 const RN_REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 
-async function releaseHermesForBranchCut() /*: Promise<void> */ {
+/** @type {() => Promise<void>} */
+async function releaseHermesForBranchCut() {
   if (DRY_RUN) {
     console.log('🏃 DRY RUN MODE - No external changes will be made\n');
   }
@@ -242,15 +244,8 @@ Monitor the workflow here:
 
 // Helper functions
 
-function createHermesBumpPR(
-  params /*: {
-  currentVersion: string,
-  baseBranch: string,
-  bumpVersion: (version: string) => string,
-  label: string,
-  rnBranch: string,
-} */,
-) /*: string */ {
+/** @type {(params: {currentVersion: string, baseBranch: string, bumpVersion: (version: string) => string, label: string, rnBranch: string}) => string} */
+function createHermesBumpPR(params) {
   const {currentVersion, baseBranch, bumpVersion, label, rnBranch} = params;
   const newVersion = bumpVersion(currentVersion);
   const bumpBranch = `bump-hermes-${newVersion}`;
@@ -291,10 +286,8 @@ function createHermesBumpPR(
   return newVersion;
 }
 
-function fetchHermesVersion(
-  branch /*: string */,
-  label /*: string */,
-) /*: string */ {
+/** @type {(branch: string, label: string) => string} */
+function fetchHermesVersion(branch, label) {
   execInRepo(`git checkout ${branch}`, HERMES_REPO_PATH, {silent: true});
   execInRepo('git pull', HERMES_REPO_PATH, {silent: true});
   const version = getHermesVersionFromPackageJson(HERMES_REPO_PATH);
@@ -302,14 +295,16 @@ function fetchHermesVersion(
   return version;
 }
 
-function getCurrentBranch(repoPath /*: string */) /*: string */ {
+/** @type {(repoPath: string) => string} */
+function getCurrentBranch(repoPath) {
   return execSync('git rev-parse --abbrev-ref HEAD', {
     cwd: repoPath,
     encoding: 'utf8',
   }).trim();
 }
 
-function hasUncommittedChanges(repoPath /*: string */) /*: boolean */ {
+/** @type {(repoPath: string) => boolean} */
+function hasUncommittedChanges(repoPath) {
   const status = execSync('git status --porcelain', {
     cwd: repoPath,
     encoding: 'utf8',
@@ -317,7 +312,8 @@ function hasUncommittedChanges(repoPath /*: string */) /*: boolean */ {
   return status.length > 0;
 }
 
-function isGhInstalled() /*: boolean */ {
+/** @type {() => boolean} */
+function isGhInstalled() {
   try {
     execSync('gh --version', {stdio: ['pipe', 'pipe', 'pipe']});
     return true;
@@ -326,11 +322,8 @@ function isGhInstalled() /*: boolean */ {
   }
 }
 
-function execInRepo(
-  command /*: string */,
-  repoPath /*: string */,
-  options /*: {silent?: boolean} */ = {},
-) /*: string */ {
+/** @type {(command: string, repoPath: string, options?: {silent?: boolean}) => string} */
+function execInRepo(command, repoPath, options = {}) {
   const result = execSync(command, {
     cwd: repoPath,
     encoding: 'utf8',
@@ -339,7 +332,8 @@ function execInRepo(
   return typeof result === 'string' ? result.trim() : '';
 }
 
-function getHermesVersionFromPackageJson(repoPath /*: string */) /*: string */ {
+/** @type {(repoPath: string) => string} */
+function getHermesVersionFromPackageJson(repoPath) {
   const packageJsonPath = path.join(
     repoPath,
     'npm',
@@ -350,7 +344,8 @@ function getHermesVersionFromPackageJson(repoPath /*: string */) /*: string */ {
   return packageJson.version;
 }
 
-function bumpPatchVersion(version /*: string */) /*: string */ {
+/** @type {(version: string) => string} */
+function bumpPatchVersion(version) {
   const parts = version.split('.');
   const major = parseInt(parts[0], 10);
   const minor = parseInt(parts[1], 10);
@@ -359,8 +354,8 @@ function bumpPatchVersion(version /*: string */) /*: string */ {
 }
 
 function updatePackageJsonVersion(
-  repoPath /*: string */,
-  newVersion /*: string */,
+  /** @type {string} */ repoPath,
+  /** @type {string} */ newVersion,
 ) {
   const packageJsonPath = path.join(
     repoPath,
@@ -377,9 +372,9 @@ function updatePackageJsonVersion(
 }
 
 function updateVersionProperties(
-  filePath /*: string */,
-  key /*: string */,
-  newVersion /*: string */,
+  /** @type {string} */ filePath,
+  /** @type {string} */ key,
+  /** @type {string} */ newVersion,
 ) {
   let content = fs.readFileSync(filePath, 'utf8');
   const regex = new RegExp(`^${key}=.*$`, 'm');
@@ -387,7 +382,8 @@ function updateVersionProperties(
   fs.writeFileSync(filePath, content);
 }
 
-async function ensureHermesRepo() /*: Promise<void> */ {
+/** @type {() => Promise<void>} */
+async function ensureHermesRepo() {
   if (!fs.existsSync(HERMES_REPO_PATH)) {
     console.log(`\n📦 Cloning Hermes repo to ${HERMES_REPO_PATH}...`);
     const parentDir = path.dirname(HERMES_REPO_PATH);

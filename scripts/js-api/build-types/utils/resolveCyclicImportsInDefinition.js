@@ -23,7 +23,7 @@ function getReplacementInfo(
   rootPath: string,
   filePath: string,
   packages: PackageConfig,
-) {
+): [{directory: string, name: string} | undefined, string] {
   const sourceDirectory = filePath.split('/').slice(0, -1).join('/');
   const pathToRoot = path.relative(sourceDirectory, rootPath);
 

@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * Shared [OkHttpClient] instances for devsupport networking. Configured from the app's client, so a
@@ -68,4 +69,16 @@ internal object DevSupportHttpClient {
    * the host specifies port 443 explicitly (e.g. "example.com:443").
    */
   internal fun wsScheme(host: String): String = if (host.endsWith(":443")) "wss" else "ws"
+
+  /**
+   * Returns whether OkHttp can build a request for the given host, for example "localhost:8081".
+   */
+  internal fun isValidHost(host: String): Boolean =
+      try {
+        // Request.Builder.url(String) exists in OkHttp 3 and 4; toHttpUrlOrNull is OkHttp 4 only.
+        Request.Builder().url("${httpScheme(host)}://$host/")
+        true
+      } catch (_: IllegalArgumentException) {
+        false
+      }
 }

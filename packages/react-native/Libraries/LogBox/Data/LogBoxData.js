@@ -67,7 +67,7 @@ const observers: Set<{observer: Observer, ...}> = new Set();
 const ignorePatterns: Set<IgnorePattern> = new Set();
 let appInfo: ?() => AppInfo = null;
 let logs: LogBoxLogs = new Set();
-let updateTimeout: $FlowFixMe | null = null;
+let updateScheduled = false;
 let _isDisabled = false;
 let _selectedIndex = -1;
 let hasShownFuseboxWarningsMigrationMessage = false;
@@ -127,12 +127,13 @@ export function isMessageIgnored(message: string): boolean {
 }
 
 function handleUpdate(): void {
-  if (updateTimeout == null) {
-    updateTimeout = setImmediate(() => {
-      updateTimeout = null;
+  if (!updateScheduled) {
+    updateScheduled = true;
+    setTimeout(() => {
+      updateScheduled = false;
       const nextState = getNextState();
       observers.forEach(({observer}) => observer(nextState));
-    });
+    }, 0);
   }
 }
 
@@ -234,9 +235,8 @@ export function addLog(log: LogData): void {
 
   const errorForStackTrace = new Error();
 
-  // Parsing logs are expensive so we schedule this
-  // otherwise spammy logs would pause rendering.
-  setImmediate(() => {
+  // Parsing logs is expensive, so yield before doing it.
+  setTimeout(() => {
     try {
       const stack = parseErrorStack(log.stack ?? errorForStackTrace?.stack);
 
@@ -253,7 +253,7 @@ export function addLog(log: LogData): void {
     } catch (error: unknown) {
       reportLogBoxError(toExtendedError(error));
     }
-  });
+  }, 0);
 }
 
 export function addException(error: ExtendedExceptionData): void {
@@ -261,15 +261,14 @@ export function addException(error: ExtendedExceptionData): void {
     return;
   }
 
-  // Parsing logs are expensive so we schedule this
-  // otherwise spammy logs would pause rendering.
-  setImmediate(() => {
+  // Parsing exceptions is expensive, so yield before doing it.
+  setTimeout(() => {
     try {
       appendNewLog(new LogBoxLog(parseLogBoxException(error)));
     } catch (loggingError: unknown) {
       reportLogBoxError(toExtendedError(loggingError));
     }
-  });
+  }, 0);
 }
 
 export function symbolicateLogNow(log: LogBoxLog) {

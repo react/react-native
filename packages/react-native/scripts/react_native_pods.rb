@@ -129,6 +129,8 @@ def use_react_native! (
   ENV['RN_STRICT_API'] = ENV['RN_STRICT_API'] == '1' ? '1' : '0'
   # Silences the stable API's "for frameworks" warning.
   ENV['RN_ALLOW_FRAMEWORKS'] = ENV['RN_ALLOW_FRAMEWORKS'] == '1' ? '1' : '0'
+  # Compiling React Native with Perfetto, to record traces of the app, is opt-in.
+  ENV['RCT_ENABLE_PERFETTO'] = ENV['RCT_ENABLE_PERFETTO'] == '1' ? '1' : '0'
 
   ReactNativePodsUtils.check_minimum_required_xcode()
 
@@ -157,6 +159,18 @@ def use_react_native! (
 
   # Update ReactNativeCoreUtils so that we can easily switch between source and prebuilt
   ReactNativeCoreUtils.setup_rncore(prefix, react_native_version)
+
+  if ReactNativePodsUtils.perfetto_enabled?
+    perfetto_error = ReactNativePodsUtils.perfetto_configuration_error(
+      build_rncore_from_source: ReactNativeCoreUtils.build_rncore_from_source(),
+      hermes_enabled: hermes_enabled,
+      use_frameworks: ENV['USE_FRAMEWORKS']
+    )
+    raise Pod::Informative, perfetto_error if perfetto_error != nil
+
+    Pod::UI.warn "React Native is compiled with Perfetto (RCT_ENABLE_PERFETTO=1). Do not ship this build to users."
+    pod 'perfetto', :podspec => "#{prefix}/third-party-podspecs/perfetto.podspec"
+  end
 
   # In prebuilt mode, generate the facade podspecs the core pods are installed as
   # (instead of their source podspecs) so they don't ship shadowing headers.
@@ -463,6 +477,13 @@ def get_boost_config()
   return Helpers::Constants.boost_config
 end
 
+# This method returns an hash with the Perfetto SDK version and git url
+# that can be used to configure libraries.
+# @return an hash with the `:version` and `:git` fields.
+def get_perfetto_config()
+  return Helpers::Constants.perfetto_config
+end
+
 # This method returns an hash with the socket rocket version
 # @return an hash with the `:version` field.
 def get_socket_rocket_config()
@@ -503,6 +524,12 @@ end
 # that can be used to configure libraries.
 def set_boost_config(boost_config)
    Helpers::Constants.set_boost_config(boost_config)
+end
+
+# This method can be used to set the Perfetto SDK config
+# that can be used to configure libraries.
+def set_perfetto_config(perfetto_config)
+   Helpers::Constants.set_perfetto_config(perfetto_config)
 end
 
 # This method can be used to set the socket rocket config
@@ -639,6 +666,8 @@ def react_native_post_install(
   )
 
   ReactNativePodsUtils.set_strict_cxx_api_flags(installer)
+
+  ReactNativePodsUtils.set_perfetto_flags(installer)
 
   ReactNativePodsUtils.set_ccache_compiler_and_linker_build_settings(installer, react_native_path, ccache_enabled)
   ReactNativePodsUtils.updateOSDeploymentTarget(installer)

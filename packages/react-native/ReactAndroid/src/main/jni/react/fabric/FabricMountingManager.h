@@ -9,7 +9,9 @@
 
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <React/RendererCore.h>
 #include <fbjni/fbjni.h>
@@ -108,7 +110,12 @@ class FabricMountingManager final {
 
   void preallocateRegisteredView(const ShadowView &shadowView);
 
+  jint getPlatformComponentNameId(const ShadowView &shadowView);
+
   jni::global_ref<JFabricUIManager::javaobject> javaUIManager_;
+
+  std::vector<std::string> componentNames_{};
+  std::mutex componentNamesMutex_;
 
   std::recursive_mutex commitMutex_;
 

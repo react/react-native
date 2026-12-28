@@ -821,8 +821,16 @@ type ConicGradientValue = {
   >,
 };
 
-export type BackgroundImageValue =
+type URLBackgroundImageValue = {
+  type: 'url',
+  uri: string | number,
+};
+
+export type GradientBackgroundImageValue =
   LinearGradientValue | RadialGradientValue | ConicGradientValue;
+
+export type BackgroundImageValue =
+  GradientBackgroundImageValue | URLBackgroundImageValue;
 
 export type BackgroundSizeValue = {
   x: string | number,

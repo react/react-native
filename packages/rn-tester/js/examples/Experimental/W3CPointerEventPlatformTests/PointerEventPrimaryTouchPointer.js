@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
 
 const listenedEvents = ['pointerDown', 'pointerUp'];
 
-const expectedOrder = [
+const expectedOrder: Array<[string, string, boolean]> = [
   ['red', 'pointerDown', true],
   ['green', 'pointerDown', false],
   ['red', 'pointerUp', true],

@@ -63,7 +63,7 @@ it('copies expected, received and difference images without modifying the source
     ['expected', expected],
     ['received', received],
     ['difference', difference],
-  ]) {
+  ] as Array<[string, Buffer]>) {
     expect(fs.readFileSync(path.join(comparison, `${label}.png`))).toEqual(
       contents,
     );

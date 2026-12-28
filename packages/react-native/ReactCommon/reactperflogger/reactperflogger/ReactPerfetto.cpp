@@ -10,6 +10,8 @@
 #include "ReactPerfetto.h"
 
 #include <perfetto.h>
+#include <atomic>
+#include <mutex>
 #include <unordered_map>
 
 #ifdef __APPLE__
@@ -48,7 +50,7 @@ void initializePerfetto() {
 
 static perfetto::Track createTrack(const std::string& trackName) {
   // Offset for custom perfetto tracks
-  static uint64_t trackId = 0x5F3759DF;
+  static std::atomic<uint64_t> trackId{0x5F3759DF};
   auto track = perfetto::Track(trackId++);
   auto desc = track.Serialize();
   desc.set_name(trackName);
@@ -59,7 +61,9 @@ static perfetto::Track createTrack(const std::string& trackName) {
 perfetto::Track getPerfettoWebPerfTrackSync(const std::string& trackName) {
   // In the case of marks we can reuse the same track saving some resources,
   // because there's no risk of partial overlap that would break the timings.
+  static std::mutex tracksMutex;
   static std::unordered_map<std::string, perfetto::Track> tracks;
+  std::lock_guard lock(tracksMutex);
 
   auto it = tracks.find(trackName);
   if (it == tracks.end()) {

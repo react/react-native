@@ -9,6 +9,7 @@
  */
 
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
 
 type MemoryInfoLike = {
   jsHeapSizeLimit: ?number,
@@ -56,3 +57,5 @@ export default class MemoryInfo {
 }
 
 setPlatformObject(MemoryInfo);
+
+setWebInterfaceToStringTag(MemoryInfo.prototype, 'MemoryInfo');

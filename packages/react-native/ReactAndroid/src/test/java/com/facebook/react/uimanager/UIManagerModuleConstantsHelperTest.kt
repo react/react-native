@@ -255,6 +255,47 @@ class UIManagerModuleConstantsHelperTest {
     assertThat(viewManager.shadowNodeClassRequests).isZero()
   }
 
+  @Test
+  fun constantsWithEagerViewManagerNames_containOnlyTheNames() {
+    val constants =
+        UIManagerModuleConstantsHelper.createConstantsWithEagerViewManagerNames(listOf("TestView"))
+
+    assertThat(constants)
+        .containsEntry("EagerViewManagerNames", listOf("TestView"))
+        .containsKeys(
+            "UIView",
+            "StyleConstants",
+            "AccessibilityEventTypes",
+            "genericBubblingEventTypes",
+            "genericDirectEventTypes",
+        )
+        .doesNotContainKey("TestView")
+  }
+
+  @Test
+  fun constantsWithEagerViewManagerNames_withoutEagerViewManagers_omitTheKey() {
+    val constants =
+        UIManagerModuleConstantsHelper.createConstantsWithEagerViewManagerNames(emptyList())
+
+    assertThat(constants).doesNotContainKey("EagerViewManagerNames")
+  }
+
+  @Test
+  fun constantsForViewManager_matchTheEagerConstants() {
+    val eagerConstants =
+        UIManagerModuleConstantsHelper.createConstants(listOf(TestViewManager()), null, null)
+    val lazyConstants =
+        UIManagerModuleConstantsHelper.createConstantsForViewManager(
+            TestViewManager(),
+            null,
+            null,
+            null,
+            null,
+        )
+
+    assertThat(lazyConstants).isEqualTo(eagerConstants["TestView"])
+  }
+
   private fun enableSkippingNativeProps() {
     ReactNativeFeatureFlags.override(
         object : ReactNativeFeatureFlagsDefaults() {

@@ -30,6 +30,7 @@ target_link_libraries(rrc_textinput
         react_renderer_textlayoutmanager
         react_renderer_uimanager
         react_utils
+        reactnativejni
         rrc_image
         rrc_text
         rrc_view

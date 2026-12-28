@@ -250,8 +250,7 @@ class StatusBar extends React.Component<StatusBarProps> {
     hidden: {value: false, animated: false, transition: 'fade'},
   };
 
-  // Timer for updating the native module values at the end of the frame.
-  static _updateImmediate: ?number = null;
+  static _updateVersion: number = 0;
 
   // The current merged values from the props stack. `barStyle.value` is stored
   // in its resolved form (never `'auto'`), so diff comparisons reflect what
@@ -423,9 +422,13 @@ class StatusBar extends React.Component<StatusBarProps> {
    * Updates the native status bar with the props from the stack.
    */
   static _updatePropsStack = () => {
-    // Send the update to the native module only once at the end of the frame.
-    clearImmediate(StatusBar._updateImmediate);
-    StatusBar._updateImmediate = setImmediate(() => {
+    // Only the latest stack update should reach the native module.
+    const updateVersion = ++StatusBar._updateVersion;
+    queueMicrotask(() => {
+      if (updateVersion !== StatusBar._updateVersion) {
+        return;
+      }
+
       const oldProps = StatusBar._currentValues;
       const mergedProps = mergePropsStack(
         StatusBar._propsStack,

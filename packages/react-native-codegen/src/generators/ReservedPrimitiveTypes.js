@@ -43,9 +43,9 @@ type ReservedTypeMapping = {
   readonly java: JavaImportInfo,
 };
 
-const RESERVED_TYPES: {
-  readonly [key: ReservedPrimitiveName]: ReservedTypeMapping,
-} = {
+const RESERVED_TYPES: Readonly<
+  Record<ReservedPrimitiveName, ReservedTypeMapping>,
+> = {
   ColorPrimitive: {
     cpp: {
       typeName: 'SharedColor',

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a1bae43cd758186d0ef2bd0bbc0784ee>>
+ * @generated SignedSource<<ef8310843b5847e8cd60215aa157fd7b>>
  */
 
 /**
@@ -33,7 +33,7 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
     return true;
   }
 
-  bool enableImperativeEvents() override {
+  bool enableFlushSync() override {
     return true;
   }
 
@@ -41,7 +41,7 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
     return true;
   }
 
-  bool enableSwiftUIBasedFilters() override {
+  bool enableResizeObserverByDefault() override {
     return true;
   }
 
@@ -58,6 +58,10 @@ class ReactNativeFeatureFlagsOverridesOSSCanary : public ReactNativeFeatureFlags
   }
 
   bool optimizedAnimatedPropUpdates() override {
+    return true;
+  }
+
+  bool serializeModalPresentationIOS() override {
     return true;
   }
 

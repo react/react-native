@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -25,20 +26,25 @@ const {execSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-import type { Dependency, Platform } from './types';
-*/
-
 /**
  * Composes the final XCFramework from the artifacts in the build folder
+ *
+ * @type {(
+ *   scheme: string,
+ *   configuration: string,
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   rootFolder: string,
+ *   buildFolder: string,
+ *   identity: string | null | undefined,
+ * ) => Promise<void>}
  */
 async function createFramework(
-  scheme /*: string */,
-  configuration /*: string */,
-  dependencies /*: ReadonlyArray<Dependency> */,
-  rootFolder /*: string */,
-  buildFolder /*: string */,
-  identity /*: ?string */,
+  scheme,
+  configuration,
+  dependencies,
+  rootFolder,
+  buildFolder,
+  identity,
 ) {
   console.log('✅ Composing iOS XCFramework...');
 
@@ -105,12 +111,14 @@ async function createFramework(
 /**
  * Copies headers needed from the package to a Header folder that we'll pass to
  * each framework arch type
+ *
+ * @type {(
+ *   scheme: string,
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   rootFolder: string,
+ * ) => void}
  */
-function copyHeaders(
-  scheme /*: string */,
-  dependencies /*: ReadonlyArray<Dependency> */,
-  rootFolder /*: string */,
-) {
+function copyHeaders(scheme, dependencies, rootFolder) {
   console.log('Copying header files for dependencies...');
 
   // Create and clean the header folder
@@ -138,13 +146,15 @@ function copyHeaders(
 
 /**
  * Copies the bundles in the source frameworks to the target xcframework inside the xcframework's Resources folder
+ *
+ * @type {(
+ *   scheme: string,
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   outputFolder: string,
+ *   frameworkPaths: Array<string>,
+ * ) => void}
  */
-function copyBundles(
-  scheme /*: string */,
-  dependencies /*: ReadonlyArray<Dependency> */,
-  outputFolder /*:string*/,
-  frameworkPaths /*:Array<string>*/,
-) {
+function copyBundles(scheme, dependencies, outputFolder, frameworkPaths) {
   console.log('Copying bundles to the framework...');
   // Let's precalculate the target folder. It is the xcframework's output folder with
   // all its targets.
@@ -205,12 +215,15 @@ function copyBundles(
   });
 }
 
-function copySymbols(
-  scheme /*: string */,
-  outputFolder /*:string*/,
-  frameworkPaths /*:Array<string>*/,
-  configuration /*: string */,
-) {
+/**
+ * @type {(
+ *   scheme: string,
+ *   outputFolder: string,
+ *   frameworkPaths: Array<string>,
+ *   configuration: string,
+ * ) => void}
+ */
+function copySymbols(scheme, outputFolder, frameworkPaths, configuration) {
   console.log('Copying dSym files...');
 
   const targetArchFolders = fs
@@ -275,7 +288,8 @@ function copySymbols(
   });
 }
 
-function getArchsFromFramework(frameworkPath /*:string*/) {
+/** @type {(frameworkPath: string) => string} */
+function getArchsFromFramework(frameworkPath) {
   return execSync(`vtool -show-build ${frameworkPath}|grep platform`)
     .toString()
     .split('\n')
@@ -284,10 +298,8 @@ function getArchsFromFramework(frameworkPath /*:string*/) {
     .join(' ');
 }
 
-function signXCFramework(
-  identity /*: string */,
-  xcframeworkPath /*: string */,
-) {
+/** @type {(identity: string, xcframeworkPath: string) => void} */
+function signXCFramework(identity, xcframeworkPath) {
   console.log('Signing XCFramework...');
   const command = `codesign --timestamp --sign "${identity}" ${xcframeworkPath}`;
   execSync(command, {stdio: 'inherit'});

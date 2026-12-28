@@ -12,6 +12,8 @@
 
 import type {BlobData, BlobOptions} from './BlobTypes';
 
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
+
 /**
  * Opaque JS representation of some binary data in native.
  *
@@ -160,5 +162,7 @@ class Blob {
     return this.data.type || '';
   }
 }
+
+setWebInterfaceToStringTag(Blob.prototype, 'Blob');
 
 export default Blob;

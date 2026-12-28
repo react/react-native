@@ -212,7 +212,7 @@ class ActionSheetAnchorExample extends React.Component<$FlowFixMe, $FlowFixMe> {
           <View>
             <View style={style.anchorRow}>
               <Text style={[style.button, {color: theme.SecondaryLabelColor}]}>
-                Click there to show the ActionSheet ->
+                Click there to show the ActionSheet -&gt;
               </Text>
               <Text
                 onPress={this.showActionSheet}
@@ -433,7 +433,7 @@ class ShareScreenshotAnchorExample extends React.Component<
           <View>
             <View style={style.anchorRow}>
               <Text style={[style.button, {color: theme.SecondaryLabelColor}]}>
-                Click to show the Share ActionSheet ->
+                Click to show the Share ActionSheet -&gt;
               </Text>
               <Text
                 onPress={this.showShareActionSheet}

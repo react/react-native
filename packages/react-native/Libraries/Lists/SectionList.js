@@ -177,6 +177,7 @@ export default class SectionList<
   ItemT = any,
   SectionT = DefaultSectionT,
 > extends React.PureComponent<SectionListProps<ItemT, SectionT>> {
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   props: SectionListProps<ItemT, SectionT>;
 
   /**

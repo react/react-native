@@ -71,11 +71,11 @@ namespace facebook::react {
     }
   }
 
-  if (ReactNativeFeatureFlags::cxxNativeAnimatedEnabled() &&
   // on Android, the render loop for AnimatedModule is driven
   // internally whether or not shared backend is enabled; ios uses
   // RCTAnimatedModuleProvider.mm to drive the render loop when shared backend
   // is off
+  if (
 #ifndef __ANDROID__
       ReactNativeFeatureFlags::useSharedAnimatedBackend() &&
 #endif

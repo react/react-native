@@ -13,7 +13,6 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/components/view/LayoutConformanceShadowNode.h>
 #include <react/renderer/components/view/ViewProps.h>
-#include <react/renderer/components/view/ViewShadowNode.h>
 #include <react/renderer/components/view/conversions.h>
 #include <react/renderer/core/ComponentDescriptor.h>
 #include <react/renderer/core/LayoutConstraints.h>
@@ -454,6 +453,7 @@ void YogaLayoutableShadowNode::updateYogaProps() {
       break;
     case YGOverflowHidden:
     case YGOverflowScroll:
+    case YGOverflowClip:
       ShadowNode::traits_.set(ShadowNodeTraits::Trait::FormsContentClip);
       break;
   }
@@ -501,6 +501,15 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   if (props.paddingBlock.isDefined()) {
     result.setPadding(yoga::Edge::Vertical, props.paddingBlock);
   }
+  // Yoga has no block-start or block-end edge. Setting the physical edges
+  // makes these win over `paddingTop` and `paddingBottom`, as Yoga's `Start`
+  // and `End` win over `Left` and `Right`.
+  if (props.paddingBlockStart.isDefined()) {
+    result.setPadding(yoga::Edge::Top, props.paddingBlockStart);
+  }
+  if (props.paddingBlockEnd.isDefined()) {
+    result.setPadding(yoga::Edge::Bottom, props.paddingBlockEnd);
+  }
   if (props.borderBlockWidth.isDefined()) {
     result.setBorder(yoga::Edge::Vertical, props.borderBlockWidth);
   }
@@ -526,12 +535,6 @@ void YogaLayoutableShadowNode::updateYogaProps() {
   }
   if (result.margin(yoga::Edge::Bottom).isUndefined()) {
     result.setMargin(yoga::Edge::Bottom, props.marginBlockEnd);
-  }
-  if (result.padding(yoga::Edge::Top).isUndefined()) {
-    result.setPadding(yoga::Edge::Top, props.paddingBlockStart);
-  }
-  if (result.padding(yoga::Edge::Bottom).isUndefined()) {
-    result.setPadding(yoga::Edge::Bottom, props.paddingBlockEnd);
   }
   if (result.border(yoga::Edge::Top).isUndefined()) {
     result.setBorder(yoga::Edge::Top, props.borderBlockStartWidth);
@@ -625,20 +628,25 @@ YGErrata YogaLayoutableShadowNode::resolveErrata(YGErrata defaultErrata) const {
     const auto& layoutConformanceNode =
         static_cast<const LayoutConformanceShadowNode&>(*this);
     switch (layoutConformanceNode.getConcreteProps().mode) {
-      case LayoutConformance::Strict:
-        // CSS Flexbox §4.5 automatic minimum sizing is the spec-compliant
-        // behaviour, so strict conformance should adopt it — but its probe
-        // walks measure callbacks with `AtMost 0`, which can surface latent
-        // bugs in platform measure overrides. Gate the rollout behind a
-        // feature flag so the behaviour can be ramped independently of strict
-        // conformance: when enabled, clear every errata bit (fully
-        // spec-compliant); when disabled (default), keep
-        // `MinSizeUndefinedInsteadOfAuto` set so strict subtrees preserve
-        // today's behaviour and the auto-min probe stays explicitly opt-in
-        // via `YogaConfig` setup.
-        return ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode()
-            ? YGErrataNone
-            : YGErrataMinSizeUndefinedInsteadOfAuto;
+      case LayoutConformance::Strict: {
+        auto errata = YGErrataNone;
+        // Automatic minimum sizing follows CSS Flexbox §4.5, but its probe
+        // invokes measure callbacks with `AtMost 0`, which can expose bugs in
+        // platform measurement overrides. Keep it opt-in independently of
+        // strict conformance and percentage-height resolution.
+        if (!ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode()) {
+          errata |= YGErrataMinSizeUndefinedInsteadOfAuto;
+        }
+        if (!ReactNativeFeatureFlags::
+                enablePercentHeightAgainstDefiniteOwnerInStrictMode()) {
+          errata |= YGErrataPercentHeightAgainstIndefiniteOwner;
+        }
+        if (!ReactNativeFeatureFlags::
+                enableFlexItemPercentMinMaxAgainstContainerInStrictMode()) {
+          errata |= YGErrataFlexItemPercentMinMaxAgainstContainerOwner;
+        }
+        return errata;
+      }
       case LayoutConformance::Compatibility:
         return YGErrataAll;
     }
@@ -667,11 +675,21 @@ YogaLayoutableShadowNode& YogaLayoutableShadowNode::cloneChildInPlace(
 void YogaLayoutableShadowNode::setSize(Size size) const {
   ensureUnsealed();
 
-  auto style = yogaNode_.style();
-  style.setDimension(
-      yoga::Dimension::Width, yoga::StyleSizeLength::points(size.width));
-  style.setDimension(
-      yoga::Dimension::Height, yoga::StyleSizeLength::points(size.height));
+  auto width = yoga::StyleSizeLength::points(size.width);
+  auto height = yoga::StyleSizeLength::points(size.height);
+
+  // Component descriptors call this from `adopt`, which runs on every clone.
+  // Dirtying the node when nothing changed would make every commit that clones
+  // it re-run layout over the whole tree.
+  const auto& currentStyle = yogaNode_.style();
+  if (width == currentStyle.dimension(yoga::Dimension::Width) &&
+      height == currentStyle.dimension(yoga::Dimension::Height)) {
+    return;
+  }
+
+  auto style = currentStyle;
+  style.setDimension(yoga::Dimension::Width, width);
+  style.setDimension(yoga::Dimension::Height, height);
   yogaNode_.setStyle(style);
   yogaNode_.setDirty(true);
 }
@@ -705,7 +723,12 @@ void YogaLayoutableShadowNode::setPositionType(
     YGPositionType positionType) const {
   ensureUnsealed();
 
-  auto style = yogaNode_.style();
+  const auto& currentStyle = yogaNode_.style();
+  if (currentStyle.positionType() == yoga::scopedEnum(positionType)) {
+    return;
+  }
+
+  auto style = currentStyle;
   style.setPositionType(yoga::scopedEnum(positionType));
   yogaNode_.setStyle(style);
   yogaNode_.setDirty(true);
@@ -892,14 +915,8 @@ Rect YogaLayoutableShadowNode::getContentBounds() const {
 
     auto layoutMetricsWithOverflowInset = childNode.getLayoutMetrics();
     if (layoutMetricsWithOverflowInset.displayType != DisplayType::None) {
-      // ViewShadowNode is final, so comparing component handles is equivalent
-      // to a `dynamic_cast`, without its cost for every non-View child.
-      auto viewChildNode =
-          childNode.getComponentHandle() == ViewShadowNode::Handle()
-          ? static_cast<const ViewShadowNode*>(&childNode)
-          : nullptr;
-      auto hitSlop = viewChildNode != nullptr
-          ? viewChildNode->getConcreteProps().hitSlop
+      auto hitSlop = childNode.getTraits().check(ShadowNodeTraits::ViewKind)
+          ? static_cast<const ViewProps&>(*childNode.getProps()).hitSlop
           : EdgeInsets{};
 
       // The contentBounds should always union with existing child node layout

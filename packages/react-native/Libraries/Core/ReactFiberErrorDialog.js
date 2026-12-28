@@ -10,7 +10,8 @@
 
 import type {ExtendedError} from './ExtendedError';
 
-import ExceptionsManager, {SyntheticError} from './ExceptionsManager';
+import SyntheticError from '../../src/private/errorreporting/SyntheticError';
+import ExceptionsManager from './ExceptionsManager';
 
 export type CapturedError = {
   readonly componentStack: string,

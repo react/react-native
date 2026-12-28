@@ -27,7 +27,9 @@
  * @format
  */
 
-import type {AbortSignal} from './AbortSignal';
+import type AbortSignal from './AbortSignal';
+
+import setWebInterfaceToStringTag from '../../webidl/setWebInterfaceToStringTag';
 
 const SIGNAL_KEY = Symbol('aborted');
 
@@ -81,7 +83,4 @@ Object.defineProperties(AbortController.prototype, {
   abort: {enumerable: true},
 });
 
-Object.defineProperty(AbortController.prototype, Symbol.toStringTag, {
-  configurable: true,
-  value: 'AbortController',
-});
+setWebInterfaceToStringTag(AbortController.prototype, 'AbortController');

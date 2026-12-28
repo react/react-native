@@ -38,6 +38,7 @@ import com.facebook.react.uimanager.style.BackgroundSize
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
+import kotlin.math.roundToInt
 
 /** View manager for AndroidViews (plain React Views). */
 @ReactModule(name = ReactViewManager.REACT_CLASS)
@@ -91,6 +92,8 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   }
 
   override fun onDropViewInstance(view: ReactViewGroup) {
+    // Before `super`, which may recycle the view and drop its background.
+    BackgroundStyleApplicator.cancelBackgroundImageURLRequests(view)
     super.onDropViewInstance(view)
     view.cleanUpAxOrderListener()
   }
@@ -463,6 +466,11 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   @ReactProp(name = ViewProps.OVERFLOW)
   public open fun setOverflow(view: ReactViewGroup, overflow: String?) {
     view.overflow = overflow
+  }
+
+  @ReactProp(name = "removeClippedSubviewsMargin", defaultFloat = 0f)
+  public open fun setRemoveClippedSubviewsMargin(view: ReactViewGroup, margin: Float) {
+    view.clippingMargin = if (margin.isFinite() && margin > 0f) margin.dpToPx().roundToInt() else 0
   }
 
   @ReactProp(name = "backfaceVisibility")

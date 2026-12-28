@@ -39,6 +39,25 @@ internal object UIManagerModuleConstantsHelper {
           ),
       )
 
+  /**
+   * Generates [UIManagerModule] constants that contain only the names of the eager view managers,
+   * under `EagerViewManagerNames`. JS builds the config of each one on first use with
+   * `getConstantsForViewManager`, which returns the same config as [createConstants].
+   */
+  @JvmStatic
+  @JvmName("internal_createConstantsWithEagerViewManagerNames")
+  internal fun createConstantsWithEagerViewManagerNames(
+      eagerViewManagerNames: Collection<String>
+  ): MutableMap<String, Any> {
+    val constants: MutableMap<String, Any> = UIManagerModuleConstants.constants.toMutableMap()
+    constants["genericBubblingEventTypes"] = UIManagerModuleConstants.bubblingEventTypeConstants
+    constants["genericDirectEventTypes"] = UIManagerModuleConstants.directEventTypeConstants
+    if (eagerViewManagerNames.isNotEmpty()) {
+      constants["EagerViewManagerNames"] = ArrayList(eagerViewManagerNames)
+    }
+    return constants
+  }
+
   @JvmStatic
   val defaultExportableEventTypes: Map<String, Any>
     get() =

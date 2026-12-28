@@ -6,6 +6,7 @@
  *
  * @fantom_flags enableFabricCommitBranching:*
  * @fantom_flags skipUnchangedChildrenInDifferentiator:*
+ * @fantom_flags enableDirectSubtreeMutations:*
  * @flow strict-local
  * @format
  */

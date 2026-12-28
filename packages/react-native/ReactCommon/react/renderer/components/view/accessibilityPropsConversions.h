@@ -63,7 +63,7 @@ inline void fromString(const std::string &string, AccessibilityTraits &result)
     result = AccessibilityTraits::UpdatesFrequently;
     return;
   }
-  if (string == "search") {
+  if (string == "search" || string == "searchbox") {
     result = AccessibilityTraits::SearchField;
     return;
   }

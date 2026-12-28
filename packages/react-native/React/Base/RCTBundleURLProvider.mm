@@ -82,6 +82,9 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
 }
 
 #if RCT_DEV_MENU | RCT_PACKAGER_LOADING_FUNCTIONALITY
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 + (BOOL)isPackagerRunning:(NSString *)hostPort
 {
   return [RCTBundleURLProvider isPackagerRunning:hostPort scheme:nil];
@@ -135,6 +138,7 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
   }
   return isRunning;
 }
+#pragma clang diagnostic pop
 
 + (void)isPackagerRunningAsync:(NSString *)hostPort completion:(void (^)(BOOL isRunning))completion
 {
@@ -203,7 +207,7 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
       });
 }
 
-- (NSString *)guessPackagerHost
+- (NSString *)packagerHostGuess
 {
   static NSString *ipGuess;
   static dispatch_once_t onceToken;
@@ -214,13 +218,23 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
                                       error:nil] stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]];
   });
 
-  NSString *host = ipGuess ?: @"localhost";
+  return ipGuess ?: @"localhost";
+}
+
+- (NSString *)guessPackagerHost
+{
+  NSString *host = [self packagerHostGuess];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
   if ([RCTBundleURLProvider isPackagerRunning:host]) {
     return host;
   }
+#pragma clang diagnostic pop
   return nil;
 }
 #else
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 + (BOOL)isPackagerRunning:(NSString *)hostPort
 {
   return false;
@@ -230,6 +244,7 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
 {
   return false;
 }
+#pragma clang diagnostic pop
 
 + (void)isPackagerRunningAsync:(NSString *)hostPort completion:(void (^)(BOOL isRunning))completion
 {
@@ -244,9 +259,8 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
 }
 #endif
 
-- (NSString *)packagerServerHost
+static NSString *hostFromHostPort(NSString *location)
 {
-  NSString *location = [self packagerServerHostPort];
   if (location) {
     NSInteger index = [location rangeOfString:@":"].location;
     if (index != NSNotFound) {
@@ -254,6 +268,18 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
     }
   }
   return location;
+}
+
+- (NSString *)packagerServerHost
+{
+  return hostFromHostPort([self packagerServerHostPort]);
+}
+
+- (void)packagerServerHostWithCompletion:(void (^)(NSString *__nullable host))completion
+{
+  [self packagerServerHostPortWithCompletion:^(NSString *hostPort) {
+    completion(hostFromHostPort(hostPort));
+  }];
 }
 
 - (NSString *)packagerServerHostPort
@@ -269,10 +295,13 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
   NSString *scheme = [self packagerScheme];
   // A location saved in the defaults can be stale, so one whose packager does not answer gives way to a guessed host.
   // A location passed as a launch argument is this launch's instruction, so it is used however late /status answers.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
   if ([location length] > 0 && [self launchArgumentJsLocation] == nil &&
       ![RCTBundleURLProvider isPackagerRunning:location scheme:scheme]) {
     location = nil;
   }
+#pragma clang diagnostic pop
 #endif
   if (location != nil) {
     return location;
@@ -284,6 +313,52 @@ static NSURL *serverRootWithHostPort(NSString *hostPort, NSString *scheme)
   }
 #endif
   return nil;
+}
+
+- (void)packagerServerHostPortWithCompletion:(void (^)(NSString *__nullable hostPort))completion
+{
+#if RCT_DEV_MENU | RCT_PACKAGER_LOADING_FUNCTIONALITY
+  if (!kRCTAllowPackagerAccess) {
+    RCTLogInfo(@"Packager server access is disabled in this environment");
+    completion(nil);
+    return;
+  }
+#endif
+  NSString *location = [self jsLocation];
+#if RCT_DEV_MENU
+  // Same rules as `packagerServerHostPort`: a saved location gives way when its packager does not answer, a launch
+  // argument location does not.
+  if ([location length] > 0 && [self launchArgumentJsLocation] == nil) {
+    [RCTBundleURLProvider isPackagerRunningAsync:location
+                                          scheme:[self packagerScheme]
+                                      completion:^(BOOL isRunning) {
+                                        if (isRunning) {
+                                          completion(location);
+                                        } else {
+                                          [self guessPackagerHostWithCompletion:completion];
+                                        }
+                                      }];
+    return;
+  }
+#endif
+  if (location != nil) {
+    completion(location);
+    return;
+  }
+  [self guessPackagerHostWithCompletion:completion];
+}
+
+- (void)guessPackagerHostWithCompletion:(void (^)(NSString *__nullable host))completion
+{
+#if RCT_DEV
+  NSString *host = [self packagerHostGuess];
+  [RCTBundleURLProvider isPackagerRunningAsync:host
+                                    completion:^(BOOL isRunning) {
+                                      completion(isRunning ? host : nil);
+                                    }];
+#else
+  completion(nil);
+#endif
 }
 
 - (NSURL *)jsBundleURLForBundleRoot:(NSString *)bundleRoot fallbackURLProvider:(NSURL * (^)(void))fallbackURLProvider

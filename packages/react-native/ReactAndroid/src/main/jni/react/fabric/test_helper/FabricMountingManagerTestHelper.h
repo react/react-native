@@ -46,6 +46,7 @@ class FabricMountingManagerTestHelper : public jni::HybridClass<FabricMountingMa
   void synchronouslyUpdateAnimatedProps(
       jni::alias_ref<jni::JArrayInt> tags,
       jni::alias_ref<jni::JArrayClass<NativeMap::javaobject>> props);
+  void synchronouslyUpdateTypedAnimatedProps(jint typedTag, jint mixedTag, jint fallbackTag);
   void startSurfaceWithConstraints(jint surfaceId, jfloat widthDp, jfloat heightDp, jfloat pointScaleFactor);
   void mountViewWithPadding(jint surfaceId, jint tag, jfloat padding);
   void updateSurfaceConstraints(jint surfaceId, jfloat widthDp, jfloat heightDp, jfloat pointScaleFactor);

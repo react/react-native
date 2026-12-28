@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -19,46 +20,20 @@ const path = require('node:path');
 // `plist` npm module is NOT a react-native dependency, so it only resolves
 // inside this monorepo via hoisting — requiring it breaks `spm add` in a
 // fresh consumer app with "Cannot find module 'plist'".
-function plistJson(p /*: string */) /*: $FlowFixMe */ {
+/** @type {(p: string) => $FlowFixMe} */
+function plistJson(p) {
   return JSON.parse(
     execFileSync('plutil', ['-convert', 'json', '-o', '-', p]).toString(),
   );
 }
 
-/*:: import type {
-  FlavoredFrameworkManifestEntry,
-  FlavoredFrameworksManifest,
-  ParsedXcframework,
-  PluginFlavoredFramework,
-  XcframeworkSlice,
-} from './spm-types'; */
-
-/*::
-type ArtifactIndexEntry = {xcframeworkPath: string, url?: string};
-type ArtifactIndex = {[key: string]: ArtifactIndexEntry};
-type ValidatedFramework = {
-  id: string,
-  frameworkName: string,
-  executableName: string,
-  linkage: 'dynamic',
-  slices: Array<XcframeworkSlice>,
-};
-type StagedFramework = {
-  id: string,
-  frameworkName: string,
-  executableName: string,
-  linkage: 'dynamic',
-  artifactRelativePath: string,
-  slices: Array<XcframeworkSlice>,
-  sourcePaths: {debug: string, release: string},
-};
-*/
-
-const FLAVORS /*: ReadonlyArray<'debug' | 'release'> */ = ['debug', 'release'];
+/** @type {ReadonlyArray<'debug' | 'release'>} */
+const FLAVORS = ['debug', 'release'];
 
 const FLAVORED_FRAMEWORKS_MANIFEST = 'flavored-frameworks.json';
 const PENDING_ARTIFACT_STAMP = '.artifact-stamp.pending';
-const PLUGIN_FRAMEWORKS_MANIFEST /*: string */ = path.join(
+/** @type {string} */
+const PLUGIN_FRAMEWORKS_MANIFEST = path.join(
   'build',
   'generated',
   'autolinking',
@@ -76,21 +51,21 @@ const INVARIANT_BINARY_TARGETS = [
   'ReactNativeDependenciesHeaders',
 ];
 
-function readJson(filePath /*: string */) /*: unknown */ {
+/** @type {(filePath: string) => unknown} */
+function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
-function requireString(
-  value /*: unknown */,
-  label /*: string */,
-) /*: string */ {
+/** @type {(value: unknown, label: string) => string} */
+function requireString(value, label) {
   if (typeof value !== 'string') {
     throw new Error(`${label} must be a string`);
   }
   return value;
 }
 
-function readArtifactIndex(artifactsDir /*: string */) /*: ArtifactIndex */ {
+/** @type {(artifactsDir: string) => import('./spm-types').ArtifactIndex} */
+function readArtifactIndex(artifactsDir) {
   const indexPath = path.join(artifactsDir, 'artifacts.json');
   if (!fs.existsSync(indexPath)) {
     throw new Error(`artifacts.json missing in ${artifactsDir}`);
@@ -99,7 +74,8 @@ function readArtifactIndex(artifactsDir /*: string */) /*: ArtifactIndex */ {
   if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`artifacts.json in ${artifactsDir} is not an object`);
   }
-  const result /*: ArtifactIndex */ = {};
+  /** @type {import('./spm-types').ArtifactIndex} */
+  const result = {};
   for (const name of Object.keys(parsed)) {
     const entry = parsed[name];
     if (
@@ -119,7 +95,8 @@ function readArtifactIndex(artifactsDir /*: string */) /*: ArtifactIndex */ {
   return result;
 }
 
-function frameworkNameFromLibraryPath(libraryPath /*: string */) /*: string */ {
+/** @type {(libraryPath: string) => string} */
+function frameworkNameFromLibraryPath(libraryPath) {
   if (!libraryPath.endsWith('.framework')) {
     throw new Error(
       `flavored binary '${libraryPath}' is not a dynamic framework; ` +
@@ -129,10 +106,8 @@ function frameworkNameFromLibraryPath(libraryPath /*: string */) /*: string */ {
   return path.basename(libraryPath, '.framework');
 }
 
-function sdkConditionForSlice(
-  platform /*: string */,
-  variant /*: ?string */,
-) /*: string */ {
+/** @type {(platform: string, variant: string | null | undefined) => string} */
+function sdkConditionForSlice(platform, variant) {
   if (platform === 'ios' && variant === 'simulator') {
     return 'iphonesimulator*';
   }
@@ -163,9 +138,12 @@ function sdkConditionForSlice(
   );
 }
 
-function parseXcframework(
-  xcframeworkPath /*: string */,
-) /*: ParsedXcframework */ {
+/**
+ * @type {(
+ *   xcframeworkPath: string,
+ * ) => import('./spm-types').ParsedXcframework}
+ */
+function parseXcframework(xcframeworkPath) {
   const infoPath = path.join(xcframeworkPath, 'Info.plist');
   if (!fs.existsSync(infoPath)) {
     throw new Error(`XCFramework Info.plist missing at ${infoPath}`);
@@ -241,13 +219,15 @@ function parseXcframework(
   };
 }
 
-function sliceShape(parsed /*: ParsedXcframework */) /*: string */ {
+/** @type {(parsed: import('./spm-types').ParsedXcframework) => string} */
+function sliceShape(parsed) {
   return JSON.stringify(parsed.slices);
 }
 
-function walkFiles(root /*: string */) /*: Array<string> */ {
+/** @type {(root: string) => Array<string>} */
+function walkFiles(root) {
   const files = [];
-  const visit = (dir /*: string */) => {
+  const visit = (/** @type {string} */ dir) => {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
       const full = path.join(dir, String(entry.name));
       if (entry.isDirectory()) {
@@ -272,7 +252,8 @@ function walkFiles(root /*: string */) /*: Array<string> */ {
   return files.sort();
 }
 
-function hashTrees(roots /*: Array<string> */) /*: string */ {
+/** @type {(roots: Array<string>) => string} */
+function hashTrees(roots) {
   const hash = crypto.createHash('sha256');
   for (const root of roots) {
     const realRoot = fs.realpathSync(root);
@@ -286,9 +267,10 @@ function hashTrees(roots /*: Array<string> */) /*: string */ {
   return hash.digest('hex');
 }
 
-function frameworkHeaderHashes(
-  parsed /*: ParsedXcframework */,
-) /*: Array<string> */ {
+/**
+ * @type {(parsed: import('./spm-types').ParsedXcframework) => Array<string>}
+ */
+function frameworkHeaderHashes(parsed) {
   return parsed.slices.map(slice => {
     const framework = path.join(
       parsed.path,
@@ -308,9 +290,8 @@ function frameworkHeaderHashes(
   });
 }
 
-function invariantHeadersHashes(
-  xcframeworkPath /*: string */,
-) /*: Array<string> */ {
+/** @type {(xcframeworkPath: string) => Array<string>} */
+function invariantHeadersHashes(xcframeworkPath) {
   const info = plistJson(path.join(xcframeworkPath, 'Info.plist'));
   if (!Array.isArray(info.AvailableLibraries)) {
     throw new Error(`XCFramework has no libraries: ${xcframeworkPath}`);
@@ -327,10 +308,8 @@ function invariantHeadersHashes(
   });
 }
 
-function assertOneHash(
-  label /*: string */,
-  hashes /*: Array<string> */,
-) /*: string */ {
+/** @type {(label: string, hashes: Array<string>) => string} */
+function assertOneHash(label, hashes) {
   const distinct = Array.from(new Set(hashes));
   if (distinct.length !== 1) {
     throw new Error(`${label} headers differ between XCFramework slices`);
@@ -338,7 +317,8 @@ function assertOneHash(
   return distinct[0];
 }
 
-function assertDynamicFramework(parsed /*: ParsedXcframework */) /*: void */ {
+/** @type {(parsed: import('./spm-types').ParsedXcframework) => void} */
+function assertDynamicFramework(parsed) {
   for (const slice of parsed.slices) {
     const binary = path.join(
       parsed.path,
@@ -380,13 +360,28 @@ function assertDynamicFramework(parsed /*: ParsedXcframework */) /*: void */ {
   }
 }
 
+/**
+ * @type {(
+ *   id: string,
+ *   debugPath: string,
+ *   releasePath: string,
+ *   declaredFrameworkName: string | null | undefined,
+ *   validateBinaries: boolean,
+ * ) => {
+ *   id: string,
+ *   frameworkName: string,
+ *   executableName: string,
+ *   linkage: 'dynamic',
+ *   slices: Array<import('./spm-types').XcframeworkSlice>,
+ * }}
+ */
 function validatePair(
-  id /*: string */,
-  debugPath /*: string */,
-  releasePath /*: string */,
-  declaredFrameworkName /*: ?string */,
-  validateBinaries /*: boolean */,
-) /*: ValidatedFramework */ {
+  id,
+  debugPath,
+  releasePath,
+  declaredFrameworkName,
+  validateBinaries,
+) {
   const debug = parseXcframework(debugPath);
   const release = parseXcframework(releasePath);
   if (
@@ -432,7 +427,8 @@ function validatePair(
   };
 }
 
-function transformReactModuleMap(contents /*: string */) /*: string */ {
+/** @type {(contents: string) => string} */
+function transformReactModuleMap(contents) {
   if (!/framework\s+module\s+React\b/.test(contents)) {
     throw new Error('React module map does not declare framework module React');
   }
@@ -445,10 +441,13 @@ function transformReactModuleMap(contents /*: string */) /*: string */ {
     );
 }
 
-function replaceDirectoryAtomically(
-  destination /*: string */,
-  populate /*: (temp: string) => void */,
-) /*: void */ {
+/**
+ * @type {(
+ *   destination: string,
+ *   populate: (temp: string) => void,
+ * ) => void}
+ */
+function replaceDirectoryAtomically(destination, populate) {
   const temp = `${destination}.tmp-${process.pid}`;
   fs.rmSync(temp, {recursive: true, force: true});
   fs.mkdirSync(temp, {recursive: true});
@@ -457,10 +456,13 @@ function replaceDirectoryAtomically(
   fs.renameSync(temp, destination);
 }
 
-function stageReactHeadersTarget(
-  packageRoot /*: string */,
-  canonicalReact /*: ParsedXcframework */,
-) /*: void */ {
+/**
+ * @type {(
+ *   packageRoot: string,
+ *   canonicalReact: import('./spm-types').ParsedXcframework,
+ * ) => void}
+ */
+function stageReactHeadersTarget(packageRoot, canonicalReact) {
   const slice = canonicalReact.slices[0];
   const framework = path.join(
     canonicalReact.path,
@@ -510,7 +512,8 @@ function stageReactHeadersTarget(
   });
 }
 
-function ensureSymlink(target /*: string */, link /*: string */) /*: void */ {
+/** @type {(target: string, link: string) => void} */
+function ensureSymlink(target, link) {
   try {
     if (fs.lstatSync(link).isSymbolicLink()) {
       const current = path.resolve(path.dirname(link), fs.readlinkSync(link));
@@ -527,10 +530,8 @@ function ensureSymlink(target /*: string */, link /*: string */) /*: void */ {
   fs.renameSync(temp, link);
 }
 
-function symlinkPointsTo(
-  target /*: string */,
-  link /*: string */,
-) /*: boolean */ {
+/** @type {(target: string, link: string) => boolean} */
+function symlinkPointsTo(target, link) {
   try {
     return (
       fs.lstatSync(link).isSymbolicLink() &&
@@ -542,12 +543,31 @@ function symlinkPointsTo(
   }
 }
 
-function sourceIdentity(framework /*: StagedFramework */) /*: {
-  debug: {path: string, info: number, binaries: Array<{path: string, size: number, mtime: number}>},
-  release: {path: string, info: number, binaries: Array<{path: string, size: number, mtime: number}>},
-} */ {
-  const identity /*: {[key: string]: {path: string, info: number, binaries: Array<{path: string, size: number, mtime: number}>}} */ =
-    {};
+/**
+ * @type {(framework: import('./spm-types').StagedFramework) => {
+ *   debug: {
+ *     path: string,
+ *     info: number,
+ *     binaries: Array<{path: string, size: number, mtime: number}>,
+ *   },
+ *   release: {
+ *     path: string,
+ *     info: number,
+ *     binaries: Array<{path: string, size: number, mtime: number}>,
+ *   },
+ * }}
+ */
+function sourceIdentity(framework) {
+  /**
+   * @type {{
+   *   [key: string]: {
+   *     path: string,
+   *     info: number,
+   *     binaries: Array<{path: string, size: number, mtime: number}>,
+   *   },
+   * }}
+   */
+  const identity = {};
   for (const flavor of FLAVORS) {
     const xcframeworkPath = framework.sourcePaths[flavor];
     identity[flavor] = {
@@ -570,13 +590,22 @@ function sourceIdentity(framework /*: StagedFramework */) /*: {
   };
 }
 
+/**
+ * @type {(
+ *   packageRoot: string,
+ *   sources: ReadonlyArray<import('./spm-types').StagedFramework>,
+ *   debugIndex: import('./spm-types').ArtifactIndex,
+ *   stamp: string,
+ *   manifestContents: string,
+ * ) => boolean}
+ */
 function publicationIsCurrent(
-  packageRoot /*: string */,
-  sources /*: ReadonlyArray<StagedFramework> */,
-  debugIndex /*: ArtifactIndex */,
-  stamp /*: string */,
-  manifestContents /*: string */,
-) /*: boolean */ {
+  packageRoot,
+  sources,
+  debugIndex,
+  stamp,
+  manifestContents,
+) {
   try {
     const pendingStamp = path.join(packageRoot, PENDING_ARTIFACT_STAMP);
     const currentStamp = fs.existsSync(pendingStamp)
@@ -617,10 +646,8 @@ function publicationIsCurrent(
   }
 }
 
-function publishDirectoryAtomically(
-  staged /*: string */,
-  destination /*: string */,
-) /*: void */ {
+/** @type {(staged: string, destination: string) => void} */
+function publishDirectoryAtomically(staged, destination) {
   const previous = `${destination}.previous-${process.pid}`;
   fs.rmSync(previous, {recursive: true, force: true});
   const hadPrevious = fs.existsSync(destination);
@@ -638,7 +665,10 @@ function publishDirectoryAtomically(
   fs.rmSync(previous, {recursive: true, force: true});
 }
 
-function writeIfChanged(filePath /*: string */, contents /*: string */) {
+function writeIfChanged(
+  /** @type {string} */ filePath,
+  /** @type {string} */ contents,
+) {
   try {
     if (fs.readFileSync(filePath, 'utf8') === contents) {
       return false;
@@ -649,9 +679,12 @@ function writeIfChanged(filePath /*: string */, contents /*: string */) {
   return true;
 }
 
-function readPluginFrameworks(
-  appRoot /*: string */,
-) /*: Array<PluginFlavoredFramework> */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ * ) => Array<import('./spm-types').PluginFlavoredFramework>}
+ */
+function readPluginFrameworks(appRoot) {
   const manifestPath = path.join(appRoot, PLUGIN_FRAMEWORKS_MANIFEST);
   if (!fs.existsSync(manifestPath)) {
     return [];
@@ -660,7 +693,8 @@ function readPluginFrameworks(
   if (!Array.isArray(parsed)) {
     throw new Error(`${PLUGIN_FRAMEWORKS_MANIFEST} must contain an array`);
   }
-  const frameworks /*: Array<PluginFlavoredFramework> */ = [];
+  /** @type {Array<import('./spm-types').PluginFlavoredFramework>} */
+  const frameworks = [];
   for (const plugin of parsed) {
     if (
       plugin == null ||
@@ -692,14 +726,15 @@ function readPluginFrameworks(
   return frameworks;
 }
 
-function prepareFlavoredFrameworks(
-  opts /*: {
-    appRoot: string,
-    debugArtifactsDir: string,
-    releaseArtifactsDir: string,
-    validateBinaries?: boolean,
-  } */,
-) /*: FlavoredFrameworksManifest */ {
+/**
+ * @type {(opts: {
+ *   appRoot: string,
+ *   debugArtifactsDir: string,
+ *   releaseArtifactsDir: string,
+ *   validateBinaries?: boolean,
+ * }) => import('./spm-types').FlavoredFrameworksManifest}
+ */
+function prepareFlavoredFrameworks(opts) {
   const appRoot = path.resolve(opts.appRoot);
   const packageRoot = path.join(appRoot, 'build', 'xcframeworks');
   const debugIndex = readArtifactIndex(path.resolve(opts.debugArtifactsDir));
@@ -707,9 +742,12 @@ function prepareFlavoredFrameworks(
     path.resolve(opts.releaseArtifactsDir),
   );
   const validateBinaries = opts.validateBinaries !== false;
-  const sources /*: Array<StagedFramework> */ = [];
-  const destinations /*: Set<string> */ = new Set();
-  const frameworkIds /*: Set<string> */ = new Set();
+  /** @type {Array<import('./spm-types').StagedFramework>} */
+  const sources = [];
+  /** @type {Set<string>} */
+  const destinations = new Set();
+  /** @type {Set<string>} */
+  const frameworkIds = new Set();
 
   for (const builtin of BUILTIN_FRAMEWORKS) {
     const debugEntry = debugIndex[builtin.artifactName];
@@ -818,7 +856,8 @@ function prepareFlavoredFrameworks(
   }
 
   const canonicalReact = parseXcframework(debugIndex.React.xcframeworkPath);
-  const manifest /*: FlavoredFrameworksManifest */ = {
+  /** @type {import('./spm-types').FlavoredFrameworksManifest} */
+  const manifest = {
     version: 1,
     frameworks: sources.map(({sourcePaths, ...framework}) => framework),
   };
@@ -875,7 +914,8 @@ function prepareFlavoredFrameworks(
   return manifest;
 }
 
-function finalizeArtifactPublication(appRoot /*: string */) /*: boolean */ {
+/** @type {(appRoot: string) => boolean} */
+function finalizeArtifactPublication(appRoot) {
   const packageRoot = path.join(path.resolve(appRoot), 'build', 'xcframeworks');
   const pending = path.join(packageRoot, PENDING_ARTIFACT_STAMP);
   if (!fs.existsSync(pending)) {
@@ -887,9 +927,12 @@ function finalizeArtifactPublication(appRoot /*: string */) /*: boolean */ {
   return true;
 }
 
-function readFlavoredFrameworksManifest(
-  appRoot /*: string */,
-) /*: FlavoredFrameworksManifest */ {
+/**
+ * @type {(
+ *   appRoot: string,
+ * ) => import('./spm-types').FlavoredFrameworksManifest}
+ */
+function readFlavoredFrameworksManifest(appRoot) {
   const manifestPath = path.join(
     appRoot,
     'build',
@@ -910,7 +953,8 @@ function readFlavoredFrameworksManifest(
   ) {
     throw new Error(`${FLAVORED_FRAMEWORKS_MANIFEST} has an invalid format`);
   }
-  const frameworks /*: Array<FlavoredFrameworkManifestEntry> */ = [];
+  /** @type {Array<import('./spm-types').FlavoredFrameworkManifestEntry>} */
+  const frameworks = [];
   for (const framework of parsed.frameworks) {
     if (
       framework == null ||
@@ -929,7 +973,8 @@ function readFlavoredFrameworksManifest(
     const executableName = framework.executableName;
     const artifactRelativePath = framework.artifactRelativePath;
     const rawSlices = framework.slices;
-    const slices /*: Array<XcframeworkSlice> */ = [];
+    /** @type {Array<import('./spm-types').XcframeworkSlice>} */
+    const slices = [];
     for (const slice of rawSlices) {
       if (
         slice == null ||
@@ -946,7 +991,8 @@ function readFlavoredFrameworksManifest(
           `${FLAVORED_FRAMEWORKS_MANIFEST} has an invalid XCFramework slice`,
         );
       }
-      const architectures /*: Array<string> */ = [];
+      /** @type {Array<string>} */
+      const architectures = [];
       for (const architecture of slice.architectures) {
         if (typeof architecture !== 'string') {
           throw new Error(

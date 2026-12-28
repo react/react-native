@@ -33,8 +33,8 @@ waiting for the boot to finish.
 ==============
 `;
 
-// A flow gets one retry, on a freshly rebooted simulator. A flow that fails
-// both attempts is reported as a real failure instead of being retried again.
+// A flow gets one retry per job, on a freshly rebooted simulator. Failed
+// flows remain eligible for another CI job attempt on a fresh runner.
 const MAX_ATTEMPTS = 2;
 const DEFAULT_STATE_PATH = '/tmp/maestro-ios-state/results.json';
 const MAESTRO_LOG_DIRECTORY = '/tmp/MaestroLogs';
@@ -229,6 +229,18 @@ function getFlowKey(flow) {
     .relative(process.cwd(), path.resolve(flow))
     .split(path.sep)
     .join('/');
+}
+
+// Each failed attempt's error is kept even after a later attempt passes, so
+// flaky flows can be told apart by why they failed. `error` is the latest one.
+const MAX_FAILURE_LENGTH = 1000;
+
+function recordFailure(result, error) {
+  result.error = error;
+  result.failures = [
+    ...(result.failures ?? []),
+    {attempt: result.attempts, error: error.slice(0, MAX_FAILURE_LENGTH)},
+  ];
 }
 
 function createEmptyState() {
@@ -462,7 +474,7 @@ async function executeFlowSuite({
       if (passed) {
         delete result.error;
       } else {
-        result.error = error;
+        recordFailure(result, error);
       }
     }
     saveState(statePath, state);
@@ -487,7 +499,10 @@ async function executeFlowSuite({
         result.status = 'passed';
         delete result.error;
       } catch (error) {
-        result.error = error instanceof Error ? error.message : String(error);
+        recordFailure(
+          result,
+          error instanceof Error ? error.message : String(error),
+        );
       } finally {
         saveState(statePath, state);
       }

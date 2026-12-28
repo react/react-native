@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -110,39 +111,6 @@ const path = require('node:path');
 // headers-inventory --root) must pass that root to planFromInventory.
 const RN_ROOT = path.join(__dirname, '..', '..');
 
-/*::
-export type SpecEntry = {
-  relPath: string, // destination under the artifact's Headers root
-  source: string, // repo-relative source file
-  naturalPath: string, // canonical include identity (inventory key)
-  // R11: when set, the destination is a one-line redirect shim
-  // (`#import <redirectTo>`) instead of a copy of the source file.
-  redirectTo?: string,
-};
-
-export type HeadersSpecPlan = {
-  // React.xcframework -> React.framework/Headers (R1)
-  react: Array<SpecEntry>,
-  // ReactNativeHeaders.xcframework -> Headers (R2); deps namespaces are
-  // added by the emitter from the deps artifact (not per-file here).
-  reactNativeHeaders: Array<SpecEntry>,
-  depsNamespaces: Array<string>,
-  // R4: umbrella header list (React/-relative paths)
-  umbrella: Array<string>,
-  // R5: plain modules for ReactNativeHeaders' module.modulemap
-  namespaceModules: {[ns: string]: Array<string>},
-  // R13: the namespaceModules members declared `textual header`.
-  textualNamespaceHeaders: Array<string>,
-  // R10: per-namespace umbrella headers emitted into ReactNativeHeaders.
-  namespaceUmbrellas: Array<{relPath: string, content: string}>,
-  // R9: private headers added to the React module map (allowlist).
-  privateReactHeaders: {modular: Array<string>, textual: Array<string>},
-  // R12: React.framework headers declared `exclude header`.
-  excludedReactHeaders: Array<string>,
-  collisions: Array<string>,
-};
-*/
-
 // R2: the third-party deps namespaces — the exact contents of the
 // ReactNativeDependenciesHeaders sidecar, and the exact set of namespace dirs
 // the deps artifact's Headers/ ships. The sidecar emitter fails closed on a
@@ -163,8 +131,8 @@ const DEPS_NAMESPACES = [
 ];
 
 // R4/R5 umbrella exclusion: C extern-inline definitions.
-const EXTERN_INLINE_RE /*: RegExp */ =
-  /\b(RCT_EXTERN\s+inline|extern\s+inline)\b/;
+/** @type {RegExp} */
+const EXTERN_INLINE_RE = /\b(RCT_EXTERN\s+inline|extern\s+inline)\b/;
 
 const MODULE_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -182,7 +150,8 @@ const MODULE_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // (R9) already handles the unguarded objc-blocked case.
 // Found empirically: RCTFrameTimingsObserver.h (#56015) reaches
 // react/timing/primitives.h via <jsinspector-modern/tracing/FrameTimingSequence.h>.
-const UMBRELLA_CXX_GUARDED_EXCLUSIONS /*: Set<string> */ = new Set([
+/** @type {Set<string>} */
+const UMBRELLA_CXX_GUARDED_EXCLUSIONS = new Set([
   'React/RCTFrameTimingsObserver.h',
 ]);
 
@@ -199,27 +168,28 @@ const UMBRELLA_CXX_GUARDED_EXCLUSIONS /*: Set<string> */ = new Set([
 //     resolve at the consumer's use site, exactly as under the old VFS overlay).
 // Privacy is by convention (the `+Private`/internal naming): a single binary
 // artifact cannot hard-gate apps from headers a framework legitimately needs.
-const PRIVATE_REACT_HEADERS /*: {modular: Array<string>, textual: Array<string>} */ =
-  {
-    modular: ['RCTBridge+Private.h'],
-    textual: [
-      'RCTComponentViewFactory.h',
-      'RCTComponentViewProtocol.h',
-      'RCTComponentViewRegistry.h',
-      'RCTMountingManager.h',
-      'RCTSurfacePresenter.h',
-      'RCTViewComponentView.h',
-    ],
-  };
+/** @type {{modular: Array<string>, textual: Array<string>}} */
+const PRIVATE_REACT_HEADERS = {
+  modular: ['RCTBridge+Private.h'],
+  textual: [
+    'RCTComponentViewFactory.h',
+    'RCTComponentViewProtocol.h',
+    'RCTComponentViewRegistry.h',
+    'RCTMountingManager.h',
+    'RCTSurfacePresenter.h',
+    'RCTViewComponentView.h',
+  ],
+};
 
 // Fail closed if an allowlisted private header drifts: it must exist in the
 // inventory (else it was removed/renamed in source — e.g. RCTUIKit.h /
 // RCTRootContentView.h, which need restoration, NOT this allowlist), and a
 // `modular` entry must really be objc-modular-candidate (else it now reaches
 // C++/third-party and must move to `textual`).
-function validatePrivateReactHeaders(manifest /*: any */) /*: void */ {
+/** @type {(manifest: any) => void} */
+function validatePrivateReactHeaders(manifest) {
   const byNatural = new Map(manifest.headers.map(h => [h.naturalPath, h]));
-  const requireShipped = (name /*: string */) => {
+  const requireShipped = (/** @type {string} */ name) => {
     const e = byNatural.get(`React/${name}`);
     if (e == null) {
       throw new Error(
@@ -249,7 +219,8 @@ function validatePrivateReactHeaders(manifest /*: any */) /*: void */ {
 // the inventory. If it was removed/renamed the stale exclusion would silently
 // stop matching and the header would re-enter the umbrella — reintroducing the
 // dual-module redefinition. Force the list to be updated instead.
-function validateUmbrellaExclusions(manifest /*: any */) /*: void */ {
+/** @type {(manifest: any) => void} */
+function validateUmbrellaExclusions(manifest) {
   const naturals = new Set(manifest.headers.map(h => h.naturalPath));
   for (const np of UMBRELLA_CXX_GUARDED_EXCLUSIONS) {
     if (!naturals.has(np)) {
@@ -262,7 +233,8 @@ function validateUmbrellaExclusions(manifest /*: any */) /*: void */ {
   }
 }
 
-function isUmbrellaSafe(h /*: any */, rnRoot /*: string */) /*: boolean */ {
+/** @type {(h: any, rnRoot: string) => boolean} */
+function isUmbrellaSafe(h, rnRoot) {
   if (
     h.bucket !== 'objc-modular-candidate' ||
     h.naturalPath.includes('+') ||
@@ -285,8 +257,10 @@ const STABLE_API_GUARD_PREFIX = 'react/cxxstableapi/';
 // R13: the inventory headers that are a stable API guard or reach one through
 // unguarded includes — what compiling the header on its own in Objective-C
 // (a namespace module build) evaluates.
-function stableApiGuardedHeaders(manifest /*: any */) /*: Set<string> */ {
-  const includes /*: Map<string, Array<string>> */ = new Map();
+/** @type {(manifest: any) => Set<string>} */
+function stableApiGuardedHeaders(manifest) {
+  /** @type {Map<string, Array<string>>} */
+  const includes = new Map();
   for (const h of manifest.headers) {
     includes.set(
       h.naturalPath,
@@ -295,10 +269,10 @@ function stableApiGuardedHeaders(manifest /*: any */) /*: Set<string> */ {
         .map(i => i.naturalPath),
     );
   }
-  const isGuard = (np /*: string */) => np.startsWith(STABLE_API_GUARD_PREFIX);
-  const guarded /*: Set<string> */ = new Set(
-    Array.from(includes.keys()).filter(isGuard),
-  );
+  const isGuard = (/** @type {string} */ np) =>
+    np.startsWith(STABLE_API_GUARD_PREFIX);
+  /** @type {Set<string>} */
+  const guarded = new Set(Array.from(includes.keys()).filter(isGuard));
   let changed = true;
   while (changed) {
     changed = false;
@@ -323,15 +297,14 @@ function stableApiGuardedHeaders(manifest /*: any */) /*: Set<string> */ {
 // namespace's module so the import stays modular under explicit modules.
 // Targeted (not all namespaces): only those a consumer imports as
 // `<ns/ns-umbrella.h>`. Extend as the ecosystem surfaces more.
-const UMBRELLA_NAMESPACES /*: Array<string> */ = ['React_RCTAppDelegate'];
+/** @type {Array<string>} */
+const UMBRELLA_NAMESPACES = ['React_RCTAppDelegate'];
 
 // Renders a per-namespace umbrella that re-imports the namespace's modular
 // headers. Paths are relative to the namespace dir (where the umbrella lives),
 // so the first `<ns>/` segment is stripped.
-function renderNamespaceUmbrella(
-  ns /*: string */,
-  headers /*: Array<string> */,
-) /*: string */ {
+/** @type {(ns: string, headers: Array<string>) => string} */
+function renderNamespaceUmbrella(ns, headers) {
   const imports = headers
     .map(np => `#import "${np.slice(ns.length + 1)}"`)
     .join('\n');
@@ -342,8 +315,8 @@ function renderNamespaceUmbrella(
 // it re-exports (ReactCommon/react/debug/React/Debug.h), which is what tells it
 // apart from the ~310 genuine React.framework headers that also carry a
 // `React/` natural path but live under React/, Libraries/, ReactApple/, ...
-const NS_MODULE_UMBRELLA_RE /*: RegExp */ =
-  /^ReactCommon\/.+\/React\/[^/]+\.h$/;
+/** @type {RegExp} */
+const NS_MODULE_UMBRELLA_RE = /^ReactCommon\/.+\/React\/[^/]+\.h$/;
 
 /**
  * Computes the full layout plan from the header inventory manifest
@@ -351,23 +324,30 @@ const NS_MODULE_UMBRELLA_RE /*: RegExp */ =
  * `rnRoot` is the tree the inventory's relative `source` paths resolve
  * against; defaults to the manifest's recorded root, then to the package
  * hosting this script.
+ *
+ * @type {(manifest: any, rnRoot?: string) => import('./types').HeadersSpecPlan}
  */
-function planFromInventory(
-  manifest /*: any */,
-  rnRoot /*:: ?: string */,
-) /*: HeadersSpecPlan */ {
+function planFromInventory(manifest, rnRoot) {
   const root = rnRoot ?? manifest.root ?? RN_ROOT;
   validatePrivateReactHeaders(manifest); // R9: fail closed on allowlist drift
   validateUmbrellaExclusions(manifest); // R4: fail closed on exclusion drift
-  const react /*: Array<SpecEntry> */ = [];
-  const reactNativeHeaders /*: Array<SpecEntry> */ = [];
-  const umbrella /*: Array<string> */ = [];
-  const excludedReactHeaders /*: Array<string> */ = [];
-  const namespaceModules /*: {[key: string]: Array<string>} */ = {};
-  const textualNamespaceHeaders /*: Array<string> */ = [];
+  /** @type {Array<import('./types').SpecEntry>} */
+  const react = [];
+  /** @type {Array<import('./types').SpecEntry>} */
+  const reactNativeHeaders = [];
+  /** @type {Array<string>} */
+  const umbrella = [];
+  /** @type {Array<string>} */
+  const excludedReactHeaders = [];
+  /** @type {{[key: string]: Array<string>}} */
+  const namespaceModules = {};
+  /** @type {Array<string>} */
+  const textualNamespaceHeaders = [];
   const guardedHeaders = stableApiGuardedHeaders(manifest);
-  const collisions /*: Array<string> */ = [];
-  const seen /*: Map<string, string> */ = new Map();
+  /** @type {Array<string>} */
+  const collisions = [];
+  /** @type {Map<string, string>} */
+  const seen = new Map();
 
   for (const h of manifest.headers) {
     const np = h.naturalPath;
@@ -461,13 +441,15 @@ function planFromInventory(
   // when the source ships one; else the RNH namespaced form (the R5-module
   // owner — bare root aliases redirect INTO it, since content must live at
   // the module-owned spelling or dual-module/dual-copy redefinitions return).
-  const reactBySource /*: Map<string, string> */ = new Map();
+  /** @type {Map<string, string>} */
+  const reactBySource = new Map();
   for (const e of react) {
     if (e.naturalPath.startsWith('React/')) {
       reactBySource.set(e.source, e.relPath);
     }
   }
-  const rnhBySource /*: Map<string, string> */ = new Map();
+  /** @type {Map<string, string>} */
+  const rnhBySource = new Map();
   for (const e of reactNativeHeaders) {
     if (!rnhBySource.has(e.source)) {
       rnhBySource.set(e.source, e.naturalPath);
@@ -538,11 +520,10 @@ function planFromInventory(
  * explicit `header` (modular) / `textual header` (objc-blocked) entries so
  * `#import <React/...>` of them stays modular without polluting the umbrella.
  * The R12 umbrellas are appended as `exclude header` entries.
+ *
+ * @type {(privateReactHeaders?: {modular: Array<string>, textual: Array<string>}, excludedReactHeaders?: ReadonlyArray<string>) => string}
  */
-function renderReactModuleMap(
-  privateReactHeaders /*:: ?: {modular: Array<string>, textual: Array<string>} */,
-  excludedReactHeaders /*: ReadonlyArray<string> */ = [],
-) /*: string */ {
+function renderReactModuleMap(privateReactHeaders, excludedReactHeaders = []) {
   const pv = privateReactHeaders ?? {modular: [], textual: []};
   const extra = [
     ...pv.modular.map(h => `  header "${h}"`),
@@ -558,8 +539,12 @@ function renderReactModuleMap(
 `;
 }
 
-/** Renders the umbrella header content (R4). */
-function renderUmbrellaHeader(umbrella /*: Array<string> */) /*: string */ {
+/**
+ * Renders the umbrella header content (R4).
+ *
+ * @type {(umbrella: Array<string>) => string}
+ */
+function renderUmbrellaHeader(umbrella) {
   return umbrella.map(u => `#import <${u}>`).join('\n') + '\n';
 }
 
@@ -569,11 +554,10 @@ function renderUmbrellaHeader(umbrella /*: Array<string> */) /*: string */ {
  * by clang via the auto-added header search path. Headers are referenced by
  * their path relative to the Headers root (= the modulemap's directory).
  * Members in `textualHeaders` (R13) are declared `textual header`.
+ *
+ * @type {(namespaceModules: {[key: string]: Array<string>}, textualHeaders?: ReadonlyArray<string>) => string}
  */
-function renderNamespaceModuleMap(
-  namespaceModules /*: {[key: string]: Array<string>} */,
-  textualHeaders /*: ReadonlyArray<string> */ = [],
-) /*: string */ {
+function renderNamespaceModuleMap(namespaceModules, textualHeaders = []) {
   const textual = new Set(textualHeaders);
   // The module NAME is internal to clang's module graph (consumers never
   // `@import` these; they `#import <ns/...>` and clang maps the header to its
@@ -581,7 +565,8 @@ function renderNamespaceModuleMap(
   // module on a case-insensitive filesystem — so the lowercase `react`
   // namespace is given a distinct module name. Header paths are unchanged, so
   // `<react/...>` still resolves and is now a modular include.
-  const moduleNameFor = (ns /*: string */) /*: string */ =>
+  /** @type {(ns: string) => string} */
+  const moduleNameFor = ns =>
     ns === 'react' ? 'ReactNativeHeaders_react' : ns;
   const blocks = [];
   for (const ns of Object.keys(namespaceModules).sort()) {

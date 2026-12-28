@@ -16,26 +16,6 @@ import * as ReactNativeFeatureFlags from '../../../src/private/featureflags/Reac
 import AnimatedValue from '../nodes/AnimatedValue';
 
 describe('AnimatedValue', () => {
-  // Fantom uses the real native animated module and does not support
-  // `jest.spyOn`, so we wrap the relevant `NativeAnimatedHelper.API` methods
-  // with call-through mocks that count invocations and restore them afterwards.
-  const restoreAPI: Array<() => void> = [];
-
-  function spyOnAPI(name: string) {
-    // $FlowFixMe[invalid-computed-prop]
-    const original = NativeAnimatedHelper.API[name];
-    const spy = jest.fn((...args: Array<unknown>) =>
-      original.apply(NativeAnimatedHelper.API, args),
-    );
-    // $FlowFixMe[prop-missing]
-    NativeAnimatedHelper.API[name] = spy;
-    restoreAPI.push(() => {
-      // $FlowFixMe[prop-missing]
-      NativeAnimatedHelper.API[name] = original;
-    });
-    return spy;
-  }
-
   function createNativeAnimatedValue(): AnimatedValue {
     return new AnimatedValue(0, {useNativeDriver: true});
   }
@@ -56,18 +36,16 @@ describe('AnimatedValue', () => {
   }
 
   beforeEach(() => {
-    spyOnAPI('createAnimatedNode');
-    spyOnAPI('dropAnimatedNode');
-    spyOnAPI('startListeningToAnimatedNodeValue');
-    spyOnAPI('setWaitingForIdentifier');
-    spyOnAPI('unsetWaitingForIdentifier');
-  });
-
-  afterEach(() => {
-    while (restoreAPI.length > 0) {
-      restoreAPI.pop()?.();
+    for (const method of [
+      'createAnimatedNode',
+      'dropAnimatedNode',
+      'startListeningToAnimatedNodeValue',
+    ]) {
+      jest.spyOn(NativeAnimatedHelper.API, method);
     }
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   it('emits update events for listeners added', () => {
     const callback = jest.fn();
@@ -185,41 +163,6 @@ describe('AnimatedValue', () => {
     });
   });
 
-  describe('when extractOffset is called', () => {
-    it('flushes changes to native immediately when native', () => {
-      const node = new AnimatedValue(0, {useNativeDriver: true});
-
-      expect(NativeAnimatedHelper.API.setWaitingForIdentifier).toBeCalledTimes(
-        0,
-      );
-      expect(
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier,
-      ).toBeCalledTimes(0);
-
-      node.extractOffset();
-
-      expect(NativeAnimatedHelper.API.setWaitingForIdentifier).toBeCalledTimes(
-        1,
-      );
-      expect(
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier,
-      ).toBeCalledTimes(1);
-    });
-
-    it('does not flush changes when not native', () => {
-      const node = new AnimatedValue(0, {useNativeDriver: false});
-
-      node.extractOffset();
-
-      expect(NativeAnimatedHelper.API.setWaitingForIdentifier).toBeCalledTimes(
-        0,
-      );
-      expect(
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier,
-      ).toBeCalledTimes(0);
-    });
-  });
-
   describe('when receiving an update event', () => {
     it('calls __onAnimatedValueUpdateReceived with value and offset', () => {
       const callback = jest.fn();
@@ -232,14 +175,7 @@ describe('AnimatedValue', () => {
 
       emitMockUpdate(node, 123, 50);
 
-      const original = node.__onAnimatedValueUpdateReceived;
-      const spy = jest.fn((...args: Array<unknown>) =>
-        /* $FlowFixMe[invalid-this-arg] Error exposed after fixing this typing
-         * unsoundness in flow */
-        original.apply(node, args),
-      );
-      // $FlowFixMe[cannot-write]
-      node.__onAnimatedValueUpdateReceived = spy;
+      const spy = jest.spyOn(node, '__onAnimatedValueUpdateReceived');
 
       const mockValue = 100;
       const mockOffset = 50;
@@ -247,8 +183,6 @@ describe('AnimatedValue', () => {
       emitMockUpdate(node, mockValue, mockOffset);
 
       expect(spy).toHaveBeenCalledWith(mockValue, mockOffset);
-      // $FlowFixMe[cannot-write]
-      node.__onAnimatedValueUpdateReceived = original;
     });
   });
 });

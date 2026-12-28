@@ -7,6 +7,10 @@
 
 #include "ModalHostViewComponentDescriptor.h"
 
+#ifdef ANDROID
+#include <react/fabric/JFabricUIManager.h>
+#endif
+
 namespace facebook::react {
 
 #ifdef ANDROID
@@ -25,8 +29,8 @@ State::Shared ModalHostViewComponentDescriptor::createInitialState(
       contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
 
   static auto getEncodedScreenSizeWithoutVerticalInsets =
-      jni::findClassStatic(UIManagerJavaDescriptor)
-          ->getMethod<jlong(jint)>("getEncodedScreenSizeWithoutVerticalInsets");
+      JFabricUIManager::javaClassStatic()->getMethod<jlong(jint)>(
+          "getEncodedScreenSizeWithoutVerticalInsets");
 
   auto result =
       getEncodedScreenSizeWithoutVerticalInsets(fabricUIManager, surfaceId);

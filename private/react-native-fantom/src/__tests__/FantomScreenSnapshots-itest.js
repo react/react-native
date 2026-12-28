@@ -29,15 +29,14 @@ const rootConfig: RootConfig = {
 
 describe('Fantom screen snapshots', () => {
   let root: Root;
-  const hermesVersion = RuntimeVersion.hermes;
 
   beforeEach(() => {
-    RuntimeVersion.hermes = '';
+    jest.replaceProperty(RuntimeVersion, 'hermes', '');
     root = Fantom.createRoot(rootConfig);
   });
 
   afterEach(() => {
-    RuntimeVersion.hermes = hermesVersion;
+    jest.restoreAllMocks();
     root.destroy();
   });
 

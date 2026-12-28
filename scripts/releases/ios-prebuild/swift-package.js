@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -12,18 +13,16 @@ const {RESOURCES_FOLDER, TARGET_FOLDER} = require('./constants');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-  import type {Dependency} from './types';
-  */
-
 /**
  * Creates the Package.swift file that can be used to compile targets into frameworks
+ *
+ * @type {(
+ *   scheme: string,
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   rootFolder: string,
+ * ) => Promise<void>}
  */
-async function createSwiftPackageFile(
-  scheme /*: string */,
-  dependencies /*  :ReadonlyArray<Dependency> */,
-  rootFolder /*: string */,
-) {
+async function createSwiftPackageFile(scheme, dependencies, rootFolder) {
   console.log(
     'Creating Package.swift file for',
     dependencies.map(d => d.name).join(', '),
@@ -64,8 +63,10 @@ ${dependencies.map(d => createSwiftTarget(d)).join('')}
 
 /**
  * Emits code for a swift target which is the same a dependency in our configuration
+ *
+ * @type {(dependency: import('./types').Dependency) => string}
  */
-function createSwiftTarget(dependency /*  :Dependency */) {
+function createSwiftTarget(dependency) {
   // Setup unsafe flags
   let unsafeCSettings = '';
   if (dependency.settings.cCompilerFlags != null) {

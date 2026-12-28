@@ -25,7 +25,7 @@ describe('discoverPlugins', () => {
   });
 
   // Writes a dep dir with a plugin module and returns its {name, root}.
-  function makeDep(name, pluginBody /*: ?string */) {
+  function makeDep(name, pluginBody: ?string) {
     const root = path.join(tmp, name);
     fs.mkdirSync(root, {recursive: true});
     if (pluginBody != null) {

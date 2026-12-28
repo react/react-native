@@ -66,6 +66,7 @@ add_react_common_subdir(react/bridging)
 add_react_common_subdir(react/cxxstableapi)
 add_react_common_subdir(react/debug)
 add_react_common_subdir(react/featureflags)
+add_react_common_subdir(react/io)
 add_react_common_subdir(react/nativemodule/core)
 add_react_common_subdir(react/nativemodule/cputime)
 add_react_common_subdir(react/nativemodule/defaults)
@@ -227,6 +228,7 @@ target_link_libraries(fantom_tester
     react_renderer_textlayoutmanager
     react_renderer_uimanager
     react_renderer_uimanager_consistency
+    react_resource_loader
     react_utils
     reactperflogger
     rrc_legacyviewmanagerinterop

@@ -667,6 +667,63 @@ describe('MutationObserver', () => {
         expect([...observer2Records2[0].removedNodes]).toEqual([childNode21]);
       });
 
+      describe('callback errors', () => {
+        let rootToDestroy: ?Fantom.Root;
+        let firstObserver: ?MutationObserver;
+        let secondObserver: ?MutationObserver;
+
+        afterEach(() => {
+          jest.restoreAllMocks();
+          Fantom.runTask(() => {
+            firstObserver?.disconnect();
+            secondObserver?.disconnect();
+            rootToDestroy?.destroy();
+          });
+        });
+
+        it('logs the original error and still notifies other observers', () => {
+          const nodeRef = createRef<HostInstance>();
+          const root = Fantom.createRoot();
+          rootToDestroy = root;
+          Fantom.runTask(() => root.render(<View ref={nodeRef} />));
+          const node = nullthrows(nodeRef.current);
+          const error = new Error('MutationObserver callback failed');
+          const notifiedObservers: Array<MutationObserver> = [];
+          const callback = (
+            _records: ReadonlyArray<MutationRecord>,
+            notifiedObserver: MutationObserver,
+          ) => {
+            notifiedObservers.push(notifiedObserver);
+            if (notifiedObservers.length === 1) {
+              throw error;
+            }
+          };
+          const observer1 = new MutationObserver(callback);
+          firstObserver = observer1;
+          const observer2 = new MutationObserver(callback);
+          secondObserver = observer2;
+          const errorSpy = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => {});
+
+          Fantom.runTask(() => {
+            observer1.observe(node, {childList: true});
+            observer2.observe(node, {childList: true});
+            root.render(
+              <View ref={nodeRef}>
+                <View />
+              </View>,
+            );
+          });
+
+          expect(errorSpy).toHaveBeenCalledTimes(1);
+          expect(errorSpy.mock.lastCall[0]).toBe(error);
+          expect(notifiedObservers).toHaveLength(2);
+          expect(notifiedObservers).toContain(observer1);
+          expect(notifiedObservers).toContain(observer2);
+        });
+      });
+
       it('should report changes to multiple observers observing the same subtree', () => {
         const node1Ref = createRef<HostInstance>();
         const node2Ref = createRef<HostInstance>();

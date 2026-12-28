@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -35,49 +36,13 @@ const {DEPS_NAMESPACES} = require('./headers-spec');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-type Identity = {
-  pod: string, // pod folder name in Headers/ (specName with '-' -> '_')
-  spec: string, // (sub)spec name the header came from
-  namespacedPath: string, // path inside the xcframework Headers/ dir
-  source: string, // repo-relative path to the physical file
-  bareAlias?: boolean, // synthetic root-level alias (React_RCTAppDelegate rule)
-};
-
-type IncludeRef = {
-  token: string, // text between <> or ""
-  cxxGuarded: boolean, // true when only reachable under #ifdef __cplusplus
-};
-
-type HeaderEntry = {
-  naturalPath: string,
-  identities: Array<Identity>,
-  lang: 'objc' | 'objcxx' | 'cxx' | 'c',
-  bucket: 'objc-modular-candidate' | 'objc-blocked' | 'objcxx' | 'cxx',
-  includes: {
-    internal: Array<{naturalPath: string, cxxGuarded: boolean}>,
-    thirdParty: Array<{lib: string, token: string, cxxGuarded: boolean}>,
-    hermes: Array<string>,
-    system: Array<string>,
-    std: Array<{token: string, cxxGuarded: boolean}>,
-    metaInternal: Array<string>,
-    otherPlatform: Array<string>,
-    notShipped: Array<string>,
-    unresolved: Array<string>,
-    // Quoted includes that do not resolve to a shipped header. Fine inside the
-    // framework binary's own compilation, but a consumer compiling the shipped
-    // header hits "file not found" (source builds mask this via pod header
-    // maps). Gated by the include-health ratchet (headers-verify.js).
-    quotedNotShipped: Array<string>,
-  },
-};
-*/
 // Third-party C++ libraries that RN's public headers re-expose (Tier 3 of the
 // modularization doc). Keyed by the first include-path segment. Single source
 // of truth: the spec's DEPS_NAMESPACES (the ReactNativeDependenciesHeaders
 // sidecar's namespace set) — a new third-party dep is declared ONCE and the
 // include classifier, the sidecar emitter, and the headers gate all follow.
-const THIRD_PARTY_LIBS /*: Set<string> */ = new Set(DEPS_NAMESPACES);
+/** @type {Set<string>} */
+const THIRD_PARTY_LIBS = new Set(DEPS_NAMESPACES);
 
 // Apple SDK / platform include roots (first path segment). Includes resolving
 // here are "system": always modular or always available, never our problem.
@@ -131,27 +96,31 @@ const SDK_PREFIXES = new Set([
  * `__cplusplus` or is unreachable in the iOS packaged layout. Returns the
  * include list and language-marker observations. Heuristic by design: unknown
  * #if logic is treated as "other" and scanned conservatively.
+ *
+ * @type {(text: string) => {
+ *   includes: Array<{token: string, cxxGuarded: boolean}>,
+ *   hasObjC: boolean,
+ *   hasUnguardedCxx: boolean,
+ *   hasGuardedCxx: boolean,
+ * }}
  */
-function scanHeader(text /*: string */) /*: {
-  includes: Array<IncludeRef>,
-  hasObjC: boolean,
-  hasUnguardedCxx: boolean,
-  hasGuardedCxx: boolean,
-} */ {
-  const includes /*: Array<IncludeRef> */ = [];
+function scanHeader(text) {
+  // token: text between <> or ""; cxxGuarded: true when only reachable under
+  // #ifdef __cplusplus.
+  /** @type {Array<{token: string, cxxGuarded: boolean}>} */
+  const includes = [];
   let hasObjC = false;
   let hasUnguardedCxx = false;
   let hasGuardedCxx = false;
 
   // Stack frames: 'cpp' (only under __cplusplus), 'notcpp', 'inactive'
   // (known to be excluded from an iOS build), or 'other'.
-  const stack /*: Array<'cpp' | 'notcpp' | 'inactive' | 'other'> */ = [];
+  /** @type {Array<'cpp' | 'notcpp' | 'inactive' | 'other'>} */
+  const stack = [];
   const inCxxOnly = () => stack.includes('cpp');
   const isInactive = () => stack.includes('inactive');
-  const isKnownInactiveIosCondition = (
-    directive /*: string */,
-    expression /*: string */,
-  ) /*: boolean */ => {
+  /** @type {(directive: string, expression: string) => boolean} */
+  const isKnownInactiveIosCondition = (directive, expression) => {
     const trimmed = expression.trim();
     if (directive === 'ifdef') {
       return trimmed === 'ANDROID' || trimmed === 'USE_WINUI_FABRIC';
@@ -278,18 +247,15 @@ function scanHeader(text /*: string */) /*: {
 
 // Meta-internal headers referenced behind RN_DISABLE_OSS_PLUGIN_HEADER (the
 // FB*Plugins pattern) or fbjni/FBI18n — never resolvable in OSS, by design.
-const META_INTERNAL_RE /*: RegExp */ =
-  /^(fbjni|FBI18n)\/|^React\/FB\w+Plugins\.h$/;
+/** @type {RegExp} */
+const META_INTERNAL_RE = /^(fbjni|FBI18n)\/|^React\/FB\w+Plugins\.h$/;
 // Non-Apple platform headers (Android-only branches in shared headers).
 const OTHER_PLATFORM_PREFIXES = new Set(['android', 'jni']);
 
 // C++ standard library headers have no slash and no extension (<memory>);
 // C standard headers have no slash and a .h (<stdio.h>).
-function classifyExternal(
-  token /*: string */,
-  ownNamespaces /*: Set<string> */,
-  rootFolder /*: string */,
-) /*: string */ {
+/** @type {(token: string, ownNamespaces: Set<string>, rootFolder: string) => string} */
+function classifyExternal(token, ownNamespaces, rootFolder) {
   const first = token.split('/')[0];
   if (THIRD_PARTY_LIBS.has(first)) {
     return 'thirdParty';
@@ -321,22 +287,28 @@ function classifyExternal(
   return 'unresolved';
 }
 
-function buildInventory(rootFolder /*: string */) /*: {
-  entries: Map<string, HeaderEntry>,
-  sourceToNatural: Map<string, Array<string>>,
-  collisions: Array<{naturalPath: string, sources: Array<string>}>,
-} */ {
+/**
+ * @type {(rootFolder: string) => {
+ *   entries: Map<string, import('./types').HeaderEntry>,
+ *   sourceToNatural: Map<string, Array<string>>,
+ *   collisions: Array<{naturalPath: string, sources: Array<string>}>,
+ * }}
+ */
+function buildInventory(rootFolder) {
   const podSpecsWithHeaderFiles = getHeaderFilesFromPodspecs(rootFolder);
 
   // naturalPath -> entry skeleton; absolute source -> naturalPaths it serves.
-  const entries /*: Map<string, HeaderEntry> */ = new Map();
-  const sourceToNatural /*: Map<string, Array<string>> */ = new Map();
-  const naturalToSources /*: Map<string, Set<string>> */ = new Map();
+  /** @type {Map<string, import('./types').HeaderEntry>} */
+  const entries = new Map();
+  /** @type {Map<string, Array<string>>} */
+  const sourceToNatural = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const naturalToSources = new Map();
 
   const addIdentity = (
-    naturalPath /*: string */,
-    identity /*: Identity */,
-    absSource /*: string */,
+    /** @type {string} */ naturalPath,
+    /** @type {import('./types').Identity} */ identity,
+    /** @type {string} */ absSource,
   ) => {
     let entry = entries.get(naturalPath);
     if (!entry) {
@@ -394,7 +366,8 @@ function buildInventory(rootFolder /*: string */) /*: {
         ) {
           naturalPath = `${podName}/${naturalPath}`;
         }
-        const identity /*: Identity */ = {
+        /** @type {import('./types').Identity} */
+        const identity = {
           pod: podName,
           spec: headerMap.specName,
           namespacedPath: path.join(podName, header.target),
@@ -435,11 +408,8 @@ function buildInventory(rootFolder /*: string */) /*: {
   return {entries, sourceToNatural, collisions};
 }
 
-function classifyEntries(
-  entries /*: Map<string, HeaderEntry> */,
-  sourceToNatural /*: Map<string, Array<string>> */,
-  rootFolder /*: string */,
-) /*: void */ {
+/** @type {(entries: Map<string, import('./types').HeaderEntry>, sourceToNatural: Map<string, Array<string>>, rootFolder: string) => void} */
+function classifyEntries(entries, sourceToNatural, rootFolder) {
   // RN's own top-level include namespaces, derived from the shipped set, so
   // "in our namespace but not shipped" is detectable.
   const ownNamespaces = new Set(
@@ -529,8 +499,10 @@ function classifyEntries(
 
   // Fixpoint over UNGUARDED edges only: what an Obj-C (non-C++) consumer of
   // this header actually pulls in. Decides modularizability of the ObjC surface.
-  const reachesCxx /*: Map<string, boolean> */ = new Map();
-  const reachesTp /*: Map<string, Set<string>> */ = new Map();
+  /** @type {Map<string, boolean>} */
+  const reachesCxx = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const reachesTp = new Map();
   for (const [naturalPath, entry] of entries) {
     reachesCxx.set(
       naturalPath,
@@ -587,9 +559,11 @@ function classifyEntries(
   }
 }
 
-function main() /*: void */ {
+/** @type {() => void} */
+function main() {
   const argv = process.argv.slice(2);
-  const getFlag = (name /*: string */) /*: ?string */ => {
+  /** @type {(name: string) => string | null | undefined} */
+  const getFlag = name => {
     const i = argv.indexOf(name);
     return i >= 0 && i + 1 < argv.length ? argv[i + 1] : null;
   };
@@ -629,11 +603,13 @@ if (require.main === module) {
  * In-memory inventory for tooling that needs the classified header set
  * without going through the JSON manifest on disk (e.g. the prebuild compose
  * step feeding headers-spec.planFromInventory).
+ *
+ * @type {(rootFolder: string) => {
+ *   headers: Array<import('./types').HeaderEntry>,
+ *   collisions: Array<{naturalPath: string, sources: Array<string>}>,
+ * }}
  */
-function computeInventory(rootFolder /*: string */) /*: {
-  headers: Array<HeaderEntry>,
-  collisions: Array<{naturalPath: string, sources: Array<string>}>,
-} */ {
+function computeInventory(rootFolder) {
   const {entries, sourceToNatural, collisions} = buildInventory(rootFolder);
   classifyEntries(entries, sourceToNatural, rootFolder);
   return {
