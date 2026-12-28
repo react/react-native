@@ -7,6 +7,10 @@
 
 package com.facebook.react.modules.intent
 
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -23,6 +27,8 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class IntentModuleTest {
@@ -63,6 +69,32 @@ class IntentModuleTest {
     verify(context, times(2)).addLifecycleEventListener(any())
     assertThat(promise.resolved).isEqualTo(0)
     assertThat(promise.rejected).isEqualTo(0)
+  }
+
+  /**
+   * openURL normalizes the scheme, so canOpenURL must too: "HTTPS://..." can be opened, and
+   * canOpenURL has to agree with that.
+   */
+  @Test
+  fun canOpenURL_withUpperCaseScheme_resolvesTrueWhenAnAppHandlesTheLowerCaseScheme() {
+    val packageManager = RuntimeEnvironment.getApplication().packageManager
+    val browser = ComponentName("com.example.browser", "com.example.browser.BrowserActivity")
+    val shadowPackageManager = shadowOf(packageManager)
+    shadowPackageManager.addActivityIfNotPresent(browser)
+    shadowPackageManager.addIntentFilterForActivity(
+        browser,
+        IntentFilter(Intent.ACTION_VIEW).apply {
+          addCategory(Intent.CATEGORY_DEFAULT)
+          addDataScheme("https")
+        },
+    )
+    whenever(context.packageManager).thenReturn(packageManager)
+
+    val promise = SimplePromise()
+    intentModule.canOpenURL("HTTPS://example.com", promise)
+
+    assertThat(promise.resolved).isEqualTo(1)
+    assertThat(promise.value).isEqualTo(true)
   }
 
   internal class SimplePromise : Promise {
