@@ -288,12 +288,6 @@ DOMRect getBoundingClientRect(
     bool includeTransform,
     const LayoutableShadowNode::TransformOverrideProvider*
         transformOverrideProvider) {
-  auto shadowNodeInCurrentRevision =
-      getShadowNodeInRevision(currentRevision, shadowNode);
-  if (shadowNodeInCurrentRevision == nullptr) {
-    return DOMRect{};
-  }
-
   auto layoutMetrics = getLayoutMetricsFromRoot(
       *currentRevision,
       shadowNode,
@@ -510,18 +504,29 @@ RNMeasureRect measure(
     const ShadowNode& shadowNode,
     const LayoutableShadowNode::TransformOverrideProvider*
         transformOverrideProvider) {
-  auto shadowNodeInCurrentRevision =
-      getShadowNodeInRevision(currentRevision, shadowNode);
-  if (shadowNodeInCurrentRevision == nullptr) {
-    return RNMeasureRect{};
-  }
+  LayoutableShadowNode::LayoutInspectingPolicy policy{
+      .includeTransform = true,
+      .includeViewportOffset = false,
+      .transformOverrideProvider = transformOverrideProvider};
 
-  auto layoutMetrics = getLayoutMetricsFromRoot(
-      *currentRevision,
-      *shadowNodeInCurrentRevision,
-      {.includeTransform = true,
-       .includeViewportOffset = false,
-       .transformOverrideProvider = transformOverrideProvider});
+  std::shared_ptr<const ShadowNode> shadowNodeInCurrentRevision;
+  LayoutMetrics layoutMetrics;
+  if (ShadowNode::sameFamily(*currentRevision, shadowNode)) {
+    shadowNodeInCurrentRevision = currentRevision;
+    layoutMetrics =
+        getLayoutMetricsFromRoot(*currentRevision, shadowNode, policy);
+  } else {
+    // Both the node and its layout metrics come from the same ancestors, so
+    // look them up only once.
+    auto ancestors = shadowNode.getFamily().getAncestors(*currentRevision);
+    if (ancestors.empty()) {
+      return RNMeasureRect{};
+    }
+    const auto& [parentNode, childIndex] = ancestors.back();
+    shadowNodeInCurrentRevision = parentNode.get().getChildren().at(childIndex);
+    layoutMetrics =
+        LayoutableShadowNode::computeRelativeLayoutMetrics(ancestors, policy);
+  }
 
   if (layoutMetrics == EmptyLayoutMetrics) {
     return RNMeasureRect{};
@@ -549,15 +554,9 @@ DOMRect measureInWindow(
     const ShadowNode& shadowNode,
     const LayoutableShadowNode::TransformOverrideProvider*
         transformOverrideProvider) {
-  auto shadowNodeInCurrentRevision =
-      getShadowNodeInRevision(currentRevision, shadowNode);
-  if (shadowNodeInCurrentRevision == nullptr) {
-    return DOMRect{};
-  }
-
   auto layoutMetrics = getLayoutMetricsFromRoot(
       *currentRevision,
-      *shadowNodeInCurrentRevision,
+      shadowNode,
       {.includeTransform = true,
        .includeViewportOffset = true,
        .transformOverrideProvider = transformOverrideProvider});
@@ -579,12 +578,6 @@ std::optional<DOMRect> measureLayout(
     const RootShadowNode::Shared& currentRevision,
     const ShadowNode& shadowNode,
     const ShadowNode& relativeToShadowNode) {
-  auto shadowNodeInCurrentRevision =
-      getShadowNodeInRevision(currentRevision, shadowNode);
-  if (shadowNodeInCurrentRevision == nullptr) {
-    return std::nullopt;
-  }
-
   auto relativeToShadowNodeInCurrentRevision =
       getShadowNodeInRevision(currentRevision, relativeToShadowNode);
   if (relativeToShadowNodeInCurrentRevision == nullptr) {
@@ -593,7 +586,7 @@ std::optional<DOMRect> measureLayout(
 
   auto layoutMetrics = getLayoutMetricsFromRoot(
       *relativeToShadowNodeInCurrentRevision,
-      *shadowNodeInCurrentRevision,
+      shadowNode,
       {.includeTransform = false});
 
   if (layoutMetrics == EmptyLayoutMetrics) {
