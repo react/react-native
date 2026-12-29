@@ -19,9 +19,11 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import com.facebook.react.R
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.HasElevatedDescendantCache
 import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactStylesDiffMap
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -45,6 +47,39 @@ class ReactViewGroupTest {
   fun tearDown() {
     @Suppress("DEPRECATION")
     com.facebook.react.config.ReactFeatureFlags.dispatchPointerEvents = false
+  }
+
+  @Test
+  fun `backfaceVisibility - removing it shows a view that is turned away`() {
+    val manager = ReactViewManager()
+    val view = ReactViewGroup(context)
+    view.rotationY = 180f
+    manager.updateProperties(
+        view,
+        ReactStylesDiffMap(JavaOnlyMap.of("backfaceVisibility", "hidden")),
+    )
+    assertThat(view.alpha).isEqualTo(0f)
+
+    manager.updateProperties(view, ReactStylesDiffMap(JavaOnlyMap.of("backfaceVisibility", null)))
+
+    assertThat(view.alpha).isEqualTo(1f)
+  }
+
+  @Test
+  fun `backfaceVisibility - auto shows a view that is turned away`() {
+    val manager = ReactViewManager()
+    val view = ReactViewGroup(context)
+    view.rotationY = 180f
+    manager.updateProperties(
+        view,
+        ReactStylesDiffMap(JavaOnlyMap.of("opacity", 0.5, "backfaceVisibility", "hidden")),
+    )
+    assertThat(view.alpha).isEqualTo(0f)
+
+    // Props diffing sends "auto" for a removed value
+    manager.updateProperties(view, ReactStylesDiffMap(JavaOnlyMap.of("backfaceVisibility", "auto")))
+
+    assertThat(view.alpha).isEqualTo(0.5f)
   }
 
   @Test

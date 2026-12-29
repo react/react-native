@@ -1153,8 +1153,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
     setBackfaceVisibilityDependantOpacity()
   }
 
-  public fun setBackfaceVisibility(backfaceVisibility: String) {
-    backfaceVisible = "visible" == backfaceVisibility
+  public fun setBackfaceVisibility(backfaceVisibility: String?) {
+    backfaceVisible = "hidden" != backfaceVisibility
     setBackfaceVisibilityDependantOpacity()
   }
 
