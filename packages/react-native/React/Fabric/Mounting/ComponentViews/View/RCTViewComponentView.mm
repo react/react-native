@@ -460,6 +460,7 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
   } else {
     [self.currentContainerView insertSubview:childComponentView atIndex:index];
   }
+  [self _updateShadowPathFromCoveringChild];
 }
 
 - (void)unmountChildComponentView:(UIView<RCTComponentViewProtocol> *)childComponentView index:(NSInteger)index
@@ -498,6 +499,7 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
   }
 
   [childComponentView removeFromSuperview];
+  [self _updateShadowPathFromCoveringChild];
 }
 
 - (void)_updateRemoveClippedSubviewsState
@@ -1082,12 +1084,13 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   if ((updateMask & RNComponentViewUpdateMaskProps) != 0) {
     [self updateBackgroundImageURLRequests];
   }
-  if (!_needsInvalidateLayer) {
-    return;
+  if (_needsInvalidateLayer) {
+    _needsInvalidateLayer = NO;
+    [self invalidateLayer];
+  } else {
+    // Opacity, transform and layout changes don't invalidate the layer.
+    [self _updateSuperviewShadowPath];
   }
-
-  _needsInvalidateLayer = NO;
-  [self invalidateLayer];
 }
 
 - (void)prepareForRecycle
@@ -1469,6 +1472,78 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   return effectiveContentView;
 }
 
+// A shadow without a `shadowPath` is rendered from the layer's pixels, offscreen
+// on every frame. A view without a background often only carries the shadow for
+// a single child that holds the background, the corner radii and
+// `overflow: 'hidden'` (`overflow` on the view itself would clip the shadow).
+// Then the view's pixels are exactly the child's rounded rect, which can be the
+// shadow path. Returns NULL (falling back to a pixel-based shadow) unless
+// nothing else could contribute to the shadow. Decides from props rather than
+// from layers, which `_invalidateLayer` may not have built yet.
+- (CGPathRef)_copyShadowPathFromCoveringChild CF_RETURNS_RETAINED
+{
+  // Subclasses can draw their own content and don't refresh the path when the
+  // child changes.
+  if (![self isMemberOfClass:[RCTViewComponentView class]] || self.effectiveContentView != self ||
+      _containerView != nil || self.subviews.count != 1) {
+    return NULL;
+  }
+
+  // Cheap checks of the child first: they change while it animates.
+  UIView *subview = self.subviews.firstObject;
+  if (![subview isMemberOfClass:[RCTViewComponentView class]]) {
+    return NULL;
+  }
+  RCTViewComponentView *child = (RCTViewComponentView *)subview;
+  CALayer *childLayer = child.layer;
+  if (child.hidden || childLayer.opacity < 1 || !CATransform3DIsIdentity(childLayer.transform) ||
+      !child.clipsToBounds || child->_containerView != nil || !CGRectEqualToRect(child.frame, self.bounds) ||
+      childLayer.shadowOpacity > 0 || child.effectiveContentView != child ||
+      CGColorGetAlpha([child->_backgroundColor resolvedColorWithTraitCollection:child.traitCollection].CGColor) <=
+          0.999) {
+    return NULL;
+  }
+
+  const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+  const auto &borderWidths = borderMetrics.borderWidths;
+  if (_props->outlineWidth != 0 || !_props->boxShadow.empty() || !_props->backgroundImage.empty() ||
+      !_props->filter.empty() || borderWidths.left != 0 || borderWidths.top != 0 || borderWidths.right != 0 ||
+      borderWidths.bottom != 0 ||
+      CGColorGetAlpha([_backgroundColor resolvedColorWithTraitCollection:self.traitCollection].CGColor) > 0) {
+    return NULL;
+  }
+
+  const auto childBorderMetrics = child->_props->resolveBorderMetrics(child->_layoutMetrics);
+  const RCTCornerInsets cornerInsets =
+      RCTGetCornerInsets(RCTCornerRadiiFromBorderRadii(childBorderMetrics.borderRadii), UIEdgeInsetsZero);
+  return RCTPathCreateWithRoundedRect(child.frame, cornerInsets, nil, NO);
+}
+
+// Updates the shadow path of a view whose shadow may come from its covering
+// child, after its children or that child changed.
+- (void)_updateShadowPathFromCoveringChild
+{
+  CALayer *layer = self.layer;
+  // A subclass may set a shadow path of its own.
+  if (![self isMemberOfClass:[RCTViewComponentView class]] || layer.shadowOpacity <= 0 ||
+      CGColorGetAlpha(layer.shadowColor) <= 0 ||
+      CGColorGetAlpha([_backgroundColor resolvedColorWithTraitCollection:self.traitCollection].CGColor) > 0.999) {
+    return;
+  }
+  CGPathRef childShadowPath = [self _copyShadowPathFromCoveringChild];
+  layer.shadowPath = childShadowPath;
+  CGPathRelease(childShadowPath);
+}
+
+// Lets the parent re-check whether this view still gives its shadow its shape.
+- (void)_updateSuperviewShadowPath
+{
+  UIView *superview = self.superview;
+  if ([superview isMemberOfClass:[RCTViewComponentView class]] && superview.layer.shadowOpacity > 0) {
+    [(RCTViewComponentView *)superview _updateShadowPathFromCoveringChild];
+  }
+}
+
 // Keep `layerColorsDifferBetweenTraitCollection:andTraitCollection:` in sync with the colors used here.
 - (void)invalidateLayer
 {
@@ -1478,6 +1553,8 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   [self.traitCollection performAsCurrentTraitCollection:^{
     [self _invalidateLayer];
   }];
+  // The background color or the corners may have changed.
+  [self _updateSuperviewShadowPath];
 }
 
 - (void)_invalidateLayer
@@ -1522,6 +1599,11 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       CGPathRef shadowPath = RCTPathCreateWithRoundedRect(self.bounds, cornerInsets, nil, NO);
       layer.shadowPath = shadowPath;
       CGPathRelease(shadowPath);
+    } else if (CGPathRef childShadowPath = [self _copyShadowPathFromCoveringChild]) {
+      // The only content is a child that covers the view with a solid, clipped
+      // rounded rect, so the shadow has the child's shape.
+      layer.shadowPath = childShadowPath;
+      CGPathRelease(childShadowPath);
     } else {
       // Can't accurately calculate box shadow, so fall back to pixel-based shadow.
       layer.shadowPath = nil;
