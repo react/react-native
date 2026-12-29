@@ -9,19 +9,26 @@
 
 package com.facebook.react.fabric
 
+import android.view.View
+import com.facebook.react.R
 import com.facebook.react.ReactRootView
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactTestHelper
 import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.fabric.mounting.MountingManager.MountItemExecutor
 import com.facebook.react.fabric.mounting.SurfaceMountingManager
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.ImportantForInteractionHelper
+import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,9 +64,14 @@ class SurfaceMountingManagerTest {
     themedReactContext = ThemedReactContext(reactContext, reactContext, null, -1)
     mountingManager =
         MountingManager(
-            ViewManagerRegistry(listOf<ViewManager<*, *>>(ReactViewManager())),
+            ViewManagerRegistry(listOf<ViewManager<*, *>>(ReactViewManager(), PlainViewManager())),
             MountItemExecutor {},
         )
+  }
+
+  @After
+  fun tearDown() {
+    ReactNativeFeatureFlags.dangerouslyReset()
   }
 
   private fun startSurface(): SurfaceMountingManager {
@@ -194,5 +206,33 @@ class SurfaceMountingManagerTest {
 
     smm.preallocateView("RCTView", 42, JavaOnlyMap.of(), null, true)
     assertThat(smm.getViewExists(42)).isTrue()
+  }
+
+  @Test
+  fun createView_tagsViewsWithoutPointerEventsAsAuto() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    val smm = startSurface()
+
+    smm.createView(PlainViewManager.NAME, 42, JavaOnlyMap.of(), null, null, true)
+
+    assertThat(smm.getView(42).getTag(R.id.important_for_interaction))
+        .isEqualTo(
+            ImportantForInteractionHelper.IMPORTANT_FOR_INTERACTION_AUTO_CSSPOINTEREVENTSAUTO
+        )
+  }
+}
+
+private class PlainViewManager : SimpleViewManager<View>() {
+  override fun getName(): String = NAME
+
+  override fun createViewInstance(reactContext: ThemedReactContext): View = View(reactContext)
+
+  companion object {
+    const val NAME = "PlainView"
   }
 }
