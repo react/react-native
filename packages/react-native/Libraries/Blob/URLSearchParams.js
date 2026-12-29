@@ -10,6 +10,29 @@
 
 import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 
+// Matches one percent-encoded UTF-8 character, or a single byte that isn't part
+// of one.
+const PERCENT_ENCODED_CHARACTER_REGEX =
+  /%[c-d][0-9a-f]%[89ab][0-9a-f]|%e[0-9a-f](?:%[89ab][0-9a-f]){2}|%f[0-7](?:%[89ab][0-9a-f]){3}|%[0-9a-f]{2}/gi;
+
+function decodeQueryComponent(component: string): string {
+  const input = component.replace(/\+/g, ' ');
+  try {
+    return decodeURIComponent(input);
+  } catch {
+    // `decodeURIComponent` throws on malformed input, but parsing a query never
+    // fails: a `%` that doesn't start an escape is kept, and bytes that aren't
+    // valid UTF-8 are replaced.
+    return input.replace(PERCENT_ENCODED_CHARACTER_REGEX, encoded => {
+      try {
+        return decodeURIComponent(encoded);
+      } catch {
+        return '\uFFFD';
+      }
+    });
+  }
+}
+
 // Small subset from whatwg-url: https://github.com/jsdom/whatwg-url/tree/master/src
 // The reference code bloat comes from Unicode issues with URLs, so those won't work here.
 export class URLSearchParams {
@@ -36,9 +59,7 @@ export class URLSearchParams {
           if (!pair) {
             return;
           }
-          const [key, value] = pair
-            .split('=')
-            .map(part => decodeURIComponent(part.replace(/\+/g, ' ')));
+          const [key, value] = pair.split('=').map(decodeQueryComponent);
           this.append(key, value);
         });
     } else if (Array.isArray(params)) {
