@@ -100,7 +100,7 @@ component MultiColumnExample() {
       key: string,
       isViewable: boolean,
       item: {columns: Array<any>, ...},
-      index: ?number,
+      index: number | null,
       section?: any,
       ...
     }>,

@@ -264,7 +264,7 @@ class VirtualizedSectionList<
     // Key of the section or combined key for section + item
     key: string,
     // Relative index within the section
-    index: ?number,
+    index: number | null,
     // True if this is the section header
     header?: ?boolean,
     leadingItem?: ?ItemT,
