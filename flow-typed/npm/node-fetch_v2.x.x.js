@@ -26,7 +26,7 @@ declare module 'node-fetch' {
     ...
   };
 
-  declare class Request mixins Body {
+  declare class Request extends Body {
     constructor(
       input: string | {href: string, ...} | Request,
       init?: RequestInit,
@@ -142,7 +142,7 @@ declare module 'node-fetch' {
     bodyUsed: boolean;
   }
 
-  declare class Response mixins Body {
+  declare class Response extends Body {
     constructor(body?: BodyInit, init?: ResponseInit): this;
     clone(): Response;
     error(): Response;
