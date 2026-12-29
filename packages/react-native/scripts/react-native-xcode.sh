@@ -93,7 +93,7 @@ HERMES_ENGINE_PATH="$PODS_ROOT/hermes-engine"
 # rejects.
 if [[ ( -z "$PODS_ROOT" || ! -d "$PODS_ROOT" ) && ! -f "$HERMES_CLI_PATH" ]]; then
   NODE_HERMESC=$(RN_DIR="$REACT_NATIVE_DIR" "$NODE_BINARY" --print \
-    "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', {paths: [process.env.RN_DIR]})), 'hermesc', 'osx-bin', 'hermesc')" \
+    "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', {paths: [require('fs').realpathSync(process.env.RN_DIR)]})), 'hermesc', 'osx-bin', 'hermesc')" \
     2>/dev/null || true)
   if [[ -n "$NODE_HERMESC" && -f "$NODE_HERMESC" ]]; then
     HERMES_CLI_PATH="$NODE_HERMESC"
