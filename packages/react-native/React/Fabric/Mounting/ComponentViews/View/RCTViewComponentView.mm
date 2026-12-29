@@ -1951,7 +1951,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       .circularCorners = hasCircularCornerBorder,
       .size = RCTSizeFromCGSize(self.layer.bounds.size),
   };
-  if (canKeepLayers && !_props->boxShadow.empty() && _boxShadowLayers.count == _props->boxShadow.size() &&
+  if (canKeepLayers && !_props->boxShadow.empty() && _boxShadowLayers.count > 0 &&
       RCTLayersAreSublayersOf(_boxShadowLayers, layer) && _layerInputs->boxShadow == boxShadowInputs) {
     // The box shadow layers are up to date.
   } else {
@@ -1969,13 +1969,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       const CALayerCornerCurve shadowCornerCurve = hasCircularCornerBorder
           ? kCACornerCurveCircular
           : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
-      for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
-        CALayer *shadowLayer = RCTGetBoxShadowLayerWithCornerCurve(
-            *it,
-            RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-            RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-            self.layer.bounds.size,
-            shadowCornerCurve);
+      for (CALayer *shadowLayer in RCTGetBoxShadowLayers(
+               _props->boxShadow,
+               RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+               RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+               self.layer.bounds.size,
+               shadowCornerCurve)) {
         // Below the border and the children, as CSS paints box shadows
         // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
         // background, unlike CSS, but are masked to outside the border box.

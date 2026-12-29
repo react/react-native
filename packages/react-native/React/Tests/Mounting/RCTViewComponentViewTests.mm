@@ -1756,4 +1756,45 @@ class ScopedClipToPaddingBoxFeatureFlags {
   XCTAssertEqual(view.layer.maskedCorners, kAllCorners);
 }
 
+- (void)testOutsetShadowsShareOneLayerThatIsKeptWhenTheyDoNotChange
+{
+  RCTViewComponentView *view = [RCTViewComponentView new];
+  auto props = std::make_shared<ViewProps>();
+  props->backgroundColor = whiteColor();
+  props->borderRadii.all = ValueUnit{12, UnitType::Point};
+  props->boxShadow = {
+      BoxShadow{.offsetY = 10, .blurRadius = 15, .spreadDistance = -3, .color = blackColor()},
+      BoxShadow{.offsetY = 4, .blurRadius = 6, .spreadDistance = -4, .color = blackColor()},
+  };
+  LayoutMetrics layoutMetrics;
+  layoutMetrics.frame.size = {100, 60};
+  [view updateProps:props oldProps:ViewShadowNode::defaultSharedProps()];
+  [view updateLayoutMetrics:layoutMetrics oldLayoutMetrics:EmptyLayoutMetrics];
+  [view finalizeUpdates:RNComponentViewUpdateMaskAll];
+
+  NSArray<CALayer *> *shadowLayers = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(shadowLayers.count, 1u);
+  CALayer *shadowsLayer = shadowLayers.firstObject;
+  XCTAssertNotNil(shadowsLayer.mask);
+  XCTAssertEqual(shadowsLayer.sublayers.count, 2u);
+  XCTAssertTrue(shadowsLayer.superlayer == view.layer);
+
+  // Another prop changes: the shadows don't, so their layer is kept.
+  auto updated = std::make_shared<ViewProps>(*props);
+  updated->backgroundColor = blackColor();
+  [view updateProps:updated oldProps:props];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertEqualObjects([view valueForKey:@"_boxShadowLayers"], @[ shadowsLayer ]);
+
+  // A third shadow replaces the layer.
+  auto threeShadows = std::make_shared<ViewProps>(*updated);
+  threeShadows->boxShadow.push_back(BoxShadow{.offsetY = 1, .blurRadius = 2, .color = blackColor()});
+  [view updateProps:threeShadows oldProps:updated];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  NSArray<CALayer *> *replaced = [view valueForKey:@"_boxShadowLayers"];
+  XCTAssertEqual(replaced.count, 1u);
+  XCTAssertNotEqual(replaced.firstObject, shadowsLayer);
+  XCTAssertEqual(replaced.firstObject.sublayers.count, 3u);
+}
+
 @end
