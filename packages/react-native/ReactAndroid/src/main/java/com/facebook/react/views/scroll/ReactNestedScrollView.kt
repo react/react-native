@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<66aaf543604d8655ee8801a948754d0e>>
+ * @generated SignedSource<<e146f813f1f08934a92690e6894b2142>>
  */
 
 /**
@@ -274,6 +274,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     fadingEdgeLengthEnd = 0
     emittedOverScrollSinceScrollBegin = false
     scrollsChildToFocus = true
+    BackgroundStyleApplicator.syncClipToOutline(this)
   }
 
   internal fun recycleView() {
@@ -404,6 +405,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
           )
         }
     ImportantForInteractionHelper.setImportantForInteraction(this, pointerEvents, _overflow)
+    BackgroundStyleApplicator.syncClipToOutline(this)
     invalidate()
   }
 

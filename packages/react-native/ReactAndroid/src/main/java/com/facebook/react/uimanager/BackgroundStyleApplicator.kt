@@ -25,6 +25,7 @@ import androidx.annotation.ColorInt
 import com.facebook.react.R
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PixelUtil.pxToDp
 import com.facebook.react.uimanager.drawable.BackgroundDrawable
@@ -255,6 +256,7 @@ public object BackgroundStyleApplicator {
 
     compositeBackgroundDrawable.outline?.borderRadius = compositeBackgroundDrawable.borderRadius
     compositeBackgroundDrawable.invalidateSelf()
+    syncClipToOutline(view)
   }
 
   /**
@@ -366,6 +368,7 @@ public object BackgroundStyleApplicator {
   public fun setOutlineWidth(view: View, width: Float) {
     val outline = ensureOutlineDrawable(view)
     outline.outlineWidth = width.dpToPx()
+    syncClipToOutline(view)
   }
 
   /**
@@ -434,6 +437,7 @@ public object BackgroundStyleApplicator {
     view.background =
         ensureCompositeBackgroundDrawable(view)
             .withNewShadows(outerShadows = outerShadows, innerShadows = innerShadows)
+    syncClipToOutline(view)
   }
 
   /**
@@ -467,6 +471,7 @@ public object BackgroundStyleApplicator {
     val compositeBackgroundDrawable = ensureCompositeBackgroundDrawable(view)
     updateRippleMaskBorderRadius(drawable, compositeBackgroundDrawable.borderRadius)
     view.background = compositeBackgroundDrawable.withNewFeedbackUnderlay(drawable)
+    syncClipToOutline(view)
   }
 
   /**
@@ -478,6 +483,7 @@ public object BackgroundStyleApplicator {
   internal fun setFeedbackOverlay(view: View, drawable: Drawable?) {
     updateRippleMaskBorderRadius(drawable, getCompositeBackgroundDrawable(view)?.borderRadius)
     view.foreground = drawable
+    syncClipToOutline(view)
   }
 
   /**
@@ -603,6 +609,44 @@ public object BackgroundStyleApplicator {
     val bottom = (view.height.toFloat() - computedBorderInsets.bottom.dpToPx()).toInt()
 
     outRect.set(left, top, right, bottom)
+  }
+
+  /**
+   * Syncs [View.getClipToOutline] with a rounded overflow clip, so that systems inspecting the view
+   * see the rounded corners that [clipToPaddingBox] applies on the canvas. The outline clip also
+   * clips the view's own drawing, so it is skipped when the view draws outside its border box, has
+   * a filter, or has a custom outline provider. An outline clip that something else set, such as
+   * [updatePaddingBoxOutlineClip], is left alone.
+   *
+   * @param view The view whose overflow, background, foreground or filter changed
+   */
+  @JvmStatic
+  @JvmName("internal_syncClipToOutline")
+  internal fun syncClipToOutline(view: View) {
+    if (
+        view !is ReactOverflowView || !ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow()
+    ) {
+      return
+    }
+    val composite = getCompositeBackgroundDrawable(view)
+    val clip =
+        composite != null &&
+            view.overflow.let { it != null && it != ViewProps.VISIBLE } &&
+            composite.borderRadius?.hasRoundedBorders() == true &&
+            composite.outerShadows.isEmpty() &&
+            (composite.outline?.outlineWidth ?: 0f) == 0f &&
+            composite.feedbackUnderlay == null &&
+            view.foreground == null &&
+            view.getTag(R.id.filter) == null &&
+            view.outlineProvider === ViewOutlineProvider.BACKGROUND
+    val ownsOutlineClip = view.getTag(R.id.overflow_outline_clip) == true
+    if (clip && !ownsOutlineClip && !view.clipToOutline) {
+      view.setTag(R.id.overflow_outline_clip, true)
+      view.clipToOutline = true
+    } else if (!clip && ownsOutlineClip) {
+      view.setTag(R.id.overflow_outline_clip, null)
+      view.clipToOutline = false
+    }
   }
 
   /**
