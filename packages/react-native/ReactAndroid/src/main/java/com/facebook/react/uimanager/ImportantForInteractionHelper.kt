@@ -31,6 +31,9 @@ internal object ImportantForInteractionHelper {
 
   const val IMPORTANT_FOR_INTERACTION_DONT_CLIP_DESCENDANTS: Int = 0x10
 
+  /** What the view draws doesn't hide the views behind it. */
+  const val IMPORTANT_FOR_INTERACTION_TRANSPARENT_FOR_VISUALS: Int = 0x80
+
   /**
    * Sets the important_for_interaction tag on a view based on the given [PointerEvents] value.
    *
@@ -58,6 +61,27 @@ internal object ImportantForInteractionHelper {
             (if (overflow == Overflow.VISIBLE) IMPORTANT_FOR_INTERACTION_DONT_CLIP_DESCENDANTS
             else 0)
     view.setTag(R.id.important_for_interaction, value)
+  }
+
+  /**
+   * Sets the important_for_interaction tag on an image view. An image that lets touches through is
+   * also marked as visually transparent, so that it doesn't hide the view that gets those touches:
+   * how much of its bounds an image fills isn't visible in the view tree.
+   *
+   * @param view The image view to set the tag on
+   * @param pointerEvents The pointer events value to convert and set
+   */
+  @JvmStatic
+  fun setImageImportantForInteraction(view: View, pointerEvents: PointerEvents) {
+    if (!ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow()) return
+    setImportantForInteraction(view, pointerEvents, Overflow.HIDDEN)
+    if (!PointerEvents.canBeTouchTarget(pointerEvents)) {
+      val value = view.getTag(R.id.important_for_interaction) as Int
+      view.setTag(
+          R.id.important_for_interaction,
+          value or IMPORTANT_FOR_INTERACTION_TRANSPARENT_FOR_VISUALS,
+      )
+    }
   }
 
   /**

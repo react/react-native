@@ -61,10 +61,13 @@ import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatur
 import com.facebook.react.modules.fresco.ImageCacheControl
 import com.facebook.react.modules.fresco.ReactNetworkImageRequest
 import com.facebook.react.uimanager.BackgroundStyleApplicator
+import com.facebook.react.uimanager.ImportantForInteractionHelper
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.PixelUtil.dpToPx
 import com.facebook.react.uimanager.PixelUtil.pxToDp
+import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactPointerEventsView
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.LogicalEdge
@@ -93,7 +96,9 @@ public class ReactImageView(
     private val draweeControllerBuilder: AbstractDraweeControllerBuilder<*, *, *, *>,
     private val globalImageLoadListener: GlobalImageLoadListener?,
     private var callerContext: Any?,
-) : GenericDraweeView(context, GenericDraweeHierarchyBuilder(context.resources).build()) {
+) :
+    GenericDraweeView(context, GenericDraweeHierarchyBuilder(context.resources).build()),
+    ReactPointerEventsView {
 
   private val sources: MutableList<ImageSource> = mutableListOf()
   internal var imageSource: ImageSource? = null
@@ -119,10 +124,18 @@ public class ReactImageView(
   private var resizeMultiplier = 1.0f
   private var resizeMethod = ImageResizeMethod.AUTO
 
+  /** Whether the image can be the target of touches. */
+  public override var pointerEvents: PointerEvents = PointerEvents.AUTO
+    internal set(value) {
+      field = value
+      ImportantForInteractionHelper.setImageImportantForInteraction(this, value)
+    }
+
   init {
     // Workaround Android bug where ImageView visibility is not propagated to the Drawable, so you
     // have to manually update visibility. Will be resolved once we move to VitoView.
     setLegacyVisibilityHandlingEnabled(true)
+    ImportantForInteractionHelper.setImageImportantForInteraction(this, pointerEvents)
   }
 
   public fun updateCallerContext(callerContext: Any?) {

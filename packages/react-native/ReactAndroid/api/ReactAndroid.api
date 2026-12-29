@@ -5336,6 +5336,7 @@ public final class com/facebook/react/views/image/ReactImageManager : com/facebo
 	public final fun setLoadingIndicatorSource (Lcom/facebook/react/views/image/ReactImageView;Lcom/facebook/react/bridge/Dynamic;)V
 	public final fun setLoadingIndicatorSource (Lcom/facebook/react/views/image/ReactImageView;Ljava/lang/String;)V
 	public final fun setOverlayColor (Lcom/facebook/react/views/image/ReactImageView;Ljava/lang/Integer;)V
+	public final fun setPointerEvents (Lcom/facebook/react/views/image/ReactImageView;Ljava/lang/String;)V
 	public final fun setProgressiveRenderingEnabled (Lcom/facebook/react/views/image/ReactImageView;Z)V
 	public final fun setResizeMethod (Lcom/facebook/react/views/image/ReactImageView;Ljava/lang/String;)V
 	public final fun setResizeMode (Lcom/facebook/react/views/image/ReactImageView;Ljava/lang/String;)V
@@ -5348,10 +5349,11 @@ public final class com/facebook/react/views/image/ReactImageManager : com/facebo
 public final class com/facebook/react/views/image/ReactImageManager$Companion {
 }
 
-public final class com/facebook/react/views/image/ReactImageView : com/facebook/drawee/view/GenericDraweeView {
+public final class com/facebook/react/views/image/ReactImageView : com/facebook/drawee/view/GenericDraweeView, com/facebook/react/uimanager/ReactPointerEventsView {
 	public static final field Companion Lcom/facebook/react/views/image/ReactImageView$Companion;
 	public static final field REMOTE_IMAGE_FADE_DURATION_MS I
 	public fun <init> (Landroid/content/Context;Lcom/facebook/drawee/controller/AbstractDraweeControllerBuilder;Lcom/facebook/react/views/image/GlobalImageLoadListener;Ljava/lang/Object;)V
+	public fun getPointerEvents ()Lcom/facebook/react/uimanager/PointerEvents;
 	public fun hasOverlappingRendering ()Z
 	public final fun maybeUpdateView ()V
 	public fun onDraw (Landroid/graphics/Canvas;)V

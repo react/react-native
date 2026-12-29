@@ -21,6 +21,7 @@ import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
+import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewProps
@@ -103,6 +104,11 @@ public constructor(
   @ReactProp(name = "accessible")
   public fun setAccessible(view: ReactImageView, accessible: Boolean) {
     view.isFocusable = accessible
+  }
+
+  @ReactProp(name = ViewProps.POINTER_EVENTS)
+  public fun setPointerEvents(view: ReactImageView, pointerEvents: String?) {
+    view.pointerEvents = PointerEvents.parsePointerEvents(pointerEvents)
   }
 
   // In JS this is Image.props.source

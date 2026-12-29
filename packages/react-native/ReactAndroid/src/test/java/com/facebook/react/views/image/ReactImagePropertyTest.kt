@@ -10,6 +10,8 @@ package com.facebook.react.views.image
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
+import android.view.View
+import android.widget.FrameLayout
 import com.facebook.common.logging.FLog
 import com.facebook.drawee.backends.pipeline.Fresco
 import com.facebook.drawee.backends.pipeline.PipelineDraweeControllerBuilder
@@ -18,6 +20,7 @@ import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.drawee.generic.RoundingParams
 import com.facebook.imagepipeline.image.ImageInfo
 import com.facebook.imagepipeline.request.ImageRequest
+import com.facebook.react.R
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
@@ -33,6 +36,7 @@ import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.TouchTargetHelper
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.Event
 import com.facebook.react.uimanager.events.EventDispatcher
@@ -102,6 +106,56 @@ class ReactImagePropertyTest {
 
   private fun buildStyles(vararg keysAndValues: Any?): ReactStylesDiffMap {
     return ReactStylesDiffMap(JavaOnlyMap.of(*keysAndValues))
+  }
+
+  @Test
+  fun pointerEvents_decidesWhichViewGetsTouches() {
+    val root = FrameLayout(themeContext).apply { id = 1 }
+    val button = View(themeContext).apply { id = 2 }
+    val image = ReactImageManager().createViewInstance(themeContext).apply { id = 3 }
+    root.layout(0, 0, 100, 100)
+    root.addView(button)
+    button.layout(0, 0, 100, 100)
+    root.addView(image)
+    image.layout(50, 0, 100, 100)
+    fun targetAfter(pointerEvents: String?): Int {
+      ReactImageManager()
+          .updateProperties(
+              image,
+              ReactStylesDiffMap(JavaOnlyMap.of("pointerEvents", pointerEvents)),
+          )
+      return TouchTargetHelper.findTargetTagForTouch(75f, 50f, root)
+    }
+
+    assertThat(TouchTargetHelper.findTargetTagForTouch(75f, 50f, root)).isEqualTo(3)
+    assertThat(targetAfter("none")).isEqualTo(2)
+    assertThat(targetAfter("box-none")).isEqualTo(2)
+    assertThat(targetAfter("box-only")).isEqualTo(3)
+    assertThat(targetAfter("none")).isEqualTo(2)
+    assertThat(targetAfter(null)).isEqualTo(3)
+  }
+
+  @Test
+  fun importantForInteraction_followsPointerEvents() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    val image = ReactImageManager().createViewInstance(themeContext)
+    fun tagAfter(pointerEvents: String?): Any? {
+      ReactImageManager()
+          .updateProperties(
+              image,
+              ReactStylesDiffMap(JavaOnlyMap.of("pointerEvents", pointerEvents)),
+          )
+      return image.getTag(R.id.important_for_interaction)
+    }
+
+    assertThat(image.getTag(R.id.important_for_interaction)).isEqualTo(INTERACTION_AUTO)
+    assertThat(tagAfter("none")).isEqualTo(INTERACTION_NONE)
+    assertThat(tagAfter(null)).isEqualTo(INTERACTION_AUTO)
   }
 
   @Test
@@ -479,5 +533,11 @@ class ReactImagePropertyTest {
       verify(eventDispatcher, atLeast(0)).dispatchEvent(events.capture())
       return events.allValues.map { it.eventName }
     }
+  }
+
+  private companion object {
+    // ImportantForInteractionHelper's values for an image with pointerEvents auto and none.
+    const val INTERACTION_AUTO = 0x8
+    const val INTERACTION_NONE = 0x2 or 0x4 or 0x80
   }
 }

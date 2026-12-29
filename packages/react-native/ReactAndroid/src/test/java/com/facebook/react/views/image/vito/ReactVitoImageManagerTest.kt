@@ -8,15 +8,23 @@
 package com.facebook.react.views.image.vito
 
 import android.app.Activity
+import android.view.View
+import android.widget.FrameLayout
 import com.facebook.common.internal.Supplier
 import com.facebook.fresco.vito.core.FrescoDrawableInterface
 import com.facebook.fresco.vito.view.VitoView
+import com.facebook.react.R
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JSApplicationIllegalArgumentException
 import com.facebook.react.bridge.JavaOnlyArray
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.TouchTargetHelper
 import com.facebook.react.views.image.ImageLoadEvent
 import com.facebook.react.views.image.ReactCallerContextFactory
 import org.junit.After
@@ -46,6 +54,7 @@ class ReactVitoImageManagerTest {
   fun setUp() {
     ReactNativeFeatureFlagsForTests.setUp()
     val activity = Robolectric.buildActivity(Activity::class.java).create().get()
+    DisplayMetricsHolder.setScreenDisplayMetrics(activity.resources.displayMetrics)
     @Suppress("DEPRECATION") val reactContext = BridgeReactContext(activity)
     themedReactContext = ThemedReactContext(reactContext, activity, MODULE_NAME, SURFACE_ID)
     manager =
@@ -61,7 +70,54 @@ class ReactVitoImageManagerTest {
 
   @After
   fun tearDown() {
+    DisplayMetricsHolder.setScreenDisplayMetrics(null)
     ReactNativeFeatureFlags.dangerouslyReset()
+  }
+
+  @Test
+  fun pointerEvents_decidesWhichViewGetsTouches() {
+    val root = FrameLayout(themedReactContext).apply { id = 1 }
+    val button = View(themedReactContext).apply { id = 2 }
+    val image = manager.createViewInstance(themedReactContext).apply { id = 3 }
+    root.layout(0, 0, 100, 100)
+    root.addView(button)
+    button.layout(0, 0, 100, 100)
+    root.addView(image)
+    // Laying the image out loads it; no image pipeline is set up here.
+    mockStatic(VitoView::class.java).use { image.layout(50, 0, 100, 100) }
+    fun targetAfter(pointerEvents: String?): Int {
+      manager.setPointerEvents(image, pointerEvents)
+      return TouchTargetHelper.findTargetTagForTouch(75f, 50f, root)
+    }
+
+    assertEquals(3, TouchTargetHelper.findTargetTagForTouch(75f, 50f, root))
+    assertEquals(2, targetAfter("none"))
+    assertEquals(2, targetAfter("box-none"))
+    assertEquals(3, targetAfter("box-only"))
+    assertEquals(2, targetAfter("none"))
+    assertEquals(3, targetAfter(null))
+  }
+
+  @Test
+  fun importantForInteraction_followsPointerEvents() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    val image = manager.createViewInstance(themedReactContext)
+    fun tagAfter(pointerEvents: String?): Any? {
+      manager.updateProperties(
+          image,
+          ReactStylesDiffMap(JavaOnlyMap.of("pointerEvents", pointerEvents)),
+      )
+      return image.getTag(R.id.important_for_interaction)
+    }
+
+    assertEquals(INTERACTION_AUTO, image.getTag(R.id.important_for_interaction))
+    assertEquals(INTERACTION_NONE, tagAfter("none"))
+    assertEquals(INTERACTION_AUTO, tagAfter(null))
   }
 
   @Test
@@ -179,5 +235,9 @@ class ReactVitoImageManagerTest {
     private const val COMMAND_NAME = "setIsVisible_EXPERIMENTAL"
     private const val MODULE_NAME = "TestSurface"
     private const val SURFACE_ID = 17
+
+    // ImportantForInteractionHelper's values for an image with pointerEvents auto and none.
+    private const val INTERACTION_AUTO = 0x8
+    private const val INTERACTION_NONE = 0x2 or 0x4 or 0x80
   }
 }
