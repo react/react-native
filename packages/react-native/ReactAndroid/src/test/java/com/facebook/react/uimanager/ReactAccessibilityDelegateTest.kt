@@ -515,6 +515,24 @@ class ReactAccessibilityDelegateTest {
   }
 
   @Test
+  fun testOnInitializeAccessibilityNodeInfo_toggleButtonOff_setsStateDescription() {
+    val info = initializeNodeInfoWithCheckedState(AccessibilityRole.TOGGLEBUTTON, checked = false)
+
+    assertThat(info.isChecked).isFalse()
+    assertThat(info.stateDescription)
+        .isEqualTo(view.context.getString(R.string.state_off_description))
+  }
+
+  @Test
+  fun testOnInitializeAccessibilityNodeInfo_toggleButtonOn_setsStateDescription() {
+    val info = initializeNodeInfoWithCheckedState(AccessibilityRole.TOGGLEBUTTON, checked = true)
+
+    assertThat(info.isChecked).isTrue()
+    assertThat(info.stateDescription)
+        .isEqualTo(view.context.getString(R.string.state_on_description))
+  }
+
+  @Test
   fun testOnInitializeAccessibilityNodeInfo_roleProp_switchOff_setsStateDescription() {
     view.setTag(R.id.role, ReactAccessibilityDelegate.Role.SWITCH)
     view.setTag(R.id.accessibility_state, JavaOnlyMap().apply { putBoolean("checked", false) })

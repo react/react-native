@@ -666,8 +666,8 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
           info.isCheckable = true
           info.isChecked = boolValue
           // TalkBack only speaks the unchecked state of a checkable node, and only avoids
-          // announcing "checked" and "on" together for a switch, when the node carries a
-          // stateDescription (API 30+), as native CompoundButton sets.
+          // announcing "checked" and "on" together for a switch or toggle button, when the node
+          // carries a stateDescription (API 30+), as native CompoundButton sets.
           val stateDescription = getCheckedStateDescription(boolValue, role, context)
           if (stateDescription != null) {
             info.stateDescription = stateDescription
@@ -681,7 +681,7 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
         role: AccessibilityRole?,
         context: Context,
     ): String? =
-        if (role == AccessibilityRole.SWITCH) {
+        if (role == AccessibilityRole.SWITCH || role == AccessibilityRole.TOGGLEBUTTON) {
           context.getString(
               if (checked) R.string.state_on_description else R.string.state_off_description
           )
