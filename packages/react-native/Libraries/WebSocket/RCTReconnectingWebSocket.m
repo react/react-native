@@ -15,6 +15,8 @@
 
 #if RCT_DEV // Only supported in dev mode
 
+static const NSTimeInterval RCTReconnectDelay = 2.0;
+
 @interface RCTReconnectingWebSocket () <SRWebSocketDelegate>
 @end
 
@@ -22,6 +24,9 @@
   NSURL *_url;
   SRWebSocket *_socket;
   BOOL _stopped;
+  BOOL _reconnectPending;
+  BOOL _hasOpened;
+  uint64_t _reconnectToken;
 }
 
 - (instancetype)initWithURL:(NSURL *)url queue:(dispatch_queue_t)queue
@@ -40,65 +45,125 @@
 
 - (void)send:(id)data
 {
+  SRWebSocket *socket = nil;
+  @synchronized(self) {
+    socket = _socket;
+  }
   // SRWebSocket's sendData: calls -bytes, which NSString does not implement.
   if ([data isKindOfClass:[NSString class]]) {
-    [_socket sendString:data error:nil];
+    [socket sendString:data error:nil];
   } else {
-    [_socket sendData:data error:nil];
+    [socket sendData:data error:nil];
   }
+}
+
+- (void)connectWithExpectedToken:(uint64_t)expectedToken isReconnect:(BOOL)isReconnect
+{
+  SRWebSocket *socketToClose = nil;
+  SRWebSocket *socket = nil;
+
+  @synchronized(self) {
+    if (isReconnect) {
+      if (_stopped || !_reconnectPending || _reconnectToken != expectedToken) {
+        return;
+      }
+    } else {
+      _stopped = NO;
+      _hasOpened = NO;
+      _reconnectToken++;
+    }
+    _reconnectPending = NO;
+
+    socketToClose = _socket;
+    _socket.delegate = nil;
+    _socket = nil;
+
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:_url];
+    [[RCTDevSupportHttpHeaders sharedInstance] applyHeadersToRequest:request];
+    socket = [[SRWebSocket alloc] initWithURLRequest:request];
+    socket.delegate = self;
+    [socket setDelegateDispatchQueue:_delegateDispatchQueue];
+    _socket = socket;
+    [socket open];
+  }
+
+  [socketToClose closeWithCode:1000 reason:@"Invalidated"];
 }
 
 - (void)start
 {
-  [self stop];
-  _stopped = NO;
-  NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:_url];
-  [[RCTDevSupportHttpHeaders sharedInstance] applyHeadersToRequest:request];
-  _socket = [[SRWebSocket alloc] initWithURLRequest:request];
-  _socket.delegate = self;
-  [_socket setDelegateDispatchQueue:_delegateDispatchQueue];
-  [_socket open];
+  [self connectWithExpectedToken:0 isReconnect:NO];
 }
 
 - (void)stop
 {
-  _stopped = YES;
-  _socket.delegate = nil;
-  [_socket closeWithCode:1000 reason:@"Invalidated"];
-  _socket = nil;
-}
-
-- (void)webSocket:(SRWebSocket *)webSocket didReceiveMessage:(id)message
-{
-  [_delegate reconnectingWebSocket:self didReceiveMessage:message];
+  SRWebSocket *socketToClose = nil;
+  @synchronized(self) {
+    _stopped = YES;
+    _reconnectPending = NO;
+    _hasOpened = NO;
+    _reconnectToken++;
+    socketToClose = _socket;
+    _socket.delegate = nil;
+    _socket = nil;
+  }
+  [socketToClose closeWithCode:1000 reason:@"Invalidated"];
 }
 
 - (void)reconnect
 {
-  if (_stopped) {
-    return;
+  uint64_t token = 0;
+  @synchronized(self) {
+    if (_stopped || _reconnectPending || _socket != nil) {
+      return;
+    }
+    _reconnectPending = YES;
+    token = ++_reconnectToken;
   }
 
-  __weak SRWebSocket *socket = _socket;
   __weak __typeof(self) weakSelf = self;
-
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-    [weakSelf start];
-    if (!socket) {
-      [weakSelf reconnect];
-    }
-  });
+  dispatch_after(
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(RCTReconnectDelay * NSEC_PER_SEC)),
+      dispatch_get_main_queue(),
+      ^{
+        [weakSelf connectWithExpectedToken:token isReconnect:YES];
+      });
 }
 
 - (void)webSocketDidOpen:(SRWebSocket *)webSocket
 {
+  @synchronized(self) {
+    if (webSocket != _socket) {
+      return;
+    }
+    _hasOpened = YES;
+  }
   [_delegate reconnectingWebSocketDidOpen:self];
+}
+
+- (void)webSocket:(SRWebSocket *)webSocket didReceiveMessage:(id)message
+{
+  @synchronized(self) {
+    if (webSocket != _socket) {
+      return;
+    }
+  }
+  [_delegate reconnectingWebSocket:self didReceiveMessage:message];
 }
 
 - (void)webSocket:(SRWebSocket *)webSocket didFailWithError:(NSError *)error
 {
+  BOOL shouldReconnect = NO;
+  @synchronized(self) {
+    if (webSocket != _socket) {
+      return;
+    }
+    _socket.delegate = nil;
+    _socket = nil;
+    shouldReconnect = _hasOpened || [error code] != ECONNREFUSED;
+  }
   [_delegate reconnectingWebSocketDidClose:self];
-  if ([error code] != ECONNREFUSED) {
+  if (shouldReconnect) {
     [self reconnect];
   }
 }
@@ -108,6 +173,13 @@
               reason:(NSString *)reason
             wasClean:(BOOL)wasClean
 {
+  @synchronized(self) {
+    if (webSocket != _socket) {
+      return;
+    }
+    _socket.delegate = nil;
+    _socket = nil;
+  }
   [_delegate reconnectingWebSocketDidClose:self];
   [self reconnect];
 }
