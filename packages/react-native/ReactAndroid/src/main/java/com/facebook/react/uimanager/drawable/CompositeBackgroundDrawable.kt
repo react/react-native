@@ -8,6 +8,7 @@
 package com.facebook.react.uimanager.drawable
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Path
 import android.graphics.Rect
@@ -209,6 +210,15 @@ internal class CompositeBackgroundDrawable(
   /* Android's elevation implementation requires this to be implemented to know where to draw the
   elevation shadow. */
   override fun getOutline(outline: Outline) {
+    // Like a ColorDrawable's, the outline is only as opaque as the color that fills it. A
+    // background image may fill it too, and keeps the default alpha.
+    if (backgroundImage == null) {
+      val fillAlpha = Color.alpha(background?.backgroundColor ?: Color.TRANSPARENT) / 255f
+      if (fillAlpha < 1f && ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow()) {
+        outline.alpha = fillAlpha
+      }
+    }
+
     if (borderRadius?.hasRoundedBorders() == true) {
       val computedBorderRadius =
           borderRadius?.resolve(
