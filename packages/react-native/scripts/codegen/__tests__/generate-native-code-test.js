@@ -10,6 +10,7 @@
 
 'use strict';
 
+const codegenUtils = require('../codegen-utils');
 const {
   generateCode,
 } = require('../generate-artifacts-executor/generateNativeCode');
@@ -74,4 +75,40 @@ it('removes the temporary directory when code generation throws', () => {
     ),
   ).toThrow('Invalid library type. invalid');
   expect(fs.readdirSync(temp)).toEqual([]);
+});
+
+it.each([
+  {
+    platform: 'android',
+    android: {javaPackageName: 'com.example.library'},
+    expected: 'com.example.library',
+  },
+  {
+    platform: 'android',
+    android: undefined,
+    expected: 'com.facebook.fbreact.specs',
+  },
+  {
+    platform: 'ios',
+    android: {javaPackageName: 'com.example.library'},
+    expected: 'com.facebook.fbreact.specs',
+  },
+])('uses $expected for $platform codegen', ({platform, android, expected}) => {
+  const generate = jest.fn();
+  jest.spyOn(codegenUtils, 'getCodegen').mockReturnValue({generate});
+
+  generateCode(
+    output,
+    {
+      library: {config: {name: 'TestSpec', type: 'modules', android}},
+      schema: {modules: {}},
+    },
+    true,
+    platform,
+  );
+
+  expect(generate).toHaveBeenCalledWith(
+    expect.objectContaining({packageName: expected}),
+    expect.anything(),
+  );
 });

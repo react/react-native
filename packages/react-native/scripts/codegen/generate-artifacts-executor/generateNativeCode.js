@@ -52,7 +52,9 @@ function generateCode(
     return;
   }
 
-  const libraryName = schemaInfo.library.config.name;
+  const {name: libraryName, type, android} = schemaInfo.library.config;
+  const javaPackageName =
+    platform === 'android' ? android?.javaPackageName : undefined;
   const tmpDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'react-native-codegen-'),
   );
@@ -67,8 +69,8 @@ function generateCode(
       schemaInfo.schema,
       tmpOutputDir,
       libraryName,
-      'com.facebook.fbreact.specs',
-      schemaInfo.library.config.type,
+      javaPackageName ?? 'com.facebook.fbreact.specs',
+      type,
       useLocalIncludePaths,
     );
 
