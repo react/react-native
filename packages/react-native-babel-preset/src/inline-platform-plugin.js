@@ -425,6 +425,7 @@ module.exports = function inlinePlatformPlugin({types: t}) {
         if (t.isObjectProperty(property)) {
           return property.value;
         }
+        // $FlowFixMe[incompatible-type]
         return t.toExpression(property);
       }
     }
