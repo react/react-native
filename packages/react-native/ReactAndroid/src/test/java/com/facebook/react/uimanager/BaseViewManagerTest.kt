@@ -24,6 +24,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsProvider
 import com.facebook.react.touch.JSResponderHandler
 import com.facebook.react.views.scroll.ReactHorizontalScrollViewManager
 import com.facebook.react.views.scroll.ReactNestedScrollViewManager
@@ -32,6 +33,7 @@ import com.facebook.react.views.scroll.ReactScrollViewManager
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.testutils.shadows.ShadowArguments
+import java.lang.reflect.Proxy
 import java.util.Locale
 import org.assertj.core.api.Assertions
 import org.junit.After
@@ -262,6 +264,29 @@ class BaseViewManagerTest {
 
     viewManager.updateProperties(roundedView, ReactStylesDiffMap(JavaOnlyMap.of("filter", filter)))
     Assertions.assertThat(roundedView.clipToOutline).isFalse()
+  }
+
+  @Test
+  fun testUpdatingAPlainViewReadsNoFeatureFlags() {
+    // View managers outside React Native are unit tested without feature flags set up.
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        Proxy.newProxyInstance(
+            ReactNativeFeatureFlagsProvider::class.java.classLoader,
+            arrayOf(ReactNativeFeatureFlagsProvider::class.java),
+        ) { _, method, _ ->
+          throw AssertionError("Read the ${method.name} feature flag")
+        } as ReactNativeFeatureFlagsProvider
+    )
+    val plainView = View(themedReactContext)
+
+    PlainViewManager()
+        .updateProperties(
+            plainView,
+            ReactStylesDiffMap(JavaOnlyMap.of(ViewProps.OPACITY, 0.5)),
+        )
+
+    Assertions.assertThat(plainView.alpha).isEqualTo(0.5f)
   }
 
   @Test
@@ -566,4 +591,10 @@ class BaseViewManagerTest {
           null,
           JSResponderHandler(),
       )
+}
+
+private class PlainViewManager : SimpleViewManager<View>() {
+  override fun getName(): String = "PlainView"
+
+  override fun createViewInstance(reactContext: ThemedReactContext): View = View(reactContext)
 }

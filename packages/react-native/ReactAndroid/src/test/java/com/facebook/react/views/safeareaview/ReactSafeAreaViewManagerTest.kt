@@ -8,8 +8,11 @@
 package com.facebook.react.views.safeareaview
 
 import android.widget.FrameLayout
+import com.facebook.react.R
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
+import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.ReactStylesDiffMap
@@ -18,6 +21,7 @@ import com.facebook.react.uimanager.TouchTargetHelper
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +65,11 @@ class ReactSafeAreaViewManagerTest {
     toast.layout(100, 0, 400, 100)
   }
 
+  @After
+  fun tearDown() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+  }
+
   @Test
   fun boxNone_touchOutsideChildrenReachesViewUnderneath() {
     setPointerEvents("box-none")
@@ -100,6 +109,24 @@ class ReactSafeAreaViewManagerTest {
     assertThat(TouchTargetHelper.findTargetTagForTouch(200f, 350f, root)).isEqualTo(TOAST_TAG)
   }
 
+  @Test
+  fun importantForInteraction_followsPointerEvents() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+        },
+    )
+    safeArea = ReactSafeAreaView(themedContext)
+    assertThat(safeArea.getTag(R.id.important_for_interaction)).isEqualTo(INTERACTION_AUTO)
+
+    setPointerEvents("box-none")
+    assertThat(safeArea.getTag(R.id.important_for_interaction)).isEqualTo(INTERACTION_NO)
+
+    setPointerEvents(null)
+    assertThat(safeArea.getTag(R.id.important_for_interaction)).isEqualTo(INTERACTION_AUTO)
+  }
+
   private fun setPointerEvents(value: String?) {
     manager.updateProperties(safeArea, ReactStylesDiffMap(JavaOnlyMap.of("pointerEvents", value)))
   }
@@ -109,5 +136,9 @@ class ReactSafeAreaViewManagerTest {
     const val UNDERLYING_TAG = 2
     const val SAFE_AREA_TAG = 3
     const val TOAST_TAG = 4
+
+    // ImportantForInteractionHelper's values for pointerEvents auto and box-none.
+    const val INTERACTION_AUTO = 0x8
+    const val INTERACTION_NO = 0x2
   }
 }

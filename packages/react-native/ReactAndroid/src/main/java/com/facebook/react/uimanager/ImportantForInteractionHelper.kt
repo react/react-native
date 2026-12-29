@@ -5,12 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-package com.facebook.react.views.view
+package com.facebook.react.uimanager
 
 import android.view.View
 import com.facebook.react.R
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
-import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.style.Overflow
 
 /**
@@ -59,5 +58,24 @@ internal object ImportantForInteractionHelper {
             (if (overflow == Overflow.VISIBLE) IMPORTANT_FOR_INTERACTION_DONT_CLIP_DESCENDANTS
             else 0)
     view.setTag(R.id.important_for_interaction, value)
+  }
+
+  /**
+   * Tags a view that doesn't implement [ReactPointerEventsView] as pointerEvents=auto, which is how
+   * [TouchTargetHelper] hit-tests it, unless the view's own props already set the tag.
+   *
+   * The mounting layer calls this once for each view it creates, rather than the view managers on
+   * every prop update: it reads a feature flag, and view managers outside React Native are unit
+   * tested without feature flags set up.
+   *
+   * @param view The view to set the tag on
+   */
+  @JvmStatic
+  fun setDefaultImportantForInteraction(view: View) {
+    if (!ReactNativeFeatureFlags.syncAndroidClipBoundsWithOverflow()) return
+    if (view is ReactPointerEventsView || view.getTag(R.id.important_for_interaction) != null) {
+      return
+    }
+    view.setTag(R.id.important_for_interaction, IMPORTANT_FOR_INTERACTION_AUTO_CSSPOINTEREVENTSAUTO)
   }
 }
