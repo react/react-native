@@ -168,6 +168,7 @@ async function buildFile(
   const {silent = false} = options;
   const packageName = getPackageName(file);
   const buildPath = getBuildPath(file);
+  const globPath = path.relative(PACKAGES_DIR, file).split(path.sep).join('/');
   const {emitFlowDefs, emitTypeScriptDefs} = getBuildOptions(packageName);
 
   const logResult = (
@@ -181,14 +182,14 @@ async function buildFile(
         (desc != null ? ' (' + desc + ')' : ''),
     );
 
-  if (micromatch.isMatch(file, IGNORE_PATTERN)) {
+  if (micromatch.isMatch(globPath, IGNORE_PATTERN)) {
     logResult({copied: false, desc: 'ignore'});
     return;
   }
 
   await fs.mkdir(path.dirname(buildPath), {recursive: true});
 
-  if (!micromatch.isMatch(file, JS_FILES_PATTERN)) {
+  if (!micromatch.isMatch(globPath, JS_FILES_PATTERN)) {
     await fs.copyFile(file, buildPath);
     logResult({copied: true, desc: 'copy'});
     return;
