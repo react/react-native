@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <functional>
 #include <memory>
 
 #include <gtest/gtest.h>
@@ -36,7 +37,11 @@ class DummyShadowTreeDelegate : public ShadowTreeDelegate {
       const ShadowTree& /*shadowTree*/,
       const RootShadowNode::Shared& /*oldRootShadowNode*/,
       const RootShadowNode::Unshared& newRootShadowNode,
-      const ShadowTree::CommitOptions& /*commitOptions*/) const override {
+      const ShadowTree::CommitOptions& commitOptions) const override {
+    if (commitOptions.source == ShadowTreeCommitSource::ReactRevisionMerge &&
+        onMerge && !onMerge()) {
+      return nullptr;
+    }
     return newRootShadowNode;
   }
 
@@ -46,6 +51,11 @@ class DummyShadowTreeDelegate : public ShadowTreeDelegate {
 
   void shadowTreeDidFinishReactCommit(
       const ShadowTree& /*shadowTree*/) const override {}
+
+  // Runs while a merge is in flight, without the revision lock held, so it
+  // stands in for the JS thread racing a merge on the main thread. Returning
+  // `false` cancels the merge.
+  std::function<bool()> onMerge;
 };
 
 } // namespace
@@ -62,6 +72,25 @@ class ShadowTreeReactBranchingTest : public ::testing::Test {
   void TearDown() override {
     ReactNativeFeatureFlags::dangerouslyReset();
   }
+
+  // Commits a distinct root node and returns it.
+  static RootShadowNode::Shared commit(
+      const ShadowTree& shadowTree,
+      ShadowTreeCommitSource source) {
+    auto rootShadowNode = std::static_pointer_cast<RootShadowNode>(
+        shadowTree.getCurrentRevision().rootShadowNode->ShadowNode::clone({}));
+    shadowTree.commit(
+        [&](const RootShadowNode& /*oldRootShadowNode*/) {
+          return rootShadowNode;
+        },
+        {.enableStateReconciliation = false,
+         .mountSynchronously = false,
+         .source = source});
+    return rootShadowNode;
+  }
+
+  DummyShadowTreeDelegate shadowTreeDelegate_{};
+  ContextContainer contextContainer_{};
 };
 
 // Two React revisions committed before a merge share a revision number.
@@ -135,4 +164,121 @@ TEST_F(ShadowTreeReactBranchingTest, mergeDoesNotDropNewerReactRevision) {
       << "Newer React revision (R2) was incorrectly dropped while merging R1";
   EXPECT_EQ(
       revisionAfterMerge->rootShadowNode, revisionAfterR2->rootShadowNode);
+}
+
+// Every React commit in a task schedules a promotion, and each one promotes
+// whichever React revision is current when it runs. The second promotion can
+// run while the main thread is already merging that revision.
+TEST_F(ShadowTreeReactBranchingTest, revisionIsNotPromotedAgainDuringMerge) {
+  ShadowTree shadowTree{
+      SurfaceId{11},
+      LayoutConstraints{},
+      LayoutContext{},
+      shadowTreeDelegate_,
+      contextContainer_};
+
+  int merges = 0;
+  bool promotedDuringMerge = false;
+  shadowTreeDelegate_.onMerge = [&]() {
+    if (++merges == 1) {
+      promotedDuringMerge = shadowTree.promoteReactRevision();
+    }
+    return true;
+  };
+
+  commit(shadowTree, ShadowTreeCommitSource::React);
+  commit(shadowTree, ShadowTreeCommitSource::React);
+
+  EXPECT_TRUE(shadowTree.promoteReactRevision());
+  shadowTree.mergeReactRevision();
+
+  EXPECT_FALSE(promotedDuringMerge);
+  EXPECT_FALSE(shadowTree.getCurrentReactRevision().has_value());
+
+  // A repeated merge would replace this commit with the older React revision.
+  auto nativeRoot = commit(shadowTree, ShadowTreeCommitSource::Unknown);
+  shadowTree.mergeReactRevision();
+
+  EXPECT_EQ(merges, 1);
+  EXPECT_EQ(shadowTree.getCurrentRevision().rootShadowNode, nativeRoot);
+}
+
+TEST_F(ShadowTreeReactBranchingTest, revisionIsPromotedOnceBeforeMerge) {
+  ShadowTree shadowTree{
+      SurfaceId{11},
+      LayoutConstraints{},
+      LayoutContext{},
+      shadowTreeDelegate_,
+      contextContainer_};
+
+  EXPECT_FALSE(shadowTree.promoteReactRevision());
+
+  commit(shadowTree, ShadowTreeCommitSource::React);
+  EXPECT_TRUE(shadowTree.promoteReactRevision());
+  EXPECT_FALSE(shadowTree.promoteReactRevision());
+
+  // A newer revision replaces the one waiting to be merged.
+  commit(shadowTree, ShadowTreeCommitSource::React);
+  EXPECT_TRUE(shadowTree.promoteReactRevision());
+
+  shadowTree.mergeReactRevision();
+  EXPECT_FALSE(shadowTree.getCurrentReactRevision().has_value());
+  EXPECT_FALSE(shadowTree.promoteReactRevision());
+}
+
+TEST_F(ShadowTreeReactBranchingTest, newerRevisionCanBePromotedDuringMerge) {
+  ShadowTree shadowTree{
+      SurfaceId{11},
+      LayoutConstraints{},
+      LayoutContext{},
+      shadowTreeDelegate_,
+      contextContainer_};
+
+  int merges = 0;
+  RootShadowNode::Shared newerRoot;
+  shadowTreeDelegate_.onMerge = [&]() {
+    if (++merges == 1) {
+      newerRoot = commit(shadowTree, ShadowTreeCommitSource::React);
+      EXPECT_TRUE(shadowTree.promoteReactRevision());
+    }
+    return true;
+  };
+
+  commit(shadowTree, ShadowTreeCommitSource::React);
+  shadowTree.promoteReactRevision();
+  shadowTree.mergeReactRevision();
+
+  ASSERT_TRUE(shadowTree.getCurrentReactRevision().has_value());
+  EXPECT_EQ(shadowTree.getCurrentReactRevision()->rootShadowNode, newerRoot);
+  // Finishing the older merge must not make the newer revision promotable
+  // again.
+  EXPECT_FALSE(shadowTree.promoteReactRevision());
+
+  shadowTree.mergeReactRevision();
+  EXPECT_EQ(merges, 2);
+  EXPECT_FALSE(shadowTree.getCurrentReactRevision().has_value());
+}
+
+TEST_F(ShadowTreeReactBranchingTest, cancelledMergeCanBePromotedAgain) {
+  ShadowTree shadowTree{
+      SurfaceId{11},
+      LayoutConstraints{},
+      LayoutContext{},
+      shadowTreeDelegate_,
+      contextContainer_};
+
+  int merges = 0;
+  shadowTreeDelegate_.onMerge = [&]() { return ++merges > 1; };
+
+  auto root = commit(shadowTree, ShadowTreeCommitSource::React);
+  shadowTree.promoteReactRevision();
+  shadowTree.mergeReactRevision();
+
+  ASSERT_TRUE(shadowTree.getCurrentReactRevision().has_value());
+  EXPECT_EQ(shadowTree.getCurrentReactRevision()->rootShadowNode, root);
+
+  EXPECT_TRUE(shadowTree.promoteReactRevision());
+  shadowTree.mergeReactRevision();
+  EXPECT_EQ(merges, 2);
+  EXPECT_FALSE(shadowTree.getCurrentReactRevision().has_value());
 }
