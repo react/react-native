@@ -340,6 +340,20 @@ export type ViewPropsAndroid = Readonly<{
   removeClippedSubviewsMargin?: ?number,
 
   /**
+   * The `nativeID` of a descendant that takes this view's touches, such as the
+   * text field inside a larger search field. This view gets an Android
+   * `TouchDelegate` that covers it and points at that descendant, so
+   * accessibility services and other system features that read it treat the
+   * whole view as the descendant's touch target.
+   *
+   * Touches are still dispatched in JavaScript: handle them on this view, e.g.
+   * focus the text field in `onPress`.
+   *
+   * @platform android
+   */
+  touchDelegateTarget?: ?string,
+
+  /**
    * Designates the next view to receive focus when the user navigates down.
    * The value is the `nativeID` of the target view.
    *
