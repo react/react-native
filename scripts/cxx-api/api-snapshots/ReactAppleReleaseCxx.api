@@ -2724,6 +2724,7 @@ protocol RCTImageLoaderProtocol : public RCTURLRequestHandler {
   public @property (assign) NSUInteger maxConcurrentDecodingBytes;
   public @property (assign) NSUInteger maxConcurrentDecodingTasks;
   public @property (assign) NSUInteger maxConcurrentLoadingTasks;
+  public @property (assign) NSUInteger reservedLocalLoadingTasks;
   public virtual NSDictionary* getImageCacheStatus:(NSArray* requests);
   public virtual RCTImageLoaderCancellationBlock decodeImageData:size:scale:clipped:resizeMode:completionBlock:(NSData* imageData, CGSize size, CGFloat scale, BOOL clipped, RCTResizeMode resizeMode, RCTImageLoaderCompletionBlock completionBlock);
   public virtual RCTImageLoaderCancellationBlock getImageSizeForURLRequest:block:(NSURLRequest* imageURLRequest, void(^)(NSError* error, CGSize size) completionBlock);

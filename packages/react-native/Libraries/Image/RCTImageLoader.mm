@@ -87,6 +87,7 @@ static NSError *addResponseHeadersToError(NSError *originalError, NSHTTPURLRespo
 
 @synthesize moduleRegistry = _moduleRegistry;
 @synthesize maxConcurrentLoadingTasks = _maxConcurrentLoadingTasks;
+@synthesize reservedLocalLoadingTasks = _reservedLocalLoadingTasks;
 @synthesize maxConcurrentDecodingTasks = _maxConcurrentDecodingTasks;
 @synthesize maxConcurrentDecodingBytes = _maxConcurrentDecodingBytes;
 
@@ -107,6 +108,8 @@ RCT_EXPORT_MODULE()
   if (self = [super init]) {
     _redirectDelegate = redirectDelegate;
     _didSetup = NO;
+    // Set here rather than in setUp, so that 0 can be used to turn it off.
+    _reservedLocalLoadingTasks = 1;
   }
   return self;
 }
@@ -488,26 +491,29 @@ static RCTImageLoaderCancellationBlock RCTLoadImageURLFromLoader(
       }
     }
 
-    // Local files get their own limit, so they don't wait behind slow downloads.
-    NSInteger activeFileTasks = 0;
+    NSInteger activeNonFileTasks = 0;
     for (RCTNetworkTask *task in self->_pendingTasks) {
-      if (task.status == RCTNetworkTaskInProgress && task.request.URL.fileURL) {
-        activeFileTasks++;
+      if (task.status == RCTNetworkTaskInProgress && !task.request.URL.fileURL) {
+        activeNonFileTasks++;
       }
     }
 
     // Start queued tasks
     for (RCTNetworkTask *task in self->_pendingTasks) {
+      if (self->_scheduledDecodes >= self->_maxConcurrentLoadingTasks ||
+          self->_activeTasks >= self->_maxConcurrentLoadingTasks + self->_reservedLocalLoadingTasks) {
+        break;
+      }
+      // Only local files can use the reserved tasks, so they don't wait behind slow downloads.
       BOOL isFile = task.request.URL.fileURL;
-      NSInteger activeTasks = isFile ? activeFileTasks : self->_activeTasks;
-      if (MAX(activeTasks, self->_scheduledDecodes) >= self->_maxConcurrentLoadingTasks) {
+      if (!isFile && activeNonFileTasks >= self->_maxConcurrentLoadingTasks) {
         continue;
       }
       if (task.status == RCTNetworkTaskPending) {
         [task start];
         self->_activeTasks++;
-        if (isFile) {
-          activeFileTasks++;
+        if (!isFile) {
+          activeNonFileTasks++;
         }
       }
     }

@@ -107,7 +107,6 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
 @interface RCTImageLoaderTestsStalledHandler : NSObject
 
 @property (nonatomic, readonly) NSMutableArray<NSURL *> *startedURLs;
-@property (nonatomic, strong) XCTestExpectation *filesStarted;
 
 @end
 
@@ -137,9 +136,6 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
     [_startedURLs addObject:request.URL];
     [_tokens addObject:token];
   }
-  if (request.URL.fileURL) {
-    [_filesStarted fulfill];
-  }
   return token;
 }
 
@@ -166,12 +162,11 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
 
 @implementation RCTImageLoaderQueueTests
 
-- (void)testLocalFilesDoNotWaitForStalledDownloads
+// Queues requests that never complete, with maxConcurrentLoadingTasks set to 2, and returns the ones that started.
+- (NSArray<NSString *> *)startedURLsForURLStrings:(NSArray<NSString *> *)URLStrings
+                        reservedLocalLoadingTasks:(NSUInteger)reservedLocalLoadingTasks
 {
   RCTImageLoaderTestsStalledHandler *handler = [RCTImageLoaderTestsStalledHandler new];
-  handler.filesStarted = [self expectationWithDescription:@"Local files started loading"];
-  handler.filesStarted.expectedFulfillmentCount = 2;
-  handler.filesStarted.assertForOverFulfill = NO;
 
   RCTNetworking *networking = [[RCTNetworking alloc]
       initWithHandlersProvider:^NSArray<id<RCTURLRequestHandler>> *(__unused RCTModuleRegistry *moduleRegistry) {
@@ -192,35 +187,53 @@ unsigned char blackGIF[] = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01
   [imageLoader setValue:moduleRegistry forKey:@"moduleRegistry"];
   imageLoader.maxConcurrentLoadingTasks = 2;
 
-  // One more download and one more local file than can run at once.
-  NSArray<NSString *> *URLStrings = @[
-    @"https://example.com/1.webp",
-    @"https://example.com/2.webp",
-    @"https://example.com/3.webp",
-    @"file:///1.webp",
-    @"file:///2.webp",
-    @"file:///3.webp",
-  ];
+  imageLoader.reservedLocalLoadingTasks = reservedLocalLoadingTasks;
+
   for (NSString *URLString in URLStrings) {
     [imageLoader loadImageWithURLRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:URLString]]
                                 callback:^(__unused NSError *error, __unused UIImage *image){
                                 }];
   }
 
-  [self waitForExpectations:@[ handler.filesStarted ] timeout:5];
-  // Give the third file time to start if nothing holds it back.
-  [NSThread sleepForTimeInterval:0.2];
-
-  // The limit applies to downloads and local files separately.
-  NSArray<NSURL *> *expectedURLs = @[
-    [NSURL URLWithString:URLStrings[0]],
-    [NSURL URLWithString:URLStrings[1]],
-    [NSURL URLWithString:URLStrings[3]],
-    [NSURL URLWithString:URLStrings[4]],
-  ];
+  // Give any request over the limit time to start if nothing holds it back.
+  [NSThread sleepForTimeInterval:0.5];
   @synchronized(handler) {
-    XCTAssertEqualObjects(handler.startedURLs, expectedURLs);
+    return [[handler.startedURLs valueForKey:@"absoluteString"] copy];
   }
+}
+
+- (void)testLocalFilesDoNotWaitForStalledDownloads
+{
+  NSArray<NSString *> *URLStrings = @[
+    @"https://example.com/1.webp",
+    @"https://example.com/2.webp",
+    @"https://example.com/3.webp",
+    @"file:///1.webp",
+    @"file:///2.webp",
+  ];
+  NSArray<NSString *> *started = [self startedURLsForURLStrings:URLStrings reservedLocalLoadingTasks:1];
+  NSArray<NSString *> *expected = @[ URLStrings[0], URLStrings[1], URLStrings[3] ];
+  XCTAssertEqualObjects(started, expected);
+}
+
+- (void)testDownloadsDoNotWaitForReservedLocalTasks
+{
+  NSArray<NSString *> *URLStrings = @[
+    @"file:///1.webp",
+    @"file:///2.webp",
+    @"https://example.com/1.webp",
+    @"file:///3.webp",
+  ];
+  NSArray<NSString *> *started = [self startedURLsForURLStrings:URLStrings reservedLocalLoadingTasks:1];
+  XCTAssertEqualObjects(started, [URLStrings subarrayWithRange:NSMakeRange(0, 3)]);
+}
+
+- (void)testReservedLocalTasksCanBeTurnedOff
+{
+  NSArray<NSString *> *URLStrings =
+      @[ @"https://example.com/1.webp", @"https://example.com/2.webp", @"file:///1.webp" ];
+  NSArray<NSString *> *started = [self startedURLsForURLStrings:URLStrings reservedLocalLoadingTasks:0];
+  XCTAssertEqualObjects(started, [URLStrings subarrayWithRange:NSMakeRange(0, 2)]);
 }
 
 @end
