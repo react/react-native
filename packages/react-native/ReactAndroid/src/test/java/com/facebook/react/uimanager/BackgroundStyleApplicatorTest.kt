@@ -7,8 +7,10 @@
 
 package com.facebook.react.uimanager
 
+import android.graphics.Color
 import android.util.DisplayMetrics
 import android.view.View
+import com.facebook.react.uimanager.style.OutlineStyle
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -41,5 +43,21 @@ class BackgroundStyleApplicatorTest {
 
     assertThat(BackgroundStyleApplicator.getOutlineWidth(view)).isEqualTo(6f)
     assertThat(BackgroundStyleApplicator.getOutlineOffset(view)).isEqualTo(16f)
+  }
+
+  @Test
+  fun setOutlineColorToNullRestoresTheDefaultColor() {
+    BackgroundStyleApplicator.setOutlineColor(view, Color.RED)
+    BackgroundStyleApplicator.setOutlineColor(view, null)
+
+    assertThat(BackgroundStyleApplicator.getOutlineColor(view)).isEqualTo(Color.BLACK)
+  }
+
+  @Test
+  fun setOutlineStyleToNullRestoresTheDefaultStyle() {
+    BackgroundStyleApplicator.setOutlineStyle(view, OutlineStyle.DASHED)
+    BackgroundStyleApplicator.setOutlineStyle(view, null)
+
+    assertThat(BackgroundStyleApplicator.getOutlineStyle(view)).isEqualTo(OutlineStyle.SOLID)
   }
 }
