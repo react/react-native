@@ -10,6 +10,12 @@
 
 'use strict';
 
+jest.mock('plist', () => {
+  throw new Error('framework-resources.js must not depend on plist');
+});
+jest.mock('node:child_process', () => require('./plutil-stand-in'));
+
+const {STAGED_MARKER} = require('../file-tree');
 const {
   buildI18nStringsBundle,
   buildReactPrivacyManifest,
@@ -19,6 +25,7 @@ const {
   mergePrivacyManifests,
   readPrivacyManifest,
   serializePrivacyManifest,
+  stageReactResources,
 } = require('../framework-resources');
 const {emitReactFrameworkHeaders} = require('../headers-compose');
 const fs = require('node:fs');
@@ -172,7 +179,7 @@ describe('mergePrivacyManifests', () => {
 });
 
 describe('serialize/read privacy-manifest round-trip', () => {
-  it('serialize -> readPrivacyManifest yields the same object (guards the plist.build byte shape)', () => {
+  it('serialize -> readPrivacyManifest yields the same object (guards the plutil round-trip)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'privacy-rt-'));
     const file = path.join(tmp, 'PrivacyInfo.xcprivacy');
     try {
@@ -368,5 +375,87 @@ describe('emitReactFrameworkHeaders resource landing (integration)', () => {
         true,
       );
     }
+  });
+});
+
+describe('stageReactResources', () => {
+  let tmp;
+
+  // Relative path -> bytes for every file under `dir`.
+  const readTree = dir =>
+    Object.fromEntries(
+      fs
+        .readdirSync(dir, {recursive: true})
+        .map(String)
+        .filter(rel => rel !== STAGED_MARKER)
+        .filter(rel => !fs.lstatSync(path.join(dir, rel)).isDirectory())
+        .sort()
+        .map(rel => [rel, fs.readFileSync(path.join(dir, rel)).toString()]),
+    );
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-resources-'));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    fs.rmSync(tmp, {recursive: true, force: true});
+  });
+
+  it('stages the privacy manifest and strings bundle React.framework ships', () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    const xcfw = path.join(tmp, 'React.xcframework');
+    const fwk = path.join(xcfw, 'ios-arm64', 'React.framework');
+    fs.mkdirSync(fwk, {recursive: true});
+    emitReactFrameworkHeaders(
+      xcfw,
+      {
+        react: [],
+        umbrella: [],
+        privateReactHeaders: {modular: [], textual: []},
+        excludedReactHeaders: [],
+      },
+      RN_PATH,
+    );
+    fs.rmSync(path.join(fwk, 'Headers'), {recursive: true});
+    fs.rmSync(path.join(fwk, 'Modules'), {recursive: true});
+    const out = path.join(tmp, 'resources');
+
+    stageReactResources(RN_PATH, out);
+
+    const staged = readTree(out);
+    expect(staged).toEqual(readTree(fwk));
+    expect(Object.keys(staged)).toContain('PrivacyInfo.xcprivacy');
+    expect(Object.keys(staged)).toContain('RCTI18nStrings.bundle/Info.plist');
+    expect(
+      Object.keys(staged).filter(rel => rel.endsWith('.strings')).length,
+    ).toBeGreaterThan(1);
+  });
+
+  it('changes nothing when run a second time', () => {
+    const out = path.join(tmp, 'resources');
+    const first = stageReactResources(RN_PATH, out);
+    const writeFileSync = jest.spyOn(fs, 'writeFileSync');
+    const copyFileSync = jest.spyOn(fs, 'copyFileSync');
+
+    const second = stageReactResources(RN_PATH, out);
+
+    expect(first.written).toBeGreaterThan(2);
+    expect(second).toEqual({written: 0, removed: 0, unchanged: first.written});
+    expect(writeFileSync).not.toHaveBeenCalled();
+    expect(copyFileSync).not.toHaveBeenCalled();
+  });
+
+  it('stages nothing for a tree without resources', () => {
+    const emptyRn = path.join(tmp, 'empty-rn');
+    fs.mkdirSync(emptyRn);
+    const out = path.join(tmp, 'resources');
+
+    expect(stageReactResources(emptyRn, out)).toEqual({
+      written: 0,
+      removed: 0,
+      unchanged: 0,
+    });
+    expect(fs.readdirSync(out)).toEqual([STAGED_MARKER]);
   });
 });
