@@ -22,7 +22,7 @@ public class DoubleTapReloadRecognizer {
   private var doRefresh = false
 
   public fun didDoubleTapR(keyCode: Int, view: View?): Boolean {
-    if (keyCode == KeyEvent.KEYCODE_R && view !is EditText) {
+    if (keyCode == KeyEvent.KEYCODE_R && view !is EditText && view?.onCheckIsTextEditor() != true) {
       if (doRefresh) {
         doRefresh = false
         return true

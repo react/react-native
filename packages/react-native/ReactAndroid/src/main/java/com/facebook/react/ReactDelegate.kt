@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.inputmethod.InputMethodManager
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.UiThreadUtil.runOnUiThread
 import com.facebook.react.devsupport.DoubleTapReloadRecognizer
@@ -399,6 +400,11 @@ public open class ReactDelegate {
     if (keyCode == KeyEvent.KEYCODE_MENU) {
       devSupportManager.showDevOptionsDialog()
       return true
+    }
+    // A Modal's dialog hands its key-ups on to the activity, whose focused view is never the
+    // text field in the dialog, so ask the input method whether a text field is taking keys.
+    if (activity.getSystemService(InputMethodManager::class.java)?.isAcceptingText == true) {
+      return false
     }
     val didDoubleTapR = doubleTapReloadRecognizer?.didDoubleTapR(keyCode, activity.currentFocus)
     if (didDoubleTapR == true) {
