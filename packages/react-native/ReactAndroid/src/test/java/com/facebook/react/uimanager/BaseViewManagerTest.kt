@@ -9,6 +9,8 @@
 
 package com.facebook.react.uimanager
 
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.View.OnFocusChangeListener
@@ -38,11 +40,14 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @Config(shadows = [ShadowArguments::class])
@@ -71,6 +76,23 @@ class BaseViewManagerTest {
   fun tearDown() {
     DisplayMetricsHolder.setScreenDisplayMetrics(null)
     ReactNativeFeatureFlags.dangerouslyReset()
+  }
+
+  @Test
+  fun emptyFilterStopsClippingChildren() {
+    view.layout(0, 0, 100, 100)
+    viewManager.setFilter(view, JavaOnlyArray.of(JavaOnlyMap.of("blur", 1.0)))
+    val filteredCanvas = mock<Canvas>()
+    view.draw(filteredCanvas)
+    verify(filteredCanvas).clipRect(any<Rect>())
+    shadowOf(view).clearWasInvalidated()
+
+    viewManager.setFilter(view, JavaOnlyArray())
+
+    Assertions.assertThat(shadowOf(view).wasInvalidated()).isTrue()
+    val canvas = mock<Canvas>()
+    view.draw(canvas)
+    verify(canvas, never()).clipRect(any<Rect>())
   }
 
   @Test

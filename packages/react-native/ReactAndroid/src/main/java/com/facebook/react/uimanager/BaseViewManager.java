@@ -267,7 +267,15 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
   @ReactProp(name = ViewProps.FILTER, customType = "Filter")
   public void setFilter(@NonNull T view, @Nullable ReadableArray filter) {
-    view.setTag(R.id.filter, filter);
+    boolean hadFilter = view.getTag(R.id.filter) != null;
+    // JS sends an empty array for undefined, null and "none"
+    boolean hasFilter = filter != null && filter.size() > 0;
+    view.setTag(R.id.filter, hasFilter ? filter : null);
+
+    // ReactViewGroup clips its children only while it has a filter
+    if (hadFilter != hasFilter) {
+      view.invalidate();
+    }
   }
 
   @ReactProp(name = ViewProps.MIX_BLEND_MODE)
