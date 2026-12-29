@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
+ * @generated SignedSource<<226037991de088557f8d8e02c21f4448>>
  */
 
 /**
@@ -153,6 +153,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableAliasedTextRoleInheritance();
+  }
+
+  bool enableAnimatedEventEndOnIdleFrame() override {
+    auto value = values_["enableAnimatedEventEndOnIdleFrame"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableAnimatedEventEndOnIdleFrame();
   }
 
   bool enableAnimatedTransformsInLayoutQueries() override {

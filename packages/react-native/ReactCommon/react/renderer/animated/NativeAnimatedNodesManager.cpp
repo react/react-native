@@ -554,6 +554,7 @@ void NativeAnimatedNodesManager::handleAnimatedEvent(
     // proactivelly trigger the animation loop to avoid showing stale
     // frames.
     if (useSharedAnimatedBackend_) {
+      eventSinceLastFrame_ = true;
       if (auto animationBackend = animationBackend_.lock()) {
         // Pass stepAnimations false so this push only propagates event values.
         // Frames step time-based drivers with the vsync time, which can be
@@ -1125,7 +1126,20 @@ AnimationMutations NativeAnimatedNodesManager::pullAnimationMutations(
     mutations =
         onAnimationFrameForBackend(propsBuilder, timestamp, stepAnimations);
 
-    if (mutations.batch.empty()) {
+    // The events are still coming if this is an event push (it only carries
+    // event values) or if an event came since the previous frame. Ending the
+    // event animation then would re-run every event driver and sync all props
+    // again on every frame of a scroll.
+    bool eventsStillComing = false;
+    if (isEventAnimationInProgress_ &&
+        ReactNativeFeatureFlags::enableAnimatedEventEndOnIdleFrame()) {
+      eventsStillComing = !stepAnimations || eventSinceLastFrame_;
+    }
+    if (stepAnimations) {
+      eventSinceLastFrame_ = false;
+    }
+
+    if (mutations.batch.empty() && !eventsStillComing) {
       // The last animation tick didn't result in any changes to the UI.
       // It is safe to assume any event animation that was in progress has
       // completed.

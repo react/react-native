@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f53bba8d300a31a45a98672d19ee0af0>>
+ * @generated SignedSource<<8798bed77eed877ff095820a6d6a9370>>
  */
 
 /**
@@ -32,6 +32,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAliasedTextRoleInheritanceCache: Boolean? = null
+  private var enableAnimatedEventEndOnIdleFrameCache: Boolean? = null
   private var enableAnimatedTransformsInLayoutQueriesCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
@@ -238,6 +239,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enableAliasedTextRoleInheritance()
       enableAliasedTextRoleInheritanceCache = cached
+    }
+    return cached
+  }
+
+  override fun enableAnimatedEventEndOnIdleFrame(): Boolean {
+    var cached = enableAnimatedEventEndOnIdleFrameCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableAnimatedEventEndOnIdleFrame()
+      enableAnimatedEventEndOnIdleFrameCache = cached
     }
     return cached
   }

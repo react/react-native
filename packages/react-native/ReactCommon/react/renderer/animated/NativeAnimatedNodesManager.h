@@ -265,6 +265,9 @@ class NativeAnimatedNodesManager : public std::enable_shared_from_this<NativeAni
    * animations.
    */
   bool isEventAnimationInProgress_{false};
+  // Set by an event-driven update; cleared by the next frame that steps
+  // animations. Used to tell when the events have stopped.
+  bool eventSinceLastFrame_{false};
 
   // React context required to commit props onto Component View
   const DirectManipulationCallback directManipulationCallback_;

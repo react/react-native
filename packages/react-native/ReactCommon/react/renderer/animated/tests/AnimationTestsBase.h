@@ -45,6 +45,11 @@ class AnimationTestsBase : public testing::Test {
     return nodesManager_->updatedNodeTags_.contains(nodeTag);
   }
 
+  bool isEventAnimationInProgress() const
+  {
+    return nodesManager_->isEventAnimationInProgress_;
+  }
+
   void runAnimationFrame(double timestamp)
   {
     nodesManager_->onAnimationFrame(timestamp);
