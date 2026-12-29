@@ -9,9 +9,14 @@
 
 package com.facebook.react.uimanager
 
+import android.app.Activity
+import android.os.Build
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.View.OnFocusChangeListener
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
@@ -32,6 +37,7 @@ import com.facebook.react.views.scroll.ReactScrollViewManager
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.react.views.view.ReactViewManager
 import com.facebook.testutils.shadows.ShadowArguments
+import java.time.Duration
 import java.util.Locale
 import org.assertj.core.api.Assertions
 import org.junit.After
@@ -41,9 +47,12 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @Config(shadows = [ShadowArguments::class])
 @RunWith(RobolectricTestRunner::class)
@@ -51,6 +60,7 @@ class BaseViewManagerTest {
   private lateinit var viewManager: BaseViewManager<ReactViewGroup, *>
   private lateinit var view: ReactViewGroup
   private lateinit var themedReactContext: ThemedReactContext
+  private val sdkInt = Build.VERSION.SDK_INT
 
   @Before
   fun setUp() {
@@ -69,6 +79,7 @@ class BaseViewManagerTest {
 
   @After
   fun tearDown() {
+    setSdkInt(sdkInt)
     DisplayMetricsHolder.setScreenDisplayMetrics(null)
     ReactNativeFeatureFlags.dangerouslyReset()
   }
@@ -239,6 +250,52 @@ class BaseViewManagerTest {
     viewManager.setViewState(view, JavaOnlyMap.of("expanded", true))
     viewManager.setViewState(view, JavaOnlyMap())
     Assertions.assertThat(view.getTag(R.id.accessibility_state_expanded)).isNull()
+  }
+
+  @Test
+  fun testCheckedChangeOnFocusedViewSendsCheckedAndStateDescriptionChanges() {
+    setSdkInt(Build.VERSION_CODES.BAKLAVA)
+    val (focusedView, contentChanges) = focusedViewRecordingContentChanges()
+    for (checked in listOf(false, true, true, false)) {
+      viewManager.setViewState(focusedView, JavaOnlyMap.of("checked", checked))
+      // View throttles state description events.
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
+    Assertions.assertThat(contentChanges)
+        .containsExactly(
+            AccessibilityEvent.CONTENT_CHANGE_TYPE_CHECKED,
+            AccessibilityEvent.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION,
+            AccessibilityEvent.CONTENT_CHANGE_TYPE_CHECKED,
+            AccessibilityEvent.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION,
+        )
+  }
+
+  @Test
+  fun testExpandedChangeOnFocusedViewSendsExpandedContentChange() {
+    setSdkInt(Build.VERSION_CODES.BAKLAVA)
+    val (focusedView, contentChanges) = focusedViewRecordingContentChanges()
+    viewManager.setViewState(focusedView, JavaOnlyMap.of("expanded", false))
+    viewManager.setViewState(focusedView, JavaOnlyMap.of("expanded", true))
+    Assertions.assertThat(contentChanges)
+        .containsExactly(AccessibilityEvent.CONTENT_CHANGE_TYPE_EXPANDED)
+  }
+
+  @Test
+  fun testStateChangeOnUnfocusedViewSendsNoContentChange() {
+    setSdkInt(Build.VERSION_CODES.BAKLAVA)
+    val contentChanges = recordContentChanges(view)
+    viewManager.setViewState(view, JavaOnlyMap.of("checked", false, "expanded", false))
+    viewManager.setViewState(view, JavaOnlyMap.of("checked", true, "expanded", true))
+    Assertions.assertThat(contentChanges).isEmpty()
+  }
+
+  @Test
+  fun testCheckedChangeBeforeAndroid16SendsNoContentChange() {
+    setSdkInt(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    val (focusedView, contentChanges) = focusedViewRecordingContentChanges()
+    viewManager.setViewState(focusedView, JavaOnlyMap.of("checked", false))
+    viewManager.setViewState(focusedView, JavaOnlyMap.of("checked", true))
+    Assertions.assertThat(contentChanges).isEmpty()
   }
 
   @Test
@@ -513,6 +570,40 @@ class BaseViewManagerTest {
     viewManager.setElevation(view, Float.NaN)
 
     Assertions.assertThat(view.elevation).isEqualTo(0f)
+  }
+
+  private fun setSdkInt(sdk: Int) {
+    ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
+  }
+
+  private fun focusedViewRecordingContentChanges(): Pair<ReactViewGroup, List<Int>> {
+    val focusedView =
+        object : ReactViewGroup(themedReactContext) {
+          override fun isAccessibilityFocused(): Boolean = true
+        }
+    return focusedView to recordContentChanges(focusedView)
+  }
+
+  private fun recordContentChanges(view: View): List<Int> {
+    val contentChanges = mutableListOf<Int>()
+    val recorder =
+        object : FrameLayout(view.context) {
+          override fun requestSendAccessibilityEvent(
+              child: View,
+              event: AccessibilityEvent,
+          ): Boolean {
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+              contentChanges.add(event.contentChangeTypes)
+            }
+            return true
+          }
+        }
+    recorder.addView(view)
+    Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(recorder)
+    shadowOf(view.context.getSystemService(AccessibilityManager::class.java)).setEnabled(true)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    contentChanges.clear()
+    return contentChanges
   }
 
   private fun recycleView(

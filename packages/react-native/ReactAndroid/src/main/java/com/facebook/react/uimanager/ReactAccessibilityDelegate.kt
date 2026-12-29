@@ -9,6 +9,7 @@ package com.facebook.react.uimanager
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Message
@@ -39,6 +40,8 @@ import com.facebook.react.uimanager.UIManagerHelper.getUIManager
 import com.facebook.react.uimanager.common.UIManagerType
 import com.facebook.react.uimanager.events.Event
 import com.facebook.react.uimanager.util.ReactFindViewUtil.findView
+import com.facebook.react.util.AndroidVersion
+import java.lang.reflect.Method
 
 /**
  * Utility class that handles the addition of a "role" for accessibility to either a View or
@@ -82,6 +85,10 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
       info.addAction(
           if (accessibilityStateExpanded) AccessibilityNodeInfoCompat.ACTION_COLLAPSE
           else AccessibilityNodeInfoCompat.ACTION_EXPAND,
+      )
+      setExpandedState(
+          info,
+          if (accessibilityStateExpanded) EXPANDED_STATE_FULL else EXPANDED_STATE_COLLAPSED,
       )
     }
     val accessibilityRole = AccessibilityRole.fromViewTag(host)
@@ -608,6 +615,31 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
     private const val STATE_DISABLED = "disabled"
     private const val STATE_SELECTED = "selected"
     private const val STATE_CHECKED = "checked"
+
+    // AccessibilityNodeInfo#setExpandedState and its values are Android 16 APIs. They are reached
+    // through reflection because some internal targets still compile against Android 14.
+    private const val EXPANDED_STATE_COLLAPSED = 1
+    private const val EXPANDED_STATE_FULL = 3
+
+    private val setExpandedStateMethod: Method? by lazy {
+      if (Build.VERSION.SDK_INT < AndroidVersion.VERSION_CODE_BAKLAVA) {
+        null
+      } else {
+        try {
+          AccessibilityNodeInfo::class
+              .java
+              .getMethod("setExpandedState", Int::class.javaPrimitiveType)
+        } catch (_: ReflectiveOperationException) {
+          null
+        }
+      }
+    }
+
+    private fun setExpandedState(info: AccessibilityNodeInfoCompat, expandedState: Int) {
+      try {
+        setExpandedStateMethod?.invoke(info.unwrap(), expandedState)
+      } catch (_: ReflectiveOperationException) {}
+    }
 
     @JvmStatic
     public fun setDelegate(
