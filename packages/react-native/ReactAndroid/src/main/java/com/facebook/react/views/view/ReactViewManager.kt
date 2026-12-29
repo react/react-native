@@ -474,7 +474,7 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
   }
 
   @ReactProp(name = "backfaceVisibility")
-  public open fun setBackfaceVisibility(view: ReactViewGroup, backfaceVisibility: String) {
+  public open fun setBackfaceVisibility(view: ReactViewGroup, backfaceVisibility: String?) {
     view.setBackfaceVisibility(backfaceVisibility)
   }
 
