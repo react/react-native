@@ -328,6 +328,7 @@ class ReactPlugin : Plugin<Project> {
 
       task.dependsOn(generateCodegenSchemaTask)
       task.reactNativeDir.set(rootExtension.reactNativeDir)
+      task.codegenDir.set(rootExtension.codegenDir)
       task.nodeExecutableAndArgs.set(rootExtension.nodeExecutableAndArgs)
       task.generatedSrcDir.set(generatedSrcDir)
       task.packageJsonFile.set(packageJson)
