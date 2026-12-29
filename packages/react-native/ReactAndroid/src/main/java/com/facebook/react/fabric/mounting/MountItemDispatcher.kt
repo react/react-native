@@ -65,8 +65,6 @@ internal class MountItemDispatcher(
   var runStartTime: Long = 0L
     private set
 
-  private var lastFrameTimeNanos: Long = 0L
-
   fun addViewCommandMountItem(mountItem: DispatchCommandMountItem) {
     if (!ReactNativeFeatureFlags.disableEarlyViewCommandExecution()) {
       viewCommandMountItems.add(mountItem)
@@ -357,18 +355,19 @@ internal class MountItemDispatcher(
    * work ahead of time as possible.
    *
    * `tryDispatchMountItems` will also execute pre mount items, but only if there are mount items to be executed.
+   *
+   * The time budget starts now rather than at the frame time: while Android 16 recovers from buffer
+   * stuffing, Choreographer reports frame times one frame in the past, which would leave no budget.
    */
   @UiThread
   @ThreadConfined(UI)
-  fun dispatchPreMountItems(frameTimeNanos: Long) {
-    lastFrameTimeNanos = frameTimeNanos
-
+  fun dispatchPreMountItems() {
     if (preMountItems.isEmpty()) {
       // Avoid starting systrace if there are no pre mount items.
       return
     }
 
-    val deadline = lastFrameTimeNanos + FRAME_TIME_NS / 2
+    val deadline = System.nanoTime() + FRAME_TIME_NS / 2
     dispatchPreMountItemsImpl(deadline)
   }
 

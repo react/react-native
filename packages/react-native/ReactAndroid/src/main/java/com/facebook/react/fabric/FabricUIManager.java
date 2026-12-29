@@ -1852,12 +1852,12 @@ public class FabricUIManager
       }
 
       try {
-        // First, execute as many pre mount items as we can within frameTimeNanos time.
+        // First, execute as many pre mount items as we can within half a frame.
         // If not all pre mount items were executed, following may happen:
         //   1. In case there are view commands or mount items in MountItemDispatcher: execute
         //   remaining pre mount items.
         //   2. In case there are no view commands or mount items, wait until next frame.
-        mMountItemDispatcher.dispatchPreMountItems(frameTimeNanos);
+        mMountItemDispatcher.dispatchPreMountItems();
         mMountItemDispatcher.tryDispatchMountItems();
       } catch (Exception ex) {
         FLog.e(TAG, "Exception thrown when executing UIFrameGuarded", ex);
