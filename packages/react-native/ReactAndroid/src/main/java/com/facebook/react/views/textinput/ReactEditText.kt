@@ -49,6 +49,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.widget.TextView
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.graphics.withTranslation
 import androidx.core.util.Predicate
@@ -79,6 +80,7 @@ import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.react.uimanager.style.Overflow
+import com.facebook.react.util.AndroidVersion.VERSION_CODE_VANILLA_ICE_CREAM
 import com.facebook.react.views.text.ReactTextUpdate
 import com.facebook.react.views.text.ReactTypefaceUtils.applyStyles
 import com.facebook.react.views.text.ReactTypefaceUtils.getFontWeightAdjustment
@@ -98,6 +100,7 @@ import com.facebook.react.views.text.internal.span.ReactSpan
 import com.facebook.react.views.text.internal.span.ReactStrikethroughSpan
 import com.facebook.react.views.text.internal.span.ReactTextPaintHolderSpan
 import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
+import java.lang.reflect.Method
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.max
@@ -245,6 +248,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     textAttributes = TextAttributes()
 
     applyTextAttributes()
+    matchLineBreakingToMeasurement()
     outlineProvider = TextFieldOutlineProvider()
 
     // Turn off hardware acceleration for Oreo (T40484798)
@@ -325,6 +329,24 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   // immediately.
   // TODO: t6408636 verify if we should schedule a layout after a View does a requestLayout()
   override fun isLayoutRequested(): Boolean = false
+
+  /**
+   * Keeps this view's line breaking on the same basis as TextLayoutManager's measurement.
+   *
+   * On Android 15+ a TextView in an app that targets API 35+ breaks lines on glyph bounds
+   * (TextView#USE_BOUNDS_FOR_WIDTH), while TextLayoutManager measures with a StaticLayout that
+   * breaks on glyph advances. When the ink of a glyph overhangs its advance, the view wraps the
+   * text onto one more line than it was measured for, and a multiline input scrolls its first line
+   * out of view. Breaking on advances makes the drawn line count match the measured one.
+   */
+  private fun matchLineBreakingToMeasurement() {
+    val method = setUseBoundsForWidthMethod ?: return
+    try {
+      method.invoke(this, false)
+    } catch (e: ReflectiveOperationException) {
+      FLog.w(ReactConstants.TAG, "Could not disable useBoundsForWidth on ReactEditText", e)
+    }
+  }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     onContentSizeChange()
@@ -1445,6 +1467,20 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     public val DEBUG_MODE: Boolean = ReactBuildConfig.DEBUG && false
 
     private val keyListener: KeyListener = QwertyKeyListener.getInstanceForFullKeyboard()
+
+    // TextView.setUseBoundsForWidth (API 35+). Looked up reflectively because some internal targets
+    // compile against an SDK older than 35 (see AndroidVersion).
+    private val setUseBoundsForWidthMethod: Method? by lazy {
+      if (Build.VERSION.SDK_INT < VERSION_CODE_VANILLA_ICE_CREAM) {
+        null
+      } else {
+        try {
+          TextView::class.java.getMethod("setUseBoundsForWidth", Boolean::class.javaPrimitiveType)
+        } catch (_: NoSuchMethodException) {
+          null
+        }
+      }
+    }
 
     private fun sameTextForSpan(
         oldText: Editable,
