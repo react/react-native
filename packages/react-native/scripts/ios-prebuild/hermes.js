@@ -20,6 +20,7 @@ const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const stream = require('node:stream');
+const {setTimeout: delay} = require('node:timers/promises');
 const {promisify} = require('node:util');
 
 const pipeline = promisify(stream.pipeline);
@@ -328,6 +329,35 @@ async function downloadStableHermes(version, buildType, artifactsPath) {
   return '';
 }
 
+/** @type {(tarballUrl: string) => Promise<Response>} */
+async function fetchHermesTarball(tarballUrl) {
+  const fetchArchive = () =>
+    fetch(tarballUrl, {signal: AbortSignal.timeout(120000)});
+
+  try {
+    return await fetchArchive();
+  } catch (error) {
+    const cause = error instanceof TypeError ? error.cause : null;
+    if (
+      cause == null ||
+      typeof cause !== 'object' ||
+      !('code' in cause) ||
+      (cause.code !== 'UND_ERR_CONNECT_TIMEOUT' &&
+        cause.code !== 'EAI_AGAIN' &&
+        cause.code !== 'ETIMEDOUT')
+    ) {
+      throw error;
+    }
+
+    hermesLog(
+      `Hermes tarball connection failed (${cause.code}); retrying once.`,
+      'warning',
+    );
+    await delay(1000);
+    return fetchArchive();
+  }
+}
+
 /**
  * Downloads a Hermes tarball using fetch instead of curl
  */
@@ -353,10 +383,7 @@ async function downloadHermesTarball(
       }
       hermesLog(`Downloading Hermes tarball from ${tarballUrl}`);
 
-      /** @type {Response} */
-      const response = await fetch(tarballUrl, {
-        signal: AbortSignal.timeout(120000),
-      });
+      const response = await fetchHermesTarball(tarballUrl);
 
       if (!response.ok) {
         throw new Error(
