@@ -29,7 +29,6 @@ const {
   createAliasResolver,
   getModules,
   throwIfUnsupportedEventEmitterPayload,
-  throwIfUnsupportedPromiseArrayBuffer,
 } = require('./Utils');
 
 type FilesOutput = Map<string, string>;
@@ -598,11 +597,6 @@ module.exports = {
           unwrapNullable<NativeModuleFunctionTypeAnnotation>(
             method.typeAnnotation,
           );
-
-        throwIfUnsupportedPromiseArrayBuffer(
-          method.name,
-          methodTypeAnnotation.returnTypeAnnotation,
-        );
 
         // Handle return type
         const translatedReturnType = translateFunctionReturnTypeToJavaType(
