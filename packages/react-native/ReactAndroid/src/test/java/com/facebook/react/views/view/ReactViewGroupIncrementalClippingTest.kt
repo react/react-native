@@ -10,6 +10,7 @@ package com.facebook.react.views.view
 import android.content.Context
 import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AlphaAnimation
 import android.widget.FrameLayout
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
@@ -545,6 +546,45 @@ class ReactViewGroupIncrementalClippingTest {
       attached.add(attached(list))
     }
     return Steps(attached, scrolls, bandUpdates, bandSizes, children)
+  }
+
+  @Test
+  fun childRemovedWhileAFirstBandIsClipped() {
+    for ((from, to) in listOf(1000 to 3000, 1000 to 1700)) {
+      for (removed in listOf(2, 11, 12, 20, 29)) {
+        val parent = newClippingParent()
+        val rows = addRows(parent, 100)
+        parent.updateClippingToRect(Rect(0, from, 500, from + 500))
+        parent.updateClippingToRect(Rect(0, from + 10, 500, from + 510))
+        // Detaching the first attached row removes another row, as a child can when it is detached.
+        val firstAttached = parent.getChildAt(0)
+        parent.setOnHierarchyChangeListener(
+            object : ViewGroup.OnHierarchyChangeListener {
+              override fun onChildViewAdded(parentView: View, child: View) = Unit
+
+              override fun onChildViewRemoved(parentView: View, child: View) {
+                if (child === firstAttached) {
+                  parent.setOnHierarchyChangeListener(null)
+                  parent.removeViewWithSubviewClippingEnabled(rows[removed])
+                }
+              }
+            }
+        )
+
+        parent.updateClippingToRect(Rect(0, to, 500, to + 500))
+
+        // Every visible row is attached.
+        assertThat(attached(parent))
+            .describedAs("from $from to $to, removed $removed")
+            .isEqualTo(
+                rows
+                    .filterIndexed { i, row ->
+                      i != removed && row.bottom > to && row.top < to + 500
+                    }
+                    .map { it.id }
+            )
+      }
+    }
   }
 
   @Test

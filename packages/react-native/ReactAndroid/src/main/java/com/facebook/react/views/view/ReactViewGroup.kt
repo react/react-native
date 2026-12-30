@@ -671,8 +671,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
   }
 
   /**
-   * Updates the children in the bands of [ClippingBand.rect] and [clippingRect]. Returns `false`,
-   * changing nothing, when every child must be checked instead.
+   * Updates the children in the bands of [ClippingBand.rect] and [clippingRect]. Returns `false`
+   * when every child must be checked instead.
    */
   private fun updateClippingInBand(band: ClippingBand, clippingRect: Rect): Boolean {
     if (
@@ -726,6 +726,10 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
     val clippedInFirst =
         updateClippingForChildren(clippingRect, null, firstStart, firstEnd, firstStart)
+    if (allChildrenCount != count) {
+      // Clipping a child removed children, so the second band's indices are stale.
+      return false
+    }
     val attachedAfterFirst = firstEnd - clippedInFirst
     updateClippingForChildren(
         clippingRect,
