@@ -297,6 +297,16 @@ isContinuousRing(const facebook::react::BoxShadow &shadow, RCTCornerRadii corner
   return [cornerCurve isEqualToString:kCACornerCurveContinuous] && isSolidRing(shadow) && isUniform(cornerRadii);
 }
 
+// An outset shadow drawn as a continuous ring, without a mask.
+static BOOL isContinuousOutsetRing(
+    const facebook::react::BoxShadow &shadow,
+    RCTCornerRadii cornerRadii,
+    CALayerCornerCurve cornerCurve)
+{
+  return !shadow.inset && isContinuousRing(shadow, cornerRadii, cornerCurve) &&
+      isContinuousOutsetRingSupported(shadow, cornerRadii);
+}
+
 // Two or more outset shadows, each drawn with a mask, can share one mask.
 static BOOL canShareOneMask(
     const std::vector<facebook::react::BoxShadow> &shadows,
@@ -307,8 +317,7 @@ static BOOL canShareOneMask(
     return NO;
   }
   for (const auto &shadow : shadows) {
-    if (shadow.inset ||
-        (isContinuousRing(shadow, cornerRadii, cornerCurve) && isContinuousOutsetRingSupported(shadow, cornerRadii))) {
+    if (shadow.inset || isContinuousOutsetRing(shadow, cornerRadii, cornerCurve)) {
       return NO;
     }
   }
@@ -354,14 +363,13 @@ CALayer *RCTGetBoxShadowLayerWithCornerCurve(
     CGSize layerSize,
     CALayerCornerCurve cornerCurve)
 {
-  const BOOL continuousRing = isContinuousRing(shadow, cornerRadii, cornerCurve);
   if (shadow.inset) {
-    if (continuousRing && isUniform(edgeInsets)) {
+    if (isContinuousRing(shadow, cornerRadii, cornerCurve) && isUniform(edgeInsets)) {
       return RCTGetContinuousInsetRingLayer(shadow, cornerRadii, edgeInsets, layerSize);
     }
     return RCTGetInsetBoxShadowLayer(shadow, cornerRadii, edgeInsets, layerSize);
   } else {
-    if (continuousRing && isContinuousOutsetRingSupported(shadow, cornerRadii)) {
+    if (isContinuousOutsetRing(shadow, cornerRadii, cornerCurve)) {
       return RCTGetContinuousOutsetRingLayer(shadow, cornerRadii, layerSize);
     }
     return RCTGetOutsetBoxShadowLayer(shadow, cornerRadii, layerSize);

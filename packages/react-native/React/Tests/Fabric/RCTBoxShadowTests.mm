@@ -407,4 +407,32 @@ static CGRect maskPathBounds(CALayer *shadowLayer)
       1u);
 }
 
+- (void)testSharedMaskCoversEveryShadow
+{
+  NSArray<CALayer *> *layers = RCTGetBoxShadowLayers(
+      {outsetShadow(-40, 0, 0, 0), outsetShadow(40, 0, 0, 0)},
+      uniformCornerRadii(12),
+      UIEdgeInsetsZero,
+      CGSizeMake(100, 50),
+      kCACornerCurveCircular);
+
+  CGPathRef maskPath = ((CAShapeLayer *)layers.firstObject.mask).path;
+  XCTAssertTrue(CGPathContainsPoint(maskPath, nil, CGPointMake(-20, 25), YES));
+  XCTAssertTrue(CGPathContainsPoint(maskPath, nil, CGPointMake(120, 25), YES));
+}
+
+- (void)testSeparateLayersKeepThePaintOrder
+{
+  NSArray<CALayer *> *layers = RCTGetBoxShadowLayers(
+      {outsetShadow(0, 2, 8, 0), outsetShadow(0, 0, 0, 4)},
+      uniformCornerRadii(24),
+      UIEdgeInsetsZero,
+      CGSizeMake(100, 50),
+      kCACornerCurveContinuous);
+
+  // The first shadow is painted on top, so the ring comes first.
+  XCTAssertEqual(layers.firstObject.borderWidth, 4);
+  XCTAssertNotNil(layers.lastObject.mask);
+}
+
 @end
