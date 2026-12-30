@@ -131,8 +131,7 @@ ImageProps::ImageProps(
           rawProps,
           "progressiveRenderingEnabled",
           sourceProps.progressiveRenderingEnabled,
-          {})) {
-}
+          {})) {}
 
 void ImageProps::setProp(
     const PropsParserContext& context,
