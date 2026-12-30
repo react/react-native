@@ -98,6 +98,20 @@ internal object ClipChildrenWhenPaintFits {
     view.setTag(R.id.paints_outside_own_bounds, null)
     view.setTag(R.id.native_transform_applied, null)
     view.setTag(R.id.contains_native_transform, null)
+    view.setTag(R.id.clips_native_transform, null)
+  }
+
+  /**
+   * Called when the `overflow` of [view] changes. A view that stopped a native transform from
+   * reaching its ancestors because it clipped its content passes it on once it no longer clips.
+   */
+  @JvmStatic
+  fun onOverflowChanged(view: ViewGroup) {
+    if (view.getTag(R.id.clips_native_transform) != true || clipsItsContent(view)) {
+      return
+    }
+    view.setTag(R.id.clips_native_transform, null)
+    markContainsNativeTransform(view)
   }
 
   @JvmStatic
@@ -234,17 +248,19 @@ internal object ClipChildrenWhenPaintFits {
     addToCount(parent, if (mayPaintOutside) 1 else -1)
   }
 
+  private fun clipsItsContent(view: View): Boolean =
+      view is ReactOverflowView && view.overflow.let { it != null && it != ViewProps.VISIBLE }
+
   private fun markContainsNativeTransform(start: ViewParent?) {
     var current = start
     while (current is View && current !is ReactRoot) {
       if (current.getTag(R.id.contains_native_transform) == true) {
         return
       }
-      // A view that clips its content keeps the transformed view inside its bounds.
-      if (
-          current is ReactOverflowView &&
-              current.overflow.let { it != null && it != ViewProps.VISIBLE }
-      ) {
+      // A view that clips its content keeps the transformed view inside its bounds, until its
+      // overflow changes, see onOverflowChanged.
+      if (clipsItsContent(current)) {
+        current.setTag(R.id.clips_native_transform, true)
         return
       }
       current.setTag(R.id.contains_native_transform, true)

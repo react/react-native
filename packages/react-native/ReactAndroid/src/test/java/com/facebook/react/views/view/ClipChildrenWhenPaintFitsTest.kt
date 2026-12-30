@@ -207,6 +207,44 @@ class ClipChildrenWhenPaintFitsTest {
   }
 
   @Test
+  fun `a view that stops clipping its content passes a native transform on to its ancestors`() {
+    val root = ReactViewGroup(context)
+    val clipping = ReactViewGroup(context).apply { overflow = "hidden" }
+    val parent = ReactViewGroup(context)
+    val animated = child(paintsWithinBounds = true)
+    ClipChildrenWhenPaintFits.setPaintsWithinBounds(clipping, true)
+    ClipChildrenWhenPaintFits.setPaintsWithinBounds(parent, true)
+    parent.addView(animated)
+    clipping.addView(parent)
+    root.addView(clipping)
+    ClipChildrenWhenPaintFits.onNativeTransform(animated)
+    assertThat(root.clipChildren).isTrue()
+
+    clipping.overflow = "visible"
+
+    // The transformed view may now paint outside the formerly clipping view.
+    assertThat(root.clipChildren).isFalse()
+  }
+
+  @Test
+  fun `a view that clips again keeps its ancestors from clipping until it is dropped`() {
+    val root = ReactViewGroup(context)
+    val wrapper = ReactViewGroup(context)
+    val animated = child(paintsWithinBounds = true)
+    ClipChildrenWhenPaintFits.setPaintsWithinBounds(wrapper, true)
+    wrapper.addView(animated)
+    root.addView(wrapper)
+    ClipChildrenWhenPaintFits.onNativeTransform(animated)
+    assertThat(root.clipChildren).isFalse()
+
+    // Turning clipping on only gives up the saving; nothing that may paint outside is clipped.
+    wrapper.overflow = "hidden"
+    wrapper.overflow = "visible"
+
+    assertThat(root.clipChildren).isFalse()
+  }
+
+  @Test
   fun `a view that paints outside its own bounds keeps its parent from clipping`() {
     val parent = ReactViewGroup(context)
     val view = child(paintsWithinBounds = true)

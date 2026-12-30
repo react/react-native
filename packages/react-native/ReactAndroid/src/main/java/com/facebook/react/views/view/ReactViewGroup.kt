@@ -1042,6 +1042,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
     set(overflow) {
       _overflow = Overflow.fromString(overflow)
       ImportantForInteractionHelper.setImportantForInteraction(this, pointerEvents, _overflow)
+      if (ClipChildrenWhenPaintFits.isEnabled()) {
+        ClipChildrenWhenPaintFits.onOverflowChanged(this)
+      }
       invalidate()
     }
 

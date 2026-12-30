@@ -107,4 +107,5 @@
   <item type="id" name="clip_children_update_pending"/>
   <item type="id" name="native_transform_applied"/>
   <item type="id" name="contains_native_transform"/>
+  <item type="id" name="clips_native_transform"/>
 </resources>
