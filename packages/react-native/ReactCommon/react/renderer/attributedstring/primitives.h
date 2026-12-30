@@ -42,7 +42,7 @@ enum class FontWeight : uint16_t {
   Black = 900
 };
 
-enum class FontVariant : int {
+enum class FontVariant : int64_t {
   Default = 0,
   SmallCaps = 1 << 1,
   OldstyleNums = 1 << 2,
@@ -68,7 +68,15 @@ enum class FontVariant : int {
   StylisticSeventeen = 1 << 22,
   StylisticEighteen = 1 << 23,
   StylisticNineteen = 1 << 24,
-  StylisticTwenty = 1 << 25
+  StylisticTwenty = 1 << 25,
+  CommonLigatures = int64_t{1} << 26,
+  NoCommonLigatures = int64_t{1} << 27,
+  DiscretionaryLigatures = int64_t{1} << 28,
+  NoDiscretionaryLigatures = int64_t{1} << 29,
+  HistoricalLigatures = int64_t{1} << 30,
+  NoHistoricalLigatures = int64_t{1} << 31,
+  Contextual = int64_t{1} << 32,
+  NoContextual = int64_t{1} << 33
 };
 
 enum class DynamicTypeRamp : uint8_t {

@@ -232,43 +232,7 @@ public class TextAttributeProps private constructor() {
       return
     }
 
-    val features: MutableList<String?> = ArrayList()
-    val iterator = fontVariant.iterator()
-    while (iterator.hasNext()) {
-      val entry = iterator.next()
-      val value = entry.stringValue
-      @Suppress("SENSELESS_COMPARISON")
-      if (value != null) {
-        when (value) {
-          "small-caps" -> features.add("'smcp'")
-          "oldstyle-nums" -> features.add("'onum'")
-          "lining-nums" -> features.add("'lnum'")
-          "tabular-nums" -> features.add("'tnum'")
-          "proportional-nums" -> features.add("'pnum'")
-          "stylistic-one" -> features.add("'ss01'")
-          "stylistic-two" -> features.add("'ss02'")
-          "stylistic-three" -> features.add("'ss03'")
-          "stylistic-four" -> features.add("'ss04'")
-          "stylistic-five" -> features.add("'ss05'")
-          "stylistic-six" -> features.add("'ss06'")
-          "stylistic-seven" -> features.add("'ss07'")
-          "stylistic-eight" -> features.add("'ss08'")
-          "stylistic-nine" -> features.add("'ss09'")
-          "stylistic-ten" -> features.add("'ss10'")
-          "stylistic-eleven" -> features.add("'ss11'")
-          "stylistic-twelve" -> features.add("'ss12'")
-          "stylistic-thirteen" -> features.add("'ss13'")
-          "stylistic-fourteen" -> features.add("'ss14'")
-          "stylistic-fifteen" -> features.add("'ss15'")
-          "stylistic-sixteen" -> features.add("'ss16'")
-          "stylistic-seventeen" -> features.add("'ss17'")
-          "stylistic-eighteen" -> features.add("'ss18'")
-          "stylistic-nineteen" -> features.add("'ss19'")
-          "stylistic-twenty" -> features.add("'ss20'")
-        }
-      }
-    }
-    fontFeatureSettings = features.joinToString(", ")
+    fontFeatureSettings = ReactTypefaceUtils.fontFeatureSettings(fontVariant.map { it.stringValue })
   }
 
   private fun setFontWeight(fontWeightString: String?) {
