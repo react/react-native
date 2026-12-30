@@ -79,7 +79,6 @@ function stripAddedIndentation(inlineSnapshot: string): string {
 }
 
 type SnapshotState = {
-  callCount: number,
   testFullName: string,
   snapshotResults: TestSnapshotResults,
   inlineSnapshotResults: TestInlineSnapshotResults,
@@ -87,10 +86,14 @@ type SnapshotState = {
 
 class SnapshotContext {
   #snapshotState: ?SnapshotState = null;
+  #counters: Map<string, number> = new Map();
+
+  resetCounters() {
+    this.#counters.clear();
+  }
 
   setTargetTest(testFullName: string) {
     this.#snapshotState = {
-      callCount: 0,
       testFullName,
       snapshotResults: {},
       inlineSnapshotResults: [],
@@ -114,7 +117,9 @@ class SnapshotContext {
         'Snapshot config is not set. Did you forget to call `setupSnapshotConfig`?',
       );
     }
-    const key = `${snapshotState.testFullName}${label != null ? `: ${label}` : ''} ${++snapshotState.callCount}`;
+    const count = (this.#counters.get(snapshotState.testFullName) ?? 0) + 1;
+    this.#counters.set(snapshotState.testFullName, count);
+    const key = `${snapshotState.testFullName}${label != null ? `: ${label}` : ''} ${count}`;
     const snapshot = config.data[key];
     const isNew = snapshot == null;
     let pass = snapshot === received;
@@ -232,5 +237,6 @@ export const snapshotContext: SnapshotContext = new SnapshotContext();
 
 export function setupSnapshotConfig(config: SnapshotConfig) {
   snapshotConfig = config;
+  snapshotContext.resetCounters();
   screenshotContext.configure(config.screenshots);
 }
