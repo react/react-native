@@ -10,27 +10,22 @@
 
 'use strict';
 
-const Platform = require('../../Utilities/Platform').default;
 const XMLHttpRequest = require('../XMLHttpRequest').default;
 
 jest.unmock('../../Utilities/Platform');
 let requestId = 1;
-function setRequestId(id: number) {
-  if (Platform.OS === 'ios') {
-    return;
-  }
-  requestId = id;
-}
 jest.setMock('../../BatchedBridge/NativeModules', {
   __esModule: true,
   default: {
     Networking: {
       addListener: function () {},
       removeListeners: function () {},
-      sendRequest(options, callback) {
-        if (typeof callback === 'function') {
+      sendRequest(methodOrOptions, urlOrCallback, androidRequestId) {
+        if (typeof urlOrCallback === 'function') {
           // android does not pass a callback
-          callback(requestId);
+          urlOrCallback(requestId);
+        } else if (typeof androidRequestId === 'number') {
+          requestId = androidRequestId;
         }
       },
       abortRequest: function () {},
@@ -134,7 +129,6 @@ describe('XMLHttpRequest', function () {
 
     xhr.open('GET', 'blabla');
     xhr.send();
-    setRequestId(2);
     xhr.__didReceiveData(requestId, 'Some data');
     expect(xhr.responseText).toBe('Some data');
   });
@@ -142,7 +136,6 @@ describe('XMLHttpRequest', function () {
   it('should call ontimeout function when the request times out', function () {
     xhr.open('GET', 'blabla');
     xhr.send();
-    setRequestId(3);
     xhr.__didCompleteResponse(requestId, 'Timeout', true);
     xhr.__didCompleteResponse(requestId, 'Timeout', true);
 
@@ -162,7 +155,6 @@ describe('XMLHttpRequest', function () {
   it('should call onerror function when the request times out', function () {
     xhr.open('GET', 'blabla');
     xhr.send();
-    setRequestId(4);
     // $FlowFixMe[incompatible-type]
     xhr.__didCompleteResponse(requestId, 'Generic error');
 
@@ -184,7 +176,6 @@ describe('XMLHttpRequest', function () {
   it('should call onload function when there is no error', function () {
     xhr.open('GET', 'blabla');
     xhr.send();
-    setRequestId(5);
     // $FlowFixMe[incompatible-type]
     xhr.__didCompleteResponse(requestId, null);
 
@@ -210,7 +201,6 @@ describe('XMLHttpRequest', function () {
     xhr.upload.onprogress = jest.fn();
     const handleProgress = jest.fn();
     xhr.upload.addEventListener('progress', handleProgress);
-    setRequestId(6);
     xhr.__didUploadProgress(requestId, 42, 100);
 
     expect(xhr.upload.onprogress).toHaveBeenCalledTimes(1);
@@ -229,7 +219,6 @@ describe('XMLHttpRequest', function () {
   it('should combine response headers with CRLF', function () {
     xhr.open('GET', 'blabla');
     xhr.send();
-    setRequestId(7);
     xhr.__didReceiveResponse(requestId, 200, {
       'Content-Type': 'text/plain; charset=utf-8',
       'Content-Length': '32',
@@ -256,7 +245,6 @@ describe('XMLHttpRequest', function () {
     );
     expect(performanceLogger.stopTimespan).not.toHaveBeenCalled();
 
-    setRequestId(9);
     xhr.__didReceiveResponse(requestId, 200, {
       'Content-Type': 'text/plain; charset=utf-8',
       'Content-Length': '32',
@@ -304,7 +292,6 @@ describe('XMLHttpRequest', function () {
     // Derived from XHR Web Platform Test: https://github.com/web-platform-tests/wpt/blob/master/xhr/getallresponseheaders.htm
     xhr.open('GET', 'blabla');
     xhr.send();
-    setRequestId(10);
     xhr.__didReceiveResponse(requestId, 200, {
       'foo-TEST': '1',
       'FOO-test': '2',
