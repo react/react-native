@@ -172,6 +172,45 @@ TEST_F(
   EXPECT_DOUBLE_EQ(props["opacity"].asDouble(), live);
 }
 
+// A string interpolation must be evaluated from its parent at connect, instead
+// of exposing its first output until the first frame.
+TEST_F(
+    ManagedPropsMountingOverrideTests,
+    getManagedPropsLiveOnConnectForStringInterpolation) {
+  initNodesManager();
+
+  const auto valueTag = ++rootTag_;
+  nodesManager_->createAnimatedNode(
+      valueTag,
+      folly::dynamic::object("type", "value")("value", 0.75)("offset", 0));
+
+  const auto interpolationTag = ++rootTag_;
+  nodesManager_->createAnimatedNode(
+      interpolationTag,
+      folly::dynamic::object("type", "interpolation")(
+          "inputRange", folly::dynamic::array(0, 1))(
+          "outputRange", folly::dynamic::array("0%", "100%"))(
+          "outputType", nullptr)("extrapolateLeft", "extend")(
+          "extrapolateRight", "extend"));
+  nodesManager_->connectAnimatedNodes(valueTag, interpolationTag);
+
+  const auto propsTag = ++rootTag_;
+  nodesManager_->createAnimatedNode(
+      propsTag,
+      folly::dynamic::object("type", "props")(
+          "props", folly::dynamic::object("borderRadius", interpolationTag)));
+  nodesManager_->connectAnimatedNodes(interpolationTag, propsTag);
+
+  const auto viewTag = ++rootTag_;
+  nodesManager_->connectAnimatedNodeToView(propsTag, viewTag);
+  // No runAnimationFrame: the value must be live the instant the view is
+  // managed.
+
+  const auto props = nodesManager_->getManagedProps(viewTag);
+  ASSERT_TRUE(props.isObject());
+  EXPECT_EQ(props["borderRadius"], "75%");
+}
+
 TEST_F(
     ManagedPropsMountingOverrideTests,
     hasManagedPropsTracksConnectAndDisconnect) {

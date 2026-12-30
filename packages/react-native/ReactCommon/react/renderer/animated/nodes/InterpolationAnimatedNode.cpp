@@ -92,20 +92,6 @@ NumericComponents parseNumericComponents(std::string_view text) {
   return result;
 }
 
-// The CSS parsers do not accept exponents, so always use fixed notation.
-void appendNumber(double value, std::string& result) {
-  constexpr unsigned int kMaxFractionDigits = 6;
-  std::string number;
-  folly::toAppend(value, &number, folly::DtoaMode::FIXED, kMaxFractionDigits);
-  if (number.find('.') != std::string::npos) {
-    number.erase(number.find_last_not_of('0') + 1);
-    if (number.back() == '.') {
-      number.pop_back();
-    }
-  }
-  result += number;
-}
-
 } // namespace
 
 InterpolationAnimatedNode::InterpolationAnimatedNode(
@@ -237,6 +223,10 @@ void InterpolationAnimatedNode::onDetachedFromNode(Tag animatedNodeTag) {
 void InterpolationAnimatedNode::onAttachToNode(Tag animatedNodeTag) {
   assert(!parentTag_);
   parentTag_ = animatedNodeTag;
+  if (isStringValue_) {
+    // Props can be read at mount, before the first update.
+    update();
+  }
 }
 
 folly::dynamic InterpolationAnimatedNode::getPropValue() const {
@@ -247,7 +237,7 @@ folly::dynamic InterpolationAnimatedNode::getPropValue() const {
 std::string InterpolationAnimatedNode::interpolateString(double value) {
   auto result = stringLiterals_.front();
   for (size_t i = 0; i < stringOutputRanges_.size(); ++i) {
-    appendNumber(interpolateValue(value, stringOutputRanges_[i]), result);
+    folly::toAppend(interpolateValue(value, stringOutputRanges_[i]), &result);
     result += stringLiterals_[i + 1];
   }
   return result;

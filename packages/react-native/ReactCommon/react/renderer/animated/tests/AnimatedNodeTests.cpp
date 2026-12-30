@@ -11,6 +11,8 @@
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
 #include <react/renderer/animated/nodes/ObjectAnimatedNode.h>
 #include <react/renderer/core/ReactRootViewTagGenerator.h>
+#include <react/renderer/css/CSSPercentage.h>
+#include <react/renderer/css/CSSValueParser.h>
 #include <react/renderer/graphics/Color.h>
 #include <vector>
 
@@ -536,7 +538,7 @@ TEST_F(AnimatedNodeTests, InterpolateStringOutputRange) {
       dynamic::array(0, 1),
       dynamic::array(
           "translate(0px, -10.5px) 1em", "translate(20px, 10px) 3em"));
-  // Would be "5e-08%" in the shortest notation, which CSS parsers reject.
+  // Uses an exponent, which the CSS parsers accept.
   addInterpolation(
       "tiny", dynamic::array(0, 1), dynamic::array("0%", "0.0000001%"));
   // Strings that are plain numbers stay numbers.
@@ -560,7 +562,10 @@ TEST_F(AnimatedNodeTests, InterpolateStringOutputRange) {
   EXPECT_EQ(lastCommittedProps["clamped"], "25%");
   EXPECT_EQ(lastCommittedProps["segments"], "-2.5%");
   EXPECT_EQ(lastCommittedProps["multiple"], "translate(10px, -0.25px) 2em");
-  EXPECT_EQ(lastCommittedProps["tiny"], "0%");
+  const auto tiny =
+      parseCSSProperty<CSSPercentage>(lastCommittedProps["tiny"].getString());
+  ASSERT_TRUE(std::holds_alternative<CSSPercentage>(tiny));
+  EXPECT_FLOAT_EQ(std::get<CSSPercentage>(tiny).value, 5e-8f);
   EXPECT_EQ(lastCommittedProps["number"], 0.5);
   EXPECT_EQ(lastCommittedProps["mismatched"], "15% 5%");
   EXPECT_EQ(lastCommittedProps["noNumber"], "auto");
