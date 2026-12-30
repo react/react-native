@@ -13,8 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /*
  * A view with `removeClippedSubviews` on registers with its nearest ScrollView while it is in a
- * window, and unregisters when it leaves the window, turns the prop off or is recycled. The
- * ScrollView walks its content to clip subviews only while it has registered views.
+ * window, and unregisters when it leaves the window, turns the prop off or is recycled. While in a
+ * window, the ScrollView gives the clip rect only to its registered views.
  */
 - (void)registerClippingView:(UIView *)view;
 - (void)unregisterClippingView:(UIView *)view;

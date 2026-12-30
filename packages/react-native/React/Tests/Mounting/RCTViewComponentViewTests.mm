@@ -57,6 +57,13 @@ static UIView *makeOffscreenRow()
   return row;
 }
 
+// The props of a View subclass, which must not be plain `ViewProps`.
+class RCTWindowlessSubclassProps final : public ViewProps {
+ public:
+  RCTWindowlessSubclassProps() = default;
+  explicit RCTWindowlessSubclassProps(const ViewProps &viewProps) : ViewProps(viewProps) {}
+};
+
 // A ScrollView, 400 points tall, with `content` as its content view.
 static RCTScrollViewComponentView *makeScrollView(UIView *content)
 {
@@ -65,6 +72,26 @@ static RCTScrollViewComponentView *makeScrollView(UIView *content)
   [scrollView mountChildComponentView:(id)content index:0];
   return scrollView;
 }
+
+// A View subclass that overrides `didMoveToWindow` without calling super, as some libraries' views do.
+@interface RCTNoSuperDidMoveToWindowView : RCTViewComponentView
+@end
+
+@implementation RCTNoSuperDidMoveToWindowView
+
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _props = std::make_shared<const RCTWindowlessSubclassProps>();
+  }
+  return self;
+}
+
+- (void)didMoveToWindow
+{
+}
+
+@end
 
 @interface RCTViewComponentViewTests : XCTestCase
 @end
@@ -1695,6 +1722,35 @@ static void updateClippingView(RCTViewComponentView *view, float borderWidth)
   [scrollView layoutIfNeeded];
   XCTAssertNil(innerOffscreenRow.superview);
   XCTAssertEqual(innerVisibleRow.superview, innerList);
+}
+
+- (void)testClippingViewThatSkipsSuperDidMoveToWindowStillGetsThePass
+{
+  RCTNoSuperDidMoveToWindowView *list = [RCTNoSuperDidMoveToWindowView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  auto listProps = std::make_shared<ViewProps>();
+  listProps->removeClippedSubviews = true;
+  [list updateProps:std::make_shared<const RCTWindowlessSubclassProps>(*listProps)
+           oldProps:std::make_shared<const RCTWindowlessSubclassProps>()];
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  [content mountChildComponentView:list index:0];
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  [window addSubview:scrollView];
+
+  // Mounted while in the window: it registers when it gets a child, or in layout.
+  UIView *visibleRow = [UIView new];
+  visibleRow.frame = CGRectMake(0, 0, 100, 100);
+  UIView *offscreenRow = makeOffscreenRow();
+  [list mountChildComponentView:(id)visibleRow index:0];
+  [list mountChildComponentView:(id)offscreenRow index:1];
+  [scrollView layoutIfNeeded];
+
+  XCTAssertTrue([[scrollView valueForKey:@"_clippingViews"] containsObject:list]);
+  XCTAssertEqual(visibleRow.superview, list);
+  XCTAssertNil(offscreenRow.superview);
 }
 
 @end

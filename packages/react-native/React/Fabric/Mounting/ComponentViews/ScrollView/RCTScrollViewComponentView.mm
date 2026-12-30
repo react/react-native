@@ -1166,13 +1166,13 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     return;
   }
 
-  // The walk below only changes something at a view with `removeClippedSubviews` on, and such
+  // The pass below only changes something at a view with `removeClippedSubviews` on, and such
   // views register with their nearest ScrollView while they are in a window. Outside a window
   // nothing is shown, so there is nothing to clip: content mounted there is clipped once its
   // clipping views register, when the ScrollView is shown (see `registerClippingView:`). The
   // exception is a list with `maintainVisibleContentPosition`, which picks its anchor among the
   // attached rows, so they have to be attached outside a window too.
-  // Registered views are in a window and so are retained: the weak table holds no dead entries here.
+  // The table is weak: a view that is deallocated drops out of it.
   const auto &props = static_cast<const ScrollViewProps &>(*_props);
   BOOL needsAttachedAnchor = props.removeClippedSubviews && props.maintainVisibleContentPosition;
   if (!needsAttachedAnchor && (self.window == nil || _clippingViews.count == 0)) {
@@ -1209,8 +1209,8 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     _clippingViews = [NSHashTable weakObjectsHashTable];
   }
   [_clippingViews addObject:view];
-  // The view may hold children that were mounted while it was outside a window, when no walk ran.
-  // Walk in the next layout pass, before the frame is drawn, once every view that is joining the
+  // The view may hold children that were mounted while it was outside a window, when no pass ran.
+  // Run one in the next layout pass, before the frame is drawn, once every view that is joining the
   // window has registered.
   _needsClippingPass = YES;
   [self setNeedsLayout];
