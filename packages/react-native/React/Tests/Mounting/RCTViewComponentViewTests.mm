@@ -1797,4 +1797,66 @@ class ScopedClipToPaddingBoxFeatureFlags {
   XCTAssertEqual(replaced.firstObject.sublayers.count, 3u);
 }
 
+#pragma mark - removeClippedSubviews clip pass
+
+// A parent with removeClippedSubviews and three 100 pt rows stacked from the top.
+static RCTViewComponentView *makeClippingParent(NSArray<UIView *> *rows)
+{
+  RCTViewComponentView *parent = [RCTViewComponentView new];
+  parent.frame = CGRectMake(0, 0, 100, 300);
+  [parent updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  for (NSUInteger i = 0; i < rows.count; i++) {
+    rows[i].frame = CGRectMake(0, 100 * i, 100, 100);
+    [parent mountChildComponentView:(id)rows[i] index:i];
+  }
+  return parent;
+}
+
+- (void)testClipPassDoesNotReaddMountedChildren
+{
+  UIView *row1 = [UIView new];
+  UIView *row2 = [UIView new];
+  RCTViewComponentView *parent = makeClippingParent(@[ row1, row2 ]);
+  [parent updateClippedSubviewsWithClipRect:parent.bounds relativeToView:parent];
+  XCTAssertEqualObjects(parent.subviews, (@[ row1, row2 ]));
+
+  // Adding a mounted view again would bring it to the front, above this marker.
+  UIView *marker = [UIView new];
+  [parent addSubview:marker];
+  [parent updateClippedSubviewsWithClipRect:parent.bounds relativeToView:parent];
+
+  XCTAssertEqualObjects(parent.subviews, (@[ row1, row2, marker ]));
+}
+
+- (void)testClipPassRemountsAChildInItsPlace
+{
+  UIView *row1 = [UIView new];
+  UIView *row2 = [UIView new];
+  UIView *row3 = [UIView new];
+  RCTViewComponentView *parent = makeClippingParent(@[ row1, row2, row3 ]);
+  [parent updateClippedSubviewsWithClipRect:parent.bounds relativeToView:parent];
+
+  // Only the middle row is clipped.
+  [row2 removeFromSuperview];
+  XCTAssertEqualObjects(parent.subviews, (@[ row1, row3 ]));
+
+  [parent updateClippedSubviewsWithClipRect:parent.bounds relativeToView:parent];
+  XCTAssertEqualObjects(parent.subviews, (@[ row1, row2, row3 ]));
+}
+
+- (void)testClipPassRemountsLeadingChildrenBelowTheMountedOnes
+{
+  UIView *row1 = [UIView new];
+  UIView *row2 = [UIView new];
+  UIView *row3 = [UIView new];
+  RCTViewComponentView *parent = makeClippingParent(@[ row1, row2, row3 ]);
+
+  // Scrolled to the bottom: only the last row is mounted.
+  [parent updateClippedSubviewsWithClipRect:CGRectMake(0, 250, 100, 50) relativeToView:parent];
+  XCTAssertEqualObjects(parent.subviews, (@[ row3 ]));
+
+  [parent updateClippedSubviewsWithClipRect:parent.bounds relativeToView:parent];
+  XCTAssertEqualObjects(parent.subviews, (@[ row1, row2, row3 ]));
+}
+
 @end

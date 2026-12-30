@@ -545,10 +545,33 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
   clipRect = [clipView convertRect:clipRect toView:self];
 
   // Mount / unmount views
-  for (UIView *view in _reactSubviews) {
+  UIView *containerView = self.currentContainerView;
+  UIView *previousMountedView = nil;
+  const NSUInteger count = _reactSubviews.count;
+  for (NSUInteger i = 0; i < count; i++) {
+    UIView *view = _reactSubviews[i];
     if (CGRectIntersectsRect(clipRect, view.frame)) {
-      // View is at least partially visible, so remount it if unmounted
-      [self.currentContainerView addSubview:view];
+      // View is at least partially visible, so remount it if unmounted. Adding a view that is
+      // already mounted would move it to the front and make UIKit walk its whole subtree, on every
+      // pass, so only unmounted views are inserted, in their place among the mounted ones.
+      if (view.superview != containerView) {
+        if (previousMountedView != nil) {
+          [containerView insertSubview:view aboveSubview:previousMountedView];
+        } else {
+          UIView *nextMountedView = nil;
+          for (NSUInteger j = i + 1; j < count && nextMountedView == nil; j++) {
+            if (_reactSubviews[j].superview == containerView) {
+              nextMountedView = _reactSubviews[j];
+            }
+          }
+          if (nextMountedView != nil) {
+            [containerView insertSubview:view belowSubview:nextMountedView];
+          } else {
+            [containerView addSubview:view];
+          }
+        }
+      }
+      previousMountedView = view;
       // View is visible, update clipped subviews
       [view updateClippedSubviewsWithClipRect:clipRect relativeToView:self];
     } else if (view.superview) {
