@@ -17,6 +17,21 @@ inline uint64_t getNextId() noexcept {
   return nextId++;
 }
 
+jsi::JSError recreateJSErrorInRuntime(
+    jsi::Runtime& runtime,
+    const jsi::JSError& error) {
+  auto errorObject =
+      jsi::JSError(runtime, error.getMessage()).value().getObject(runtime);
+  errorObject.setProperty(runtime, "stack", error.getStack());
+  return {
+      jsi::Value(std::move(errorObject)), error.getMessage(), error.getStack()};
+}
+
+bool isOwnValue(jsi::Runtime& runtime, const jsi::Value& value) {
+  auto* ownership = jsi::castInterface<jsi::IValueOwnership>(&runtime);
+  return ownership != nullptr && ownership->isOwnValue(value);
+}
+
 } // namespace
 
 Task::Task(
@@ -57,7 +72,14 @@ jsi::Value Task::execute(jsi::Runtime& runtime, bool didUserCallbackTimeout) {
                  .call(runtime, {didUserCallbackTimeout});
   } else {
     // Calling a raw callback
-    std::get<RawCallback>(originalCallback)(runtime);
+    try {
+      std::get<RawCallback>(originalCallback)(runtime);
+    } catch (const jsi::JSError& error) {
+      if (isOwnValue(runtime, error.value())) {
+        throw;
+      }
+      throw recreateJSErrorInRuntime(runtime, error);
+    }
   }
 
   return result;
