@@ -11,6 +11,11 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
+import type {
+  TextStyleProp,
+  ViewStyleProp,
+} from 'react-native/Libraries/StyleSheet/StyleSheet';
+
 import * as Fantom from '@react-native/fantom';
 import * as React from 'react';
 import {Text, View} from 'react-native';
@@ -27,8 +32,8 @@ function paintsWithinBounds(root: Fantom.Root): Array<string> {
       node.forEach(visit);
       return;
     }
-    // $FlowFixMe[prop-missing]
-    const props: {[string]: unknown} = node.props ?? {};
+    // $FlowFixMe[incompatible-type] Fantom's JSX nodes are untyped.
+    const props: {[key: string]: unknown} = node.props ?? {};
     if (
       props['layoutMetrics-paintsWithinBounds'] === 'true' &&
       typeof props.nativeID === 'string'
@@ -183,7 +188,7 @@ describe('LayoutMetrics::paintsWithinBounds', () => {
 
   it('is updated for ancestors when a child gains a transform or a shadow', () => {
     const root = Fantom.createRoot({viewportWidth: 200, viewportHeight: 200});
-    const renderWith = (childStyle: {...}) =>
+    const renderWith = (childStyle: ViewStyleProp) =>
       Fantom.runTask(() => {
         root.render(
           <View nativeID="parent" style={{width: 100, height: 100}}>
@@ -226,7 +231,7 @@ describe('LayoutMetrics::paintsWithinBounds', () => {
         {lineHeight: 10},
         {fontStyle: 'italic'},
         {textShadowColor: 'black', textShadowRadius: 2},
-      ]) {
+      ] as Array<TextStyleProp>) {
         const root = render(
           <View nativeID="parent" style={{width: 200, height: 100}}>
             <Text nativeID="text" style={style}>
@@ -243,7 +248,7 @@ describe('LayoutMetrics::paintsWithinBounds', () => {
         {lineHeight: 10},
         {fontStyle: 'italic'},
         {textShadowColor: 'black', textShadowRadius: 2},
-      ]) {
+      ] as Array<TextStyleProp>) {
         const root = render(
           <View nativeID="parent" style={{width: 200, height: 100}}>
             <Text nativeID="text" style={[{overflow: 'visible'}, style]}>
