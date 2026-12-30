@@ -140,6 +140,13 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
     }
   }
 
+  // The provider copies these into its elements, and is otherwise only replaced when the attributed string changes.
+  if (newParagraphProps.accessibilityLabel != oldParagraphProps.accessibilityLabel ||
+      newParagraphProps.accessibilityState != oldParagraphProps.accessibilityState ||
+      newParagraphProps.accessibilityLanguage != oldParagraphProps.accessibilityLanguage) {
+    _accessibilityProvider = nil;
+  }
+
   [super updateProps:props oldProps:oldProps];
 }
 
