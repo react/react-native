@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowLog
 
 /**
  * Checks that updating only the band of children a clipping rect can change ([ClippingBand])
@@ -526,6 +527,9 @@ class ReactViewGroupIncrementalClippingTest {
           list.removeClippedSubviews = true
         }
       }
+      // Turning clipping off logs a soft exception for each child it attaches. Robolectric keeps
+      // every log, and thousands of steps of them run the test JVM out of memory.
+      ShadowLog.clear()
       val band = list.clippingBandForTesting
       // The band never finds attached children outside it, which would mean a missed invalidation.
       assertThat(band?.state)
@@ -541,6 +545,30 @@ class ReactViewGroupIncrementalClippingTest {
       attached.add(attached(list))
     }
     return Steps(attached, scrolls, bandUpdates, bandSizes, children)
+  }
+
+  @Test
+  fun aClippingMarginChecksEveryChild() {
+    val parent = newClippingParent()
+    addRows(parent, 50)
+    parent.updateClippingToRect(Rect(0, 0, 500, 500))
+    parent.updateClippingToRect(Rect(0, 1000, 500, 1500))
+    parent.clippingMargin = 200
+    val updates = band(parent).bandUpdateCount
+
+    parent.updateClippingToRect(Rect(0, 1000, 500, 1500))
+    parent.updateClippingToRect(Rect(0, 2000, 500, 2500))
+
+    // Rows within 200 px of the rect stay attached.
+    assertThat(attached(parent)).isEqualTo((19..27).toList())
+    assertThat(band(parent).bandUpdateCount).isEqualTo(updates)
+
+    parent.clippingMargin = 0
+    parent.updateClippingToRect(Rect(0, 3000, 500, 3500))
+    parent.updateClippingToRect(Rect(0, 3100, 500, 3600))
+
+    assertThat(attached(parent)).isEqualTo((32..36).toList())
+    assertThat(band(parent).bandUpdateCount).isGreaterThan(updates)
   }
 
   private fun addRows(parent: ReactViewGroup, count: Int): List<View> =
