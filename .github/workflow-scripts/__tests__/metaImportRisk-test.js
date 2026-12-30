@@ -9,6 +9,11 @@
 
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+const {runInNewContext} = require('node:vm');
+const YAML = require('yaml');
+
 const {
   assessPullRequest,
   parseModelDecision,
@@ -321,5 +326,70 @@ describe('assessPullRequest', () => {
       trace: {failure: 'missing_or_incomplete_patch'},
     });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('Meta import risk workflow', () => {
+  const workflow = YAML.parse(
+    fs.readFileSync(
+      path.join(__dirname, '../../workflows/meta-import-risk.yml'),
+      'utf8',
+    ),
+  );
+  const script = workflow.jobs.classify.steps.find(step => step.id === 'assess')
+    .with.script;
+
+  async function classify(assessPullRequest) {
+    const core = {
+      setOutput: jest.fn(),
+      info: jest.fn(),
+      warning: jest.fn(),
+      setFailed: jest.fn(),
+    };
+    await runInNewContext(`(async () => {${script}})()`, {
+      require: () => ({assessPullRequest}),
+      github: {},
+      context: {},
+      process: {env: {META_API_KEY: 'test-key'}},
+      core,
+    });
+    return core;
+  }
+
+  test('reports successful classifications to the label job', async () => {
+    const core = await classify(async () => ({
+      status: 'high',
+      aiComplete: true,
+      trace: {},
+    }));
+    expect(core.setOutput).toHaveBeenCalledWith('risk', 'high');
+    expect(core.warning).not.toHaveBeenCalled();
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+
+  test('leaves labels unchanged and does not fail on incomplete assessment', async () => {
+    const core = await classify(async () => ({
+      status: 'high',
+      aiComplete: false,
+      trace: {failure: 'model_http_404'},
+    }));
+    expect(core.setOutput).toHaveBeenCalledWith('risk', 'unknown');
+    expect(core.warning).toHaveBeenCalled();
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+
+  test('leaves labels unchanged and does not fail on classifier exceptions', async () => {
+    const core = await classify(async () => {
+      throw new Error('Unexpected classifier error');
+    });
+    expect(core.setOutput).toHaveBeenCalledWith('risk', 'unknown');
+    expect(core.warning).toHaveBeenCalled();
+    expect(core.setFailed).not.toHaveBeenCalled();
+  });
+
+  test('runs labeling only for definite risk decisions', () => {
+    expect(workflow.jobs.label.if).toContain(
+      `contains(fromJSON('["low","high"]'), needs.classify.outputs.risk)`,
+    );
   });
 });
