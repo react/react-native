@@ -88,6 +88,53 @@ TEST(ShadowNodeFamilyTest, sealObjectCorrectly) {
   EXPECT_EQ(&ancestors2[1].first.get(), shadowNodeAA.get());
 }
 
+TEST(ShadowNodeFamilyTest, findsAncestorsAfterSiblingsMove) {
+  ComponentDescriptorProviderRegistry componentDescriptorProviderRegistry{};
+  auto componentDescriptorRegistry =
+      componentDescriptorProviderRegistry.createComponentDescriptorRegistry(
+          ComponentDescriptorParameters{
+              .eventDispatcher = EventDispatcher::Shared{},
+              .contextContainer = nullptr,
+              .flavor = nullptr});
+  componentDescriptorProviderRegistry.add(
+      concreteComponentDescriptorProvider<ViewComponentDescriptor>());
+  auto builder = ComponentBuilder{componentDescriptorRegistry};
+
+  auto parent = builder.build(
+      Element<ViewShadowNode>().tag(1).children(
+          {Element<ViewShadowNode>().tag(2),
+           Element<ViewShadowNode>().tag(3),
+           Element<ViewShadowNode>().tag(4),
+           Element<ViewShadowNode>().tag(5)}));
+  auto children = parent->getChildren();
+
+  auto cloneWithChildren =
+      [&](std::vector<std::shared_ptr<const ShadowNode>> newChildren) {
+        return parent->clone(
+            {.children = std::make_shared<
+                 const std::vector<std::shared_ptr<const ShadowNode>>>(
+                 std::move(newChildren))});
+      };
+  auto reordered =
+      cloneWithChildren({children[3], children[2], children[1], children[0]});
+  auto withoutFirst =
+      cloneWithChildren({children[1], children[2], children[3]});
+
+  auto indexIn = [](const ShadowNode& child, const ShadowNode& ancestor) {
+    auto ancestors = child.getFamily().getAncestors(ancestor);
+    return ancestors.empty() ? -1 : ancestors[0].second;
+  };
+
+  // Each lookup starts from the index that the previous one found in another
+  // revision of the parent.
+  for (int i = 0; i < 4; i++) {
+    EXPECT_EQ(indexIn(*children[i], *parent), i);
+    EXPECT_EQ(indexIn(*children[i], *reordered), 3 - i);
+    EXPECT_EQ(indexIn(*children[i], *withoutFirst), i - 1);
+    EXPECT_EQ(indexIn(*children[i], *parent), i);
+  }
+}
+
 TEST(ShadowNodeFamilyTest, callsDestroyedCallbackWhetherOrNotMounted) {
   ComponentDescriptorProviderRegistry componentDescriptorProviderRegistry{};
   auto componentDescriptorRegistry =

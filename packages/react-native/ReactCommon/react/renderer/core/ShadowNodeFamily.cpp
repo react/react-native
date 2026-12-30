@@ -13,6 +13,7 @@
 #include <react/renderer/core/ComponentDescriptor.h>
 #include <react/renderer/core/State.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace facebook::react {
@@ -113,6 +114,35 @@ ShadowNodeFamily::~ShadowNodeFamily() {
   }
 }
 
+/*
+ * Returns the index of the child that belongs to `family`, or -1. Starts at
+ * `hint` and moves away from it in both directions, because siblings that were
+ * added or removed usually shift a child only by a few positions.
+ */
+static int findChildIndex(
+    const std::vector<std::shared_ptr<const ShadowNode>>& children,
+    const ShadowNodeFamily& family,
+    int hint) {
+  const auto size = static_cast<int>(children.size());
+  auto before = std::min(hint, size - 1);
+  auto after = before + 1;
+  while (before >= 0 || after < size) {
+    if (before >= 0) {
+      if (&children[before]->getFamily() == &family) {
+        return before;
+      }
+      before--;
+    }
+    if (after < size) {
+      if (&children[after]->getFamily() == &family) {
+        return after;
+      }
+      after++;
+    }
+  }
+  return -1;
+}
+
 AncestorList ShadowNodeFamily::getAncestors(
     const ShadowNode& ancestorShadowNode) const {
   auto families = std::vector<const ShadowNodeFamily*>{};
@@ -129,25 +159,23 @@ AncestorList ShadowNodeFamily::getAncestors(
   }
 
   auto ancestors = AncestorList{};
+  ancestors.reserve(families.size());
   auto parentNode = &ancestorShadowNode;
   for (auto it = families.rbegin(); it != families.rend(); it++) {
     auto childFamily = *it;
-    auto found = false;
-    auto childIndex = 0;
-    for (const auto& childNode : *parentNode->children_) {
-      if (childNode->family_.get() == childFamily) {
-        ancestors.emplace_back(*parentNode, childIndex);
-        parentNode = childNode.get();
-        found = true;
-        break;
-      }
-      childIndex++;
-    }
+    auto childIndex = findChildIndex(
+        *parentNode->children_,
+        *childFamily,
+        childFamily->childIndexHint_.load(std::memory_order_relaxed));
 
-    if (!found) {
+    if (childIndex == -1) {
       ancestors.clear();
       return ancestors;
     }
+
+    childFamily->childIndexHint_.store(childIndex, std::memory_order_relaxed);
+    ancestors.emplace_back(*parentNode, childIndex);
+    parentNode = (*parentNode->children_)[childIndex].get();
   }
 
   return ancestors;

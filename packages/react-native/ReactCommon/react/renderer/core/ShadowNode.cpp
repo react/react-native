@@ -261,6 +261,8 @@ void ShadowNode::appendChild(const std::shared_ptr<const ShadowNode>& child) {
   cloneChildrenIfShared();
   auto& children =
       const_cast<std::vector<std::shared_ptr<const ShadowNode>>&>(*children_);
+  child->family_->childIndexHint_.store(
+      static_cast<int>(children.size()), std::memory_order_relaxed);
   children.push_back(child);
 
   child->family_->setParent(family_);
