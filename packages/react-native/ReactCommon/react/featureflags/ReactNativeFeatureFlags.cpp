@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4e64cc3758566861c3f3e6a5a72ba57c>>
+ * @generated SignedSource<<ed016fffc984ac0f509baf0e5b49b17d>>
  */
 
 /**
@@ -236,6 +236,10 @@ bool ReactNativeFeatureFlags::enableMutationObserverByDefault() {
 
 bool ReactNativeFeatureFlags::enableNativeCSSParsing() {
   return getAccessor().enableNativeCSSParsing();
+}
+
+bool ReactNativeFeatureFlags::enableNativeGestureRecognizers() {
+  return getAccessor().enableNativeGestureRecognizers();
 }
 
 bool ReactNativeFeatureFlags::enablePercentHeightAgainstDefiniteOwnerInStrictMode() {
