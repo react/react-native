@@ -239,6 +239,70 @@ test('native-driven color interpolation honors extrapolate clamp', () => {
   );
 });
 
+test('native-driven interpolation supports percentage strings', () => {
+  let _progress;
+  const viewRef = createRef<HostInstance>();
+
+  function MyApp() {
+    const progress = useAnimatedValue(0);
+    _progress = progress;
+    const translateX = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['0%', '100%'],
+    });
+    const borderRadius = progress.interpolate({
+      inputRange: [0, 0.25, 1],
+      outputRange: ['0%', '50%', '50%'],
+    });
+    return (
+      <Animated.View
+        ref={viewRef}
+        style={{
+          width: 200,
+          height: 100,
+          borderRadius,
+          transform: [{translateX}, {translateY: '50%'}],
+        }}
+      />
+    );
+  }
+
+  const root = Fantom.createRoot();
+
+  Fantom.runTask(() => {
+    root.render(<MyApp />);
+  });
+
+  const viewElement = nullthrows(viewRef.current);
+  expect(viewElement.getBoundingClientRect().x).toBe(0);
+
+  Fantom.runTask(() => {
+    Animated.timing(_progress, {
+      toValue: 1,
+      duration: 1000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    }).start();
+  });
+
+  Fantom.unstable_produceFramesForDuration(500 + DEFERRED_START_MS);
+
+  const props = Fantom.unstable_getDirectManipulationProps(viewElement);
+  // $FlowFixMe[incompatible-use]
+  const [{translateX}, {translateY}] = props.transform;
+  expect(translateX.endsWith('%')).toBe(true);
+  expect(parseFloat(translateX)).toBeCloseTo(50, 0);
+  expect(translateY).toBe('50%');
+  expect(props.borderRadius).toBe('50%');
+
+  Fantom.unstable_produceFramesForDuration(500);
+  Fantom.runWorkLoop();
+
+  const rect = viewElement.getBoundingClientRect();
+  expect(rect.x).toBe(200);
+  expect(rect.y).toBe(50);
+});
+
 // Validate that a `useNativeDriver` timing animation does not begin progressing
 // until the end of the event loop tick it was started in.
 //

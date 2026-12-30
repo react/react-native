@@ -107,12 +107,8 @@ function AllAnimatedPropsExample(): React.Node {
     const color = (a: string, b: string) =>
       t.interpolate({inputRange: [0, 1], outputRange: [a, b]});
 
-    // NOTE: percent-based interpolators (outputRange like ["0%", "50%"]) are
-    // intentionally omitted. InterpolationAnimatedNode in the C++ renderer
-    // doesn't parse string outputRange entries with unit suffixes (it crashes
-    // on `asDouble()` for values like "50%"), so the wire-side
-    // CMD_UNIT_PERCENT path can't be exercised end-to-end from this example
-    // until that's fixed. See InterpolationAnimatedNode.cpp:50.
+    const percent = (a: number, b: number) =>
+      t.interpolate({inputRange: [0, 1], outputRange: [`${a}%`, `${b}%`]});
 
     const deg = (a: number, b: number) =>
       t.interpolate({
@@ -165,8 +161,6 @@ function AllAnimatedPropsExample(): React.Node {
     ];
 
     // Border radii (decoded as CMD_BORDER_RADIUS..CMD_BORDER_END_END_RADIUS).
-    // Only the px unit path is exercised here; see note above for why the
-    // percent path is currently disabled.
     const r = () => num(0, 24);
     const radiusPx = [
       {label: 'borderRadius (px)', style: {borderRadius: r()}},
@@ -204,14 +198,22 @@ function AllAnimatedPropsExample(): React.Node {
       },
       {label: 'borderEndEndRadius (px)', style: {borderEndEndRadius: r()}},
     ];
+    const radiusPercent = [
+      {label: 'borderRadius (%)', style: {borderRadius: percent(0, 50)}},
+      {
+        label: 'borderTopLeftRadius (%)',
+        style: {borderTopLeftRadius: percent(0, 50)},
+      },
+    ];
 
     // Transforms (decoded under CMD_START_OF_TRANSFORM). Rotations cover both
-    // CMD_UNIT_DEG and CMD_UNIT_RAD; translations cover CMD_UNIT_PX. The
-    // CMD_UNIT_PERCENT path for translations is currently disabled (see note
-    // above).
+    // CMD_UNIT_DEG and CMD_UNIT_RAD; translations cover CMD_UNIT_PX and
+    // CMD_UNIT_PERCENT.
     const transforms = [
       {label: 'translateX (px)', transform: [{translateX: num(-30, 30)}]},
       {label: 'translateY (px)', transform: [{translateY: num(-15, 15)}]},
+      {label: 'translateX (%)', transform: [{translateX: percent(-100, 100)}]},
+      {label: 'translateY (%)', transform: [{translateY: percent(-30, 30)}]},
       {label: 'scale', transform: [{scale: num(0.5, 1.5)}]},
       {label: 'scaleX', transform: [{scaleX: num(0.5, 1.5)}]},
       {label: 'scaleY', transform: [{scaleY: num(0.5, 1.5)}]},
@@ -234,6 +236,7 @@ function AllAnimatedPropsExample(): React.Node {
       tintColor: color('red', 'blue'),
       colorRows,
       radiusPx,
+      radiusPercent,
       transforms,
     };
   }, [t]);
@@ -268,6 +271,13 @@ function AllAnimatedPropsExample(): React.Node {
 
       <SectionHeader title="Border radius (px)" />
       {rows.radiusPx.map(({label, style}) => (
+        <Row key={label} label={label}>
+          <Animated.View style={[styles.box, styles.colored, style]} />
+        </Row>
+      ))}
+
+      <SectionHeader title="Border radius (%)" />
+      {rows.radiusPercent.map(({label, style}) => (
         <Row key={label} label={label}>
           <Animated.View style={[styles.box, styles.colored, style]} />
         </Row>

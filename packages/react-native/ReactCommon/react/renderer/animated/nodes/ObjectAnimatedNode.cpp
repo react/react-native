@@ -82,11 +82,7 @@ folly::dynamic ObjectAnimatedNode::getValueProp(
             case AnimatedNodeType::Division: {
               if (const auto valueNode =
                       manager_->getAnimatedNode<ValueAnimatedNode>(nodeTag)) {
-                if (valueNode->getIsColorValue()) {
-                  return static_cast<int32_t>(valueNode->getValue());
-                } else {
-                  return valueNode->getValue();
-                }
+                return valueNode->getPropValue();
               }
             } break;
             case AnimatedNodeType::Color: {

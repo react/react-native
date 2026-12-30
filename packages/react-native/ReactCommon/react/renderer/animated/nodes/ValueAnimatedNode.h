@@ -33,10 +33,9 @@ class ValueAnimatedNode : public AnimatedNode {
   void extractOffset() noexcept;
   void setValueListener(ValueListenerCallback &&callback) noexcept;
 
-  bool getIsColorValue() const noexcept
-  {
-    return isColorValue_;
-  }
+  // The value in the form that is passed to props: a color int, a string such as
+  // "50%", or a double.
+  virtual folly::dynamic getPropValue() const;
 
  protected:
   bool isColorValue_{false};
