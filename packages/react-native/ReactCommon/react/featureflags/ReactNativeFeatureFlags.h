@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e76813d07455181caa610ecb98074e68>>
+ * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
  */
 
 /**
@@ -305,6 +305,11 @@ class ReactNativeFeatureFlags {
    * Parse CSS strings using the Fabric CSS parser instead of ViewConfig processing
    */
   RN_EXPORT static bool enableNativeCSSParsing();
+
+  /**
+   * When enabled, an Android Image with `resizeMethod` 'auto' (the default) asks Fresco to downscale http and https images towards the size of the view when decoding, as it already does for local files and as iOS does. Tiled images (`resizeMode` 'repeat') are not resized. When disabled, only local file and content images are resized.
+   */
+  RN_EXPORT static bool enableNetworkImageResizingAndroid();
 
   /**
    * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.

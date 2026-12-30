@@ -536,6 +536,7 @@ public class ReactImageView(
     if (resizeMethod == ImageResizeMethod.NONE) {
       imageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
     }
+    sampleNetworkImageWhenDecoding(imageRequestBuilder, imageSource, resizeOptions)
 
     val imageRequest: ImageRequest =
         ReactNetworkImageRequest.fromBuilderWithHeaders(imageRequestBuilder, headers, cacheControl)
@@ -570,6 +571,7 @@ public class ReactImageView(
           if (resizeMethod == ImageResizeMethod.NONE) {
             cachedImageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
           }
+          sampleNetworkImageWhenDecoding(cachedImageRequestBuilder, cachedSource, resizeOptions)
           cachedImageRequestBuilder.build()
         }
 
@@ -588,6 +590,7 @@ public class ReactImageView(
         if (resizeMethod == ImageResizeMethod.NONE) {
           diskCacheRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
         }
+        sampleNetworkImageWhenDecoding(diskCacheRequestBuilder, source, resizeOptions)
         diskCacheRequests.add(
             ReactNetworkImageRequest.fromBuilderWithHeaders(
                 diskCacheRequestBuilder,
@@ -722,19 +725,47 @@ public class ReactImageView(
   private fun shouldResize(imageSource: ImageSource): Boolean =
       // Resizing is inferior to scaling. See http://frescolib.org/docs/resizing-rotating.html#_
       // We resize here only for images likely to be from the device's camera, where the app
-      // developer
-      // has no control over the original size
+      // developer has no control over the original size, and, behind a flag, for network images.
       when (resizeMethod) {
         ImageResizeMethod.AUTO ->
-            (UriUtil.isLocalContentUri(imageSource.uri) || UriUtil.isLocalFileUri(imageSource.uri))
+            UriUtil.isLocalContentUri(imageSource.uri) ||
+                UriUtil.isLocalFileUri(imageSource.uri) ||
+                isResizedNetworkImage(imageSource)
         ImageResizeMethod.RESIZE -> true
         else -> false
       }
 
+  // Tiled images are drawn at their decoded size, so resizing them would change how they look.
+  private fun isResizedNetworkImage(imageSource: ImageSource): Boolean =
+      resizeMethod == ImageResizeMethod.AUTO &&
+          !isTiled &&
+          ReactNativeFeatureFlags.enableNetworkImageResizingAndroid() &&
+          UriUtil.isNetworkUri(imageSource.uri)
+
+  // Network images resized by `auto` are sampled down while decoding, instead of going through
+  // Fresco's resize transcoder, which decodes and re-encodes the JPEG before decoding it again.
+  // Sampling only reduces in powers of 2, so an image less than about twice the view's size isn't
+  // reduced at all.
+  private fun sampleNetworkImageWhenDecoding(
+      builder: ImageRequestBuilder,
+      source: ImageSource,
+      resizeOptions: ResizeOptions?,
+  ) {
+    if (resizeOptions != null && isResizedNetworkImage(source)) {
+      builder.setDownsampleOverride(DownsampleMode.ALWAYS).setResizingAllowedOverride(false)
+    }
+  }
+
   private val resizeOptions: ResizeOptions?
     get() {
-      val width = Math.round(width.toFloat() * resizeMultiplier)
-      val height = Math.round(height.toFloat() * resizeMultiplier)
+      val scale =
+          if (imageSource?.let { isResizedNetworkImage(it) } == true) {
+            resizeMultiplier * NETWORK_RESIZE_HEADROOM
+          } else {
+            resizeMultiplier
+          }
+      val width = Math.round(width.toFloat() * scale)
+      val height = Math.round(height.toFloat() * scale)
       if (width <= 0 || height <= 0) {
         return null
       }
@@ -785,6 +816,12 @@ public class ReactImageView(
 
   public companion object {
     public const val REMOTE_IMAGE_FADE_DURATION_MS: Int = 300
+
+    // Fresco samples an image down until it's within 3/4 to 3/2 of the requested size. Network
+    // images resized by `auto` ask for 4/3 of the view size, so they are decoded between the view
+    // size and twice it, and an image less than twice the view's size is left as it is. An
+    // explicit `resize` keeps asking for the view size, as before.
+    private const val NETWORK_RESIZE_HEADROOM = 4f / 3f
 
     // Fresco lacks support for repeating images, see https://github.com/facebook/fresco/issues/1575
     // We implement it here as a postprocessing step.
