@@ -41,8 +41,11 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.modules.fresco.ImageCacheControl
 import com.facebook.react.modules.fresco.ReactNetworkImageRequest
 import com.facebook.react.uimanager.BackgroundStyleApplicator
+import com.facebook.react.uimanager.ImportantForInteractionHelper
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.LengthPercentageType
+import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactPointerEventsView
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.LogicalEdge
@@ -75,7 +78,7 @@ public class ReactVitoImageView(
     private val doNotLoadOnAttachedToWindow: Boolean = false,
     private val smartFetchEnabled: Supplier<Boolean> = Suppliers.BOOLEAN_FALSE,
     private val smartFetchAnalyticTags: Set<String> = emptySet(),
-) : ImageView(context) {
+) : ImageView(context), ReactPointerEventsView {
 
   private val sources: MutableList<ImageSource> = LinkedList()
 
@@ -97,6 +100,17 @@ public class ReactVitoImageView(
   private var progressiveRenderingEnabled: Boolean? = null
   private var tintColor: Int? = null
   private var fadeDurationMs = 0
+
+  /** Whether the image can be the target of touches. */
+  public override var pointerEvents: PointerEvents = PointerEvents.AUTO
+    internal set(value) {
+      field = value
+      ImportantForInteractionHelper.setImageImportantForInteraction(this, value)
+    }
+
+  init {
+    ImportantForInteractionHelper.setImageImportantForInteraction(this, pointerEvents)
+  }
 
   /** Optional extra [ImageListener] forwarded alongside the view's load event listener. */
   public var additionalImageListener: ImageListener? = null
