@@ -314,6 +314,16 @@ class UnnamedFunctionParamParserError extends ParserError {
   }
 }
 
+class UnsupportedFunctionRestParamParserError extends ParserError {
+  constructor(nativeModuleName: string, restParam: $FlowFixMe) {
+    super(
+      nativeModuleName,
+      restParam,
+      'Rest parameters are not supported in function signatures.',
+    );
+  }
+}
+
 class UnsupportedFunctionParamTypeAnnotationParserError extends ParserError {
   constructor(
     nativeModuleName: string,
@@ -477,6 +487,7 @@ module.exports = {
   UnsupportedGenericParserError,
   UnsupportedTypeAnnotationParserError,
   UnsupportedFunctionParamTypeAnnotationParserError,
+  UnsupportedFunctionRestParamParserError,
   UnsupportedFunctionReturnTypeAnnotationParserError,
   UnsupportedEnumDeclarationParserError,
   UnsupportedModuleEventEmitterTypePropertyParserError,
