@@ -17,6 +17,8 @@ import androidx.annotation.UiThread
 internal abstract class DispatchCommandMountItem : MountItem {
   private var numRetries: Int = 0
 
+  abstract fun getReactTag(): Int
+
   @UiThread
   fun incrementRetries() {
     numRetries++

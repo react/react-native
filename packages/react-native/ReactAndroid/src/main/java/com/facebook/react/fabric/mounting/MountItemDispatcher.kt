@@ -208,13 +208,19 @@ internal class MountItemDispatcher(
         if (command.getRetries() == 0) {
           command.incrementRetries()
           addViewCommandMountItem(command)
-        } else {
+        } else if (
+            mountingManager
+                .getSurfaceManager(command.getSurfaceId())
+                ?.getViewExists(command.getReactTag()) == false
+        ) {
           // It's very common for commands to be executed on views that no longer exist - for
           // example, a blur event on TextInput being fired because of a navigation event away
-          // from the current screen. If the exception is marked as Retryable, we log a soft
-          // exception but never crash in debug.
-          // It's not clear that logging this is even useful, because these events are very
-          // common, mundane, and there's not much we can do about them currently.
+          // from the current screen, or a pressed-state update from a touchable whose view was
+          // deleted before the press ended. Drop the command without reporting a soft exception,
+          // matching iOS, which ignores commands for unknown tags.
+          FLog.w(TAG, "Dropping ViewCommand for a view that no longer exists: $command", e)
+        } else {
+          // The surface is missing, or the view exists but could not apply the command.
           ReactSoftExceptionLogger.logSoftException(
               TAG,
               ReactNoCrashSoftException("Caught exception executing ViewCommand: $command", e),

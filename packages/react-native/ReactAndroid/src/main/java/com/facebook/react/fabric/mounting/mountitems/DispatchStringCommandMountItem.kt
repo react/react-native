@@ -19,6 +19,8 @@ internal class DispatchStringCommandMountItem(
 
   override fun getSurfaceId(): Int = surfaceId
 
+  override fun getReactTag(): Int = reactTag
+
   override fun execute(mountingManager: MountingManager) {
     mountingManager.receiveCommand(surfaceId, reactTag, commandId, commandArgs)
   }
