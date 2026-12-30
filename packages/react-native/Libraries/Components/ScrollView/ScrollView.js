@@ -53,7 +53,7 @@ import invariant from 'invariant';
 import memoize from 'memoize-one';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
-import {cloneElement} from 'react';
+import {cloneElement, isValidElement} from 'react';
 
 /*
  * iOS scroll event timing nuances:
@@ -1818,39 +1818,62 @@ class ScrollView extends React.Component<ScrollViewProps, ScrollViewState> {
 
     const {stickyHeaderIndices} = this.props;
     let children = this.props.children;
-    /**
-     * This function can cause unnecessary remount when nested in conditionals as it causes remap of children keys.
-     * https://react.dev/reference/react/Children#children-toarray-caveats
-     */
-    children = React.Children.toArray<$FlowFixMe>(children);
 
     if (stickyHeaderIndices != null && stickyHeaderIndices.length > 0) {
-      children = children.map((child, index) => {
+      /*
+       * `stickyHeaderIndices` index into the flattened children, and the keys
+       * `React.Children.toArray` gives them identify the headers internally.
+       * The sticky children are wrapped in place and the rest are passed
+       * through as they are, so children reconcile with the same keys with
+       * and without sticky headers and don't remount when
+       * `stickyHeaderIndices` changes between empty and non-empty (e.g. a
+       * SectionList whose sections become empty). Children other than
+       * elements and arrays of them (e.g. iterators, which `toArray` has
+       * already consumed) render from the flattened array instead.
+       */
+      const childArray = React.Children.toArray<$FlowFixMe>(children);
+      const StickyHeaderComponent =
+        this.props.StickyHeaderComponent || ScrollViewStickyHeader;
+      const wrapIfSticky = (child: $FlowFixMe, index: number): React.Node => {
         const indexOfIndex = child ? stickyHeaderIndices.indexOf(index) : -1;
-        if (indexOfIndex > -1) {
-          const key = child.key;
-          const nextIndex = stickyHeaderIndices[indexOfIndex + 1];
-          const StickyHeaderComponent =
-            this.props.StickyHeaderComponent || ScrollViewStickyHeader;
-          return (
-            <StickyHeaderComponent
-              key={key}
-              ref={ref => this._setStickyHeaderRef(key, ref)}
-              nextHeaderLayoutY={this._headerLayoutYs.get(
-                this._getKeyForIndex(nextIndex, children),
-              )}
-              onLayout={event => this._onStickyHeaderLayout(index, event, key)}
-              scrollAnimatedValue={this._scrollAnimatedValue}
-              inverted={this.props.invertStickyHeaders}
-              hiddenOnScroll={this.props.stickyHeaderHiddenOnScroll}
-              scrollViewHeight={this.state.layoutHeight}>
-              {child}
-            </StickyHeaderComponent>
-          );
-        } else {
+        if (indexOfIndex === -1) {
           return child;
         }
-      });
+        const key = childArray[index].key;
+        const nextIndex = stickyHeaderIndices[indexOfIndex + 1];
+        return (
+          <StickyHeaderComponent
+            key={child.key ?? key}
+            ref={ref => this._setStickyHeaderRef(key, ref)}
+            nextHeaderLayoutY={this._headerLayoutYs.get(
+              this._getKeyForIndex(nextIndex, childArray),
+            )}
+            onLayout={event => this._onStickyHeaderLayout(index, event, key)}
+            scrollAnimatedValue={this._scrollAnimatedValue}
+            inverted={this.props.invertStickyHeaders}
+            hiddenOnScroll={this.props.stickyHeaderHiddenOnScroll}
+            scrollViewHeight={this.state.layoutHeight}>
+            {child}
+          </StickyHeaderComponent>
+        );
+      };
+      let flatIndex = 0;
+      let canWrapInPlace = true;
+      const wrapInPlace = (child: $FlowFixMe): React.Node => {
+        if (Array.isArray(child)) {
+          return child.map(nested => wrapInPlace(nested));
+        }
+        if (child == null || typeof child === 'boolean') {
+          return child;
+        }
+        if (typeof child === 'object' && !isValidElement(child)) {
+          canWrapInPlace = false;
+          return child;
+        }
+        return wrapIfSticky(child, flatIndex++);
+      };
+      const wrapped = wrapInPlace(children);
+      children = canWrapInPlace ? wrapped : childArray.map(wrapIfSticky);
     }
     children = (
       <ScrollViewContext.Provider value={horizontal ? HORIZONTAL : VERTICAL}>
