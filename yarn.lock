@@ -2258,6 +2258,13 @@
   dependencies:
     "@babel/types" "^7.20.7"
 
+"@types/connect@^3.4.35":
+  version "3.4.38"
+  resolved "https://registry.yarnpkg.com/@types/connect/-/connect-3.4.38.tgz#5ba7f3bc4fbbdeaff8dded952e5ff2cc53f8d858"
+  integrity sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==
+  dependencies:
+    "@types/node" "*"
+
 "@types/debug@^4.0.0":
   version "4.1.12"
   resolved "https://registry.yarnpkg.com/@types/debug/-/debug-4.1.12.tgz#a155f21690871953410df4b6b6f53187f0500917"
@@ -2345,6 +2352,11 @@
   resolved "https://registry.yarnpkg.com/@types/semver/-/semver-7.5.8.tgz#8268a8c57a3e4abd25c165ecd36237db7948a55e"
   integrity sha512-I8EUhyrgfLrcTkzV3TSsGyl1tSuPrEDzr0yd5m90UgNxQkyDXULk3b6MlQqTCpZpNtWe1K0hzclnZkTcLBe2UQ==
 
+"@types/source-map@0.5.2":
+  version "0.5.2"
+  resolved "https://registry.yarnpkg.com/@types/source-map/-/source-map-0.5.2.tgz#973459e744cc7445c85b97f770275b479b138e08"
+  integrity sha512-++w4WmMbk3dS3UeHGzAG+xJOSz5Xqtjys/TBkqG3qp3SeWE7Wwezqe5eB7B51cxUyh4PW7bwVotpsLdBK0D8cw==
+
 "@types/stack-utils@^2.0.0":
   version "2.0.3"
   resolved "https://registry.yarnpkg.com/@types/stack-utils/-/stack-utils-2.0.3.tgz#6209321eb2c1712a7e7466422b8cb1fc0d9dd5d8"
@@ -2355,10 +2367,24 @@
   resolved "https://registry.yarnpkg.com/@types/unist/-/unist-2.0.11.tgz#11af57b127e32487774841f7a4e54eab166d03c4"
   integrity sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA==
 
+"@types/ws@^7.4.7":
+  version "7.4.7"
+  resolved "https://registry.yarnpkg.com/@types/ws/-/ws-7.4.7.tgz#f7c390a36f7a0679aa69de2d501319f4f8d9b702"
+  integrity sha512-JQbbmxZTZehdc2iszGKs5oC3NFnjeay7mtAWrdt7qNtAVK0g19muApzAy4bm9byz79xa2ZnO/BOBC2R8RC5Lww==
+  dependencies:
+    "@types/node" "*"
+
 "@types/yargs-parser@*":
   version "21.0.3"
   resolved "https://registry.yarnpkg.com/@types/yargs-parser/-/yargs-parser-21.0.3.tgz#815e30b786d2e8f0dcd85fd5bcf5e1a04d008f15"
   integrity sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ==
+
+"@types/yargs@^17.0.35":
+  version "17.0.35"
+  resolved "https://registry.yarnpkg.com/@types/yargs/-/yargs-17.0.35.tgz#07013e46aa4d7d7d50a49e15604c1c5340d4eb24"
+  integrity sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg==
+  dependencies:
+    "@types/yargs-parser" "*"
 
 "@types/yargs@^17.0.8":
   version "17.0.33"
@@ -4884,10 +4910,10 @@ flow-api-translator@0.348.0:
     flow-transform "0.348.0"
     typescript "5.3.2"
 
-flow-bin@^0.351.0:
-  version "0.351.0"
-  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.351.0.tgz#f087a0c0dfeb8a86acefcf016c54d4b59c654ce6"
-  integrity sha512-asLDbnoGe//xrvjJmpQm9IvCyLSVivbfIjPrjxn0vRsOZKB4CAbfQ4BIeoEiEUn/6+1tFZQWin71S43bynV94A==
+flow-bin@^0.354.0:
+  version "0.354.0"
+  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.354.0.tgz#1206cab3238869f7818e590779b55349cde34bd4"
+  integrity sha512-aSxyfISaYXXcm10DE9TykFStOfPexGudw8hy+LlYoc6+VhZ7j345Ptxn86WP9VxyTYOSgrBby56z3oJArkOI2Q==
 
 flow-enums-runtime@^0.0.6:
   version "0.0.6"
@@ -4908,6 +4934,11 @@ flow-estree@0.336.0:
   resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.336.0.tgz#e9e90c68ac69b078b2d167588e47a11e5d240d86"
   integrity sha512-0VaGWHJourzh88otU5bVJ4Z/oIsD+R6yaeR0Q8t8dezsKQI/RLi5m3fNzkiLYLhJ+YwM3JRSKlOqGplOI5Yo3w==
 
+flow-estree@0.340.0:
+  version "0.340.0"
+  resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.340.0.tgz#e86e368f5f33f4f5cc8871a18d3f79122569ebc2"
+  integrity sha512-LpYdzPWHsfDAc5nNmVrUPLo8UedFkJqogIxNyVO19tG7qBhvNwjs+Oo4TfWB+2Qa4arFevu3vdbxR5tfWps53g==
+
 flow-estree@0.348.0:
   version "0.348.0"
   resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.348.0.tgz#b3c18e4340334f07e74ab2b8e1675900b833ddc5"
@@ -4919,6 +4950,13 @@ flow-parser@0.336.0:
   integrity sha512-O8QvQf/B3rBF+eagcc9/WMAjfJoaKckdgSd8PT/qvMIIe4ZjVKrSqV5SDnRFAKY0VrE8r5C4ADYgvYhmwkWADA==
   dependencies:
     flow-estree "0.336.0"
+
+flow-parser@0.340.0:
+  version "0.340.0"
+  resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.340.0.tgz#7e1790634772a462612cc3d3347e2979ca4261af"
+  integrity sha512-zB1DgZcBVes/hHj/upWKLhukHAIkj+6g2o0yVnxCxS1Wyi/YLX513w8XpFLJ7/LUrbSE7CIHJAEZ94smHujt9Q==
+  dependencies:
+    flow-estree "0.340.0"
 
 flow-parser@0.348.0, flow-parser@^0.348.0:
   version "0.348.0"
@@ -6832,58 +6870,61 @@ metro-babel-register@^0.88.0:
     flow-enums-runtime "^0.0.6"
     flow-parser "0.336.0"
 
-metro-babel-transformer@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-babel-transformer/-/metro-babel-transformer-0.88.0.tgz#8dda9bd6038817061a6cb2737e71ab10bf2eb1b5"
-  integrity sha512-dWsQtPTKtnEwGtVyM42Raz0SuwQ7X3yhKnjKtv8mFHe5GS96XJBj1IzBBmKoac1ZZTuAmdHfSnXg82Dm7r6gWA==
+metro-babel-transformer@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-babel-transformer/-/metro-babel-transformer-0.88.2.tgz#17ac24051519f58a06c0ad3837e364002c17e5e3"
+  integrity sha512-Q5S8vRsdwpR35oAkcjxE2NZxXrYIBJPSKq7uptPn/YdG7iKD+QmN5rglFHr7dtGuRBEEimWya3uSuyULd+3nDg==
   dependencies:
     "@babel/core" "^7.25.2"
+    "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
     flow-enums-runtime "^0.0.6"
-    flow-parser "0.336.0"
-    metro-cache-key "0.88.0"
+    flow-parser "0.340.0"
+    metro-cache-key "0.88.2"
     nullthrows "^1.1.1"
 
-metro-cache-key@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-cache-key/-/metro-cache-key-0.88.0.tgz#9e14c05509c7da913782c774b5015c5ffce9a6aa"
-  integrity sha512-oFmUlZHwoI0wHL5KEKO7S14hQmCgk1eweqadN18kUDRdg8uVL3vBfBgTafLCvP9pAYIiH2icID9OJb8ev2Awng==
+metro-cache-key@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-cache-key/-/metro-cache-key-0.88.2.tgz#553bce7497c9bf4a4b1773318249468c888608b4"
+  integrity sha512-rqFt47fvKPVFUDqxB+8vZV7nuqzLSTJWl56iJ9QMCENszWl2f5ff7jmnxH4hOXb88Zff1N+jnCaD71MiX1gM8Q==
   dependencies:
     flow-enums-runtime "^0.0.6"
 
-metro-cache@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-cache/-/metro-cache-0.88.0.tgz#ec6b4890b9d960046cb390f44b5a0325c33ab617"
-  integrity sha512-B4EQtmVEOIZ0q3DmXBkCV0rfvX6EO8df7d5W+eV3yoKN44DolxKqqqQkw4I/S/uqDf7j1TfOTkULxw18LgRoLg==
+metro-cache@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-cache/-/metro-cache-0.88.2.tgz#84c319f9369316b0c2f2baff3b7691b60c00bd68"
+  integrity sha512-GVkkbIi3nDB0BRC6hGsoWOPRyGIsT3iY44qGIOwNJZGnXG6i+wzlviMu5awZ6j/u9P1EsTukpmIYsUO/ZSUwqw==
   dependencies:
     exponential-backoff "^3.1.1"
     flow-enums-runtime "^0.0.6"
     https-proxy-agent "^7.0.5"
-    metro-core "0.88.0"
+    metro-core "0.88.2"
 
-metro-config@0.88.0, metro-config@^0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-config/-/metro-config-0.88.0.tgz#72c0b590e0938464c988b9a83ad07bedd83390b6"
-  integrity sha512-J78Z/WzgxM5gJtAOqYoNs2ExhJ8kLjE9VN9OA+MK1AEmINBcI9yb7pn8pHADEmQAB7LHUZmONo/D5a9+lK5Ziw==
+metro-config@0.88.2, metro-config@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-config/-/metro-config-0.88.2.tgz#b2036e7435fa7813b5600f564582c650878db8ff"
+  integrity sha512-fb814JpkQ968WnOKuK/KE2atPvqobadCIwRu8Elg+Gb/EoiWLTFlcu4reLc5Flq2tcsMSJcKqTDhBBqBOr6Gig==
   dependencies:
+    "@types/connect" "^3.4.35"
     connect "^3.6.5"
     flow-enums-runtime "^0.0.6"
     jest-validate "^29.7.0"
-    metro "0.88.0"
-    metro-cache "0.88.0"
-    metro-core "0.88.0"
+    metro "0.88.2"
+    metro-cache "0.88.2"
+    metro-core "0.88.2"
 
-metro-core@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-core/-/metro-core-0.88.0.tgz#9ddb5b07f9f91998e442a4d64f58c6df35a27085"
-  integrity sha512-w4j6QrXGnLhuWQ9DlrIQ5qMr7EPGb3Owf5+3drkhx6qri3JHu3TC+/R/bj2tzLn8Yr80S3P/tiGds0lfiWMHSg==
+metro-core@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-core/-/metro-core-0.88.2.tgz#47eb37f4d63f5bf22e84af902e2180baef3e3d88"
+  integrity sha512-r/0fKGrDLMPJtuLE+qR9/a+gp3snl19wgUo0fKE67g7CDMby9P76N+LZXsBpv2nYpoD0LEOwdb4sHfpf4RByog==
   dependencies:
     flow-enums-runtime "^0.0.6"
-    metro-resolver "0.88.0"
+    metro-resolver "0.88.2"
 
-metro-file-map@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-file-map/-/metro-file-map-0.88.0.tgz#2c90be36b0f1ed793e371b697bfbedb59eb515d1"
-  integrity sha512-oECh3W120ZS92T8F5ihroG+Yx4Z8cg0fkhRhIKzyvmXkyDE2n/h5O6Wgdk58D4l+NoCLpBoJbv9X7WRp5VukCA==
+metro-file-map@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-file-map/-/metro-file-map-0.88.2.tgz#139e3f0f910cc3617639f74d26c395cec4d2d0c4"
+  integrity sha512-0xE0q8zfhq7XBAOCLLLD1TQe+OSkpelbehUf/8n4oqKkPwaCuWNJ4NAgbAqgndOLFZEHZwxZlHSY0ngqJ+ztrw==
   dependencies:
     debug "^4.4.0"
     fb-watchman "^2.0.0"
@@ -6892,72 +6933,77 @@ metro-file-map@0.88.0:
     jest-worker "^29.7.0"
     nullthrows "^1.1.1"
 
-metro-minify-terser@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-minify-terser/-/metro-minify-terser-0.88.0.tgz#8c324eb228992c13c50786405561439c90ae54ad"
-  integrity sha512-UMsYpM32RXlxiU6Jd95Wa4ATjfp2OpjisUzxCEYu/lLdPnIMqKrIhSDQFNFzBfxt4FCp1qtRHKfvlCJWXa137Q==
+metro-minify-terser@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-minify-terser/-/metro-minify-terser-0.88.2.tgz#1714c9b0a3980aa77d7ae9e1ea85c2c3dfa81858"
+  integrity sha512-kEg8oDKeIUBbnctNpzcnr4PhkIdQE/McTDGZpnjQ622GkacSKjcYmYkfhymNCklciv38ov/f2nqndZrqvf61cg==
   dependencies:
     flow-enums-runtime "^0.0.6"
     terser "^5.15.0"
 
-metro-resolver@0.88.0, metro-resolver@^0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-resolver/-/metro-resolver-0.88.0.tgz#3c7b24e8915674a621edb2f9499e61e164015003"
-  integrity sha512-5w21KDaEnE+mgh/i7x9bCkH6cTlistjAlsgjZIz/btC/VXpu1J1k0Iat3UZVk30U18DcB1wgCLxgaLOH3K7spg==
+metro-resolver@0.88.2, metro-resolver@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-resolver/-/metro-resolver-0.88.2.tgz#e7bcd20067eceb75d70c3cd18158ba986c0595e5"
+  integrity sha512-P6n85F1D38WQqNW+/3DL8vNwH0bXzd+65n+E/SX35H6gfFigAn3kB51mHZ8eEvp9vCu6XUbByn/vWUdMAdRbMg==
   dependencies:
     flow-enums-runtime "^0.0.6"
 
-metro-runtime@0.88.0, metro-runtime@^0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-runtime/-/metro-runtime-0.88.0.tgz#7f70a1a6d5dbf6b01815a0887a87827f8258487f"
-  integrity sha512-iOfgKcBctX+spDCqxp/PTp8WEW9t12QUkEacOdBPd8SzyEkTTH+qrUvYzX9qHYeY8lxqZqJ+4e71Dyn9e1v3rQ==
+metro-runtime@0.88.2, metro-runtime@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-runtime/-/metro-runtime-0.88.2.tgz#a96ecdef21da7c353c1de69355723f7d3a529bdc"
+  integrity sha512-BFZZLrdLDWbu92dtRCus3azs/uKUWyl8RwlulVXc99pKFQuuryXrqHtAEFJw3hr//ymDEnIFbg3L6rqXIPbQsg==
   dependencies:
     "@babel/runtime" "^7.25.0"
     flow-enums-runtime "^0.0.6"
 
-metro-source-map@0.88.0, metro-source-map@^0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-source-map/-/metro-source-map-0.88.0.tgz#8931149178a22c0027d2b12c48c28a479b7dd911"
-  integrity sha512-CN7sLIFd7w5hk2eWeJttAU9at0QdwS3YKbUI/pRbFY3qOVm5VlT5C8oZqDrD7mHnTfivWyACGf571p62P7fUVw==
+metro-source-map@0.88.2, metro-source-map@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-source-map/-/metro-source-map-0.88.2.tgz#f5a51767ccc4041a1b80dc14998c03b2436dc3a6"
+  integrity sha512-V4uPd/rWFWwyPo39r8IioSHOPWphN9nk+3DYIGxREyXqBeOaIqH32PSoJBnyuMtEvIjldTrZwg2o4PJrYDx1rA==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/traverse" "^7.29.10"
     "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
     flow-enums-runtime "^0.0.6"
     invariant "^2.2.4"
-    metro-symbolicate "0.88.0"
+    metro-symbolicate "0.88.2"
     nullthrows "^1.1.1"
-    ob1 "0.88.0"
+    ob1 "0.88.2"
     source-map "^0.5.6"
 
-metro-symbolicate@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-symbolicate/-/metro-symbolicate-0.88.0.tgz#dd023f2c4ee646be518ba1ab30cdd6ab001191ce"
-  integrity sha512-TXIdt9B6A2lcVd2k8Jp4Y89JgWfnLq7/Z1RViwEFqN/HBWgoX+TlAd4mzk4e4s2rpQjuGPCrtvUIdUq/H0kIeQ==
+metro-symbolicate@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-symbolicate/-/metro-symbolicate-0.88.2.tgz#32ff0e7fe4a67614f53b11e30b02ad87d251cea2"
+  integrity sha512-/FrFjI8UR1QR/FOD+UJgEn5CMnT/jGA8Xusn19Lt1ZgJrTt9F9Ht437cLnHudsQRy72jXzDGuaZdAG6Q/QPASw==
   dependencies:
+    "@types/source-map" "0.5.2"
     flow-enums-runtime "^0.0.6"
     invariant "^2.2.4"
-    metro-source-map "0.88.0"
+    metro-source-map "0.88.2"
     nullthrows "^1.1.1"
     source-map "^0.5.6"
     vlq "^1.0.0"
 
-metro-transform-plugins@0.88.0, metro-transform-plugins@^0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-transform-plugins/-/metro-transform-plugins-0.88.0.tgz#d36917d56c6ee197f0accf1bd9fe330b379b05ac"
-  integrity sha512-42rrXFDrOjIk4VsCYFwdP+1WINiAtOq6IJ5CknGFERjsm7rRL0rVfqklhetr2FgFy6D8/5Js/gJ2eGFkOwxYvQ==
+metro-transform-plugins@0.88.2, metro-transform-plugins@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-transform-plugins/-/metro-transform-plugins-0.88.2.tgz#3ecc30da0f4de9f92790e56c1a1d035412f8ce0c"
+  integrity sha512-kSqMCcHZUMnZezb9vmM0Foyaok25/ORgjgcDbxqLRbGNG2GHMB5oislVKk7KPXqVL9qp4TZv0/hr8aaw0t+5Pg==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/generator" "^7.29.1"
     "@babel/template" "^7.28.6"
     "@babel/traverse" "^7.29.10"
+    "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
+    "@types/babel__traverse" "^7.0.6"
     flow-enums-runtime "^0.0.6"
     nullthrows "^1.1.1"
 
-metro-transform-worker@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro-transform-worker/-/metro-transform-worker-0.88.0.tgz#fc360523b2fc7b14adeb2649987a9a2626a84676"
-  integrity sha512-+qG0BJPWXK5KKVgn0f6sdD/xAcc5A4G2xQ1D1RwQ/pN7du/QEXCbt7uWXJ17mwUGrr1rDCP4GVXvvpRn/Q6beA==
+metro-transform-worker@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro-transform-worker/-/metro-transform-worker-0.88.2.tgz#a1456f8a44eb189c92de38f36c5b634742fc1a58"
+  integrity sha512-JCa1rvoNMxIImuphXCEDX4gMD9H++AqrMg6lE+S5zRWZ4c1yyzmi5rEyahi1OBwHfNqerpP958+uAgqphnrLFg==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/generator" "^7.29.1"
@@ -6965,19 +7011,19 @@ metro-transform-worker@0.88.0:
     "@babel/types" "^7.29.8"
     "@jridgewell/sourcemap-codec" "^1.5.0"
     flow-enums-runtime "^0.0.6"
-    metro "0.88.0"
-    metro-babel-transformer "0.88.0"
-    metro-cache "0.88.0"
-    metro-cache-key "0.88.0"
-    metro-minify-terser "0.88.0"
-    metro-source-map "0.88.0"
-    metro-transform-plugins "0.88.0"
+    metro "0.88.2"
+    metro-babel-transformer "0.88.2"
+    metro-cache "0.88.2"
+    metro-cache-key "0.88.2"
+    metro-minify-terser "0.88.2"
+    metro-source-map "0.88.2"
+    metro-transform-plugins "0.88.2"
     nullthrows "^1.1.1"
 
-metro@0.88.0, metro@^0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/metro/-/metro-0.88.0.tgz#d726fbab759b8eb49c844e8d6eb0f0d9a3baa09f"
-  integrity sha512-hmgQ/mnZI/JkJYNZlMgQig6SDSSKZc9v7alkxmIuMX+jSpDn9KcqCGWH+o66EP6XE7cj+/FESKuVkQbjcv5gtg==
+metro@0.88.2, metro@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/metro/-/metro-0.88.2.tgz#e9c7c96e149a1b2426254b63af247ef124c48e77"
+  integrity sha512-50zgYtEdV4R9XSn5zbfM/BWrbtQLcpj6Bhp73duORlgJzHX3LDkNwQylFPV2XopZXzBOsT046vkcoPP9dJcEAA==
   dependencies:
     "@babel/code-frame" "^7.29.0"
     "@babel/core" "^7.25.2"
@@ -6986,27 +7032,32 @@ metro@0.88.0, metro@^0.88.0:
     "@babel/template" "^7.28.6"
     "@babel/traverse" "^7.29.10"
     "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
+    "@types/babel__traverse" "^7.0.6"
+    "@types/connect" "^3.4.35"
+    "@types/ws" "^7.4.7"
+    "@types/yargs" "^17.0.35"
     accepts "^2.0.0"
     connect "^3.6.5"
     debug "^4.4.0"
     error-stack-parser "^2.0.6"
     flow-enums-runtime "^0.0.6"
-    flow-parser "0.336.0"
+    flow-parser "0.340.0"
     invariant "^2.2.4"
     jest-worker "^29.7.0"
     jsc-safe-url "^0.2.2"
-    metro-babel-transformer "0.88.0"
-    metro-cache "0.88.0"
-    metro-cache-key "0.88.0"
-    metro-config "0.88.0"
-    metro-core "0.88.0"
-    metro-file-map "0.88.0"
-    metro-resolver "0.88.0"
-    metro-runtime "0.88.0"
-    metro-source-map "0.88.0"
-    metro-symbolicate "0.88.0"
-    metro-transform-plugins "0.88.0"
-    metro-transform-worker "0.88.0"
+    metro-babel-transformer "0.88.2"
+    metro-cache "0.88.2"
+    metro-cache-key "0.88.2"
+    metro-config "0.88.2"
+    metro-core "0.88.2"
+    metro-file-map "0.88.2"
+    metro-resolver "0.88.2"
+    metro-runtime "0.88.2"
+    metro-source-map "0.88.2"
+    metro-symbolicate "0.88.2"
+    metro-transform-plugins "0.88.2"
+    metro-transform-worker "0.88.2"
     mime-types "^3.0.1"
     nullthrows "^1.1.1"
     serialize-error "^2.1.0"
@@ -7467,10 +7518,10 @@ nullthrows@^1.1.1:
   resolved "https://registry.yarnpkg.com/nullthrows/-/nullthrows-1.1.1.tgz#7818258843856ae971eae4208ad7d7eb19a431b1"
   integrity sha512-2vPPEi+Z7WqML2jZYddDIfy5Dqb0r2fze2zTxNNknZaFpVHU3mFB3R+DWeJWGVx0ecvttSGlJTI+WG+8Z4cDWw==
 
-ob1@0.88.0:
-  version "0.88.0"
-  resolved "https://registry.yarnpkg.com/ob1/-/ob1-0.88.0.tgz#ea62968100fd338d2037008895e528dbc127d3b9"
-  integrity sha512-6tK0XN30JBdNdY0UhYD37iz00BtNhgiUk21pW+a5Uejrtbl0KYIZzh6nGpm7QJG1kwfNpm6+CvODHAPc5t7IWQ==
+ob1@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.yarnpkg.com/ob1/-/ob1-0.88.2.tgz#5a2cf7f7133574da4bda1e8f8ced393ec4445e84"
+  integrity sha512-fJTrdLyxHICn3qSI6ozl1fiMueJt7/JEju1tgTMLKi6ulPYZfKICa7xclUge+jDtMJosJ5wiGYBW7D52WjDCsg==
   dependencies:
     flow-enums-runtime "^0.0.6"
 
