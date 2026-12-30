@@ -87,9 +87,8 @@ declare type $HermesInternalType = {
 
   /**
    * Enable promise rejection tracking with the given options.
-   * The API mirrored the `promise` npm package, therefore it's typed same as
-   * the `enable` function of module `promise/setimmediate/rejection-tracking`
-   * declared in ./flow-typed/npm/promise_v8.x.x.js.
+   * The API mirrors the `enable` function of the `promise` npm package's
+   * `promise/setimmediate/rejection-tracking` module.
    */
   readonly enablePromiseRejectionTracker?: (
     options: ?{
