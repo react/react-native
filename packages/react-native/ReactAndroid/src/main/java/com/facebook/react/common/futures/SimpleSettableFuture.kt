@@ -52,12 +52,12 @@ internal class SimpleSettableFuture<T> : Future<T> {
   override fun isDone(): Boolean = readyLatch.count == 0L
 
   @Throws(InterruptedException::class, ExecutionException::class)
-  override fun get(): T? {
+  override fun get(): T & Any {
     readyLatch.await()
     if (exception != null) {
       throw ExecutionException(exception)
     }
-    return result
+    return uncheckedNullPassthrough(result)
   }
 
   /**
@@ -68,14 +68,14 @@ internal class SimpleSettableFuture<T> : Future<T> {
    * the 1% of cases where you actually want to handle that.
    */
   @Throws(InterruptedException::class, ExecutionException::class, TimeoutException::class)
-  override fun get(timeout: Long, unit: TimeUnit): T? {
+  override fun get(timeout: Long, unit: TimeUnit): T & Any {
     if (!readyLatch.await(timeout, unit)) {
       throw TimeoutException("Timed out waiting for result")
     }
     if (exception != null) {
       throw ExecutionException(exception)
     }
-    return result
+    return uncheckedNullPassthrough(result)
   }
 
   /** Convenience wrapper for [get()] that re-throws get()'s Exceptions as RuntimeExceptions. */
@@ -108,4 +108,13 @@ internal class SimpleSettableFuture<T> : Future<T> {
       throw RuntimeException("Result has already been set!")
     }
   }
+
+  // WHY (null passthrough): set() accepts T? and callers such as MessageQueueThreadImpl.callOnQueue
+  // store nullable results (e.g. Callable<Void>), so get() has always been able to return null at
+  // runtime. Routing through this helper preserves that behavior under the narrowed T & Any
+  // override type required by the annotated Future.get() super-signature: R is inferred as T & Any
+  // call, while the cast targets the helper's own type variable, so it is unchecked and erased and
+  // performs no runtime check. (Spelling it `result as T & Any` is a kotlinc syntax error, and
+  // `result as T` fails the return type, hence the indirection.)
+  @Suppress("UNCHECKED_CAST") private fun <R> uncheckedNullPassthrough(value: Any?): R = value as R
 }
