@@ -141,4 +141,90 @@ describe('BackHandler', () => {
 
     expect(called).toBe(false);
   });
+  it('calls a handler added again after removal first', () => {
+    const callOrder: Array<string> = [];
+    const handler1 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('first');
+      return false;
+    };
+    const handler2 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('second');
+      return false;
+    };
+
+    const subscription1 = BackHandler.addEventListener(
+      'hardwareBackPress',
+      handler1,
+    );
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler2),
+    );
+    subscription1.remove();
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler1),
+    );
+
+    DeviceEventEmitter.emit('hardwareBackPress', {timeStamp: 100});
+
+    expect(callOrder).toEqual(['first', 'second']);
+  });
+
+  it('registers a handler added twice once', () => {
+    const callOrder: Array<string> = [];
+    const handler1 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('first');
+      return false;
+    };
+    const handler2 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('second');
+      return false;
+    };
+
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler1),
+    );
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler2),
+    );
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler1),
+    );
+
+    DeviceEventEmitter.emit('hardwareBackPress', {timeStamp: 100});
+
+    expect(callOrder).toEqual(['second', 'first']);
+  });
+
+  it('applies a removal made during a press to that press', () => {
+    const callOrder: Array<string> = [];
+    const handler1 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('first');
+      return false;
+    };
+    const handler2 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('second');
+      return false;
+    };
+    const subscription2 = BackHandler.addEventListener(
+      'hardwareBackPress',
+      handler2,
+    );
+    const handler3 = (_event: HardwareBackPressEventType) => {
+      callOrder.push('third');
+      subscription2.remove();
+      return false;
+    };
+
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler1),
+    );
+    subscriptions.push(subscription2);
+    subscriptions.push(
+      BackHandler.addEventListener('hardwareBackPress', handler3),
+    );
+
+    DeviceEventEmitter.emit('hardwareBackPress', {timeStamp: 100});
+
+    expect(callOrder).toEqual(['third', 'third', 'first']);
+  });
 });
