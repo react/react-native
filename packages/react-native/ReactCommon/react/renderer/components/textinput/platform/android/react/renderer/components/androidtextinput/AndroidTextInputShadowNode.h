@@ -63,6 +63,8 @@ class AndroidTextInputShadowNode final : public ConcreteViewShadowNode<
   LayoutConstraints getTextConstraints(const LayoutConstraints &layoutConstraints) const;
 
  private:
+  friend class AndroidTextInputComponentDescriptor;
+
   /*
    * Creates a `State` object (with `AttributedText` and
    * `TextLayoutManager`) if needed.

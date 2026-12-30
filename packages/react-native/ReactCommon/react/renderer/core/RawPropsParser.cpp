@@ -164,4 +164,37 @@ void RawPropsParser::preparse(const RawProps& rawProps) const noexcept {
   }
 }
 
+void RawPropsParser::preparse(
+    const RawProps& rawProps,
+    std::vector<RawProps::JsiEntry>& entries) const noexcept {
+  react_native_assert(
+      rawProps.parser_ == nullptr && "A parser was already assigned.");
+  react_native_assert(rawProps.mode_ == RawProps::Mode::JSI);
+  rawProps.parser_ = this;
+
+  const size_t keyCount = keys_.size();
+  rawProps.keyIndexToValueIndex_.resize(keyCount, kRawPropsValueIndexEmpty);
+
+  // Resetting the cursor, the next increment will give `0`.
+  rawProps.keyIndexCursor_ = static_cast<int>(keyCount - 1);
+
+  if (keyCount == 0) {
+    return;
+  }
+
+  auto& runtime = *rawProps.runtime_;
+  auto valueIndex = RawPropsValueIndex{0};
+  for (auto& entry : entries) {
+    auto keyIndex = nameToIndex_.at(entry.name);
+
+    if (keyIndex == kRawPropsValueIndexEmpty) {
+      continue;
+    }
+
+    rawProps.keyIndexToValueIndex_[keyIndex] = valueIndex;
+    rawProps.values_.emplace_back(runtime, std::move(entry.value));
+    valueIndex++;
+  }
+}
+
 } // namespace facebook::react
