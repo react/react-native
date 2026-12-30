@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4f9045318ff9e16dbfd7c02b77cf676f>>
+ * @generated SignedSource<<912dd2bcaf6acd80bfd952f6c1a51420>>
  */
 
 /**
@@ -90,7 +90,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableCppPropsIteratorSetter() override {
-    return false;
+    return true;
   }
 
   bool enableCustomFocusSearchOnClippedElementsAndroid() override {
