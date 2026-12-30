@@ -296,14 +296,12 @@ public object BackgroundStyleApplicator {
    * Sets the outline color for the view.
    *
    * @param view The view to apply the outline color to
-   * @param outlineColor The outline color, or null to remove
+   * @param outlineColor The outline color, or null to restore the default (black)
    */
   @JvmStatic
   public fun setOutlineColor(view: View, @ColorInt outlineColor: Int?) {
     val outline = ensureOutlineDrawable(view)
-    if (outlineColor != null) {
-      outline.outlineColor = outlineColor
-    }
+    outline.outlineColor = outlineColor ?: Color.BLACK
   }
 
   /**
@@ -338,14 +336,13 @@ public object BackgroundStyleApplicator {
    * Sets the outline style for the view.
    *
    * @param view The view to apply the outline style to
-   * @param outlineStyle The outline style (solid, dashed, dotted), or null to remove
+   * @param outlineStyle The outline style (solid, dashed, dotted), or null to restore the default
+   *   (solid)
    */
   @JvmStatic
   public fun setOutlineStyle(view: View, outlineStyle: OutlineStyle?) {
     val outline = ensureOutlineDrawable(view)
-    if (outlineStyle != null) {
-      outline.outlineStyle = outlineStyle
-    }
+    outline.outlineStyle = outlineStyle ?: OutlineStyle.SOLID
   }
 
   /**
