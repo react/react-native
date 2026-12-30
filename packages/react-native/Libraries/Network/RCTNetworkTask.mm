@@ -7,6 +7,8 @@
 
 #import <atomic>
 #import <mutex>
+#import <optional>
+#import <utility>
 
 #import <React/RCTLog.h>
 #import <React/RCTNetworkTask.h>
@@ -15,11 +17,38 @@
 #import "RCTInspectorNetworkReporter.h"
 #import "RCTNetworkConversions.h"
 
+namespace {
+
+struct RCTNetworkTaskCallbacks {
+  RCTURLRequestCompletionBlock completion;
+  RCTURLRequestProgressBlock downloadProgress;
+  RCTURLRequestIncrementalDataBlock incrementalData;
+  RCTURLRequestResponseBlock response;
+  RCTURLRequestProgressBlock uploadProgress;
+};
+
+/**
+ * What a task held when it finished. Keeps the task alive too, as its reference to itself may be the last one.
+ */
+struct RCTFinishedNetworkTask {
+  RCTNetworkTask *task;
+  RCTNetworkTaskCallbacks callbacks;
+  NSURLResponse *response;
+  NSData *data;
+};
+
+} // namespace
+
 @implementation RCTNetworkTask {
-  NSMutableData *_data;
   id<RCTURLRequestHandler> _handler;
   dispatch_queue_t _callbackQueue;
+  // The task is started, cancelled and called by its handler on different threads. The mutex guards the data, the
+  // response, the token, the callbacks, the reference to itself and changes of the status. Do not call other code or
+  // release a callback while holding it: they may use this task.
   std::mutex _mutex;
+  NSMutableData *_data;
+  NSURLResponse *_response;
+  RCTNetworkTaskCallbacks _callbacks;
   std::atomic<RCTNetworkTaskStatus> _atomicStatus;
   std::atomic<bool> _servedFromCache;
   RCTNetworkTask *_selfReference;
@@ -78,15 +107,108 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
   return _servedFromCache;
 }
 
-- (void)invalidate
+- (NSURLResponse *)response
 {
-  _selfReference = nil;
-  _completionBlock = nil;
-  _downloadProgressBlock = nil;
-  _incrementalDataBlock = nil;
-  _responseBlock = nil;
-  _uploadProgressBlock = nil;
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _response;
+}
+
+- (RCTURLRequestCompletionBlock)completionBlock
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _callbacks.completion;
+}
+
+- (void)setCompletionBlock:(RCTURLRequestCompletionBlock)completionBlock
+{
+  NS_VALID_UNTIL_END_OF_SCOPE RCTURLRequestCompletionBlock block = [completionBlock copy];
+  std::lock_guard<std::mutex> lock(_mutex);
+  std::swap(_callbacks.completion, block);
+}
+
+- (RCTURLRequestProgressBlock)downloadProgressBlock
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _callbacks.downloadProgress;
+}
+
+- (void)setDownloadProgressBlock:(RCTURLRequestProgressBlock)downloadProgressBlock
+{
+  NS_VALID_UNTIL_END_OF_SCOPE RCTURLRequestProgressBlock block = [downloadProgressBlock copy];
+  std::lock_guard<std::mutex> lock(_mutex);
+  std::swap(_callbacks.downloadProgress, block);
+}
+
+- (RCTURLRequestIncrementalDataBlock)incrementalDataBlock
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _callbacks.incrementalData;
+}
+
+- (void)setIncrementalDataBlock:(RCTURLRequestIncrementalDataBlock)incrementalDataBlock
+{
+  NS_VALID_UNTIL_END_OF_SCOPE RCTURLRequestIncrementalDataBlock block = [incrementalDataBlock copy];
+  std::lock_guard<std::mutex> lock(_mutex);
+  std::swap(_callbacks.incrementalData, block);
+}
+
+- (RCTURLRequestResponseBlock)responseBlock
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _callbacks.response;
+}
+
+- (void)setResponseBlock:(RCTURLRequestResponseBlock)responseBlock
+{
+  NS_VALID_UNTIL_END_OF_SCOPE RCTURLRequestResponseBlock block = [responseBlock copy];
+  std::lock_guard<std::mutex> lock(_mutex);
+  std::swap(_callbacks.response, block);
+}
+
+- (RCTURLRequestProgressBlock)uploadProgressBlock
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _callbacks.uploadProgress;
+}
+
+- (void)setUploadProgressBlock:(RCTURLRequestProgressBlock)uploadProgressBlock
+{
+  NS_VALID_UNTIL_END_OF_SCOPE RCTURLRequestProgressBlock block = [uploadProgressBlock copy];
+  std::lock_guard<std::mutex> lock(_mutex);
+  std::swap(_callbacks.uploadProgress, block);
+}
+
+/**
+ * Moves the task to its final status. Returns nothing if it was finished already, so that only one caller ends it.
+ */
+- (std::optional<RCTFinishedNetworkTask>)finish
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  if (_atomicStatus.exchange(RCTNetworkTaskFinished) == RCTNetworkTaskFinished) {
+    return std::nullopt;
+  }
   _requestToken = nil;
+  return RCTFinishedNetworkTask{
+      .task = std::exchange(_selfReference, nil),
+      .callbacks = std::exchange(_callbacks, {}),
+      .response = _response,
+      .data = std::exchange(_data, nil),
+  };
+}
+
+- (void)finishWithError:(NSError *)error
+{
+  auto finished = [self finish];
+  if (!finished) {
+    return;
+  }
+  [self reportRequestFailedToInspector:NO];
+  if (RCTURLRequestCompletionBlock completionBlock = finished->callbacks.completion) {
+    NSURLResponse *response = finished->response;
+    [self dispatchCallback:^{
+      completionBlock(response, nil, error);
+    }];
+  }
 }
 
 - (void)dispatchCallback:(dispatch_block_t)callback
@@ -105,7 +227,7 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
     return;
   }
 
-  if (_requestToken == nil) {
+  if (self.requestToken == nil) {
     if (_reportsToInspector) {
       _isRequestOpenInInspector = true;
       [RCTInspectorNetworkReporter reportRequestStart:_devToolsRequestId request:_request encodedDataLength:0];
@@ -113,24 +235,28 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
     }
     id token = [_handler sendRequest:_request withDelegate:self];
     if ([self validateRequestToken:token]) {
-      _selfReference = self;
-      _atomicStatus = RCTNetworkTaskInProgress;
+      std::lock_guard<std::mutex> lock(_mutex);
+      // The handler may have completed the request already, or another thread cancelled it.
+      if (_atomicStatus == RCTNetworkTaskPending) {
+        _selfReference = self;
+        _atomicStatus = RCTNetworkTaskInProgress;
+      }
     }
   }
 }
 
 - (void)cancel
 {
-  if (_atomicStatus.exchange(RCTNetworkTaskFinished) == RCTNetworkTaskFinished) {
+  id token = self.requestToken;
+  auto finished = [self finish];
+  if (!finished) {
     return;
   }
 
-  id token = _requestToken;
   if (token && [_handler respondsToSelector:@selector(cancelRequest:)]) {
     [_handler cancelRequest:token];
   }
   [self reportRequestFailedToInspector:YES];
-  [self invalidate];
 }
 
 - (void)reportRequestFailedToInspector:(BOOL)cancelled
@@ -152,30 +278,32 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
   }
 }
 
+/**
+ * Returns `NO` if the call that brought `requestToken` must be ignored: the task has ended, or it is not its token.
+ */
 - (BOOL)validateRequestToken:(id)requestToken
 {
-  BOOL valid = YES;
-  if (_requestToken == nil) {
-    _requestToken = requestToken;
-  } else if (![requestToken isEqual:_requestToken]) {
-    if (RCT_DEBUG) {
-      RCTLogError(@"Unrecognized request token: %@ expected: %@", requestToken, _requestToken);
+  id expectedToken;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (_atomicStatus == RCTNetworkTaskFinished) {
+      return NO;
     }
-    valid = NO;
+    expectedToken = _requestToken;
+    if (expectedToken == nil) {
+      _requestToken = requestToken;
+      return YES;
+    }
   }
 
-  if (!valid) {
-    _atomicStatus = RCTNetworkTaskFinished;
-    [self reportRequestFailedToInspector:NO];
-    if (_completionBlock) {
-      RCTURLRequestCompletionBlock completionBlock = _completionBlock;
-      [self dispatchCallback:^{
-        completionBlock(self->_response, nil, RCTErrorWithMessage(@"Invalid request token."));
-      }];
-    }
-    [self invalidate];
+  if ([requestToken isEqual:expectedToken]) {
+    return YES;
   }
-  return valid;
+  if (RCT_DEBUG) {
+    RCTLogError(@"Unrecognized request token: %@ expected: %@", requestToken, expectedToken);
+  }
+  [self finishWithError:RCTErrorWithMessage(@"Invalid request token.")];
+  return NO;
 }
 
 - (void)URLRequest:(id)requestToken didSendDataWithProgress:(int64_t)bytesSent
@@ -184,8 +312,8 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
     return;
   }
 
-  if (_uploadProgressBlock) {
-    RCTURLRequestProgressBlock uploadProgressBlock = _uploadProgressBlock;
+  RCTURLRequestProgressBlock uploadProgressBlock = self.uploadProgressBlock;
+  if (uploadProgressBlock) {
     int64_t length = _request.HTTPBody.length;
     [self dispatchCallback:^{
       uploadProgressBlock(bytesSent, length);
@@ -199,15 +327,19 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
     return;
   }
 
-  _response = response;
+  RCTURLRequestResponseBlock responseBlock;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _response = response;
+    responseBlock = _callbacks.response;
+  }
   if (_isRequestOpenInInspector) {
     [RCTInspectorNetworkReporter reportResponseStart:_devToolsRequestId
                                             response:response
                                           statusCode:(int)RCTStatusCodeFromURLResponse(response)
                                              headers:RCTHeadersFromURLResponse(response)];
   }
-  if (_responseBlock) {
-    RCTURLRequestResponseBlock responseBlock = _responseBlock;
+  if (responseBlock) {
     [self dispatchCallback:^{
       responseBlock(response);
     }];
@@ -225,43 +357,44 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
   }
 
   int64_t length = 0;
+  int64_t total = 0;
+  RCTURLRequestIncrementalDataBlock incrementalDataBlock;
+  RCTURLRequestProgressBlock downloadProgressBlock;
+  NSError *error;
 
   {
     // NSData is not thread-safe and this method could be called from different threads as
     // RCTURLRequestHandlers does not provide any guarantee of which thread we are called on.
     std::lock_guard<std::mutex> lock(_mutex);
+    if (_atomicStatus == RCTNetworkTaskFinished) {
+      return;
+    }
     if (!_data) {
       _data = [NSMutableData new];
     }
     @try {
       [_data appendData:data];
     } @catch (NSException *exception) {
-      _atomicStatus = RCTNetworkTaskFinished;
-      [self reportRequestFailedToInspector:NO];
-      if (_completionBlock) {
-        RCTURLRequestCompletionBlock completionBlock = _completionBlock;
-        [self dispatchCallback:^{
-          completionBlock(
-              self->_response, nil, RCTErrorWithMessage(exception.reason ?: @"Request's received data too long."));
-        }];
-      }
-      [self invalidate];
-      return;
+      error = RCTErrorWithMessage(exception.reason ?: @"Request's received data too long.");
     }
 
     length = _data.length;
+    total = _response.expectedContentLength;
+    incrementalDataBlock = _callbacks.incrementalData;
+    downloadProgressBlock = _callbacks.downloadProgress;
   }
 
-  int64_t total = _response.expectedContentLength;
+  if (error) {
+    [self finishWithError:error];
+    return;
+  }
 
-  if (_incrementalDataBlock) {
-    RCTURLRequestIncrementalDataBlock incrementalDataBlock = _incrementalDataBlock;
+  if (incrementalDataBlock) {
     [self dispatchCallback:^{
       incrementalDataBlock(data, length, total);
     }];
   }
-  if (_downloadProgressBlock) {
-    RCTURLRequestProgressBlock downloadProgressBlock = _downloadProgressBlock;
+  if (downloadProgressBlock) {
     [self dispatchCallback:^{
       downloadProgressBlock(length, total);
     }];
@@ -281,25 +414,23 @@ RCT_NOT_IMPLEMENTED(-(instancetype)init)
     return;
   }
 
-  _atomicStatus = RCTNetworkTaskFinished;
-  NSData *dataCopy = nil;
-  {
-    std::lock_guard<std::mutex> lock(self->_mutex);
-    dataCopy = _data;
-    _data = nil;
+  auto finished = [self finish];
+  if (!finished) {
+    return;
   }
+
+  NSData *data = finished->data;
   if (error) {
     [self reportRequestFailedToInspector:NO];
   } else {
-    [self reportResponseEndToInspector:dataCopy];
+    [self reportResponseEndToInspector:data];
   }
-  if (_completionBlock) {
-    RCTURLRequestCompletionBlock completionBlock = _completionBlock;
+  if (RCTURLRequestCompletionBlock completionBlock = finished->callbacks.completion) {
+    NSURLResponse *response = finished->response;
     [self dispatchCallback:^{
-      completionBlock(self->_response, dataCopy, error);
+      completionBlock(response, data, error);
     }];
   }
-  [self invalidate];
 }
 
 @end
