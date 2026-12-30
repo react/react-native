@@ -203,42 +203,44 @@ public class TurboModuleManager(
     }
 
     if (shouldCreateModule) {
-      TurboModulePerfLogger.moduleCreateConstructStart(moduleName, moduleHolder.moduleId)
-      var nativeModule = turboModuleProvider.getModule(moduleName)
+      try {
+        TurboModulePerfLogger.moduleCreateConstructStart(moduleName, moduleHolder.moduleId)
+        var nativeModule = turboModuleProvider.getModule(moduleName)
 
-      if (nativeModule == null) {
-        nativeModule = legacyModuleProvider.getModule(moduleName)
+        if (nativeModule == null) {
+          nativeModule = legacyModuleProvider.getModule(moduleName)
+        }
+
+        TurboModulePerfLogger.moduleCreateConstructEnd(moduleName, moduleHolder.moduleId)
+        TurboModulePerfLogger.moduleCreateSetUpStart(moduleName, moduleHolder.moduleId)
+
+        if (nativeModule != null) {
+          synchronized(moduleHolder) { moduleHolder.module = nativeModule }
+
+          /*
+           * TurboModuleManager is initialized after ReactApplicationContext has been set up.
+           * NativeModules should be initialized after ReactApplicationContext has been set up.
+           * Therefore, we should initialize on the TurboModule now.
+           */
+          nativeModule.initialize()
+        } else {
+          FLog.e(
+              TAG,
+              "getOrCreateModule(): Unable to create module \"%s\" (legacy: %b, turbo: %b)",
+              moduleName,
+              isLegacyModule(moduleName),
+              isTurboModule(moduleName),
+          )
+        }
+
+        TurboModulePerfLogger.moduleCreateSetUpEnd(moduleName, moduleHolder.moduleId)
+        return nativeModule
+      } finally {
+        synchronized(moduleHolder) {
+          moduleHolder.endCreatingModule()
+          @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") (moduleHolder as Object).notifyAll()
+        }
       }
-
-      TurboModulePerfLogger.moduleCreateConstructEnd(moduleName, moduleHolder.moduleId)
-      TurboModulePerfLogger.moduleCreateSetUpStart(moduleName, moduleHolder.moduleId)
-
-      if (nativeModule != null) {
-        synchronized(moduleHolder) { moduleHolder.module = nativeModule }
-
-        /*
-         * TurboModuleManager is initialized after ReactApplicationContext has been set up.
-         * NativeModules should be initialized after ReactApplicationContext has been set up.
-         * Therefore, we should initialize on the TurboModule now.
-         */
-        nativeModule.initialize()
-      } else {
-        FLog.e(
-            TAG,
-            "getOrCreateModule(): Unable to create module \"%s\" (legacy: %b, turbo: %b)",
-            moduleName,
-            isLegacyModule(moduleName),
-            isTurboModule(moduleName),
-        )
-      }
-
-      TurboModulePerfLogger.moduleCreateSetUpEnd(moduleName, moduleHolder.moduleId)
-      synchronized(moduleHolder) {
-        moduleHolder.endCreatingModule()
-        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") (moduleHolder as Object).notifyAll()
-      }
-
-      return nativeModule
     }
 
     synchronized(moduleHolder) {
