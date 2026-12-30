@@ -20,6 +20,8 @@ packages/react-native-codegen/e2e/__test_fixtures__/modules/NativeEnumTurboModul
 
 **/node_modules/resolve/test/resolver/malformed_package_json/package.json
 **/node_modules/invariant/**
+**/node_modules/memoize-one/**
+**/node_modules/whatwg-fetch/**
 
 ; Checked-in build output
 packages/debugger-frontend/dist/**
@@ -114,4 +116,4 @@ untyped-import
 untyped-type-import
 
 [version]
-^0.351.0
+^0.354.0
