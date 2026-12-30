@@ -70,8 +70,13 @@ static CALayer *initBoxShadowLayer(const BoxShadow &shadow, CGSize layerSize)
   return shadowLayer;
 }
 
-static CALayer *
-RCTGetOutsetBoxShadowLayer(const facebook::react::BoxShadow &shadow, RCTCornerRadii cornerRadii, CGSize layerSize)
+// An outset shadow layer without its mask. `drawRect` is set to the rect the shadow can draw into: its shadow rect,
+// padded by the blur.
+static CALayer *RCTCreateUnmaskedOutsetBoxShadowLayer(
+    const facebook::react::BoxShadow &shadow,
+    RCTCornerRadii cornerRadii,
+    CGSize layerSize,
+    CGRect *drawRect)
 {
   CALayer *shadowLayer = initBoxShadowLayer(shadow, layerSize);
 
@@ -88,28 +93,41 @@ RCTGetOutsetBoxShadowLayer(const facebook::react::BoxShadow &shadow, RCTCornerRa
   shadowRect = CGRectOffset(shadowRect, shadow.offsetX, shadow.offsetY);
   CGPathRef shadowRectPath = RCTPathCreateWithRoundedRect(shadowRect, shadowRectCornerInsets, nil, NO);
   shadowLayer.shadowPath = shadowRectPath;
+  CGPathRelease(shadowRectPath);
 
+  *drawRect = CGRectInset(shadowRect, -2 * (shadow.blurRadius + 1), -2 * (shadow.blurRadius + 1));
+  return shadowLayer;
+}
+
+// Masks `layer` to `outerPath` outside the view's own rounded box, where CSS draws outset shadows.
+static void RCTMaskToOutsideOfView(CALayer *layer, RCTCornerRadii cornerRadii, CGPathRef outerPath)
+{
   CAShapeLayer *mask = [CAShapeLayer new];
   [mask setContentsScale:[UIScreen mainScreen].scale];
   CGMutablePathRef path = CGPathCreateMutable();
   CGPathRef layerPath =
-      RCTPathCreateWithRoundedRect(shadowLayer.bounds, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), nil, NO);
+      RCTPathCreateWithRoundedRect(layer.bounds, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), nil, NO);
   CGPathAddPath(path, NULL, layerPath);
-  CGPathRef paddedShadowRectPath = RCTPathCreateWithRoundedRect(
-      CGRectInset(shadowRect, -2 * (shadow.blurRadius + 1), -2 * (shadow.blurRadius + 1)),
-      shadowRectCornerInsets,
-      nil,
-      NO);
-  CGPathAddPath(path, NULL, paddedShadowRectPath);
+  CGPathAddPath(path, NULL, outerPath);
   mask.fillRule = kCAFillRuleEvenOdd;
   mask.path = path;
-  shadowLayer.mask = mask;
-
+  layer.mask = mask;
   CGPathRelease(path);
-  CGPathRelease(shadowRectPath);
   CGPathRelease(layerPath);
-  CGPathRelease(paddedShadowRectPath);
+}
 
+static CALayer *
+RCTGetOutsetBoxShadowLayer(const facebook::react::BoxShadow &shadow, RCTCornerRadii cornerRadii, CGSize layerSize)
+{
+  CGRect drawRect;
+  CALayer *shadowLayer = RCTCreateUnmaskedOutsetBoxShadowLayer(shadow, cornerRadii, layerSize, &drawRect);
+  CGPathRef drawPath = RCTPathCreateWithRoundedRect(
+      drawRect,
+      RCTGetCornerInsets(cornerRadiiForBoxShadow(cornerRadii, shadow.spreadDistance), UIEdgeInsetsZero),
+      nil,
+      NO);
+  RCTMaskToOutsideOfView(shadowLayer, cornerRadii, drawPath);
+  CGPathRelease(drawPath);
   return shadowLayer;
 }
 
@@ -272,6 +290,63 @@ RCTGetContinuousOutsetRingLayer(const facebook::react::BoxShadow &shadow, RCTCor
       shadow.color);
 }
 
+// A solid ring on a view with continuous corners is drawn as a border, see RCTGetBoxShadowLayerWithCornerCurve.
+static BOOL
+isContinuousRing(const facebook::react::BoxShadow &shadow, RCTCornerRadii cornerRadii, CALayerCornerCurve cornerCurve)
+{
+  return [cornerCurve isEqualToString:kCACornerCurveContinuous] && isSolidRing(shadow) && isUniform(cornerRadii);
+}
+
+// An outset shadow drawn as a continuous ring, without a mask.
+static BOOL isContinuousOutsetRing(
+    const facebook::react::BoxShadow &shadow,
+    RCTCornerRadii cornerRadii,
+    CALayerCornerCurve cornerCurve)
+{
+  return !shadow.inset && isContinuousRing(shadow, cornerRadii, cornerCurve) &&
+      isContinuousOutsetRingSupported(shadow, cornerRadii);
+}
+
+// Two or more outset shadows, each drawn with a mask, can share one mask.
+static BOOL canShareOneMask(
+    const std::vector<facebook::react::BoxShadow> &shadows,
+    RCTCornerRadii cornerRadii,
+    CALayerCornerCurve cornerCurve)
+{
+  if (shadows.size() < 2) {
+    return NO;
+  }
+  for (const auto &shadow : shadows) {
+    if (shadow.inset || isContinuousOutsetRing(shadow, cornerRadii, cornerCurve)) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+static CALayer *RCTGetOutsetBoxShadowsLayer(
+    const std::vector<facebook::react::BoxShadow> &shadows,
+    RCTCornerRadii cornerRadii,
+    CGSize layerSize)
+{
+  // Core Animation renders each masked layer in its own offscreen pass, on every frame. All outset shadows are
+  // masked by the same rounded box of the view, so they share one mask, on a layer that holds them all.
+  CALayer *shadowsLayer = [CALayer layer];
+  shadowsLayer.frame = CGRectMake(0, 0, layerSize.width, layerSize.height);
+  CGRect drawRect = CGRectNull;
+  // The first shadow is painted on top.
+  for (auto it = shadows.rbegin(); it != shadows.rend(); ++it) {
+    CGRect shadowDrawRect;
+    [shadowsLayer addSublayer:RCTCreateUnmaskedOutsetBoxShadowLayer(*it, cornerRadii, layerSize, &shadowDrawRect)];
+    drawRect = CGRectUnion(drawRect, shadowDrawRect);
+  }
+  // Each shadow is transparent beyond its own padded rect, so the rect around all of them can stand in for theirs.
+  CGPathRef drawPath = CGPathCreateWithRect(drawRect, NULL);
+  RCTMaskToOutsideOfView(shadowsLayer, cornerRadii, drawPath);
+  CGPathRelease(drawPath);
+  return shadowsLayer;
+}
+
 CALayer *RCTGetBoxShadowLayer(
     const facebook::react::BoxShadow &shadow,
     RCTCornerRadii cornerRadii,
@@ -288,17 +363,33 @@ CALayer *RCTGetBoxShadowLayerWithCornerCurve(
     CGSize layerSize,
     CALayerCornerCurve cornerCurve)
 {
-  const BOOL continuousRing =
-      [cornerCurve isEqualToString:kCACornerCurveContinuous] && isSolidRing(shadow) && isUniform(cornerRadii);
   if (shadow.inset) {
-    if (continuousRing && isUniform(edgeInsets)) {
+    if (isContinuousRing(shadow, cornerRadii, cornerCurve) && isUniform(edgeInsets)) {
       return RCTGetContinuousInsetRingLayer(shadow, cornerRadii, edgeInsets, layerSize);
     }
     return RCTGetInsetBoxShadowLayer(shadow, cornerRadii, edgeInsets, layerSize);
   } else {
-    if (continuousRing && isContinuousOutsetRingSupported(shadow, cornerRadii)) {
+    if (isContinuousOutsetRing(shadow, cornerRadii, cornerCurve)) {
       return RCTGetContinuousOutsetRingLayer(shadow, cornerRadii, layerSize);
     }
     return RCTGetOutsetBoxShadowLayer(shadow, cornerRadii, layerSize);
   }
+}
+
+NSArray<CALayer *> *RCTGetBoxShadowLayers(
+    const std::vector<facebook::react::BoxShadow> &shadows,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets edgeInsets,
+    CGSize layerSize,
+    CALayerCornerCurve cornerCurve)
+{
+  if (canShareOneMask(shadows, cornerRadii, cornerCurve)) {
+    return @[ RCTGetOutsetBoxShadowsLayer(shadows, cornerRadii, layerSize) ];
+  }
+  NSMutableArray<CALayer *> *layers = [NSMutableArray arrayWithCapacity:shadows.size()];
+  // The first shadow is painted on top.
+  for (auto it = shadows.rbegin(); it != shadows.rend(); ++it) {
+    [layers addObject:RCTGetBoxShadowLayerWithCornerCurve(*it, cornerRadii, edgeInsets, layerSize, cornerCurve)];
+  }
+  return layers;
 }

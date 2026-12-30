@@ -330,4 +330,109 @@ static CGRect maskPathBounds(CALayer *shadowLayer)
   }
 }
 
+- (void)testOutsetShadowsShareOneMask
+{
+  const std::vector<BoxShadow> shadows = {outsetShadow(0, 10, 15, -3), outsetShadow(0, 4, 6, -4)};
+
+  NSArray<CALayer *> *layers = RCTGetBoxShadowLayers(
+      shadows, uniformCornerRadii(12), UIEdgeInsetsZero, CGSizeMake(100, 50), kCACornerCurveCircular);
+
+  XCTAssertEqual(layers.count, 1u);
+  CALayer *layer = layers.firstObject;
+  XCTAssertNotNil(layer.mask);
+  RCTAssertRectEqual(layer.frame, CGRectMake(0, 0, 100, 50));
+  XCTAssertEqual(layer.sublayers.count, 2u);
+  for (CALayer *shadowLayer in layer.sublayers) {
+    XCTAssertNil(shadowLayer.mask);
+    XCTAssertTrue(shadowLayer.shadowPath != nil);
+  }
+  // The first shadow is painted on top, so it is the last sublayer.
+  const CGRect top = shadowPathBounds(layer.sublayers.lastObject);
+  const CGRect bottom = shadowPathBounds(layer.sublayers.firstObject);
+  XCTAssertEqualWithAccuracy(top.origin.y, 13, 0.001);
+  XCTAssertEqualWithAccuracy(top.size.width, 94, 0.001);
+  XCTAssertEqualWithAccuracy(bottom.origin.y, 8, 0.001);
+  XCTAssertEqualWithAccuracy(bottom.size.width, 92, 0.001);
+
+  // The mask covers the shadows outside the view, and not the view itself.
+  CGPathRef maskPath = ((CAShapeLayer *)layer.mask).path;
+  XCTAssertTrue(CGPathContainsPoint(maskPath, nil, CGPointMake(50, 70), YES));
+  XCTAssertFalse(CGPathContainsPoint(maskPath, nil, CGPointMake(50, 25), YES));
+  // Outside the view's rounded corner, but inside its bounds.
+  XCTAssertTrue(CGPathContainsPoint(maskPath, nil, CGPointMake(1, 1), YES));
+}
+
+- (void)testShadowsThatCannotShareOneMaskKeepALayerEach
+{
+  const CGSize size = CGSizeMake(100, 50);
+  // A single shadow.
+  XCTAssertEqual(
+      RCTGetBoxShadowLayers(
+          {outsetShadow(0, 2, 8, 0)}, uniformCornerRadii(12), UIEdgeInsetsZero, size, kCACornerCurveCircular)
+          .count,
+      1u);
+  XCTAssertNotNil(
+      RCTGetBoxShadowLayers(
+          {outsetShadow(0, 2, 8, 0)}, uniformCornerRadii(12), UIEdgeInsetsZero, size, kCACornerCurveCircular)
+          .firstObject.mask);
+  // An inset shadow is drawn inside the view.
+  XCTAssertEqual(
+      RCTGetBoxShadowLayers(
+          {outsetShadow(0, 2, 8, 0), insetShadow(0, 2, 8, 0)},
+          uniformCornerRadii(12),
+          UIEdgeInsetsZero,
+          size,
+          kCACornerCurveCircular)
+          .count,
+      2u);
+  // A continuous ring is a border, without a mask.
+  XCTAssertEqual(
+      RCTGetBoxShadowLayers(
+          {outsetShadow(0, 2, 8, 0), outsetShadow(0, 0, 0, 4)},
+          uniformCornerRadii(24),
+          UIEdgeInsetsZero,
+          size,
+          kCACornerCurveContinuous)
+          .count,
+      2u);
+  // The same ring with circular corners is a masked shadow.
+  XCTAssertEqual(
+      RCTGetBoxShadowLayers(
+          {outsetShadow(0, 2, 8, 0), outsetShadow(0, 0, 0, 4)},
+          uniformCornerRadii(24),
+          UIEdgeInsetsZero,
+          size,
+          kCACornerCurveCircular)
+          .count,
+      1u);
+}
+
+- (void)testSharedMaskCoversEveryShadow
+{
+  NSArray<CALayer *> *layers = RCTGetBoxShadowLayers(
+      {outsetShadow(-40, 0, 0, 0), outsetShadow(40, 0, 0, 0)},
+      uniformCornerRadii(12),
+      UIEdgeInsetsZero,
+      CGSizeMake(100, 50),
+      kCACornerCurveCircular);
+
+  CGPathRef maskPath = ((CAShapeLayer *)layers.firstObject.mask).path;
+  XCTAssertTrue(CGPathContainsPoint(maskPath, nil, CGPointMake(-20, 25), YES));
+  XCTAssertTrue(CGPathContainsPoint(maskPath, nil, CGPointMake(120, 25), YES));
+}
+
+- (void)testSeparateLayersKeepThePaintOrder
+{
+  NSArray<CALayer *> *layers = RCTGetBoxShadowLayers(
+      {outsetShadow(0, 2, 8, 0), outsetShadow(0, 0, 0, 4)},
+      uniformCornerRadii(24),
+      UIEdgeInsetsZero,
+      CGSizeMake(100, 50),
+      kCACornerCurveContinuous);
+
+  // The first shadow is painted on top, so the ring comes first.
+  XCTAssertEqual(layers.firstObject.borderWidth, 4);
+  XCTAssertNotNil(layers.lastObject.mask);
+}
+
 @end

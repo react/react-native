@@ -29,3 +29,15 @@ RCT_EXTERN CALayer *RCTGetBoxShadowLayerWithCornerCurve(
     UIEdgeInsets edgeInsets,
     CGSize layerSize,
     CALayerCornerCurve cornerCurve);
+
+/**
+ * The layers for all box shadows of a view, in the order to add them as sublayers. Two or more outset shadows that
+ * each need a mask share one layer with one mask: Core Animation renders each masked layer in its own offscreen pass,
+ * so this takes one pass instead of one per shadow.
+ */
+RCT_EXTERN NSArray<CALayer *> *RCTGetBoxShadowLayers(
+    const std::vector<facebook::react::BoxShadow> &shadows,
+    RCTCornerRadii cornerRadii,
+    UIEdgeInsets edgeInsets,
+    CGSize layerSize,
+    CALayerCornerCurve cornerCurve);
