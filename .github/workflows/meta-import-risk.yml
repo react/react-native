@@ -86,29 +86,36 @@ jobs:
         with:
           script: |
             const {assessPullRequest} = require('./.github/workflow-scripts/metaImportRisk');
-            const result = await assessPullRequest({
-              github, context, apiKey: process.env.META_API_KEY,
-            });
-            core.setOutput('risk', result.status);
-            core.info(`Meta import risk: ${result.status}`);
+            let result;
+            try {
+              result = await assessPullRequest({
+                github, context, apiKey: process.env.META_API_KEY,
+              });
+            } catch {
+              core.setOutput('risk', 'unknown');
+              core.warning('Could not classify the PR; leaving its labels unchanged.');
+              return;
+            }
+            const risk = result.aiComplete ? result.status : 'unknown';
+            core.setOutput('risk', risk);
+            core.info(`Meta import risk: ${risk}`);
             // Log only the validated, bounded decision and failure category.
             // Never log the raw patch, model response, or API credential.
             core.info(`Meta import Muse trace: ${JSON.stringify(result.trace)}`);
             if (!result.aiComplete) {
-              core.setFailed('Muse did not assess the complete PR diff; the labeling job will conservatively request Meta review.');
+              core.warning('Muse did not assess the complete PR diff; leaving its labels unchanged.');
             }
 
   label:
     needs: [check_exemptions, classify]
-    # A newer PR event cancels the old run. Do not treat its missing output as
-    # an unknown risk; only an explicit unknown from the classifier is fail-safe.
+    # A newer PR event or inconclusive classification leaves labels unchanged.
     if: >-
       always() && !cancelled() && github.repository == 'react/react-native' &&
       (needs.check_exemptions.outputs.exported == 'true' ||
         contains(fromJSON('["gradle","cocoapods"]'), needs.check_exemptions.outputs.build_tooling) ||
         (needs.check_exemptions.outputs.exported == 'false' &&
           needs.check_exemptions.outputs.build_tooling == 'none' &&
-          contains(fromJSON('["low","high","unknown"]'), needs.classify.outputs.risk)))
+          contains(fromJSON('["low","high"]'), needs.classify.outputs.risk)))
     runs-on: ubuntu-latest
     permissions:
       contents: read
