@@ -484,6 +484,11 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
     if (CGRectIntersectsRect(clipRect, view.frame)) {
       // View is at least partially visible, so remount it if unmounted
       [self.currentContainerView addSubview:view];
+      // A view registered with its ScrollView gets the clip rect from it, as do the registered views
+      // inside this one, so the rest of the child's subtree doesn't need the pass.
+      if (_clippingScrollView != nil) {
+        continue;
+      }
       // View is visible, update clipped subviews
       [view updateClippedSubviewsWithClipRect:clipRect relativeToView:self];
     } else if (view.superview) {

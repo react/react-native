@@ -1179,9 +1179,26 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     return;
   }
 
+  // Cleared before the views below get the clip rect: a view that joins the window during the pass
+  // (inside a row that a clipping view mounts) registers and asks for another pass.
   _needsClippingPass = NO;
-  [_scrollView updateClippedSubviewsWithClipRect:CGRectInset(_scrollView.bounds, -kClippingLeeway, -kClippingLeeway)
-                                  relativeToView:_scrollView];
+  const CGRect clipRect = CGRectInset(_scrollView.bounds, -kClippingLeeway, -kClippingLeeway);
+  if (self.window == nil) {
+    // Outside a window no view is registered: walk the content to reach them.
+    [_scrollView updateClippedSubviewsWithClipRect:clipRect relativeToView:_scrollView];
+    return;
+  }
+
+  // Only the registered views act on the clip rect, so they get it directly, without a walk through
+  // the rest of the content. A view that a clipping view around it unmounts during the pass leaves the
+  // window and is skipped; a view inside a row that one mounts registers when it joins the window,
+  // which runs another pass in the next layout (see `registerClippingView:`). Views register and
+  // unregister during the pass, so it goes over a copy.
+  for (UIView *view in _clippingViews.allObjects) {
+    if (view.window != nil) {
+      [view updateClippedSubviewsWithClipRect:clipRect relativeToView:_scrollView];
+    }
+  }
 }
 
 #pragma mark - RCTScrollViewComponentView (Internal)
