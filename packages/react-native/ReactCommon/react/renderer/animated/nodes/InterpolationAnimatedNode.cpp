@@ -124,6 +124,11 @@ void InterpolationAnimatedNode::onDetachedFromNode(Tag animatedNodeTag) {
 void InterpolationAnimatedNode::onAttachToNode(Tag animatedNodeTag) {
   assert(!parentTag_);
   parentTag_ = animatedNodeTag;
+  // Props can be read at mount, before the first update. Platform colors are
+  // skipped because they need the root tag, which is not connected yet.
+  if (outputType_ != "platform_color") {
+    update();
+  }
 }
 
 double InterpolationAnimatedNode::interpolateValue(double value) {

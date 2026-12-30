@@ -9,6 +9,7 @@
 
 #include <react/renderer/animated/drivers/AnimationDriverUtils.h>
 #include <react/renderer/core/ReactRootViewTagGenerator.h>
+#include <react/renderer/graphics/HostPlatformColor.h>
 
 namespace facebook::react {
 
@@ -170,6 +171,63 @@ TEST_F(
   EXPECT_FALSE(props.isNull());
   ASSERT_EQ(props.count("opacity"), 1u);
   EXPECT_DOUBLE_EQ(props["opacity"].asDouble(), live);
+}
+
+// Interpolations must be evaluated from their parent at connect, instead of
+// exposing 0 until the first frame.
+TEST_F(
+    ManagedPropsMountingOverrideTests,
+    getManagedPropsLiveOnConnectForInterpolation) {
+  initNodesManager();
+
+  const auto valueTag = ++rootTag_;
+  nodesManager_->createAnimatedNode(
+      valueTag,
+      folly::dynamic::object("type", "value")("value", 0.75)("offset", 0));
+
+  const auto createInterpolation = [&](folly::dynamic outputType,
+                                       folly::dynamic outputRange) {
+    const auto tag = ++rootTag_;
+    nodesManager_->createAnimatedNode(
+        tag,
+        folly::dynamic::object("type", "interpolation")(
+            "inputRange", folly::dynamic::array(0, 1))(
+            "outputRange", std::move(outputRange))(
+            "outputType", std::move(outputType))("extrapolateLeft", "extend")(
+            "extrapolateRight", "extend"));
+    nodesManager_->connectAnimatedNodes(valueTag, tag);
+    return tag;
+  };
+  const auto numberTag =
+      createInterpolation(nullptr, folly::dynamic::array(0, 100));
+  const auto black =
+      static_cast<int32_t>(hostPlatformColorFromRGBA(0, 0, 0, 255));
+  const auto gray =
+      static_cast<int32_t>(hostPlatformColorFromRGBA(200, 200, 200, 255));
+  const auto colorTag =
+      createInterpolation("color", folly::dynamic::array(black, gray));
+
+  const auto propsTag = ++rootTag_;
+  nodesManager_->createAnimatedNode(
+      propsTag,
+      folly::dynamic::object("type", "props")(
+          "props",
+          folly::dynamic::object("borderRadius", numberTag)(
+              "backgroundColor", colorTag)));
+  nodesManager_->connectAnimatedNodes(numberTag, propsTag);
+  nodesManager_->connectAnimatedNodes(colorTag, propsTag);
+
+  const auto viewTag = ++rootTag_;
+  nodesManager_->connectAnimatedNodeToView(propsTag, viewTag);
+  // No runAnimationFrame: the values must be live the instant the view is
+  // managed.
+
+  const auto props = nodesManager_->getManagedProps(viewTag);
+  ASSERT_TRUE(props.isObject());
+  EXPECT_DOUBLE_EQ(props["borderRadius"].asDouble(), 75);
+  EXPECT_EQ(
+      props["backgroundColor"].asInt(),
+      static_cast<int32_t>(hostPlatformColorFromRGBA(150, 150, 150, 255)));
 }
 
 TEST_F(
