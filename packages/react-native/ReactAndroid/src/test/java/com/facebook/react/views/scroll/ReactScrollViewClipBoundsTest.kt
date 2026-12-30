@@ -19,9 +19,12 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.BackgroundStyleApplicator
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.LengthPercentage
+import com.facebook.react.uimanager.LengthPercentageType
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.EventDispatcher
+import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.LogicalEdge
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
@@ -36,7 +39,10 @@ import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Verifies that scroll views report their padding box from [View.getClipBounds]. */
+/**
+ * Verifies that scroll views report their overflow clip: the padding box from [View.getClipBounds],
+ * and rounded corners with [View.getClipToOutline].
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowSoLoader::class])
 @RequiresApi(Build.VERSION_CODES.M)
@@ -81,6 +87,14 @@ class ReactScrollViewClipBoundsTest {
         vertical to vertical::setOverflow,
         horizontal to horizontal::setOverflow,
         nested to nested::setOverflow,
+    )
+  }
+
+  private fun setRoundedCorners(view: View) {
+    BackgroundStyleApplicator.setBorderRadius(
+        view,
+        BorderRadiusProp.BORDER_RADIUS,
+        LengthPercentage(8f, LengthPercentageType.POINT),
     )
   }
 
@@ -141,5 +155,57 @@ class ReactScrollViewClipBoundsTest {
       assertThat(view.clipBounds).isNull()
       assertThat(view.getClipBounds(Rect())).isFalse()
     }
+  }
+
+  @Test
+  fun clipsToOutlineWhenRoundedOverflowIsNotVisible() {
+    enableClipBoundsSync(true)
+    scrollViews().forEach { (view, setOverflow) ->
+      setRoundedCorners(view)
+      setOverflow("hidden")
+      assertThat(view.clipToOutline).isTrue()
+
+      setOverflow("visible")
+      assertThat(view.clipToOutline).isFalse()
+
+      setOverflow("scroll")
+      assertThat(view.clipToOutline).isTrue()
+    }
+  }
+
+  @Test
+  fun doesNotClipToOutlineWhenFlagDisabled() {
+    enableClipBoundsSync(false)
+    scrollViews().forEach { (view, setOverflow) ->
+      setRoundedCorners(view)
+      setOverflow("hidden")
+      assertThat(view.clipToOutline).isFalse()
+    }
+  }
+
+  @Test
+  fun recyclingResetsClipToOutline() {
+    ReactNativeFeatureFlags.dangerouslyReset()
+    ReactNativeFeatureFlags.override(
+        object : ReactNativeFeatureFlagsDefaults() {
+          override fun syncAndroidClipBoundsWithOverflow(): Boolean = true
+
+          override fun enablePropsUpdateReconciliationAndroid(): Boolean = true
+        },
+    )
+
+    val vertical = ReactScrollView(context)
+    setRoundedCorners(vertical)
+    vertical.setOverflow("hidden")
+    assertThat(vertical.clipToOutline).isTrue()
+    vertical.recycleView()
+    assertThat(vertical.clipToOutline).isFalse()
+
+    val horizontal = ReactHorizontalScrollView(context)
+    setRoundedCorners(horizontal)
+    horizontal.setOverflow("hidden")
+    assertThat(horizontal.clipToOutline).isTrue()
+    horizontal.recycleView()
+    assertThat(horizontal.clipToOutline).isFalse()
   }
 }
