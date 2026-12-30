@@ -42,6 +42,7 @@ abstract class BundleHermesCTask : DefaultTask() {
         fileTree.include("**/*.jsx")
         fileTree.include("**/*.ts")
         fileTree.include("**/*.tsx")
+        fileTree.include("**/*.json")
         fileTree.exclude("**/android/**/*")
         fileTree.exclude("**/ios/**/*")
         fileTree.exclude("**/build/**/*")

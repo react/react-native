@@ -37,17 +37,19 @@ class BundleHermesCTaskTest {
           File(this, "file.jsx").createNewFile()
           File(this, "file.ts").createNewFile()
           File(this, "file.tsx").createNewFile()
+          File(this, "file.json").createNewFile()
         }
 
     val task = createTestTask<BundleHermesCTask> { it.root.set(rootDir) }
 
-    assertThat(task.sources.files.size).isEqualTo(4)
+    assertThat(task.sources.files.size).isEqualTo(5)
     assertThat(task.sources.files)
         .containsExactlyInAnyOrder(
             File(rootDir, "file.js"),
             File(rootDir, "file.jsx"),
             File(rootDir, "file.ts"),
             File(rootDir, "file.tsx"),
+            File(rootDir, "file.json"),
         )
   }
 
@@ -65,7 +67,9 @@ class BundleHermesCTaskTest {
           File(this, "android/excludedfile.js").createFileAndPath()
           File(this, "ios/excludedfile.js").createFileAndPath()
           File(this, "build/excludedfile.js").createFileAndPath()
+          File(this, "build/generated.json").createFileAndPath()
           File(this, "node_modules/react-native/excludedfile.js").createFileAndPath()
+          File(this, "node_modules/react-native/package.json").createFileAndPath()
         }
 
     val task = createTestTask<BundleHermesCTask> { it.root.set(rootDir) }
