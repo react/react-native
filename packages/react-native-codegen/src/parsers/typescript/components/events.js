@@ -84,6 +84,8 @@ function getPropertyType(
     case 'UnsafeMixed':
       return emitMixedProp(name, optional);
     case 'TSArrayType':
+    case 'Array':
+    case 'ReadonlyArray':
       return {
         name,
         optional,
@@ -147,6 +149,16 @@ function extractArrayElementType(
         type: 'ArrayTypeAnnotation',
         elementType: extractArrayElementType(
           typeAnnotation.elementType,
+          name,
+          parser,
+        ),
+      };
+    case 'Array':
+    case 'ReadonlyArray':
+      return {
+        type: 'ArrayTypeAnnotation',
+        elementType: extractArrayElementType(
+          typeAnnotation.typeParameters.params[0],
           name,
           parser,
         ),
