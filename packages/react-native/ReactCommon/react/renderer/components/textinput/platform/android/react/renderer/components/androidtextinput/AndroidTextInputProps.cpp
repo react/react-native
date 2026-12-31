@@ -222,6 +222,7 @@ AndroidTextInputProps::AndroidTextInputProps(
           {false})),
       fontWeight(convertFontWeight(context, rawProps, sourceProps.fontWeight)),
       fontFamily(convertRawProp(context, rawProps, "fontFamily", sourceProps.fontFamily, {})),
+      fontVariant(convertRawProp(context, rawProps, "fontVariant", sourceProps.fontVariant, {})),
       textInputEvents(convertRawProp(context, rawProps, sourceProps.textInputEvents)),
       // See AndroidTextInputComponentDescriptor for usage
       // TODO T63008435: can these, and this feature, be removed entirely?
@@ -308,6 +309,7 @@ void AndroidTextInputProps::setProp(
     RAW_SET_PROP_SWITCH_CASE_BASIC(textAlign);
     RAW_SET_PROP_SWITCH_CASE_BASIC(includeFontPadding);
     RAW_SET_PROP_SWITCH_CASE_BASIC(fontFamily);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(fontVariant);
     TEXT_INPUT_EVENT_CASE(KeyPress);
     TEXT_INPUT_EVENT_CASE(SelectionChange);
     TEXT_INPUT_EVENT_CASE(ContentSizeChange);
@@ -719,6 +721,11 @@ folly::dynamic AndroidTextInputProps::getDiffProps(
 
   if (fontFamily != oldProps->fontFamily) {
     result["fontFamily"] = fontFamily;
+  }
+
+  if (fontVariant != oldProps->fontVariant) {
+    result["fontVariant"] =
+        fontVariant.has_value() ? toDynamic(fontVariant.value()) : nullptr;
   }
 
   if (textAttributes.fontVariationSettings !=
