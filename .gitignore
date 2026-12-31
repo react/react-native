@@ -74,6 +74,8 @@ local.properties
 node_modules
 *.log
 .nvm
+.npmrc
+.env
 package-lock.json
 
 # OS X

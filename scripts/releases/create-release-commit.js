@@ -17,7 +17,7 @@ const {
   writeReleaseAssetUrlsToDotSlashFiles,
 } = require('../releases/write-dotslash-release-asset-urls');
 const {parseVersion} = require('./utils/version-utils');
-const {execSync} = require('node:child_process');
+const {execFileSync} = require('node:child_process');
 const yargs = require('yargs');
 
 async function main() {
@@ -71,10 +71,15 @@ async function main() {
   }
 
   console.info('Committing to git');
-  execSync(
-    `git commit -a -m "Release ${version}" -m "#publish-packages-to-npm&${npmTag}"`,
-  );
-  execSync(`git tag -a v${version} -m "v${version}"`);
+  execFileSync('git', [
+    'commit',
+    '-a',
+    '-m',
+    `Release ${version}`,
+    '-m',
+    `#publish-packages-to-npm&${npmTag}`,
+  ]);
+  execFileSync('git', ['tag', '-a', `v${version}`, '-m', `v${version}`]);
 }
 
 if (require.main === module) {

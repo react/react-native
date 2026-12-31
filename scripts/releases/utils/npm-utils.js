@@ -17,7 +17,10 @@ const {
   isTaggedLatest,
 } = require('./scm-utils');
 const {parseVersion} = require('./version-utils');
-const {exec} = require('shelljs');
+const {spawnSync} = require('node:child_process');
+
+const VALID_NPM_TAG_REGEX = /^[A-Za-z0-9._-]+$/;
+const VALID_PACKAGE_NAME_REGEX = /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i;
 
 // Get `next` version from npm and +1 on the minor for `main` version
 function getMainVersion() {
@@ -118,29 +121,48 @@ function getNpmInfo(buildType) {
  *     tags: Array<string> | null | undefined | Array<string | null | undefined>,
  *     access?: 'public' | 'restricted' | null | undefined,
  *   },
- *   execOptions: import('shelljs').ExecOptsSync | null | undefined,
- * ) => import('shelljs').ShellString}
+ *   execOptions: {silent?: boolean, cwd?: string} | null | undefined,
+ * ) => {code: number, stdout: string, stderr: string}}
  */
 function publishPackage(packagePath, packageOptions, execOptions) {
   const {tags, access} = packageOptions;
+  const args = ['publish'];
 
-  let tagsFlag = '';
   if (tags != null) {
-    tagsFlag = tags.includes('--no-tag')
-      ? ' --no-tag'
-      : tags
-          .filter(Boolean)
-          .map(t => ` --tag ${t}`)
-          .join('');
+    if (tags.includes('--no-tag')) {
+      args.push('--no-tag');
+    } else {
+      for (const t of tags) {
+        if (!t) {
+          continue;
+        }
+        if (!VALID_NPM_TAG_REGEX.test(t)) {
+          throw new Error(`Invalid npm tag: ${t}`);
+        }
+        args.push('--tag', t);
+      }
+    }
   }
 
-  const accessFlag = access != null ? ` --access ${access}` : '';
-  /** @type {import('shelljs').ExecOptsSync} */
-  const options = execOptions
-    ? {...execOptions, cwd: packagePath}
-    : {cwd: packagePath};
+  if (access != null) {
+    if (access !== 'public' && access !== 'restricted') {
+      throw new Error(`Invalid npm access level: ${access}`);
+    }
+    args.push('--access', access);
+  }
 
-  return exec(`npm publish${tagsFlag}${accessFlag}`, options);
+  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(npmBin, args, {
+    cwd: packagePath,
+    encoding: 'utf8',
+    stdio: execOptions?.silent === true ? 'pipe' : 'inherit',
+  });
+
+  return {
+    code: result.status ?? 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? result.error?.message ?? '',
+  };
 }
 
 /**
@@ -152,16 +174,25 @@ function publishPackage(packagePath, packageOptions, execOptions) {
  * @type {(packageName: string, tag: string | null | undefined) => string}
  */
 function getPackageVersionStrByTag(packageName, tag) {
-  const npmString =
-    tag != null
-      ? `npm view ${packageName}@${tag} version`
-      : `npm view ${packageName} version`;
-  const result = exec(npmString, {silent: true});
-
-  if (result.code) {
-    throw new Error(`Failed to run '${npmString}'\n${result.stderr}`);
+  if (!VALID_PACKAGE_NAME_REGEX.test(packageName)) {
+    throw new Error(`Invalid npm package name: ${packageName}`);
   }
-  return result.stdout.trim();
+  if (tag != null && !VALID_NPM_TAG_REGEX.test(tag)) {
+    throw new Error(`Invalid npm tag: ${tag}`);
+  }
+  const packageSpec = tag != null ? `${packageName}@${tag}` : packageName;
+  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(npmBin, ['view', packageSpec, 'version'], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+  });
+
+  if (result.status !== 0) {
+    throw new Error(
+      `Failed to run 'npm view ${packageSpec} version'\n${result.stderr ?? result.error?.message ?? ''}`,
+    );
+  }
+  return (result.stdout ?? '').trim();
 }
 
 module.exports = {

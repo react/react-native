@@ -25,11 +25,15 @@ runs:
         git config --local user.name "React Native Bot"
     - name: Creating release commit
       shell: bash
+      env:
+        RN_VERSION: ${{ inputs.version }}
+        IS_LATEST_ON_NPM: ${{ inputs.is-latest-on-npm }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: |
         node scripts/releases/create-release-commit.js \
-          --reactNativeVersion "${{ inputs.version }}" \
-          --tagAsLatestRelease "${{ inputs.is-latest-on-npm }}" \
-          --dryRun "${{ inputs.dry-run }}"
+          --reactNativeVersion "$RN_VERSION" \
+          --tagAsLatestRelease "$IS_LATEST_ON_NPM" \
+          --dryRun "$DRY_RUN"
         GIT_PAGER=cat git show HEAD
     - name: Update "latest" tag if needed
       shell: bash

@@ -8,6 +8,7 @@
  */
 
 jest.mock('child_process', () => ({
+  execFileSync: jest.fn(),
   execSync: jest.fn(),
   spawn: jest.fn(),
 }));
@@ -258,8 +259,8 @@ describe('Maestro iOS runner', () => {
     );
 
     expect(recordingProcess.kill).toHaveBeenCalledWith('SIGINT');
-    expect(childProcess.execSync.mock.calls[0][0]).toContain(
-      'test "flows/first.yml"',
+    expect(childProcess.execFileSync.mock.calls[0][1]).toEqual(
+      expect.arrayContaining(['test', 'flows/first.yml']),
     );
     expect(finished).toBe(false);
 
@@ -270,7 +271,7 @@ describe('Maestro iOS runner', () => {
 
   it('stops the recorder when Maestro fails', async () => {
     const error = new Error('Maestro driver failed');
-    childProcess.execSync.mockImplementation(() => {
+    childProcess.execFileSync.mockImplementation(() => {
       throw error;
     });
 

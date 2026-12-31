@@ -32,7 +32,7 @@ POD_LINT_OPT=(--verbose --allow-warnings --fail-fast --private "--swift-version=
 
 # Get the version from a podspec.
 version() {
-  ruby -rcocoapods-core -rjson -e "puts Pod::Specification.from_file('$1').version"
+  ruby -rcocoapods-core -rjson -e 'puts Pod::Specification.from_file(ARGV[0]).version' -- "$1"
 }
 
 # Lint both framework and static library builds.

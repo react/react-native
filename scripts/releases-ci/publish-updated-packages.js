@@ -118,15 +118,23 @@ async function publishUpdatedPackages() {
   console.log('Done ✅');
 }
 
+const VALID_NPM_TAG_REGEX = /^[A-Za-z0-9._-]+$/;
+
 /** @type {(msg: string) => Array<string>} */
 function getTagsFromCommitMessage(msg) {
   // ex message we're trying to parse tags out of
   // `_some_message_here_${PUBLISH_PACKAGES_TAG}&tagA&tagB\n`;
-  return msg
+  const tagLine = msg
     .substring(msg.indexOf(PUBLISH_PACKAGES_TAG))
-    .trim()
-    .split('&')
-    .slice(1);
+    .split(/\r?\n/, 1)[0]
+    .trim();
+  const tags = tagLine.split('&').slice(1).filter(Boolean);
+  for (const tag of tags) {
+    if (tag !== '--no-tag' && !VALID_NPM_TAG_REGEX.test(tag)) {
+      throw new Error(`Invalid npm tag in commit message: ${tag}`);
+    }
+  }
+  return tags;
 }
 
 function runPublish(

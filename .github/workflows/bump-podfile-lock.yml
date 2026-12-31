@@ -3,12 +3,17 @@ name: Bump Podfile.lock
 on:
   workflow_call: # this directive allow us to call this workflow from other workflows
 
+permissions:
+  contents: read
+
 jobs:
   bump-podfile-lock:
+    permissions:
+      contents: write
     runs-on: xcode-27
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           token: ${{ secrets.REACT_NATIVE_BOT_GITHUB_TOKEN }}
           fetch-depth: 0
@@ -22,11 +27,16 @@ jobs:
       - name: Setup xcode
         uses: ./.github/actions/setup-xcode
       - name: Extract branch name
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          TAG="${{ github.ref_name }}";
-          BRANCH_NAME=$(echo "$TAG" | sed -E 's/v([0-9]+\.[0-9]+)\.[0-9]+(-rc\.[0-9]+)?/\1-stable/')
+          BRANCH_NAME=$(printf '%s\n' "$TAG" | sed -E 's/^v([0-9]+\.[0-9]+)\.[0-9]+(-rc\.[0-9]+)?$/\1-stable/')
+          if ! [[ "$BRANCH_NAME" =~ ^[0-9]+\.[0-9]+-stable$ ]]; then
+            echo "Invalid release branch derived from tag: $TAG" >&2
+            exit 1
+          fi
           echo "Branch Name is $BRANCH_NAME"
-          echo "BRANCH_NAME=$BRANCH_NAME" >> $GITHUB_ENV
+          echo "BRANCH_NAME=$BRANCH_NAME" >> "$GITHUB_ENV"
       - name: Checkout release branch
         run: |
           git checkout "$BRANCH_NAME"

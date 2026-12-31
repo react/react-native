@@ -12,6 +12,7 @@
 'use strict';
 
 const isGitRepo = require('../../shared/isGitRepo');
+const {execFileSync} = require('node:child_process');
 const {echo, exec, exit} = require('shelljs');
 
 // $FlowFixMe[incompatible-type] Asserts return value
@@ -27,10 +28,14 @@ function exitIfNotOnGit(command, errorMessage, gracefulExit = false) {
 
 /** @type {(commitSha: string) => boolean} */
 function isTaggedLatest(commitSha) {
+  if (!/^[0-9a-f]{40}$/i.test(commitSha)) {
+    return false;
+  }
   return (
-    exec(`git rev-list -1 latest | grep ${commitSha}`, {
-      silent: true,
-    }).stdout.trim() === commitSha
+    execFileSync('git', ['rev-list', '-1', 'latest'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim() === commitSha
   );
 }
 

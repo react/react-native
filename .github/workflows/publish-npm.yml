@@ -275,44 +275,55 @@ jobs:
       - name: Publish @react-native-community/template
         id: publish-template-to-npm
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          VERSION: ${{ github.ref_name }}
         with:
           github-token: ${{ secrets.REACT_NATIVE_BOT_GITHUB_TOKEN }}
           script: |
             const {publishTemplate} = require('./.github/workflow-scripts/publishTemplate.js')
-            const version = "${{ github.ref_name }}"
+            const version = process.env.VERSION
             const isDryRun = false
             await publishTemplate(github, version, isDryRun);
       - name: Wait for template to be published
         timeout-minutes: 16
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          VERSION: ${{ github.ref_name }}
         with:
           github-token: ${{ secrets.REACT_NATIVE_BOT_GITHUB_TOKEN }}
           script: |
             const {verifyPublishedTemplate, isLatest} = require('./.github/workflow-scripts/publishTemplate.js')
-            const version = "${{ github.ref_name }}"
+            const version = process.env.VERSION
             await verifyPublishedTemplate(version, isLatest());
       - name: Update rn-diff-purge to generate upgrade-support diff
+        env:
+          VERSION: ${{ github.ref_name }}
         run: |
+          PAYLOAD=$(jq -n --arg version "$VERSION" '{event_type: "publish", client_payload: {version: $version}}')
           curl -X POST https://api.github.com/repos/react-native-community/rn-diff-purge/dispatches \
             -H "Accept: application/vnd.github.v3+json" \
             -H "Authorization: Bearer $REACT_NATIVE_BOT_GITHUB_TOKEN" \
-            -d "{\"event_type\": \"publish\", \"client_payload\": { \"version\": \"${{ github.ref_name }}\" }}"
+            -d "$PAYLOAD"
       - name: Verify Release is on NPM
         timeout-minutes: 16
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          VERSION: ${{ github.ref_name }}
         with:
           github-token: ${{ secrets.REACT_NATIVE_BOT_GITHUB_TOKEN }}
           script: |
             const {verifyReleaseOnNpm} = require('./.github/workflow-scripts/verifyReleaseOnNpm.js');
             const {isLatest} = require('./.github/workflow-scripts/publishTemplate.js');
-            const version = "${{ github.ref_name }}";
+            const version = process.env.VERSION;
             await verifyReleaseOnNpm(version, isLatest());
       - name: Verify that artifacts are on Maven
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          VERSION: ${{ github.ref_name }}
         with:
           script: |
             const {verifyArtifactsAreOnMaven} = require('./.github/workflow-scripts/verifyArtifactsAreOnMaven.js');
-            const version = "${{ github.ref_name }}";
+            const version = process.env.VERSION;
             await verifyArtifactsAreOnMaven(version);
 
   # ─── Release-only: podfile bump, draft release ────────

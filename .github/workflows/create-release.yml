@@ -17,13 +17,18 @@ on:
         type: boolean
         default: true
 
+permissions:
+  contents: read
+
 jobs:
   create_release:
+    permissions:
+      contents: write
     if: github.repository == 'react/react-native'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           token: ${{ secrets.REACT_NATIVE_BOT_GITHUB_TOKEN }}
           fetch-depth: 0
@@ -41,12 +46,18 @@ jobs:
         run: echo "ON_STABLE_BRANCH ${{steps.check_stable_branch.outputs.ON_STABLE_BRANCH}}"
       - name: Check if tag already exists
         id: check_if_tag_exists
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          TAG="v${{ inputs.version }}"
-          TAG_EXISTS=$(git tag -l "$TAG")
+          if ! [[ "$VERSION" =~ ^0\.[0-9]+\.[0-9]+(-rc[.-][0-9]+)?$ ]]; then
+            echo "Invalid version format: $VERSION" >&2
+            exit 1
+          fi
+          TAG="v$VERSION"
+          TAG_EXISTS=$(git tag -l -- "$TAG")
           if [[ -n "$TAG_EXISTS" ]]; then
             echo "Version tag already exists!"
-            echo "TAG_EXISTS=true" >> $GITHUB_OUTPUT
+            echo "TAG_EXISTS=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Execute Prepare Release
         if: ${{ steps.check_stable_branch.outputs.ON_STABLE_BRANCH && !steps.check_if_tag_exists.outputs.TAG_EXISTS }}

@@ -146,10 +146,25 @@ function saveState(statePath, state) {
 function runMaestroFlow(flow, appId) {
   console.info(`Executing flow: ${flow}`);
   const timeout = 1000 * 60 * 10; // 10 minutes
+  const maestroBin = path.join(process.env.HOME ?? '', '.maestro', 'bin', 'maestro');
   try {
-    childProcess.execSync(
-      `MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 $HOME/.maestro/bin/maestro test "${flow}" --format junit -e APP_ID="${appId}" --debug-output ${MAESTRO_LOG_DIRECTORY}`,
-      {stdio: 'inherit', timeout},
+    childProcess.execFileSync(
+      maestroBin,
+      [
+        'test',
+        flow,
+        '--format',
+        'junit',
+        '-e',
+        `APP_ID=${appId}`,
+        '--debug-output',
+        MAESTRO_LOG_DIRECTORY,
+      ],
+      {
+        stdio: 'inherit',
+        timeout,
+        env: {...process.env, MAESTRO_DRIVER_STARTUP_TIMEOUT: '120000'},
+      },
     );
   } catch (error) {
     captureFailureArtifacts(flow);
@@ -352,7 +367,7 @@ async function main(args = process.argv.slice(2)) {
   logAndroidAbiConfiguration();
 
   console.info('Install app');
-  childProcess.execSync(`adb install ${appPath}`, {stdio: 'ignore'});
+  childProcess.execFileSync('adb', ['install', appPath], {stdio: 'ignore'});
 
   let metroProcess = null;
   if (isDebug) {
@@ -376,7 +391,9 @@ async function main(args = process.argv.slice(2)) {
   }
 
   console.info('Start the app');
-  childProcess.execSync(`adb shell monkey -p ${appId} 1`, {stdio: 'ignore'});
+  childProcess.execFileSync('adb', ['shell', 'monkey', '-p', appId, '1'], {
+    stdio: 'ignore',
+  });
 
   if (isDebug) {
     console.info('Wait For App to warm from Metro');

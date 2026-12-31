@@ -80,7 +80,7 @@ function findAvailableSimulator(deviceModel, deviceOS) {
 function launchSimulator(simulator) {
   console.log(`Launching simulator ${simulator.name} (${simulator.udid})`);
   try {
-    childProcess.execSync(`xcrun simctl boot "${simulator.udid}"`);
+    childProcess.execFileSync('xcrun', ['simctl', 'boot', simulator.udid]);
   } catch (error) {
     if (
       !error.message.includes('Unable to boot device in current state: Booted')
@@ -96,23 +96,23 @@ function launchSimulator(simulator) {
 function rebootSimulator(udid) {
   console.log(`Rebooting simulator ${udid}`);
   try {
-    childProcess.execSync(`xcrun simctl shutdown "${udid}"`);
+    childProcess.execFileSync('xcrun', ['simctl', 'shutdown', udid]);
   } catch (error) {
     console.log(`Failed to shut down simulator: ${error.message}`);
   }
-  childProcess.execSync(`xcrun simctl bootstatus "${udid}" -b`, {
+  childProcess.execFileSync('xcrun', ['simctl', 'bootstatus', udid, '-b'], {
     stdio: 'ignore',
   });
 }
 
 function installAppOnSimulator(appPath, udid) {
   console.log(`Installing app at path ${appPath}`);
-  childProcess.execSync(`xcrun simctl install "${udid}" "${appPath}"`);
+  childProcess.execFileSync('xcrun', ['simctl', 'install', udid, appPath]);
 }
 
 function bringSimulatorInForeground() {
   console.log('Bringing simulator in foreground');
-  childProcess.execSync('open -a simulator');
+  childProcess.execFileSync('open', ['-a', 'simulator']);
 }
 
 function sleep(ms) {
@@ -123,7 +123,7 @@ function sleep(ms) {
 
 async function launchAppOnSimulator(appId, udid, isDebug) {
   console.log('Launch the app');
-  childProcess.execSync(`xcrun simctl launch "${udid}" "${appId}"`);
+  childProcess.execFileSync('xcrun', ['simctl', 'launch', udid, appId]);
 
   if (isDebug) {
     console.log('Wait for metro to warm');
@@ -369,8 +369,26 @@ function parseJUnitReport(contents) {
 }
 
 function maestroCommand(udid, flows, appId, outputPath) {
-  const flowArguments = flows.map(flow => `"${flow}"`).join(' ');
-  return `MAESTRO_DRIVER_STARTUP_TIMEOUT=1500000 $HOME/.maestro/bin/maestro --udid="${udid}" test ${flowArguments} --format junit --output "${outputPath}/report.xml" --debug-output "${outputPath}" --flatten-debug-output -e APP_ID="${appId}"`;
+  const file = path.join(process.env.HOME ?? '', '.maestro', 'bin', 'maestro');
+  const args = [
+    `--udid=${udid}`,
+    'test',
+    ...flows,
+    '--format',
+    'junit',
+    '--output',
+    `${outputPath}/report.xml`,
+    '--debug-output',
+    outputPath,
+    '--flatten-debug-output',
+    '-e',
+    `APP_ID=${appId}`,
+  ];
+  return {
+    file,
+    args,
+    env: {...process.env, MAESTRO_DRIVER_STARTUP_TIMEOUT: '1500000'},
+  };
 }
 
 // Runs every flow in a single Maestro invocation, so the CLI and the XCTest
@@ -380,14 +398,15 @@ function runMaestroSuite(appId, udid, flows) {
   const outputPath = path.join(MAESTRO_LOG_DIRECTORY, 'suite');
   fs.mkdirSync(outputPath, {recursive: true});
 
-  const command = maestroCommand(udid, flows, appId, outputPath);
+  const {file, args, env} = maestroCommand(udid, flows, appId, outputPath);
   console.info(`Executing ${flows.length} flow(s) in a single Maestro run`);
-  console.log(command);
+  console.log(file, ...args);
   let runError = null;
   try {
-    childProcess.execSync(command, {
+    childProcess.execFileSync(file, args, {
       stdio: 'inherit',
       timeout: flows.length * FLOW_TIMEOUT_MS,
+      env,
     });
   } catch (error) {
     runError = error;
@@ -421,12 +440,13 @@ async function runMaestroFlow(appId, udid, flow, attempt) {
   const videoPath = path.join(outputPath, 'recording.mov');
   const recProcess = startVideoRecording(udid, videoPath);
   try {
-    const command = maestroCommand(udid, [flow], appId, outputPath);
+    const {file, args, env} = maestroCommand(udid, [flow], appId, outputPath);
     console.info(`Executing flow: ${flow} (attempt ${attempt})`);
-    console.log(command);
-    childProcess.execSync(command, {
+    console.log(file, ...args);
+    childProcess.execFileSync(file, args, {
       stdio: 'inherit',
       timeout: FLOW_TIMEOUT_MS,
+      env,
     });
   } catch (error) {
     await stopVideoRecording(recProcess);

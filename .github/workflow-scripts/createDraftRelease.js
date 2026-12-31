@@ -7,12 +7,13 @@
  * @format
  */
 
-const {log, run} = require('./utils');
+const {log} = require('./utils');
+const {execFileSync} = require('node:child_process');
 const fs = require('fs');
 
 function _headers(token) {
   return {
-    Accept: 'Accept: application/vnd.github+json',
+    Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
     Authorization: `Bearer ${token}`,
   };
@@ -132,15 +133,20 @@ async function _createDraftReleaseOnGitHub(version, body, latest, token) {
 
 function moveToChangelogBranch(version) {
   log(`Moving to changelog branch: changelog/v${version}`);
-  run(`git checkout -b changelog/v${version}`);
+  execFileSync('git', ['checkout', '-b', `changelog/v${version}`], {
+    encoding: 'utf8',
+  });
 }
 
 async function createDraftRelease(version, latest, token, hermesVersion) {
   if (version.startsWith('v')) {
     version = version.substring(1);
   }
+  if (!/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(version)) {
+    throw new Error(`Invalid release version: ${version}`);
+  }
 
-  _verifyTagExists(version);
+  await _verifyTagExists(version);
   moveToChangelogBranch(version);
   const changelog = _extractChangelog(version);
   const body = _computeBody(changelog, version, hermesVersion);

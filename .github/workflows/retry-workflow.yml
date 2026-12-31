@@ -6,15 +6,23 @@ on:
     inputs:
       run_id:
         required: true
+permissions:
+  actions: write
+
 jobs:
   rerun:
     runs-on: ubuntu-latest
     if: github.repository == 'react/react-native'
     steps:
-      - name: rerun ${{ inputs.run_id }}
+      - name: rerun workflow
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
-          gh run watch ${{ inputs.run_id }} > /dev/null 2>&1
-          gh run rerun ${{ inputs.run_id }} --failed
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Invalid run_id: expected digits only" >&2
+            exit 1
+          fi
+          gh run watch "$RUN_ID" > /dev/null 2>&1
+          gh run rerun "$RUN_ID" --failed

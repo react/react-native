@@ -9,7 +9,7 @@
  * @format
  */
 
-const VERSION_REGEX = /^v?((\d+)\.(\d+)\.(\d+)(?:-(.+))?)$/;
+const VERSION_REGEX = /^v?((\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?)$/;
 
 /** @typedef {'dry-run' | 'release' | 'nightly'} BuildType */
 /**
@@ -138,8 +138,7 @@ function isStablePrerelease(version) {
     version.major === '0' &&
     version.minor.match(/^\d+$/) &&
     version.patch.match(/^\d+$/) &&
-    (version.prerelease?.startsWith('rc.') ||
-      version.prerelease?.startsWith('rc-') ||
+    (version.prerelease?.match(/^rc[.-]\d+$/) ||
       version.prerelease?.match(/^(\d{8})-(\d{4})$/))
   );
 }

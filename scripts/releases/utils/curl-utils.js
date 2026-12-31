@@ -28,12 +28,17 @@ async function getWithCurl(url) {
       [
         '--silent',
         '--location',
+        '--proto',
+        '=http,https',
+        '--proto-redir',
+        '=http,https',
         '--output',
         tempFile,
-        url,
         '--write-out',
         '%{content_type}',
         '--fail',
+        '--',
+        url,
       ],
       {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']},
     );

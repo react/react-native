@@ -11,6 +11,9 @@
 let execResult = null;
 
 jest
+  .mock('node:child_process', () => ({
+    execFileSync: () => execResult,
+  }))
   .mock('shelljs', () => ({
     exec: () => {
       return {

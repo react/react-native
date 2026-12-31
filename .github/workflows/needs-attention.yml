@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.repository == 'react/react-native'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Apply Needs Attention Label
         uses: react-native-community/needs-attention@v2.0.0
         with:
@@ -25,4 +25,6 @@ jobs:
           needs-attention-label: 'Needs: Attention'
         id: needs-attention
       - name: Result
-        run: echo '${{ steps.needs-attention.outputs.result }}'
+        env:
+          NEEDS_ATTENTION_RESULT: ${{ steps.needs-attention.outputs.result }}
+        run: printf '%s\n' "$NEEDS_ATTENTION_RESULT"
