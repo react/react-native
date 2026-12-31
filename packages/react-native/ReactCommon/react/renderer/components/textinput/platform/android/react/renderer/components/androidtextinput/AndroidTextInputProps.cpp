@@ -15,7 +15,7 @@
 namespace facebook::react {
 
 static bool
-hasValue(const RawProps& rawProps, bool defaultValue, const char* name) {
+hasValue(const RawProps& rawProps, bool defaultValue, RawPropName name) {
   auto rawValue = rawProps.at(name);
 
   // No change to prop - use default

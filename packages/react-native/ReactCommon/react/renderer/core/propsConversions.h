@@ -172,7 +172,7 @@ template <typename T, typename U = T>
 T convertRawProp(
     const PropsParserContext &context,
     const RawProps &rawProps,
-    const char *name,
+    RawPropName name,
     const T &sourceValue,
     const U &defaultValue)
 {
@@ -194,7 +194,7 @@ T convertRawProp(
   } catch (const std::exception &e) {
     // In case of errors, log the error and fall back to the default
     // TODO: report this using ErrorUtils so it's more visible to the user
-    LOG(ERROR) << "Error while converting prop '" << name << "': " << e.what();
+    LOG(ERROR) << "Error while converting prop '" << name.view() << "': " << e.what();
     return defaultValue;
   }
 }

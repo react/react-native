@@ -9,9 +9,11 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <cstddef>
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include <folly/dynamic.h>
 #include <jsi/JSIDynamic.h>
@@ -24,6 +26,26 @@
 namespace facebook::react {
 
 class RawPropsParser;
+
+// A classic prop name backed by a string literal or static constexpr array.
+// Immediate construction rejects arrays whose addresses cannot escape constant
+// evaluation and determines the length at the call site.
+class RawPropName final {
+ public:
+  template <std::size_t Size>
+  consteval RawPropName(const char (&name)[Size]) : name_(name, Size)
+  {
+    name_ = name_.substr(0, name_.find('\0'));
+  }
+
+  constexpr std::string_view view() const noexcept
+  {
+    return name_;
+  }
+
+ private:
+  std::string_view name_;
+};
 
 /*
  * `RawProps` represents an untyped map of props comes from JavaScript side.
@@ -99,10 +121,14 @@ class RawProps final {
    * Returns a const unowning pointer to `RawValue` of a prop with a given name.
    * Returns `nullptr` if a prop with the given name does not exist.
    */
-  const RawValue *at(const char *name) const noexcept;
+  const RawValue *at(RawPropName name) const noexcept;
 
-  // Deprecated: Use at(name) instead. This overload exists for backwards
-  // compatibility with callers that pass prefix/suffix separately.
+  // Looks up a name composed at runtime. The name must also be requested while
+  // preparing the parser, which copies its bytes so they need only live through
+  // the call.
+  const RawValue *atRuntime(std::string_view name) const noexcept;
+
+  // Deprecated: compose the name and call atRuntime instead.
   const RawValue *at(const char *name, const char *prefix, const char *suffix) const noexcept;
 
   /*
