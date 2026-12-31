@@ -187,7 +187,10 @@ function reactConsoleErrorHandler(...args) {
           require('../LogBox/LogBox').default.addConsoleLog('error', ...args);
         }
       }
-      if (error.message.startsWith('Warning: ')) {
+      if (
+        typeof error.message === 'string' &&
+        error.message.startsWith('Warning: ')
+      ) {
         // React warnings use console.error so that a stack trace is shown, but
         // we don't (currently) want these to report to native.
         // Note: We can probably remove this, but would be a breaking change

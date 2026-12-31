@@ -160,7 +160,9 @@ export default class DOMException extends Error {
       this.#code = 0;
     } else {
       this.#name = String(name);
-      this.#code = ERROR_NAME_TO_ERROR_CODE_MAP[this.name] ?? 0;
+      this.#code = Object.hasOwn(ERROR_NAME_TO_ERROR_CODE_MAP, this.name)
+        ? ERROR_NAME_TO_ERROR_CODE_MAP[this.name]
+        : 0;
     }
   }
 

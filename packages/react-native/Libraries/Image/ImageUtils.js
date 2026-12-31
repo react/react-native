@@ -21,5 +21,7 @@ const objectFitMap: {[key: string]: ImageResizeMode} = {
 export function convertObjectFitToResizeMode(
   objectFit: ?string,
 ): ?ImageResizeMode {
-  return objectFit != null ? objectFitMap[objectFit] : undefined;
+  return objectFit != null && Object.hasOwn(objectFitMap, objectFit)
+    ? objectFitMap[objectFit]
+    : undefined;
 }

@@ -189,7 +189,7 @@ const HMRClient: HMRClientNativeInterface = {
       // there are any important URL parameters we can't reconstruct from
       // `setup()`'s arguments.
       fullBundleUrl ??
-        `${serverScheme}://${serverHost}/hot?bundleEntry=${bundleEntry}&platform=${platform}`,
+        `${serverScheme}://${serverHost}/hot?bundleEntry=${encodeURIComponent(bundleEntry)}&platform=${encodeURIComponent(platform)}`,
     );
 
     client.on('connection-error', e => {

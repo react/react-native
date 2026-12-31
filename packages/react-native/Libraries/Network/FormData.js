@@ -35,8 +35,15 @@ export type FormDataPart =
  *
  * https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Disposition#directives
  */
-function encodeFilename(filename: string): string {
-  return encodeURIComponent(filename.replace(/\//g, '_'));
+function encodeFieldName(fieldName: string): string {
+  return fieldName
+    .replace(/\r/g, '%0D')
+    .replace(/\n/g, '%0A')
+    .replace(/"/g, '%22');
+}
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n\0]/g, '');
 }
 
 /**
@@ -83,7 +90,8 @@ class FormData {
 
   getParts(): Array<FormDataPart> {
     return this._parts.map(([name, value]) => {
-      const contentDisposition = 'form-data; name="' + name + '"';
+      const contentDisposition =
+        'form-data; name="' + encodeFieldName(name) + '"';
 
       const headers: Headers = {'content-disposition': contentDisposition};
 
@@ -92,14 +100,28 @@ class FormData {
       // have a `name` and `type` attribute to specify filename and
       // content type (cf. web Blob interface.)
       if (typeof value === 'object' && !Array.isArray(value) && value) {
+        const part: {
+          uri: string,
+          headers: Headers,
+          fieldName: string,
+          name?: string,
+          type?: string,
+        } = {
+          uri: value.uri,
+          headers,
+          fieldName: name,
+        };
         if (typeof value.name === 'string') {
           headers['content-disposition'] +=
-            `; filename="${encodeFilename(value.name)}"`;
+            `; filename="${encodeURIComponent(value.name.replace(/\//g, '_'))}"`;
+          part.name = value.name;
         }
         if (typeof value.type === 'string') {
-          headers['content-type'] = value.type;
+          const safeType = sanitizeHeaderValue(value.type);
+          headers['content-type'] = safeType;
+          part.type = safeType;
         }
-        return {...value, headers, fieldName: name};
+        return part;
       }
       // Convert non-object values to strings as per FormData.append() spec
       return {string: String(value), headers, fieldName: name};

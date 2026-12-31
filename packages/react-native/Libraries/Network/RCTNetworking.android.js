@@ -28,7 +28,9 @@ type HeadersMap = {[key: string]: string};
 function convertHeadersMapToArray(headers: HeadersMap): Array<Header> {
   const headerArray: Array<Header> = [];
   for (const name in headers) {
-    headerArray.push([name, headers[name]]);
+    if (Object.hasOwn(headers, name)) {
+      headerArray.push([name, headers[name]]);
+    }
   }
   return headerArray;
 }

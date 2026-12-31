@@ -28,8 +28,12 @@ type DevServerInfo = {
 export default function getDevServer(): DevServerInfo {
   if (_cachedDevServerURL === undefined) {
     const scriptUrl = NativeSourceCode.getConstants().scriptURL;
-    const match = scriptUrl.match(/^https?:\/\/.*?\//);
-    _cachedDevServerURL = match ? match[0] : null;
+    const match = scriptUrl.match(/^https?:\/\/[^/?#\\]+(?=\/|$)/i);
+    _cachedDevServerURL = match
+      ? match[0].endsWith('/')
+        ? match[0]
+        : match[0] + '/'
+      : null;
     _cachedFullBundleURL = match ? scriptUrl : null;
   }
 

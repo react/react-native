@@ -36,10 +36,18 @@ export class URLSearchParams {
           if (!pair) {
             return;
           }
-          const [key, value] = pair
-            .split('=')
-            .map(part => decodeURIComponent(part.replace(/\+/g, ' ')));
-          this.append(key, value);
+          const eqIdx = pair.indexOf('=');
+          const rawKey = eqIdx === -1 ? pair : pair.slice(0, eqIdx);
+          const rawValue = eqIdx === -1 ? '' : pair.slice(eqIdx + 1);
+          const decode = (part: string): string => {
+            const normalized = part.replace(/\+/g, ' ');
+            try {
+              return decodeURIComponent(normalized);
+            } catch {
+              return normalized;
+            }
+          };
+          this.append(decode(rawKey), decode(rawValue));
         });
     } else if (Array.isArray(params)) {
       //URLSearchParams([["key1", "value1"], ["key2", "value2"]]);

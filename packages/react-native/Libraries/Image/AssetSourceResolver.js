@@ -171,9 +171,14 @@ class AssetSourceResolver {
     const path = this.jsbundleUrl ?? 'file://';
     return this.fromSource(
       // Assets can have relative paths outside of the project root.
-      // When bundling them we replace `../` with `_` to make sure they
-      // don't end up outside of the expected assets directory.
-      path + getScaledAssetPath(this.asset).replace(/\.\.\//g, '_'),
+      // When bundling them we replace `..` segments (POSIX or Windows) with
+      // `_` to make sure they don't end up outside of the expected assets
+      // directory.
+      path +
+        getScaledAssetPath(this.asset).replace(
+          /(?:^|[/\\])\.\.(?=$|[/\\])/g,
+          m => m.replace('..', '_'),
+        ),
     );
   }
 

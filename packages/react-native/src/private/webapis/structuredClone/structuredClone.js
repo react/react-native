@@ -18,12 +18,7 @@ const BASIC_CONSTRUCTORS = [Number, String, Boolean, Date];
 
 const ObjectPrototype = Object.prototype;
 
-// Technically the memory value should be a parameter in
-// `structuredCloneInternal` but as an optimization we can reuse the same map
-// and avoid allocating a new one in every call to `structuredClone`.
-// This is safe because we don't invoke user code in `structuredClone`, so at
-// any given point we only have one memory object alive anyway.
-const memory: Map<unknown, unknown> = new Map();
+let memory: Map<unknown, unknown> = new Map();
 
 function structuredCloneInternal(value: unknown): unknown {
   // Handles `null` and `undefined`.
@@ -60,20 +55,27 @@ function structuredCloneInternal(value: unknown): unknown {
     const result: Array<unknown> = [];
     memory.set(value, result);
     const keys = Object.keys(value);
+    const hasOwnProto = Object.hasOwn(value, '__proto__');
 
     for (let index = 0; index < keys.length; index++) {
       const key = keys[index];
       const innerValue = value[key];
+      let clonedInner: unknown;
       switch (typeof innerValue) {
         case 'undefined':
         case 'boolean':
         case 'number':
         case 'string':
         case 'bigint':
-          result[key] = innerValue;
+          clonedInner = innerValue;
           break;
         default:
-          result[key] = structuredCloneInternal(innerValue);
+          clonedInner = structuredCloneInternal(innerValue);
+      }
+      if (hasOwnProto && key === '__proto__') {
+        defineEnumerableProperty(result, key, clonedInner);
+      } else {
+        result[key] = clonedInner;
       }
     }
 
@@ -286,11 +288,14 @@ function cloneErrorProperties(value: Error, result: Error): void {
  * - It does not support transferring values.
  */
 export default function structuredClone<T>(value: T): T {
+  const prevMemory = memory;
+  memory = new Map();
   try {
     // $FlowExpectedError[incompatible-type] structured cloning preserves the value's serializable type.
     return structuredCloneInternal(value);
   } finally {
     memory.clear();
+    memory = prevMemory;
   }
 }
 

@@ -51,10 +51,10 @@ function getSourceCodeScriptURL(): ?string {
 function getDevServerURL(): ?string {
   if (_serverURL === undefined) {
     const sourceCodeScriptURL = getSourceCodeScriptURL();
-    const match = sourceCodeScriptURL?.match(/^https?:\/\/.*?\//);
+    const match = sourceCodeScriptURL?.match(/^https?:\/\/[^/?#\\]+(?=\/|$)/i);
     if (match) {
       // jsBundle was loaded from network
-      _serverURL = match[0];
+      _serverURL = match[0].endsWith('/') ? match[0] : match[0] + '/';
     } else {
       // jsBundle was loaded from file
       _serverURL = null;

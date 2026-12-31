@@ -39,7 +39,7 @@ const RCTLog = {
   // Log to console regardless of nativeLoggingHook
   logToConsole(level: string, ...args: Array<unknown>): void {
     // $FlowFixMe[invalid-computed-prop]
-    const logFn = levelsMap[level];
+    const logFn = Object.hasOwn(levelsMap, level) ? levelsMap[level] : null;
     invariant(
       logFn,
       'Level "' + level + '" not one of ' + Object.keys(levelsMap).toString(),

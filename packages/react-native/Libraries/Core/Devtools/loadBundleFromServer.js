@@ -57,15 +57,20 @@ export class LoadBundleFromServerRequestError extends LoadBundleFromServerError 
 
 function asyncRequest(
   url: string,
-): Promise<{body: string, headers: {[key: string]: string}}> {
+): Promise<{body: string, status: number, headers: {[key: string]: string}}> {
   let id = null;
   let responseText = null;
+  let status = 0;
   let headers = null;
   let dataListener;
   let completeListener;
   let responseListener;
   let incrementalDataListener;
-  return new Promise<{body: string, headers: {[key: string]: string}}>(
+  return new Promise<{
+    body: string,
+    status: number,
+    headers: {[key: string]: string},
+  }>(
     (resolve, reject) => {
       dataListener = Networking.addListener(
         'didReceiveNetworkData',
@@ -89,8 +94,9 @@ function asyncRequest(
       );
       responseListener = Networking.addListener(
         'didReceiveNetworkResponse',
-        ([requestId, status, responseHeaders]) => {
+        ([requestId, responseStatus, responseHeaders]) => {
           if (requestId === id) {
+            status = responseStatus;
             headers = responseHeaders;
           }
         },
@@ -112,7 +118,7 @@ function asyncRequest(
               );
             } else {
               //$FlowFixMe[incompatible-type]
-              resolve({body: responseText, headers});
+              resolve({body: responseText, status, headers: headers ?? {}});
             }
           }
         },
@@ -161,20 +167,35 @@ export default function loadBundleFromServer(
   global.__BUNDLE_LOADER_REPORTER__?.onStart(requestUrl);
 
   loadPromise = asyncRequest(requestUrl)
-    .then<void>(({body, headers}) => {
+    .then<void>(({body, status, headers}) => {
+      const contentTypeHeader = Object.keys(headers).find(
+        key => key.toLowerCase() === 'content-type',
+      );
+      const contentType =
+        contentTypeHeader != null ? headers[contentTypeHeader] : null;
       if (
-        headers['Content-Type'] != null &&
-        headers['Content-Type'].indexOf('application/json') >= 0
+        contentType != null &&
+        contentType.toLowerCase().indexOf('application/json') >= 0
       ) {
         // Errors are returned as JSON.
+        let cause = `Unknown error fetching '${bundlePathAndQuery}'`;
+        try {
+          cause = JSON.parse(body).message || cause;
+        } catch {}
+        throw new LoadBundleFromServerError(
+          'Could not load bundle',
+          bundlePathAndQuery,
+          false, // isTimeout
+          {cause},
+        );
+      }
+      if (status < 200 || status >= 300) {
         throw new LoadBundleFromServerError(
           'Could not load bundle',
           bundlePathAndQuery,
           false, // isTimeout
           {
-            cause:
-              JSON.parse(body).message ||
-              `Unknown error fetching '${bundlePathAndQuery}'`,
+            cause: `HTTP ${status} fetching '${bundlePathAndQuery}'`,
           },
         );
       }

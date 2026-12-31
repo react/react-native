@@ -132,7 +132,18 @@ class FileReader extends EventTarget {
         }
         this._blob = null;
 
-        const base64 = text.split(',')[1];
+        const marker = ';base64,';
+        const markerIdx = text.indexOf(marker);
+        const commaIdx =
+          markerIdx !== -1 ? markerIdx + marker.length - 1 : text.lastIndexOf(',');
+        if (commaIdx === -1) {
+          this._error = this._toDOMException(
+            new Error('Invalid data URL returned from native FileReader'),
+          );
+          this._setReadyState(DONE);
+          return;
+        }
+        const base64 = text.slice(commaIdx + 1);
         const typedArray = toByteArray(base64);
 
         // $FlowFixMe[incompatible-type]

@@ -429,9 +429,11 @@ function getNativeLogFunction(level) {
 }
 
 function repeat(element, n) {
-  return Array.apply(null, Array(n)).map(function () {
-    return element;
-  });
+  var result = [];
+  for (var i = 0; i < n; i++) {
+    result.push(element);
+  }
+  return result;
 }
 
 function formatCellValue(cell, key) {
@@ -439,7 +441,7 @@ function formatCellValue(cell, key) {
     return cell[key];
   }
 
-  if (cell.hasOwnProperty(key)) {
+  if (Object.prototype.hasOwnProperty.call(cell, key)) {
     var cellValue = cell[key];
 
     switch (typeof cellValue) {
@@ -456,6 +458,26 @@ function formatCellValue(cell, key) {
   return '';
 }
 
+function copyRowProperties(target, source) {
+  if (source == null || typeof source !== 'object') {
+    return;
+  }
+  var keys = Object.keys(source);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (k === '__proto__') {
+      Object.defineProperty(target, k, {
+        value: source[k],
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    } else {
+      target[k] = source[k];
+    }
+  }
+}
+
 function consoleTablePolyfill(data, columns) {
   var rows;
 
@@ -464,16 +486,16 @@ function consoleTablePolyfill(data, columns) {
     rows = data.map((row, index) => {
       var processedRow = {};
       processedRow[INDEX_COLUMN_NAME] = String(index);
-      Object.assign(processedRow, row);
+      copyRowProperties(processedRow, row);
       return processedRow;
     });
   } else {
     rows = [];
     for (var key in data) {
-      if (data.hasOwnProperty(key)) {
+      if (Object.prototype.hasOwnProperty.call(data, key)) {
         var processedRow = {};
         processedRow[INDEX_COLUMN_NAME] = key;
-        Object.assign(processedRow, data[key]);
+        copyRowProperties(processedRow, data[key]);
         rows.push(processedRow);
       }
     }

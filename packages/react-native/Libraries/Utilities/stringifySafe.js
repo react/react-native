@@ -66,7 +66,16 @@ export function createStringifySafeWithLimits(limits: {
         // Return a sample of the keys.
         retval = {} as {[key: string]: unknown};
         for (let k of keys.slice(0, maxObjectKeysLimit)) {
-          retval[k] = value[k];
+          if (k === '__proto__') {
+            Object.defineProperty(retval, k, {
+              value: value[k],
+              enumerable: true,
+              configurable: true,
+              writable: true,
+            });
+          } else {
+            retval[k] = value[k];
+          }
         }
         const truncatedKey = '...(truncated keys)...';
         retval[truncatedKey] = keys.length - maxObjectKeysLimit;
