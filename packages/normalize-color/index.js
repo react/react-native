@@ -40,6 +40,9 @@ function normalizeColor(color) {
 }
 
 function parseColorString(color) {
+  if (color.length > 128) {
+    return null;
+  }
   const matchers = getMatchers();
   let match;
 
@@ -236,22 +239,22 @@ function hwbToRgb(h, w, b) {
   );
 }
 
-const NUMBER = '[-+]?\\d*\\.?\\d+';
+const NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)';
 const PERCENTAGE = NUMBER + '%';
 const ALPHA = NUMBER + '%?';
 
 function call(...args) {
-  return '\\(\\s*(' + args.join(')\\s*,?\\s*(') + ')\\s*\\)';
+  return '\\(\\s*(' + args.join(')(?:\\s*,\\s*|\\s+)(') + ')\\s*\\)';
 }
 
 function callModern(...args) {
-  return '\\(\\s*(' + args.join(')\\s*(') + ')\\s*\\)';
+  return '\\(\\s*(' + args.join(')\\s+(') + ')\\s*\\)';
 }
 
 function callWithSlashSeparator(...args) {
   return (
     '\\(\\s*(' +
-    args.slice(0, args.length - 1).join(')\\s*,?\\s*(') +
+    args.slice(0, args.length - 1).join(')(?:\\s*,\\s*|\\s+)(') +
     ')\\s*/\\s*(' +
     args[args.length - 1] +
     ')\\s*\\)'
