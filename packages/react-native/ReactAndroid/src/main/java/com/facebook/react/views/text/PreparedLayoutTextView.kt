@@ -437,7 +437,16 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
 
   override fun shouldDelayChildPressedState(): Boolean = false
 
-  override fun dispatchHoverEvent(event: MotionEvent): Boolean = super.dispatchHoverEvent(event)
+  override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+    // Links are virtual children of the accessibility delegate. Pass hover events to it first, so
+    // that TalkBack's explore by touch can focus the link under the finger.
+    val accessibilityDelegateCompat = ViewCompat.getAccessibilityDelegate(this)
+    val delegateHandled =
+        accessibilityDelegateCompat is ReactTextViewAccessibilityDelegate &&
+            accessibilityDelegateCompat.dispatchHoverEvent(event)
+
+    return delegateHandled || super.dispatchHoverEvent(event)
+  }
 
   override fun onFocusChanged(
       gainFocus: Boolean,
