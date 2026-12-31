@@ -3001,6 +3001,84 @@ it('handles maintainVisibleContentPosition when anchor moves before minIndexForV
   expect(component).toMatchSnapshot();
 });
 
+// Trigger: Rows are removed in front of the anchor while the render window is
+// wholly before the anchor.
+// Expected: The render window is clamped to the item count instead of crashing.
+it('handles maintainVisibleContentPosition when rows before the anchor are removed', async () => {
+  const ITEM_HEIGHT = 10;
+  const initialItems = [{key: 'a'}, {key: 'b'}, {key: 'c'}];
+  const nextItems = [{key: 'c'}, {key: 'd'}, {key: 'e'}, {key: 'f'}];
+  const list = data => (
+    <VirtualizedList
+      initialNumToRender={1}
+      windowSize={1}
+      maintainVisibleContentPosition={{minIndexForVisible: 2}}
+      {...baseItemProps(data)}
+      {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+    />
+  );
+
+  let component;
+  await act(() => {
+    component = create(list(initialItems));
+  });
+
+  const instance = component.getInstance();
+  expect(instance.state.cellsAroundViewport).toEqual({first: 0, last: 0});
+
+  await act(() => {
+    component.update(list(nextItems));
+  });
+
+  expect(instance.state.cellsAroundViewport).toEqual({first: 0, last: -1});
+  expect(instance.state.firstVisibleItemKey).toBe('e');
+
+  await act(() => {
+    simulateLayout(component, {
+      viewport: {width: 10, height: 50},
+      content: {width: 10, height: nextItems.length * ITEM_HEIGHT},
+    });
+    simulateScroll(component, {x: 0, y: 0});
+    performAllBatches();
+  });
+
+  expect(instance.state.cellsAroundViewport.first).toBeGreaterThanOrEqual(0);
+  expect(instance.state.cellsAroundViewport.last).toBeLessThan(
+    nextItems.length,
+  );
+});
+
+// Trigger: Rows before the anchor are removed while the render window still has
+// cells after the shift.
+// Expected: The window shifts toward zero and is clamped to the list.
+it('shifts the render window when rows before the anchor are removed', async () => {
+  const ITEM_HEIGHT = 10;
+  const initialItems = [{key: 'a'}, {key: 'b'}, {key: 'c'}, {key: 'd'}];
+  const nextItems = [{key: 'b'}, {key: 'c'}, {key: 'd'}];
+  const list = data => (
+    <VirtualizedList
+      initialNumToRender={3}
+      windowSize={1}
+      maintainVisibleContentPosition={{minIndexForVisible: 2}}
+      {...baseItemProps(data)}
+      {...fixedHeightItemLayoutProps(ITEM_HEIGHT)}
+    />
+  );
+
+  let component;
+  await act(() => {
+    component = create(list(initialItems));
+  });
+
+  await act(() => {
+    component.update(list(nextItems));
+  });
+
+  const instance = component.getInstance();
+  expect(instance.state.cellsAroundViewport).toEqual({first: 0, last: 1});
+  expect(instance.state.firstVisibleItemKey).toBe('d');
+});
+
 // Trigger: Multiple prepend operations in quick succession (no user interaction between batches).
 // The `pendingScrollUpdateCount` mechanism prevents render window adjustment during MVCP corrections.
 // Expected: Each prepend's delta applied sequentially. Anchor's final position after all prepends should be stable.
