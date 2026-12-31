@@ -64,4 +64,28 @@ class AgpConfiguratorUtilsTest {
     assertThat(actual).isNotNull()
     assertThat(actual).isEqualTo("com.facebook.react")
   }
+
+  @Test
+  fun getPackageNameFromManifest_withExternalEntity_returnsNull() {
+    val mainFolder = tempFolder.newFolder("awesome-module/src/main/")
+    val secretFile =
+        File(mainFolder, "secret.txt").apply { writeText("com.example.secret") }
+    val manifest =
+        File(mainFolder, "AndroidManifest.xml").apply {
+          writeText(
+              // language=xml
+              """
+              <!DOCTYPE manifest [
+                <!ENTITY xxe SYSTEM "${secretFile.toURI().toASCIIString()}">
+              ]>
+              <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="&xxe;">
+              </manifest>
+              """
+                  .trimIndent(),
+          )
+        }
+
+    val actual = getPackageNameFromManifest(manifest)
+    assertThat(actual).isNull()
+  }
 }
