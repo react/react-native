@@ -81,6 +81,7 @@ export default class EventEmitter<
   > = Readonly<Record<string, ReadonlyArray<UnsafeEventObject>>>,
 > implements IEventEmitter<TEventToArgsMap> {
   #registry: Registry<TEventToArgsMap>;
+  #totalListeners: number = 0;
 
   constructor() {
     // $FlowFixMe[incompatible-type]
@@ -108,11 +109,17 @@ export default class EventEmitter<
     const registration: Registration<TEventToArgsMap[TEvent]> = {
       context,
       listener,
-      remove(): void {
-        registrations.delete(registration);
+      remove: (): void => {
+        if (
+          this.#registry[eventType] === registrations &&
+          registrations.delete(registration)
+        ) {
+          this.#totalListeners--;
+        }
       },
     };
     registrations.add(registration);
+    this.#totalListeners++;
     return registration;
   }
 
@@ -127,9 +134,12 @@ export default class EventEmitter<
     eventType: TEvent,
     ...args: TEventToArgsMap[TEvent]
   ): void {
+    if (this.#totalListeners === 0) {
+      return;
+    }
     const registrations: ?Set<Registration<TEventToArgsMap[TEvent]>> =
       this.#registry[eventType];
-    if (registrations != null) {
+    if (registrations != null && registrations.size > 0) {
       // Copy `registrations` to take a snapshot when we invoke `emit`, in case
       // registrations are added or removed when listeners are invoked.
       for (const registration of Array.from(registrations)) {
@@ -147,8 +157,13 @@ export default class EventEmitter<
     if (eventType == null) {
       // $FlowFixMe[incompatible-type]
       this.#registry = Object.create(null);
+      this.#totalListeners = 0;
     } else {
-      delete this.#registry[eventType];
+      const registrations = this.#registry[eventType];
+      if (registrations != null) {
+        this.#totalListeners -= registrations.size;
+        delete this.#registry[eventType];
+      }
     }
   }
 
