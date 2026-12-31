@@ -1000,6 +1000,8 @@ type TextInputBaseProps = Readonly<{
    * content is a file that `acceptPasteTypes` does not accept, as on the web.
    * `clipboardData.files` is an array, not a `FileList`, so use `files[0]`
    * and not `files.item(0)`.
+   * On Android, `URL.createObjectURL(file)` works only when the app registers
+   * `BlobProvider` in its `AndroidManifest.xml`.
    * On iOS, "Paste and Match Style" and `UIPasteControl` do not call
    * `onPaste` yet.
    * Pasted files are kept in memory, so very large files can use a lot of
