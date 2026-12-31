@@ -125,6 +125,11 @@ const Components: Array<RNTesterModuleInfo> = [
     category: 'UI',
   },
   {
+    key: 'TagNameExample',
+    module: require('../examples/TagName/TagNameExample').default,
+    category: 'Basic',
+  },
+  {
     key: 'TextExample',
     module: require('../examples/Text/TextExample.ios'),
     category: 'Basic',
