@@ -11,6 +11,7 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.facebook.fbreact.specs.NativeAppearanceSpec
 import com.facebook.jni.annotations.DoNotStrip
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.buildReadableMap
@@ -24,18 +25,21 @@ public class AppearanceModule
 constructor(
     reactContext: ReactApplicationContext,
     private val overrideColorScheme: OverrideColorScheme? = null,
-) : NativeAppearanceSpec(reactContext) {
+) : NativeAppearanceSpec(reactContext), LifecycleEventListener {
 
-  private var lastEmittedColorScheme: String? = null
+  private val currentContext: Context
+    get() = reactApplicationContext.getCurrentActivity() ?: reactApplicationContext
 
-  private val schemeChangeListener: () -> Unit = {
-    val activity = reactApplicationContext.getCurrentActivity()
-    onConfigurationChanged(activity ?: reactApplicationContext)
-  }
+  private var lastEmittedColorScheme: String = colorSchemeForCurrentConfiguration(currentContext)
+
+  private val schemeChangeListener: () -> Unit = { onConfigurationChanged(currentContext) }
 
   init {
     // Register as a listener for color scheme changes if override is provided
     overrideColorScheme?.addSchemeChangeListener(schemeChangeListener)
+    // A recreated activity delivers its new configuration at creation, not through
+    // onConfigurationChanged, so re-check the scheme whenever the host resumes.
+    reactApplicationContext.addLifecycleEventListener(this)
   }
 
   /** Optional override to the current color scheme */
@@ -94,6 +98,14 @@ constructor(
     }
   }
 
+  override fun onHostResume() {
+    schemeChangeListener.invoke()
+  }
+
+  override fun onHostPause(): Unit = Unit
+
+  override fun onHostDestroy(): Unit = Unit
+
   /** Stub */
   public override fun addListener(eventName: String): Unit = Unit
 
@@ -130,6 +142,7 @@ constructor(
 
   public override fun invalidate() {
     overrideColorScheme?.removeSchemeChangeListener(schemeChangeListener)
+    reactApplicationContext.removeLifecycleEventListener(this)
     invalidatePlatformColorCache()
     super.invalidate()
   }
