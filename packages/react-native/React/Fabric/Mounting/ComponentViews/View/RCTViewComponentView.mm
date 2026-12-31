@@ -2398,9 +2398,28 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   return [customActions copy];
 }
 
+// Sends a standard action (activate, magicTap, escape) to onAccessibilityAction if the view lists it in
+// accessibilityActions. Like the old architecture, this comes before onAccessibilityTap, onMagicTap and
+// onAccessibilityEscape.
+- (BOOL)performStandardAccessibilityAction:(const std::string &)name
+{
+  if (!_eventEmitter || !_props->onAccessibilityAction) {
+    return NO;
+  }
+  for (const auto &accessibilityAction : _props->accessibilityActions) {
+    if (accessibilityAction.name == name) {
+      _eventEmitter->onAccessibilityAction(name);
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (BOOL)accessibilityActivate
 {
-  if (_eventEmitter && _props->onAccessibilityTap) {
+  if ([self performStandardAccessibilityAction:"activate"]) {
+    return YES;
+  } else if (_eventEmitter && _props->onAccessibilityTap) {
     _eventEmitter->onAccessibilityTap();
     return YES;
   } else {
@@ -2410,7 +2429,9 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 
 - (BOOL)accessibilityPerformMagicTap
 {
-  if (_eventEmitter && _props->onAccessibilityMagicTap) {
+  if ([self performStandardAccessibilityAction:"magicTap"]) {
+    return YES;
+  } else if (_eventEmitter && _props->onAccessibilityMagicTap) {
     _eventEmitter->onAccessibilityMagicTap();
     return YES;
   } else {
@@ -2420,7 +2441,9 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 
 - (BOOL)accessibilityPerformEscape
 {
-  if (_eventEmitter && _props->onAccessibilityEscape) {
+  if ([self performStandardAccessibilityAction:"escape"]) {
+    return YES;
+  } else if (_eventEmitter && _props->onAccessibilityEscape) {
     _eventEmitter->onAccessibilityEscape();
     return YES;
   } else {
