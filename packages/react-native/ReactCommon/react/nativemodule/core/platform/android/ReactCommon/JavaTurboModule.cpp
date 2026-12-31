@@ -6,9 +6,12 @@
  */
 
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <cxxreact/TraceSection.h>
 #include <fbjni/ByteBuffer.h>
@@ -38,6 +41,8 @@ namespace TMPL = TurboModulePerfLogger;
 JavaTurboModule::JavaTurboModule(const InitParams& params)
     : TurboModule(params.moduleName, params.jsInvoker),
       instance_(jni::make_global(params.instance)),
+      weakInstance_(
+          std::make_shared<jni::weak_ref<jobject>>(jni::make_weak(instance_))),
       nativeMethodCallInvoker_(params.nativeMethodCallInvoker) {}
 
 JavaTurboModule::~JavaTurboModule() {
@@ -50,7 +55,9 @@ JavaTurboModule::~JavaTurboModule() {
   }
 
   nativeMethodCallInvoker_->invokeAsync(
-      "~" + name_, [instance = std::move(instance_)]() mutable {
+      "~" + name_,
+      [instance = std::move(instance_),
+       weakInstance = std::move(weakInstance_)]() mutable {
         /**
          * Reset the global NativeModule ref on the NativeModules thread. Why:
          *   - ~JavaTurboModule() can be called on a non-JVM thread. If we reset
@@ -58,6 +65,9 @@ JavaTurboModule::~JavaTurboModule() {
          *     non-JVM thread, which will crash the app.
          */
         instance.reset();
+        // Queued calls may still hold the weak reference; the last one to
+        // finish releases it, also on the NativeModules thread.
+        weakInstance.reset();
       });
 }
 
@@ -78,7 +88,13 @@ struct JNIArgs {
   JNIArgs& operator=(JNIArgs&& other) noexcept = default;
 
   std::vector<jvalue> args;
-  std::vector<jobject> globalRefs;
+  // Async calls only: creates each object argument when the call runs on the
+  // NativeModules thread, so that a queued call holds no JNI references (the
+  // JVM aborts the app when its reference tables overflow).
+  std::vector<std::pair<size_t, std::function<jobject()>>> deferredObjects;
+  // The local refs that createDeferredObjects created, held until the call
+  // returns.
+  std::vector<jni::local_ref<jobject>> createdObjects;
   // ArrayBuffers aliasing JS-heap bytes lent for this call only. Local refs are
   // enough because bytes are only lent on the synchronous path, where this
   // JNIArgs is destroyed in the same native frame that created the refs.
@@ -91,11 +107,15 @@ struct JNIArgs {
     for (auto& borrowedBuffer : borrowedBuffers) {
       borrowedBuffer->cthis()->invalidate();
     }
+  }
 
-    JNIEnv* env = jni::Environment::current();
-    for (auto globalRef : globalRefs) {
-      env->DeleteGlobalRef(globalRef);
+  void createDeferredObjects() {
+    createdObjects.reserve(deferredObjects.size());
+    for (auto& [index, create] : deferredObjects) {
+      createdObjects.push_back(jni::adopt_local(create()));
+      args[index].l = createdObjects.back().get();
     }
+    deferredObjects.clear();
   }
 };
 
@@ -134,20 +154,21 @@ jsi::Value createRejectionError(jsi::Runtime& rt, const folly::dynamic& args) {
   return jsError;
 }
 
-auto createJavaCallback(
+// What a Java Callback argument calls. It is wrapped in a Java object only when
+// the Java method is called.
+std::function<void(folly::dynamic)> makeJavaCallbackFunction(
     jsi::Runtime& rt,
     jsi::Function&& function,
     std::shared_ptr<CallInvoker> jsInvoker) {
   std::optional<AsyncCallback<>> callback(
       {rt, std::move(function), std::move(jsInvoker)});
-  return JCxxCallbackImpl::newObjectCxxArgs(
-      [callback = std::move(callback)](folly::dynamic args) mutable {
-        if (!callback) {
-          LOG(FATAL) << "Callback arg cannot be called more than once";
-          return;
-        }
-        callback->call([args = std::move(args)](
-                           jsi::Runtime& rt, jsi::Function& jsFunction) {
+  return [callback = std::move(callback)](folly::dynamic args) mutable {
+    if (!callback) {
+      LOG(FATAL) << "Callback arg cannot be called more than once";
+      return;
+    }
+    callback->call(
+        [args = std::move(args)](jsi::Runtime& rt, jsi::Function& jsFunction) {
           std::vector<jsi::Value> jsArgs;
           jsArgs.reserve(args.size());
           for (const auto& val : args) {
@@ -155,28 +176,27 @@ auto createJavaCallback(
           }
           jsFunction.call(rt, (const jsi::Value*)jsArgs.data(), jsArgs.size());
         });
-        callback = std::nullopt;
-      });
+    callback = std::nullopt;
+  };
 }
 
-auto createJavaRejectCallback(
+std::function<void(folly::dynamic)> makeJavaRejectCallbackFunction(
     jsi::Runtime& rt,
     jsi::Function&& function,
     std::shared_ptr<CallInvoker> jsInvoker) {
   std::optional<AsyncCallback<>> callback(
       {rt, std::move(function), std::move(jsInvoker)});
-  return JCxxCallbackImpl::newObjectCxxArgs(
-      [callback = std::move(callback)](folly::dynamic args) mutable {
-        if (!callback) {
-          LOG(FATAL) << "Callback arg cannot be called more than once";
-          return;
-        }
-        callback->call([args = std::move(args)](
-                           jsi::Runtime& rt, jsi::Function& jsFunction) {
+  return [callback = std::move(callback)](folly::dynamic args) mutable {
+    if (!callback) {
+      LOG(FATAL) << "Callback arg cannot be called more than once";
+      return;
+    }
+    callback->call(
+        [args = std::move(args)](jsi::Runtime& rt, jsi::Function& jsFunction) {
           jsFunction.call(rt, createRejectionError(rt, args));
         });
-        callback = std::nullopt;
-      });
+    callback = std::nullopt;
+  };
 }
 
 struct JPromiseImpl : public jni::JavaClass<JPromiseImpl> {
@@ -309,7 +329,6 @@ int32_t getUniqueId() {
 // TODO (axe) Reuse existing implementation as needed - the exist in
 // MethodInvoker.cpp
 JNIArgs convertJSIArgsToJNIArgs(
-    JNIEnv* env,
     jsi::Runtime& rt,
     const char* methodName,
     const std::vector<std::string>& methodArgTypes,
@@ -330,19 +349,18 @@ JNIArgs convertJSIArgsToJNIArgs(
 
   JNIArgs jniArgs(valueKind == PromiseKind ? count + 1 : count);
   auto& jargs = jniArgs.args;
-  auto& globalRefs = jniArgs.globalRefs;
 
   auto isSyncInvocation = isSyncMethod(valueKind);
 
-  auto makeGlobalIfNecessary = [&](jobject obj) {
-    if (!isSyncInvocation) {
-      jobject globalObj = env->NewGlobalRef(obj);
-      globalRefs.push_back(globalObj);
-      env->DeleteLocalRef(obj);
-      return globalObj;
+  // A sync call gets its object arguments now. An async call gets them when it
+  // runs: see JNIArgs::deferredObjects.
+  auto setObjectArg = [&](int argIndex, auto&& create) {
+    if (isSyncInvocation) {
+      jargs[argIndex].l = create();
+    } else {
+      jniArgs.deferredObjects.emplace_back(
+          argIndex, std::forward<decltype(create)>(create));
     }
-
-    return obj;
   };
 
   for (int argIndex = 0; argIndex < static_cast<int>(count); argIndex += 1) {
@@ -396,69 +414,93 @@ JNIArgs convertJSIArgsToJNIArgs(
         throw JavaTurboModuleArgumentConversionException(
             "number", argIndex, methodName, arg, &rt);
       }
-      jarg->l = makeGlobalIfNecessary(
-          jni::JDouble::valueOf(arg->getNumber()).release());
+      setObjectArg(argIndex, [value = arg->getNumber()]() {
+        return jni::JDouble::valueOf(value).release();
+      });
     } else if (type == "Ljava/lang/Float;") {
       if (!arg->isNumber()) {
         throw JavaTurboModuleArgumentConversionException(
             "number", argIndex, methodName, arg, &rt);
       }
-      jarg->l = makeGlobalIfNecessary(
-          jni::JFloat::valueOf(arg->getNumber()).release());
+      setObjectArg(argIndex, [value = arg->getNumber()]() {
+        return jni::JFloat::valueOf(value).release();
+      });
     } else if (type == "Ljava/lang/Integer;") {
       if (!arg->isNumber()) {
         throw JavaTurboModuleArgumentConversionException(
             "number", argIndex, methodName, arg, &rt);
       }
-      jarg->l = makeGlobalIfNecessary(
-          jni::JInteger::valueOf(arg->getNumber()).release());
+      setObjectArg(argIndex, [value = arg->getNumber()]() {
+        return jni::JInteger::valueOf(value).release();
+      });
     } else if (type == "Ljava/lang/Boolean;") {
       if (!arg->isBool()) {
         throw JavaTurboModuleArgumentConversionException(
             "boolean", argIndex, methodName, arg, &rt);
       }
-      jarg->l = makeGlobalIfNecessary(
-          jni::JBoolean::valueOf(static_cast<unsigned char>(arg->getBool()))
-              .release());
+      setObjectArg(argIndex, [value = arg->getBool()]() {
+        return jni::JBoolean::valueOf(static_cast<unsigned char>(value))
+            .release();
+      });
     } else if (type == "Ljava/lang/String;") {
       if (!arg->isString()) {
         throw JavaTurboModuleArgumentConversionException(
             "string", argIndex, methodName, arg, &rt);
       }
-      auto utf16 = rt.utf16(arg->getString(rt));
-      jarg->l = makeGlobalIfNecessary(env->NewString(
-          reinterpret_cast<const jchar*>(utf16.data()),
-          static_cast<jsize>(utf16.size())));
+      setObjectArg(argIndex, [utf16 = rt.utf16(arg->getString(rt))]() {
+        jobject string = jni::Environment::current()->NewString(
+            reinterpret_cast<const jchar*>(utf16.data()),
+            static_cast<jsize>(utf16.size()));
+        FACEBOOK_JNI_THROW_PENDING_EXCEPTION();
+        return string;
+      });
     } else if (type == "Lcom/facebook/react/bridge/Callback;") {
       if (!(arg->isObject() && arg->getObject(rt).isFunction(rt))) {
         throw JavaTurboModuleArgumentConversionException(
             "Function", argIndex, methodName, arg, &rt);
       }
       jsi::Function fn = arg->getObject(rt).getFunction(rt);
-      jarg->l = makeGlobalIfNecessary(
-          createJavaCallback(rt, std::move(fn), jsInvoker).release());
+      setObjectArg(
+          argIndex,
+          [callback = makeJavaCallbackFunction(
+               rt, std::move(fn), jsInvoker)]() mutable {
+            return JCxxCallbackImpl::newObjectCxxArgs(std::move(callback))
+                .release();
+          });
     } else if (type == "Lcom/facebook/react/bridge/ReadableArray;") {
       if (!(arg->isObject() && arg->getObject(rt).isArray(rt))) {
         throw JavaTurboModuleArgumentConversionException(
             "Array", argIndex, methodName, arg, &rt);
       }
-      auto dynamicFromValue = jsi::dynamicFromValue(rt, *arg);
-      auto jParams =
-          ReadableNativeArray::newObjectCxxArgs(std::move(dynamicFromValue));
-      jarg->l = makeGlobalIfNecessary(jParams.release());
+      setObjectArg(
+          argIndex, [value = jsi::dynamicFromValue(rt, *arg)]() mutable {
+            return ReadableNativeArray::newObjectCxxArgs(std::move(value))
+                .release();
+          });
     } else if (type == "Lcom/facebook/react/bridge/ReadableMap;") {
       if (!(arg->isObject())) {
         throw JavaTurboModuleArgumentConversionException(
             "Object", argIndex, methodName, arg, &rt);
       }
-      auto dynamicFromValue = jsi::dynamicFromValue(rt, *arg);
-      auto jParams =
-          ReadableNativeMap::createWithContents(std::move(dynamicFromValue));
-      jarg->l = makeGlobalIfNecessary(jParams.release());
+      auto value = jsi::dynamicFromValue(rt, *arg);
+      // Checked here, so that an async call throws the same error in JS as a
+      // sync one instead of failing on the NativeModules thread:
+      // createWithContents throws for anything but a map.
+      if (!value.isObject()) {
+        ReadableNativeMap::createWithContents(std::move(value));
+        // Not reached: createWithContents throws, as value isn't null here.
+        throw JavaTurboModuleArgumentConversionException(
+            "Object", argIndex, methodName, arg, &rt);
+      }
+      setObjectArg(argIndex, [value = std::move(value)]() mutable {
+        return ReadableNativeMap::createWithContents(std::move(value))
+            .release();
+      });
     } else if (type == "Lcom/facebook/react/bridge/Dynamic;") {
-      auto dynamicFromValue = jsi::dynamicFromValue(rt, *arg);
-      auto jParams = JDynamicNative::newObjectCxxArgs(dynamicFromValue);
-      jarg->l = makeGlobalIfNecessary(jParams.release());
+      setObjectArg(
+          argIndex, [value = jsi::dynamicFromValue(rt, *arg)]() mutable {
+            return JDynamicNative::newObjectCxxArgs(std::move(value)).release();
+          });
     } else if (type == "Lcom/facebook/react/bridge/ArrayBuffer;") {
       if (!(arg->isObject() && arg->getObject(rt).isArrayBuffer(rt))) {
         throw JavaTurboModuleArgumentConversionException(
@@ -488,6 +530,26 @@ JNIArgs convertJSIArgsToJNIArgs(
         mutableBuffer = nullptr;
       }
 
+      if (!isSyncInvocation) {
+        // Backed by a native buffer: alias it and retain its owner, so the
+        // bytes stay valid for as long as the module holds the ArrayBuffer.
+        if (mutableBuffer) {
+          setObjectArg(argIndex, [buffer = std::move(mutableBuffer)]() {
+            return JArrayBuffer::createOwning(buffer).release();
+          });
+          continue;
+        }
+
+        // JS heap bytes that outlive the call: copy.
+        const auto* bytes = static_cast<const uint8_t*>(arrayBuffer.data(rt));
+        setObjectArg(
+            argIndex, [bytes = std::vector<uint8_t>(bytes, bytes + size)]() {
+              return JArrayBuffer::createOwned(bytes.data(), bytes.size())
+                  .release();
+            });
+        continue;
+      }
+
       bool borrowsJSBytes = false;
       auto jArrayBuffer = [&]() {
         // Backed by a native buffer: alias it and retain its owner, so the
@@ -498,19 +560,14 @@ JNIArgs convertJSIArgsToJNIArgs(
 
         // JS heap bytes on a synchronous call: lend them for the duration of
         // the call.
-        if (isSyncInvocation) {
-          borrowsJSBytes = true;
-          return JArrayBuffer::createUnowned(arrayBuffer.data(rt), size);
-        }
-
-        // JS heap bytes that outlive the call: copy.
-        return JArrayBuffer::createOwned(arrayBuffer.data(rt), size);
+        borrowsJSBytes = true;
+        return JArrayBuffer::createUnowned(arrayBuffer.data(rt), size);
       }();
 
       if (borrowsJSBytes) {
         jniArgs.borrowedBuffers.push_back(jni::make_local(jArrayBuffer));
       }
-      jarg->l = makeGlobalIfNecessary(jArrayBuffer.release());
+      jarg->l = jArrayBuffer.release();
     } else {
       throw JavaTurboModuleInvalidArgumentTypeException(
           type, argIndex, methodName);
@@ -667,12 +724,11 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
   unsigned int maxReturnObjects = 3;
 
   /**
-   * When the return type is void, all JNI LocalReferences are converted to
-   * GlobalReferences. The LocalReferences are then promptly deleted
-   * after the conversion.
+   * Async (void and promise) calls create their object arguments when they
+   * run on the NativeModules thread, so they create no LocalReferences here.
    */
   unsigned int actualArgCount =
-      valueKind == VoidKind ? 0 : static_cast<unsigned int>(argCount);
+      isSyncMethod(valueKind) ? static_cast<unsigned int>(argCount) : 0;
   unsigned int estimatedLocalRefCount =
       actualArgCount + maxReturnObjects + buffer;
 
@@ -743,7 +799,6 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
   }
 
   JNIArgs jniArgs = convertJSIArgsToJNIArgs(
-      env,
       runtime,
       methodName,
       methodInfo->argTypes,
@@ -758,7 +813,6 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
   }
 
   auto& jargs = jniArgs.args;
-  auto& globalRefs = jniArgs.globalRefs;
 
   switch (valueKind) {
     case BooleanKind: {
@@ -940,7 +994,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
           methodName,
           [jniArgs = makeMoveWrapper(std::move(jniArgs)),
            methodID,
-           instance_ = jni::make_weak(instance_),
+           weakInstance = weakInstance_,
            moduleNameStr = name_,
            methodNameStr = std::string(methodName),
            id = getUniqueId()]() mutable {
@@ -953,7 +1007,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
                 "returnType",
                 "void");
 
-            auto instance = instance_.lockLocal();
+            auto instance = weakInstance->lockLocal();
             if (!instance) {
               return;
             }
@@ -965,9 +1019,10 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
             const char* methodName = methodNameStr.c_str();
 
             TMPL::asyncMethodCallExecutionStart(moduleName, methodName, id);
-            env->CallVoidMethodA(
-                instance.get(), methodID, jniArgs->args.data());
             try {
+              jniArgs->createDeferredObjects();
+              env->CallVoidMethodA(
+                  instance.get(), methodID, jniArgs->args.data());
               FACEBOOK_JNI_THROW_PENDING_EXCEPTION();
             } catch (...) {
               TMPL::asyncMethodCallExecutionFail(moduleName, methodName, id);
@@ -990,7 +1045,8 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
       std::optional<AsyncCallback<>> nativeRejectCallback;
 
       // The promise constructor runs its arg immediately, so this is safe
-      jobject javaPromise = nullptr;
+      std::function<void(folly::dynamic)> resolve;
+      std::function<void(folly::dynamic)> reject;
       jsi::Value jsPromise = Promise.callAsConstructor(
           runtime,
           jsi::Function::createFromHostFunction(
@@ -1010,23 +1066,27 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
                     args[1].getObject(runtime).getFunction(runtime),
                     jsInvoker_);
 
-                auto resolve = createJavaCallback(
+                resolve = makeJavaCallbackFunction(
                     runtime,
                     args[0].getObject(runtime).getFunction(runtime),
                     jsInvoker_);
-                auto reject = createJavaRejectCallback(
+                reject = makeJavaRejectCallbackFunction(
                     runtime,
                     args[1].getObject(runtime).getFunction(runtime),
                     jsInvoker_);
-                javaPromise = JPromiseImpl::create(resolve, reject).release();
 
                 return jsi::Value::undefined();
               }));
 
-      jobject globalPromise = env->NewGlobalRef(javaPromise);
-      globalRefs.push_back(globalPromise);
-      env->DeleteLocalRef(javaPromise);
-      jargs[argCount].l = globalPromise;
+      // Created when the call runs, like the other object arguments.
+      jniArgs.deferredObjects.emplace_back(
+          argCount,
+          [resolve = std::move(resolve), reject = std::move(reject)]() mutable {
+            return JPromiseImpl::create(
+                       JCxxCallbackImpl::newObjectCxxArgs(std::move(resolve)),
+                       JCxxCallbackImpl::newObjectCxxArgs(std::move(reject)))
+                .release();
+          });
 
       // JS Stack at the time when the promise is created.
       std::optional<std::string> jsInvocationStack;
@@ -1048,7 +1108,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
            rejectCallback = std::move(nativeRejectCallback),
            jsInvocationStack = std::move(jsInvocationStack),
            methodID,
-           instance_ = jni::make_weak(instance_),
+           weakInstance = weakInstance_,
            moduleNameStr = name_,
            methodNameStr = std::string(methodName),
            id = getUniqueId()]() mutable {
@@ -1061,7 +1121,7 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
                 "returnType",
                 "promise");
 
-            auto instance = instance_.lockLocal();
+            auto instance = weakInstance->lockLocal();
             if (!instance) {
               return;
             }
@@ -1072,9 +1132,12 @@ jsi::Value JavaTurboModule::invokeJavaMethod(
             const char* moduleName = moduleNameStr.c_str();
             const char* methodName = methodNameStr.c_str();
             TMPL::asyncMethodCallExecutionStart(moduleName, methodName, id);
-            env->CallVoidMethodA(
-                instance.get(), methodID, jniArgs->args.data());
             try {
+              // Creating the arguments can fail too (for example, out of
+              // memory): reject the promise then as well.
+              jniArgs->createDeferredObjects();
+              env->CallVoidMethodA(
+                  instance.get(), methodID, jniArgs->args.data());
               FACEBOOK_JNI_THROW_PENDING_EXCEPTION();
             } catch (...) {
               if (rejectCallback) {
