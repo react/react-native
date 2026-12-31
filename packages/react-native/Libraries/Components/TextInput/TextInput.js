@@ -165,8 +165,6 @@ type LastNativeSelection = {
   mostRecentEventCount: number,
 };
 
-const emptyFunctionThatReturnsTrue = () => true;
-
 /**
  * This hook handles the synchronization between the state of the text input
  * in native and in JavaScript. This is necessary due to the asynchronous nature
@@ -599,7 +597,6 @@ function InternalTextInput(props: TextInputProps): React.Node {
         onFocus={_onFocus}
         onScroll={_onScroll}
         onSelectionChange={_onSelectionChange}
-        onSelectionChangeShouldSetResponder={emptyFunctionThatReturnsTrue}
         selection={selection}
         selectionColor={selectionColor}
         style={StyleSheet.compose(
