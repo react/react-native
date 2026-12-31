@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<115a6704da69389812dfd2ca9714f99c>>
+ * @generated SignedSource<<a546999992b2df3d5607ad730f89f141>>
  */
 
 /**
@@ -32,6 +32,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun deferPreparedLayoutReactTagsToMountAndroid(): Boolean
 
   @DoNotStrip public fun deferTextInputTruncationIOS(): Boolean
+
+  @DoNotStrip public fun deferYogaChildCloningUntilLayout(): Boolean
 
   @DoNotStrip public fun disableEarlyViewCommandExecution(): Boolean
 

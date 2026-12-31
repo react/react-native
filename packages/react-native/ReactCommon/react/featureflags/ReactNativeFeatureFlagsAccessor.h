@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ea96d22f403214d5fd088c3d42bb859>>
+ * @generated SignedSource<<cc869faf0cd91773ddabc4b362cac7db>>
  */
 
 /**
@@ -39,6 +39,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool deferModalDialogShowAndroid();
   bool deferPreparedLayoutReactTagsToMountAndroid();
   bool deferTextInputTruncationIOS();
+  bool deferYogaChildCloningUntilLayout();
   bool disableEarlyViewCommandExecution();
   bool disableIdleEventDispatchFrameCallbackRearmAndroid();
   bool disableIdleMountItemFrameCallbackRearmAndroid();
@@ -158,13 +159,14 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 113> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 114> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
   std::atomic<std::optional<bool>> deferModalDialogShowAndroid_;
   std::atomic<std::optional<bool>> deferPreparedLayoutReactTagsToMountAndroid_;
   std::atomic<std::optional<bool>> deferTextInputTruncationIOS_;
+  std::atomic<std::optional<bool>> deferYogaChildCloningUntilLayout_;
   std::atomic<std::optional<bool>> disableEarlyViewCommandExecution_;
   std::atomic<std::optional<bool>> disableIdleEventDispatchFrameCallbackRearmAndroid_;
   std::atomic<std::optional<bool>> disableIdleMountItemFrameCallbackRearmAndroid_;

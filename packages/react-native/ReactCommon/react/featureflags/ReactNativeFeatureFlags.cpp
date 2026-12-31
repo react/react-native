@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7fdf5485cbf4b9c2d5ea8fc4f75631cc>>
+ * @generated SignedSource<<2d15bfdeb58e07a2a0c91c66d59dfa20>>
  */
 
 /**
@@ -44,6 +44,10 @@ bool ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid() {
 
 bool ReactNativeFeatureFlags::deferTextInputTruncationIOS() {
   return getAccessor().deferTextInputTruncationIOS();
+}
+
+bool ReactNativeFeatureFlags::deferYogaChildCloningUntilLayout() {
+  return getAccessor().deferYogaChildCloningUntilLayout();
 }
 
 bool ReactNativeFeatureFlags::disableEarlyViewCommandExecution() {

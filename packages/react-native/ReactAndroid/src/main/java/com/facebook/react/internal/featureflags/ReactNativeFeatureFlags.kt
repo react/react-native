@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<4059f3def6d238c6550aa235723d752f>>
  */
 
 /**
@@ -59,6 +59,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun deferTextInputTruncationIOS(): Boolean = accessor.deferTextInputTruncationIOS()
+
+  /**
+   * When a node gets a new list of children, the children that a previous revision of the node still owns stay shared with that revision instead of being cloned right away. Yoga clones them if it lays the node out.
+   */
+  @JvmStatic
+  public fun deferYogaChildCloningUntilLayout(): Boolean = accessor.deferYogaChildCloningUntilLayout()
 
   /**
    * Dispatch view commands in mount item order.

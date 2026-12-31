@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f53bba8d300a31a45a98672d19ee0af0>>
+ * @generated SignedSource<<cb85858a62e8d601ff15992930eba8ac>>
  */
 
 /**
@@ -25,6 +25,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var deferModalDialogShowAndroidCache: Boolean? = null
   private var deferPreparedLayoutReactTagsToMountAndroidCache: Boolean? = null
   private var deferTextInputTruncationIOSCache: Boolean? = null
+  private var deferYogaChildCloningUntilLayoutCache: Boolean? = null
   private var disableEarlyViewCommandExecutionCache: Boolean? = null
   private var disableIdleEventDispatchFrameCallbackRearmAndroidCache: Boolean? = null
   private var disableIdleMountItemFrameCallbackRearmAndroidCache: Boolean? = null
@@ -175,6 +176,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.deferTextInputTruncationIOS()
       deferTextInputTruncationIOSCache = cached
+    }
+    return cached
+  }
+
+  override fun deferYogaChildCloningUntilLayout(): Boolean {
+    var cached = deferYogaChildCloningUntilLayoutCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.deferYogaChildCloningUntilLayout()
+      deferYogaChildCloningUntilLayoutCache = cached
     }
     return cached
   }
