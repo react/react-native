@@ -37,7 +37,7 @@ const INVALID_SPECS = [
     code: `
 import {TurboModuleRegistry, type TurboModule} from 'react-native';
 export interface Spec extends TurboModule {
-  func1(a: string): {||},
+  func1(a: string): {},
 }
 export default TurboModuleRegistry.get<Spec>('XYZ');
       `,
