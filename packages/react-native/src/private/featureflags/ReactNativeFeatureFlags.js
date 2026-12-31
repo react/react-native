@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<4590a55eb51cf62a64bb10daff5bcdf5>>
  * @flow strict
  * @noformat
  */
@@ -146,6 +146,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean>,
   skipUnchangedChildrenInDifferentiator: Getter<boolean>,
   skipUnhandledImageLoadEventsAndroid: Getter<boolean>,
+  sleepUntilNextTimerIOS: Getter<boolean>,
   syncAndroidClipBoundsWithOverflow: Getter<boolean>,
   traceTurboModulePromiseRejectionsOnAndroid: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean>,
@@ -627,6 +628,10 @@ export const skipUnchangedChildrenInDifferentiator: Getter<boolean> = createNati
  * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
  */
 export const skipUnhandledImageLoadEventsAndroid: Getter<boolean> = createNativeFlagGetter('skipUnhandledImageLoadEventsAndroid', false);
+/**
+ * When the next JS timer is more than two frames away, iOS waits for it with a one-shot timer instead of a display link that wakes the JS thread on every frame until the timer is due.
+ */
+export const sleepUntilNextTimerIOS: Getter<boolean> = createNativeFlagGetter('sleepUntilNextTimerIOS', false);
 /**
  * Override getClipBounds on Android views to return the padding box when overflow is hidden
  */

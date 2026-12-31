@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<7ebdb0a82b849ace53bfa17068237e1f>>
  */
 
 /**
@@ -621,6 +621,12 @@ class ReactNativeFeatureFlagsJavaProvider
     return method(javaProvider_);
   }
 
+  bool sleepUntilNextTimerIOS() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("sleepUntilNextTimerIOS");
+    return method(javaProvider_);
+  }
+
   bool syncAndroidClipBoundsWithOverflow() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("syncAndroidClipBoundsWithOverflow");
@@ -1206,6 +1212,11 @@ bool JReactNativeFeatureFlagsCxxInterop::skipUnhandledImageLoadEventsAndroid(
   return ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::sleepUntilNextTimerIOS(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::sleepUntilNextTimerIOS();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::syncAndroidClipBoundsWithOverflow(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::syncAndroidClipBoundsWithOverflow();
@@ -1608,6 +1619,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "skipUnhandledImageLoadEventsAndroid",
         JReactNativeFeatureFlagsCxxInterop::skipUnhandledImageLoadEventsAndroid),
+      makeNativeMethod(
+        "sleepUntilNextTimerIOS",
+        JReactNativeFeatureFlagsCxxInterop::sleepUntilNextTimerIOS),
       makeNativeMethod(
         "syncAndroidClipBoundsWithOverflow",
         JReactNativeFeatureFlagsCxxInterop::syncAndroidClipBoundsWithOverflow),

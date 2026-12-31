@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<115a6704da69389812dfd2ca9714f99c>>
+ * @generated SignedSource<<f1306e317f6f4f0adfd57516a758eac0>>
  */
 
 /**
@@ -216,6 +216,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun skipUnchangedChildrenInDifferentiator(): Boolean
 
   @DoNotStrip public fun skipUnhandledImageLoadEventsAndroid(): Boolean
+
+  @DoNotStrip public fun sleepUntilNextTimerIOS(): Boolean
 
   @DoNotStrip public fun syncAndroidClipBoundsWithOverflow(): Boolean
 

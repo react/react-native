@@ -14,6 +14,7 @@
 #import <React/RCTConvert.h>
 #import <React/RCTLog.h>
 #import <React/RCTUtils.h>
+#import <react/featureflags/ReactNativeFeatureFlags.h>
 
 static const NSTimeInterval kMinimumSleepInterval = 1;
 static const NSTimeInterval kNoTimerTarget = INFINITY;
@@ -28,6 +29,16 @@ static NSTimeInterval RCTMonotonicTime()
 {
   // Apple libc++ uses CLOCK_MONOTONIC_RAW, which includes time spent asleep.
   return std::chrono::duration<NSTimeInterval>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// The display link wakes the JS thread on every frame while it runs. When the
+// next timer is further away than this, it is paused and a sleep timer wakes
+// the JS thread when the timer is due instead. That is two frames with
+// `sleepUntilNextTimerIOS`, and `kMinimumSleepInterval` otherwise.
+static NSTimeInterval RCTMinimumSleepInterval()
+{
+  return facebook::react::ReactNativeFeatureFlags::sleepUntilNextTimerIOS() ? 2 * kFrameDuration
+                                                                            : kMinimumSleepInterval;
 }
 
 @interface _RCTTimer : NSObject
@@ -300,9 +311,9 @@ static NSTimeInterval RCTMonotonicTime()
     if (timerCount == 0) {
       _paused = YES;
     }
-    // If the next timer is more than 1 second out, pause and schedule an NSTimer;
+    // If the next timer is far enough out, pause and schedule an NSTimer;
     else if (
-        nextScheduledTarget != kNoTimerTarget && nextScheduledTarget - RCTMonotonicTime() > kMinimumSleepInterval) {
+        nextScheduledTarget != kNoTimerTarget && nextScheduledTarget - RCTMonotonicTime() > RCTMinimumSleepInterval()) {
       [self scheduleSleepTimer:nextScheduledTarget];
       _paused = YES;
     }
@@ -367,7 +378,7 @@ static NSTimeInterval RCTMonotonicTime()
   if (_inBackground) {
     [self scheduleSleepTimer:timer.target];
   } else if (_paused) {
-    if (timer.target - RCTMonotonicTime() > kMinimumSleepInterval) {
+    if (timer.target - RCTMonotonicTime() > RCTMinimumSleepInterval()) {
       [self scheduleSleepTimer:timer.target];
     } else {
       [self startTimers];

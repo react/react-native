@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f53bba8d300a31a45a98672d19ee0af0>>
+ * @generated SignedSource<<6954c34a1cc95f317b4bb95bb1f330eb>>
  */
 
 /**
@@ -117,6 +117,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
   private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
+  private var sleepUntilNextTimerIOSCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
   private var updateRuntimeShadowNodeReferencesOnCommitCache: Boolean? = null
@@ -1003,6 +1004,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.skipUnhandledImageLoadEventsAndroid()
       skipUnhandledImageLoadEventsAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun sleepUntilNextTimerIOS(): Boolean {
+    var cached = sleepUntilNextTimerIOSCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.sleepUntilNextTimerIOS()
+      sleepUntilNextTimerIOSCache = cached
     }
     return cached
   }
