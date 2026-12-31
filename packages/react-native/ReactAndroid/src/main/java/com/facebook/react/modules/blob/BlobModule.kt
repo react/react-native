@@ -12,6 +12,7 @@ package com.facebook.react.modules.blob
 import android.net.Uri
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import com.facebook.common.logging.FLog
 import com.facebook.fbreact.specs.NativeBlobModuleSpec
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.bridge.Arguments
@@ -110,7 +111,9 @@ public class BlobModule(reactContext: ReactApplicationContext) :
           val bytes =
               checkNotNull(
                   resolve(blob.getString("blobId"), blob.getInt("offset"), blob.getInt("size")),
-              )
+              ) {
+                "The blob could not be read"
+              }
 
           return RequestBody.create(MediaType.parse(type), bytes)
         }
@@ -306,8 +309,14 @@ public class BlobModule(reactContext: ReactApplicationContext) :
       when (type) {
         "blob" -> {
           val blob = checkNotNull(part.getMap("data"))
-          totalBlobSize += blob.getInt("size")
-          partList.add(i, checkNotNull(resolve(blob)))
+          val bytes = resolve(blob)
+          if (bytes == null) {
+            // As on the web, a blob with a part that cannot be read fails when it is read.
+            FLog.w(NAME, "Could not read a part of a new blob")
+            return
+          }
+          totalBlobSize += bytes.size
+          partList.add(i, bytes)
         }
         "string" -> {
           val data = checkNotNull(part.getString("data"))

@@ -49,6 +49,8 @@ public class FileReaderModule(reactContext: ReactApplicationContext) :
       promise.resolve(String(bytes, charset(encoding)))
     } catch (e: Exception) {
       promise.reject(e)
+    } catch (e: OutOfMemoryError) {
+      promise.reject(ERROR_INVALID_BLOB, "The specified blob is too large to read", e)
     }
   }
 
@@ -89,6 +91,8 @@ public class FileReaderModule(reactContext: ReactApplicationContext) :
       promise.resolve(sb.toString())
     } catch (e: Exception) {
       promise.reject(e)
+    } catch (e: OutOfMemoryError) {
+      promise.reject(ERROR_INVALID_BLOB, "The specified blob is too large to read", e)
     }
   }
 

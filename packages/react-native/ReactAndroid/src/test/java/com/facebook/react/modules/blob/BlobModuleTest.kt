@@ -227,4 +227,25 @@ class BlobModuleTest {
     assertThat(blob.getInt("size")).isEqualTo(testData.size)
     assertThat(blob.getString("blobId")).isNotEmpty()
   }
+
+  @Test
+  fun testCreateFromPartsWithUnreadablePart() {
+    val missingBlob =
+        JavaOnlyMap().apply {
+          putString("blobId", UUID.randomUUID().toString())
+          putInt("offset", 0)
+          putInt("size", 10)
+        }
+    val part =
+        JavaOnlyMap().apply {
+          putMap("data", missingBlob)
+          putString("type", "blob")
+        }
+    val resultId = UUID.randomUUID().toString()
+
+    // Does not throw, which would stop the app: the new blob fails when it is read.
+    blobModule.createFromParts(JavaOnlyArray.of(part), resultId)
+
+    assertThat(blobModule.resolve(resultId, 0, 10)).isNull()
+  }
 }
