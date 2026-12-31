@@ -14,17 +14,22 @@ import android.graphics.BlendMode
 import android.graphics.BlendModeColorFilter
 import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.icu.text.BreakIterator
 import android.os.Build
 import android.text.InputFilter
 import android.text.InputFilter.LengthFilter
 import android.text.InputType
 import android.text.Layout
+import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.View.OnFocusChangeListener
 import android.view.ViewGroup
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import androidx.autofill.HintConstants
@@ -77,6 +82,7 @@ import com.facebook.react.views.text.TextAttributeProps
 import com.facebook.react.views.text.TextLayoutManager
 import com.facebook.react.views.view.ImportantForInteractionHelper
 import java.util.LinkedList
+import java.util.Locale
 
 /** Manages instances of TextInput. */
 @ReactModule(name = ReactTextInputManager.REACT_CLASS)
@@ -624,6 +630,51 @@ public open class ReactTextInputManager public constructor() :
     view.setLines(numLines)
   }
 
+  private class GraphemeLengthFilter(maxLength: Int, private val view: ReactEditText) :
+      LengthFilter(maxLength) {
+    override fun filter(
+        source: CharSequence,
+        start: Int,
+        end: Int,
+        dest: Spanned,
+        dstart: Int,
+        dend: Int,
+    ): CharSequence? {
+      // Keep Android's UTF-16 budget and leave edits that fit (including deletions) alone.
+      val prefix = super.filter(source, start, end, dest, dstart, dend) ?: return null
+      // ReactEditText can carry composing spans over to a JS/state update. Only defer to
+      // the platform for an edit from the IME itself.
+      val isReactUpdate = view.disableTextDiffing
+      if (start == end || (!isReactUpdate && (source.isComposing() || dest.isComposing()))) {
+        return prefix
+      }
+
+      if (prefix.isNotEmpty()) {
+        // The discarded suffix can be part of the last character, e.g. a skin tone modifier.
+        val boundaries = BreakIterator.getCharacterInstance(Locale.ROOT)
+        boundaries.setText(TextUtils.substring(source, start, end))
+        if (boundaries.isBoundary(prefix.length)) {
+          return prefix
+        }
+        val safeLength = boundaries.preceding(prefix.length)
+        if (safeLength > 0) {
+          return source.subSequence(start, start + safeLength)
+        }
+      }
+
+      // An empty replacement would delete the selection. Do not restore stale text when
+      // ReactEditText is applying a value from JS or state.
+      return if (dstart < dend && dest.length <= max && !isReactUpdate) {
+        dest.subSequence(dstart, dend)
+      } else {
+        ""
+      }
+    }
+
+    private fun CharSequence.isComposing(): Boolean =
+        this is Spannable && BaseInputConnection.getComposingSpanStart(this) >= 0
+  }
+
   @ReactProp(name = "maxLength")
   public fun setMaxLength(view: ReactEditText, maxLength: Int?) {
     val currentFilters = view.filters
@@ -647,18 +698,18 @@ public open class ReactTextInputManager public constructor() :
         var replaced = false
         for (i in currentFilters.indices) {
           if (currentFilters[i] is LengthFilter) {
-            currentFilters[i] = LengthFilter(maxLength)
+            currentFilters[i] = GraphemeLengthFilter(maxLength, view)
             replaced = true
           }
         }
         if (!replaced) {
           newFilters = arrayOfNulls(currentFilters.size + 1)
           System.arraycopy(currentFilters, 0, newFilters, 0, currentFilters.size)
-          currentFilters[currentFilters.size] = LengthFilter(maxLength)
+          newFilters[currentFilters.size] = GraphemeLengthFilter(maxLength, view)
         }
       } else {
         newFilters = arrayOfNulls(1)
-        newFilters[0] = LengthFilter(maxLength)
+        newFilters[0] = GraphemeLengthFilter(maxLength, view)
       }
     }
 
