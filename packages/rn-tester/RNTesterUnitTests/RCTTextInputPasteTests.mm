@@ -98,6 +98,7 @@ class PasteEventRecorder {
   RCTTextInputComponentView<RCTBackedTextInputDelegate> *_view;
   std::unique_ptr<PasteEventRecorder> _recorder;
   std::shared_ptr<const TextInputProps> _props;
+  State::Shared _state;
   UIPasteboard *_pasteboard;
   id _pasteboardClassMock;
   NSData *_content;
@@ -134,8 +135,8 @@ class PasteEventRecorder {
                                                              callableJSModules:nil
                                                                  launchOptions:nil
                                                              performanceLogger:nil]);
-  [_view updateState:std::make_shared<const TextInputShadowNode::ConcreteState>(stateData, ShadowNodeFamily::Weak{})
-            oldState:nullptr];
+  _state = std::make_shared<const TextInputShadowNode::ConcreteState>(stateData, ShadowNodeFamily::Weak{});
+  [_view updateState:_state oldState:nullptr];
   [_view updateEventEmitter:_recorder->eventEmitter];
 }
 
@@ -217,6 +218,32 @@ class PasteEventRecorder {
   [self waitForExpectations:@[ loaded ] timeout:10];
 
   XCTAssertEqual(_recorder->events.count, 0u);
+}
+
+- (void)testLoadThatDoesNotFinishDoesNotBlockTheNextInputOfTheView
+{
+  NSItemProvider *endlessProvider = [NSItemProvider new];
+  [endlessProvider registerDataRepresentationForTypeIdentifier:kPNGType
+                                                    visibility:NSItemProviderRepresentationVisibilityAll
+                                                   loadHandler:^NSProgress *(__unused id completion) {
+                                                     return nil;
+                                                   }];
+  // UIKit loads the data to save a clipboard, so the pasteboard cannot hold this provider.
+  _pasteboard.itemProviders = @[ [self providerWithData:_content] ];
+  id pasteboardMock = OCMPartialMock(_pasteboard);
+  OCMStub([pasteboardMock itemProviders]).andReturn(@[ endlessProvider ]);
+  [_view textInputShouldPaste];
+  [pasteboardMock stopMocking];
+
+  [_view prepareForRecycle];
+  _recorder = std::make_unique<PasteEventRecorder>();
+  [self setAcceptPasteTypes:@[ @"image/*" ]];
+  [_view updateState:_state oldState:nullptr];
+  [_view updateEventEmitter:_recorder->eventEmitter];
+
+  [self pasteProviders:@[ [self providerWithData:_content] ]];
+  NSArray<NSDictionary *> *files = [self filesOfEvent:0];
+  XCTAssertEqual(files.count, 1u);
 }
 
 #pragma mark - Helpers

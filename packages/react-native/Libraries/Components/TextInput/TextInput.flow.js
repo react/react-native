@@ -1002,6 +1002,8 @@ type TextInputBaseProps = Readonly<{
    * and not `files.item(0)`.
    * On Android, `URL.createObjectURL(file)` works only when the app registers
    * `BlobProvider` in its `AndroidManifest.xml`.
+   * `FormData` does not accept a `File` yet. Append
+   * `{uri: URL.createObjectURL(file), name: file.name, type: file.type}`.
    * On iOS, "Paste and Match Style" and `UIPasteControl` do not call
    * `onPaste` yet.
    * Pasted files are kept in memory, so very large files can use a lot of

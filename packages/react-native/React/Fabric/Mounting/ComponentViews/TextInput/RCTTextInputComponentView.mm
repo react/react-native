@@ -533,6 +533,9 @@ static NSString *RCTPastedFileName(NSString *pasteboardType, NSString *mimeType)
   _lastStringStateWasUpdatedWith = nil;
   _ignoreNextTextInputCall = NO;
   _didMoveToWindow = NO;
+  // The next input does not wait for the pastes of this one.
+  _pendingPasteLoads = 0;
+  _lastPasteSent = nil;
   _backedTextInputView.inputAccessoryViewID = nil;
   _backedTextInputView.inputAccessoryView = nil;
   _hasInputAccessoryView = false;
@@ -777,17 +780,17 @@ static void RCTEmitPaste(
   __weak __typeof(self) weakSelf = self;
   dispatch_group_notify(group, dispatch_get_main_queue(), ^{
     __typeof(self) strongSelf = weakSelf;
-    if (strongSelf != nil) {
-      strongSelf->_pendingPasteLoads--;
-    }
     // The input can unmount, lose `onPaste` or become another input during the load. Then nothing would receive
     // the event and free its blobs, so the files are not stored.
-    if (strongSelf != nil && strongSelf->_eventEmitter == eventEmitter && [strongSelf _acceptPasteTypes] != nil) {
-      NSArray<NSDictionary<NSString *, id> *> *files;
-      @synchronized(loadedFiles) {
-        files = [loadedFiles copy];
+    if (strongSelf != nil && strongSelf->_eventEmitter == eventEmitter) {
+      strongSelf->_pendingPasteLoads--;
+      if ([strongSelf _acceptPasteTypes] != nil) {
+        NSArray<NSDictionary<NSString *, id> *> *files;
+        @synchronized(loadedFiles) {
+          files = [loadedFiles copy];
+        }
+        RCTEmitPaste(eventEmitter, target, text, RCTStorePastedFiles(blobStore, files));
       }
-      RCTEmitPaste(eventEmitter, target, text, RCTStorePastedFiles(blobStore, files));
     }
     dispatch_group_leave(sent);
   });
