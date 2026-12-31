@@ -9,38 +9,120 @@
 
 namespace facebook::react {
 
+namespace {
+
+constexpr jsi::UUID kPointerEventPropNamesUuid{
+    0x9f2c5b14,
+    0x8e31,
+    0x4a69,
+    0x9c07,
+    0x51a8d6f32b4cULL};
+
+struct PointerEventPropNames {
+  explicit PointerEventPropNames(jsi::Runtime& runtime)
+      : pointerId(jsi::PropNameID::forAscii(runtime, "pointerId")),
+        pressure(jsi::PropNameID::forAscii(runtime, "pressure")),
+        pointerType(jsi::PropNameID::forAscii(runtime, "pointerType")),
+        clientX(jsi::PropNameID::forAscii(runtime, "clientX")),
+        clientY(jsi::PropNameID::forAscii(runtime, "clientY")),
+        x(jsi::PropNameID::forAscii(runtime, "x")),
+        y(jsi::PropNameID::forAscii(runtime, "y")),
+        pageX(jsi::PropNameID::forAscii(runtime, "pageX")),
+        pageY(jsi::PropNameID::forAscii(runtime, "pageY")),
+        screenX(jsi::PropNameID::forAscii(runtime, "screenX")),
+        screenY(jsi::PropNameID::forAscii(runtime, "screenY")),
+        offsetX(jsi::PropNameID::forAscii(runtime, "offsetX")),
+        offsetY(jsi::PropNameID::forAscii(runtime, "offsetY")),
+        width(jsi::PropNameID::forAscii(runtime, "width")),
+        height(jsi::PropNameID::forAscii(runtime, "height")),
+        tiltX(jsi::PropNameID::forAscii(runtime, "tiltX")),
+        tiltY(jsi::PropNameID::forAscii(runtime, "tiltY")),
+        detail(jsi::PropNameID::forAscii(runtime, "detail")),
+        buttons(jsi::PropNameID::forAscii(runtime, "buttons")),
+        tangentialPressure(
+            jsi::PropNameID::forAscii(runtime, "tangentialPressure")),
+        twist(jsi::PropNameID::forAscii(runtime, "twist")),
+        ctrlKey(jsi::PropNameID::forAscii(runtime, "ctrlKey")),
+        shiftKey(jsi::PropNameID::forAscii(runtime, "shiftKey")),
+        altKey(jsi::PropNameID::forAscii(runtime, "altKey")),
+        metaKey(jsi::PropNameID::forAscii(runtime, "metaKey")),
+        isPrimary(jsi::PropNameID::forAscii(runtime, "isPrimary")),
+        button(jsi::PropNameID::forAscii(runtime, "button")) {}
+
+  jsi::PropNameID pointerId;
+  jsi::PropNameID pressure;
+  jsi::PropNameID pointerType;
+  jsi::PropNameID clientX;
+  jsi::PropNameID clientY;
+  jsi::PropNameID x;
+  jsi::PropNameID y;
+  jsi::PropNameID pageX;
+  jsi::PropNameID pageY;
+  jsi::PropNameID screenX;
+  jsi::PropNameID screenY;
+  jsi::PropNameID offsetX;
+  jsi::PropNameID offsetY;
+  jsi::PropNameID width;
+  jsi::PropNameID height;
+  jsi::PropNameID tiltX;
+  jsi::PropNameID tiltY;
+  jsi::PropNameID detail;
+  jsi::PropNameID buttons;
+  jsi::PropNameID tangentialPressure;
+  jsi::PropNameID twist;
+  jsi::PropNameID ctrlKey;
+  jsi::PropNameID shiftKey;
+  jsi::PropNameID altKey;
+  jsi::PropNameID metaKey;
+  jsi::PropNameID isPrimary;
+  jsi::PropNameID button;
+};
+
+const PointerEventPropNames& getPointerEventPropNames(jsi::Runtime& runtime) {
+  auto data = runtime.getRuntimeData(kPointerEventPropNamesUuid);
+  if (!data) {
+    data = std::make_shared<PointerEventPropNames>(runtime);
+    runtime.setRuntimeData(kPointerEventPropNamesUuid, data);
+  }
+  return *std::static_pointer_cast<PointerEventPropNames>(data);
+}
+
+} // namespace
+
 jsi::Value PointerEvent::asJSIValue(jsi::Runtime& runtime) const {
+  const auto& propNames = getPointerEventPropNames(runtime);
   auto object = jsi::Object(runtime);
-  object.setProperty(runtime, "pointerId", this->pointerId);
-  object.setProperty(runtime, "pressure", this->pressure);
-  object.setProperty(runtime, "pointerType", this->pointerType);
-  object.setProperty(runtime, "clientX", this->clientPoint.x);
-  object.setProperty(runtime, "clientY", this->clientPoint.y);
+  object.setProperty(runtime, propNames.pointerId, this->pointerId);
+  object.setProperty(runtime, propNames.pressure, this->pressure);
+  object.setProperty(runtime, propNames.pointerType, this->pointerType);
+  object.setProperty(runtime, propNames.clientX, this->clientPoint.x);
+  object.setProperty(runtime, propNames.clientY, this->clientPoint.y);
   // x/y are an alias to clientX/Y
-  object.setProperty(runtime, "x", this->clientPoint.x);
-  object.setProperty(runtime, "y", this->clientPoint.y);
+  object.setProperty(runtime, propNames.x, this->clientPoint.x);
+  object.setProperty(runtime, propNames.y, this->clientPoint.y);
   // since RN doesn't have a scrollable root, pageX/Y will always equal
   // clientX/Y
-  object.setProperty(runtime, "pageX", this->clientPoint.x);
-  object.setProperty(runtime, "pageY", this->clientPoint.y);
-  object.setProperty(runtime, "screenX", this->screenPoint.x);
-  object.setProperty(runtime, "screenY", this->screenPoint.y);
-  object.setProperty(runtime, "offsetX", this->offsetPoint.x);
-  object.setProperty(runtime, "offsetY", this->offsetPoint.y);
-  object.setProperty(runtime, "width", this->width);
-  object.setProperty(runtime, "height", this->height);
-  object.setProperty(runtime, "tiltX", this->tiltX);
-  object.setProperty(runtime, "tiltY", this->tiltY);
-  object.setProperty(runtime, "detail", this->detail);
-  object.setProperty(runtime, "buttons", this->buttons);
-  object.setProperty(runtime, "tangentialPressure", this->tangentialPressure);
-  object.setProperty(runtime, "twist", this->twist);
-  object.setProperty(runtime, "ctrlKey", this->ctrlKey);
-  object.setProperty(runtime, "shiftKey", this->shiftKey);
-  object.setProperty(runtime, "altKey", this->altKey);
-  object.setProperty(runtime, "metaKey", this->metaKey);
-  object.setProperty(runtime, "isPrimary", this->isPrimary);
-  object.setProperty(runtime, "button", this->button);
+  object.setProperty(runtime, propNames.pageX, this->clientPoint.x);
+  object.setProperty(runtime, propNames.pageY, this->clientPoint.y);
+  object.setProperty(runtime, propNames.screenX, this->screenPoint.x);
+  object.setProperty(runtime, propNames.screenY, this->screenPoint.y);
+  object.setProperty(runtime, propNames.offsetX, this->offsetPoint.x);
+  object.setProperty(runtime, propNames.offsetY, this->offsetPoint.y);
+  object.setProperty(runtime, propNames.width, this->width);
+  object.setProperty(runtime, propNames.height, this->height);
+  object.setProperty(runtime, propNames.tiltX, this->tiltX);
+  object.setProperty(runtime, propNames.tiltY, this->tiltY);
+  object.setProperty(runtime, propNames.detail, this->detail);
+  object.setProperty(runtime, propNames.buttons, this->buttons);
+  object.setProperty(
+      runtime, propNames.tangentialPressure, this->tangentialPressure);
+  object.setProperty(runtime, propNames.twist, this->twist);
+  object.setProperty(runtime, propNames.ctrlKey, this->ctrlKey);
+  object.setProperty(runtime, propNames.shiftKey, this->shiftKey);
+  object.setProperty(runtime, propNames.altKey, this->altKey);
+  object.setProperty(runtime, propNames.metaKey, this->metaKey);
+  object.setProperty(runtime, propNames.isPrimary, this->isPrimary);
+  object.setProperty(runtime, propNames.button, this->button);
   return object;
 }
 
