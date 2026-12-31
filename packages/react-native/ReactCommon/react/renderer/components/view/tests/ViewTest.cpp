@@ -38,14 +38,19 @@ TEST(ViewTest, constexprBaseTraits) {
   static_assert(
       modalTraits.check(ShadowNodeTraits::Trait::Unstable_uncullableView));
 
+  // A View gets `PaintDescribedByProps` in `initialize()`, so its base
+  // traits don't have it. The root sets it in its base traits. A Modal doesn't
+  // set it: its content is drawn in a separate window.
   EXPECT_EQ(
       rootTraits.get(),
       ShadowNodeTraits::Trait(
-          viewTraits.get() | ShadowNodeTraits::Trait::RootNodeKind));
+          viewTraits.get() | ShadowNodeTraits::Trait::RootNodeKind |
+          ShadowNodeTraits::Trait::PaintDescribedByProps));
   EXPECT_EQ(
       modalTraits.get(),
       ShadowNodeTraits::Trait(
-          rootTraits.get() | ShadowNodeTraits::Trait::Unstable_uncullableView));
+          viewTraits.get() | ShadowNodeTraits::Trait::RootNodeKind |
+          ShadowNodeTraits::Trait::Unstable_uncullableView));
 }
 
 TEST(ViewTest, cloningPreservesOrRecomputesTraits) {
