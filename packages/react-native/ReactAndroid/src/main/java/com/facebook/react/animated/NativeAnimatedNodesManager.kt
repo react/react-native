@@ -475,15 +475,32 @@ public class NativeAnimatedNodesManager(
       )
     }
 
-    val path = checkNotNull(eventMapping.getArray("nativeEventPath"))
-    val pathList: MutableList<String> = ArrayList(path.size())
-    for (i in 0..<path.size()) {
-      pathList.add(checkNotNull(path.getString(i)))
+    val constantValue =
+        if (eventMapping.hasKey("constantValue") && !eventMapping.isNull("constantValue")) {
+          eventMapping.getDouble("constantValue")
+        } else {
+          null
+        }
+    val pathList: List<String> =
+        if (constantValue == null) {
+          val path = checkNotNull(eventMapping.getArray("nativeEventPath"))
+          List(path.size()) { index -> checkNotNull(path.getString(index)) }
+        } else {
+          emptyList()
+        }
+    if (constantValue == null && pathList.isEmpty()) {
+      ReactSoftExceptionLogger.logSoftException(
+          TAG,
+          ReactNoCrashSoftException(
+              "addAnimatedEventToView: Event mapping must have either a non-empty nativeEventPath or a constantValue",
+          ),
+      )
+      return
     }
 
     val eventName = normalizeEventName(eventHandlerName)
 
-    val eventDriver = EventAnimationDriver(eventName, viewTag, pathList, node)
+    val eventDriver = EventAnimationDriver(eventName, viewTag, pathList, constantValue, node)
     eventDrivers.add(eventDriver)
 
     if (eventName == "topScroll") {

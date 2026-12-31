@@ -27,50 +27,67 @@ export type EventConfig<T> = {
   useNativeDriver: boolean,
   platformConfig?: PlatformConfig,
 };
+export type NativeEventMapping = {
+  animatedValue: AnimatedValue,
+  constantValue: number,
+};
 
 export function attachNativeEventImpl(
   // $FlowFixMe[unclear-type]
   viewRef: any,
   eventName: string,
-  argMapping: ReadonlyArray<?Mapping>,
+  argMapping: ReadonlyArray<?Mapping> | NativeEventMapping,
   platformConfig: ?PlatformConfig,
 ): {detach: () => void} {
   // Find animated values in `argMapping` and create an array representing their
   // key path inside the `nativeEvent` object. Ex.: ['contentOffset', 'x'].
   const eventMappings: Array<EventMapping> = [];
 
-  const traverse = (value: unknown, path: Array<string>) => {
-    if (value instanceof AnimatedValue) {
-      value.__makeNative(platformConfig);
+  if (!Array.isArray(argMapping)) {
+    invariant(
+      Number.isFinite(argMapping.constantValue),
+      'attachNativeEvent requires a finite constantValue.',
+    );
+    argMapping.animatedValue.__makeNative(platformConfig);
+    eventMappings.push({
+      animatedValueTag: argMapping.animatedValue.__getNativeTag(),
+      constantValue: argMapping.constantValue,
+      nativeEventPath: [],
+    });
+  } else {
+    const traverse = (value: unknown, path: Array<string>) => {
+      if (value instanceof AnimatedValue) {
+        value.__makeNative(platformConfig);
 
-      eventMappings.push({
-        nativeEventPath: path,
-        animatedValueTag: value.__getNativeTag(),
-      });
-    } else if (value instanceof AnimatedValueXY) {
-      traverse(value.x, path.concat('x'));
-      traverse(value.y, path.concat('y'));
-    } else if (typeof value === 'object') {
-      for (const key in value) {
-        traverse(value[key], path.concat(key));
+        eventMappings.push({
+          nativeEventPath: path,
+          animatedValueTag: value.__getNativeTag(),
+        });
+      } else if (value instanceof AnimatedValueXY) {
+        traverse(value.x, path.concat('x'));
+        traverse(value.y, path.concat('y'));
+      } else if (typeof value === 'object') {
+        for (const key in value) {
+          traverse(value[key], path.concat(key));
+        }
       }
-    }
-  };
+    };
 
-  const firstMapping = argMapping[0];
-  const nativeEventMapping =
-    firstMapping != null &&
-    !(firstMapping instanceof AnimatedValue) &&
-    !(firstMapping instanceof AnimatedValueXY)
-      ? firstMapping.nativeEvent
-      : null;
-  invariant(
-    nativeEventMapping != null,
-    'Native driven events only support animated values contained inside `nativeEvent`.',
-  );
+    const firstMapping = argMapping[0];
+    const nativeEventMapping =
+      firstMapping != null &&
+      !(firstMapping instanceof AnimatedValue) &&
+      !(firstMapping instanceof AnimatedValueXY)
+        ? firstMapping.nativeEvent
+        : null;
+    invariant(
+      nativeEventMapping != null,
+      'Native driven events only support animated values contained inside `nativeEvent`.',
+    );
 
-  // Assume that the event containing `nativeEvent` is always the first argument.
-  traverse(nativeEventMapping, []);
+    // Assume that the event containing `nativeEvent` is always the first argument.
+    traverse(nativeEventMapping, []);
+  }
 
   const viewTag = findNodeHandle(viewRef);
   if (viewTag != null) {

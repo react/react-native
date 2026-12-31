@@ -1027,6 +1027,62 @@ class NativeAnimatedNodeTraversalTest {
   }
 
   @Test
+  fun testNativeAnimatedEventConstantValueDoUpdate() {
+    val viewTag = 1000
+
+    createSimpleAnimatedViewWithOpacity(viewTag)
+
+    nativeAnimatedNodesManager.addAnimatedEventToView(
+        viewTag,
+        "onScroll",
+        JavaOnlyMap.of(
+            "animatedValueTag",
+            1,
+            "nativeEventPath",
+            JavaOnlyArray.of(),
+            "constantValue",
+            7.0,
+        ),
+    )
+
+    nativeAnimatedNodesManager.onEventDispatch(createScrollEvent(viewTag, 10.0))
+
+    val stylesCaptor: ArgumentCaptor<ReadableMap> = ArgumentCaptor.forClass(ReadableMap::class.java)
+
+    reset(uiManagerMock)
+    nativeAnimatedNodesManager.runUpdates(nextFrameTime())
+    verify(uiManagerMock).synchronouslyUpdateViewOnUIThread(eq(viewTag), capture(stylesCaptor))
+    assertThat(stylesCaptor.value.getDouble("opacity")).isEqualTo(7.0)
+  }
+
+  @Test
+  fun testNativeAnimatedEventIgnoresEmptyPathWithoutConstantValue() {
+    val viewTag = 1000
+
+    createSimpleAnimatedViewWithOpacity(viewTag)
+
+    nativeAnimatedNodesManager.addAnimatedEventToView(
+        viewTag,
+        "onScroll",
+        JavaOnlyMap.of(
+            "animatedValueTag",
+            1,
+            "nativeEventPath",
+            JavaOnlyArray.of(),
+        ),
+    )
+
+    nativeAnimatedNodesManager.onEventDispatch(createScrollEvent(viewTag, 10.0))
+
+    val stylesCaptor: ArgumentCaptor<ReadableMap> = ArgumentCaptor.forClass(ReadableMap::class.java)
+
+    reset(uiManagerMock)
+    nativeAnimatedNodesManager.runUpdates(nextFrameTime())
+    verify(uiManagerMock).synchronouslyUpdateViewOnUIThread(eq(viewTag), capture(stylesCaptor))
+    assertThat(stylesCaptor.value.getDouble("opacity")).isEqualTo(0.0)
+  }
+
+  @Test
   fun testNativeAnimatedEventDoNotUpdate() {
     val viewTag = 1000
 

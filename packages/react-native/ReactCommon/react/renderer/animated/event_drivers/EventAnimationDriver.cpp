@@ -20,8 +20,16 @@ EventAnimationDriver::EventAnimationDriver(
     Tag animatedValueTag)
     : eventPath_(eventPath), animatedValueTag_(animatedValueTag) {}
 
+EventAnimationDriver::EventAnimationDriver(
+    double constantValue,
+    Tag animatedValueTag)
+    : constantValue_(constantValue), animatedValueTag_(animatedValueTag) {}
+
 std::optional<double> EventAnimationDriver::getValueFromPayload(
     const EventPayload& eventPayload) {
+  if (constantValue_.has_value()) {
+    return constantValue_;
+  }
   return eventPayload.extractValue(eventPath_);
 }
 

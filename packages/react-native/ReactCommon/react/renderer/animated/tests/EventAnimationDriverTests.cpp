@@ -138,6 +138,55 @@ TEST_F(EventAnimationDriverTests, subscribeToViewEvent) {
   EXPECT_EQ(nodesManager_->getValue(animatedValueTag2), 11);
 }
 
+TEST_F(EventAnimationDriverTests, constantEventUpdatesValueAndStopsAnimation) {
+  initNodesManager();
+  nodesManager_ = std::make_shared<NativeAnimatedNodesManager>(backend_);
+
+  const folly::dynamic valueNodeConfig =
+      folly::dynamic::object("type", "value")("value", 0)("offset", 0);
+  nodesManager_->createAnimatedNode(animatedValueTag_, valueNodeConfig);
+  nodesManager_->addAnimatedEventToView(
+      viewTag_,
+      "scroll",
+      folly::dynamic::object("animatedValueTag", animatedValueTag_)(
+          "constantValue", 7));
+  nodesManager_->startAnimatingNode(
+      1,
+      animatedValueTag_,
+      folly::dynamic::object("type", "frames")(
+          "frames", folly::dynamic::array(0.0, 0.5, 1.0))("toValue", 100),
+      std::nullopt);
+
+  runBackendFrame(kStartTime);
+  runBackendFrame(kStartTime + SingleFrameIntervalMs);
+  EXPECT_GT(animatedValue(), 0);
+
+  dispatchScrollAt(kStartTime + SingleFrameIntervalMs * 2, 4);
+  EXPECT_EQ(animatedValue(), 7);
+
+  runBackendFrame(kStartTime + SingleFrameIntervalMs * 3);
+  EXPECT_EQ(animatedValue(), 7);
+}
+
+TEST_F(EventAnimationDriverTests, removesConstantEvent) {
+  initNodesManager();
+
+  const folly::dynamic valueNodeConfig =
+      folly::dynamic::object("type", "value")("value", 0)("offset", 0);
+  nodesManager_->createAnimatedNode(animatedValueTag_, valueNodeConfig);
+  nodesManager_->addAnimatedEventToView(
+      viewTag_,
+      "scroll",
+      folly::dynamic::object("animatedValueTag", animatedValueTag_)(
+          "constantValue", 7));
+  nodesManager_->removeAnimatedEventFromView(
+      viewTag_, "scroll", animatedValueTag_);
+
+  dispatchScrollAt(kStartTime, 4);
+
+  EXPECT_EQ(animatedValue(), 0);
+}
+
 TEST_F(
     EventAnimationDriverTests,
     sharedBackendEventDoesNotStepTimingAnimationAheadOfFrames) {
