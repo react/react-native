@@ -379,6 +379,12 @@ using namespace facebook::react;
   // Initialize RCTModuleRegistry so that TurboModules can require other TurboModules.
   [_bridgeModuleDecorator.moduleRegistry setTurboModuleRegistry:_turboModuleManager];
 
+  // Creating the first font in a process makes iOS register every font the app bundles (UIAppFonts). Do that on a
+  // background queue, so that the first text layout doesn't wait for it on the JS thread.
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    [UIFont systemFontOfSize:14];
+  });
+
   /**
    * Some native modules need to capture uikit objects on the main thread.
    * Start initializing those modules on the main queue here. The JavaScript thread
