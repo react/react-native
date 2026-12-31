@@ -7,7 +7,7 @@
 
 #include "HttpUtils.h"
 
-#include <algorithm>
+#include <folly/Range.h>
 
 namespace facebook::react::jsinspector_modern {
 
@@ -151,10 +151,10 @@ std::string mimeTypeFromHeaders(
   std::string mimeType = "application/octet-stream";
 
   for (const auto& [name, value] : headers) {
-    std::string lowerName = name;
-    std::transform(
-        lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-    if (lowerName == "content-type") {
+    // Not std::tolower, which depends on the locale and is undefined for a
+    // negative char.
+    if (folly::StringPiece(name).equals(
+            "content-type", folly::AsciiCaseInsensitive())) {
       // Parse MIME type (discarding any parameters after ";") from the
       // Content-Type header
       // https://datatracker.ietf.org/doc/html/rfc7231#section-3.1.1.1

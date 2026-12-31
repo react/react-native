@@ -10,6 +10,7 @@
 
 #include "Utf8.h"
 
+#include <jsinspector-modern/network/HttpUtils.h>
 #include <jsinspector-modern/network/NetworkHandler.h>
 #include <react/utils/Base64.h>
 
@@ -122,16 +123,7 @@ class Stream : public NetworkRequestListener,
   }
 
   void onHeaders(uint32_t httpStatusCode, const Headers& headers) override {
-    // Find content-type through case-insensitive search of headers.
-    for (const auto& [name, value] : headers) {
-      std::string lowerName = name;
-      std::transform(
-          lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-      if (lowerName == "content-type") {
-        isText_ = isTextMimeType(value);
-        break;
-      };
-    }
+    isText_ = isTextMimeType(mimeTypeFromHeaders(headers));
 
     // If we've already seen an error, the initial callback as already been
     // called with it.
