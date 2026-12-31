@@ -233,12 +233,14 @@ using namespace facebook::react;
     return;
   }
 
-  // When refreshing programmatically (i.e. without pulling down), we must explicitly adjust the ScrollView content
-  // offset, or else the _refreshControl won't be visible
   if (!_refreshControl.isRefreshing) {
     UIScrollView *scrollView = _scrollViewComponentView.scrollView;
-    CGPoint offset = {scrollView.contentOffset.x, scrollView.contentOffset.y - _refreshControl.frame.size.height};
-    [scrollView setContentOffset:offset];
+    CGPoint offset = scrollView.contentOffset;
+    // Reveal the refresh control at the top, preserving the user's scroll position further down.
+    if (offset.y <= -scrollView.adjustedContentInset.top) {
+      offset.y -= _refreshControl.frame.size.height;
+      [scrollView setContentOffset:offset];
+    }
     [_refreshControl beginRefreshing];
   }
 }
