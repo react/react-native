@@ -11,10 +11,12 @@
 import type {Logger} from './createMessageSocket';
 
 import isAllowedOrigin from './isAllowedOrigin';
+import isLocalSocket from './isLocalSocket';
 import {format as prettyFormat, plugins} from 'pretty-format';
 import WS from 'ws';
 
 const PROTOCOL_VERSION = 2;
+const ALLOWED_COMMANDS: ReadonlySet<string> = new Set(['reload', 'devMenu']);
 
 type Options = Readonly<{
   logger: Logger,
@@ -41,11 +43,12 @@ export default function createEventsSocket({
 } {
   const server = new WS.Server({
     noServer: true,
-    verifyClient: ({origin}) =>
-      origin == null ||
-      origin === '' ||
-      isAllowedOrigin(origin, serverBaseUrl) ||
-      origin.startsWith('file:'),
+    verifyClient: ({origin, req}) =>
+      isLocalSocket(req.socket) &&
+      (origin == null ||
+        origin === '' ||
+        isAllowedOrigin(origin, serverBaseUrl) ||
+        origin.startsWith('file:')),
   });
   const clients = new Set<ws$WebSocket>();
 
@@ -61,6 +64,10 @@ export default function createEventsSocket({
     socket.on('message', data => {
       const message = parseCommand(data, logger);
       if (message == null) {
+        return;
+      }
+      if (!ALLOWED_COMMANDS.has(message.command)) {
+        logger.error('Disallowed command: ', message.command);
         return;
       }
       try {

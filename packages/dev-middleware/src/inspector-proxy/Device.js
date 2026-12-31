@@ -446,7 +446,27 @@ export default class Device {
     // $FlowFixMe[incompatible-type]
     socket.on('message', (message: string) => {
       this.#cdpDebugLogging.log('DebuggerToProxy', message);
-      const debuggerRequest = JSON.parse(message);
+      let debuggerRequest;
+      try {
+        debuggerRequest = JSON.parse(message);
+      } catch (error) {
+        this.#sendErrorToDebugger(
+          `Failed to parse debugger message as JSON: ${error.message}`,
+          debuggerInfo,
+        );
+        return;
+      }
+      if (
+        debuggerRequest == null ||
+        typeof debuggerRequest !== 'object' ||
+        Array.isArray(debuggerRequest)
+      ) {
+        this.#sendErrorToDebugger(
+          'Ignoring non-object debugger message',
+          debuggerInfo,
+        );
+        return;
+      }
       this.#deviceEventReporter?.logRequest(debuggerRequest, 'debugger', {
         pageId: debuggerInfo.pageId,
         frontendUserAgent: userAgent,
@@ -761,7 +781,11 @@ export default class Device {
       case 'Debugger.setBreakpointByUrl':
         return this.#processDebuggerSetBreakpointByUrl(req, debuggerInfo);
       case 'Debugger.getScriptSource':
-        if (!this.#hasFetchableScriptSource(req.params.scriptId)) {
+        if (
+          req.params == null ||
+          typeof req.params.scriptId !== 'string' ||
+          !this.#hasFetchableScriptSource(req.params.scriptId)
+        ) {
           // Forward to the target, which is the only one that can still have
           // the source - for instance for code the user typed into the
           // DevTools console, which the target compiled without a URL.
@@ -858,7 +882,12 @@ export default class Device {
    */
   #hasFetchableScriptSource(scriptId: string): boolean {
     const pathToSource = this.#scriptIdToSourcePathMapping.get(scriptId);
-    return pathToSource != null && this.#tryParseHTTPURL(pathToSource) != null;
+    const parsedUrl =
+      pathToSource != null ? this.#tryParseHTTPURL(pathToSource) : null;
+    return (
+      parsedUrl != null &&
+      parsedUrl.origin === this.#serverRelativeBaseUrl.origin
+    );
   }
 
   async #processDebuggerGetScriptSource(
@@ -903,7 +932,7 @@ export default class Device {
     const httpURL =
       pathToSource != null ? this.#tryParseHTTPURL(pathToSource) : null;
     invariant(
-      httpURL != null,
+      httpURL != null && httpURL.origin === this.#serverRelativeBaseUrl.origin,
       'processDebuggerGetScriptSource called for non-fetchable script',
     );
 
@@ -935,7 +964,10 @@ export default class Device {
   // Fetch text, raising an exception if the text could not be fetched,
   // or is too large.
   async #fetchText(url: URL): Promise<string> {
-    const response = await fetch(url);
+    if (url.origin !== this.#serverRelativeBaseUrl.origin) {
+      throw new Error('Refusing to fetch script source from foreign origin');
+    }
+    const response = await fetch(url, {redirect: 'error'});
     if (!response.ok) {
       throw new Error('HTTP ' + response.status + ' ' + response.statusText);
     }

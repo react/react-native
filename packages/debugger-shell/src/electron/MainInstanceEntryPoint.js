@@ -25,6 +25,26 @@ const windowMetadata = new WeakMap<
   }>,
 >();
 
+const POWERSHELL_EXPANSION_CHARS = /[$`"]/;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isSafeHttpUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  return (
+    (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+    !POWERSHELL_EXPANSION_CHARS.test(rawUrl)
+  );
+}
+
+function isSafeWindowKey(windowKey: string): boolean {
+  return windowKey.length > 0 && !FORBIDDEN_KEYS.has(windowKey);
+}
+
 function handleLaunchArgs(argv: string[]) {
   const {
     values: {frontendUrl, windowKey},
@@ -44,6 +64,16 @@ function handleLaunchArgs(argv: string[]) {
     },
     args: argv,
   });
+
+  if (typeof frontendUrl !== 'string' || !isSafeHttpUrl(frontendUrl)) {
+    console.error('Refusing to load invalid or unsupported frontendUrl');
+    return;
+  }
+  if (typeof windowKey !== 'string' || !isSafeWindowKey(windowKey)) {
+    console.error('Refusing to launch with invalid windowKey');
+    return;
+  }
+  const allowedOrigin = new URL(frontendUrl).origin;
 
   // Find an existing window for this app and launch configuration.
   let frontendWindow = BrowserWindow.getAllWindows().find(window => {
@@ -73,6 +103,12 @@ function handleLaunchArgs(argv: string[]) {
       webPreferences: {
         partition: 'persist:react-native-devtools',
         preload: require.resolve('./preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        webviewTag: false,
+        allowRunningInsecureContent: false,
       },
       // Icon for Linux
       icon: path.join(__dirname, 'resources', 'icon.png'),
@@ -87,8 +123,24 @@ function handleLaunchArgs(argv: string[]) {
 
   // Open links in the default browser instead of in new Electron windows.
   frontendWindow.webContents.setWindowOpenHandler(({url}) => {
-    shell.openExternal(url);
+    if (isSafeHttpUrl(url)) {
+      shell.openExternal(url);
+    }
     return {action: 'deny'};
+  });
+
+  // Restrict in-window navigation to the frontend's own origin.
+  frontendWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    try {
+      if (new URL(navigationUrl).origin !== allowedOrigin) {
+        event.preventDefault();
+        if (isSafeHttpUrl(navigationUrl)) {
+          shell.openExternal(navigationUrl);
+        }
+      }
+    } catch {
+      event.preventDefault();
+    }
   });
 
   // TODO: If the window contains a live, working frontend instance with a valid connection to the backend,
@@ -111,14 +163,26 @@ function handleLaunchArgs(argv: string[]) {
 function getSavedWindowPosition(
   windowKey: string,
 ): ?{width: number, height: number, x?: number, y?: number} {
-  return appSettings.get('windowArrangements', {})[windowKey];
+  if (!isSafeWindowKey(windowKey)) {
+    return null;
+  }
+  const windowArrangements = appSettings.get('windowArrangements', {});
+  return Object.hasOwn(windowArrangements, windowKey)
+    ? windowArrangements[windowKey]
+    : null;
 }
 
 function saveWindowPosition(
   windowKey: string,
   position: {x: number, y: number, width: number, height: number},
 ) {
-  const windowArrangements = appSettings.get('windowArrangements', {});
+  if (!isSafeWindowKey(windowKey)) {
+    return;
+  }
+  const windowArrangements = Object.assign(
+    Object.create(null),
+    appSettings.get('windowArrangements', {}),
+  );
   windowArrangements[windowKey] = position;
   appSettings.set('windowArrangements', windowArrangements);
 }
@@ -146,7 +210,9 @@ app.whenReady().then(() => {
   app.on(
     'second-instance',
     (event, electronArgv, workingDirectory, additionalData) => {
-      handleLaunchArgs(additionalData.argv);
+      if (additionalData != null && Array.isArray(additionalData.argv)) {
+        handleLaunchArgs(additionalData.argv);
+      }
     },
   );
 });

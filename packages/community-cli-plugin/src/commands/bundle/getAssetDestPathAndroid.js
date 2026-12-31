@@ -19,7 +19,8 @@ import path from 'node:path';
 function getAssetDestPathAndroid(asset: PackagerAsset, scale: number): string {
   const androidFolder = getAndroidResourceFolderName(asset, scale);
   const fileName = getAndroidResourceIdentifier(asset);
-  return path.join(androidFolder, `${fileName}.${asset.type}`);
+  const safeType = asset.type.replace(/[/\\]/g, '_').replace(/^\.\.?$/, '_');
+  return path.join(androidFolder, `${fileName}.${safeType}`);
 }
 
 export default getAssetDestPathAndroid;

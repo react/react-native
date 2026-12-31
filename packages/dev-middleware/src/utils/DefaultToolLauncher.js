@@ -18,6 +18,24 @@ const open = require('open');
 
 const {apps, openApp} = open;
 
+const POWERSHELL_EXPANSION_CHARS = /[$`"]/;
+
+function assertSafeLaunchUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`Invalid URL: ${url}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Unsupported URL protocol: ${parsed.protocol}`);
+  }
+  if (POWERSHELL_EXPANSION_CHARS.test(url)) {
+    throw new Error('URL contains disallowed shell metacharacters');
+  }
+  return parsed.href;
+}
+
 /**
  * Default `DevToolLauncher` implementation which handles opening apps on the
  * local machine.
@@ -33,12 +51,14 @@ const DefaultToolLauncher = {
       assertMockedInTests();
     }
 
+    const safeUrl = assertSafeLaunchUrl(url);
+
     // NOTE: Since 0.88 this is a simplified approach, since app launching is
     // now handled by `launchDebuggerShell`. Frameworks may still override
     // `DevToolLauncher` with an improved fallback stack.
     try {
       const subprocess = await openApp(apps.chrome, {
-        arguments: [`--app=${url}`],
+        arguments: [`--app=${safeUrl}`],
         newInstance: true,
       });
       await new Promise<void>((resolve, reject) => {
@@ -52,7 +72,7 @@ const DefaultToolLauncher = {
     } catch (e: unknown) {
       // Fall back to default browser - the frontend will warn if the browser
       // is not supported.
-      await open(url);
+      await open(safeUrl);
     }
   },
 

@@ -207,7 +207,13 @@ export default class InspectorProxy implements InspectorProxyQueries {
     response: ServerResponse,
     next: (v: ?Error) => unknown,
   ) {
-    const pathname = new URL(request.url, 'http://example.com').pathname;
+    const parsedUrl = tryParseUrl(request.url);
+    if (parsedUrl == null) {
+      response.writeHead(400);
+      response.end('Invalid URL');
+      return;
+    }
+    const pathname = parsedUrl.pathname;
     if (
       pathname === PAGES_LIST_JSON_URL ||
       pathname === PAGES_LIST_JSON_URL_2
@@ -250,7 +256,7 @@ export default class InspectorProxy implements InspectorProxyQueries {
     const {host, protocol} = requestorRelativeBaseUrl;
     const webSocketScheme = protocol === 'https:' ? 'wss' : 'ws';
 
-    const webSocketUrlWithoutProtocol = `${host}${WS_DEBUGGER_URL}?device=${deviceId}&page=${page.id}`;
+    const webSocketUrlWithoutProtocol = `${host}${WS_DEBUGGER_URL}?device=${encodeURIComponent(deviceId)}&page=${encodeURIComponent(page.id)}`;
     const webSocketDebuggerUrl = `${webSocketScheme}://${webSocketUrlWithoutProtocol}`;
     const devtoolsFrontendUrl = getDevToolsFrontendUrl(
       this.#experiments,
@@ -331,6 +337,35 @@ export default class InspectorProxy implements InspectorProxyQueries {
       // Don't crash on exceptionally large messages - assume the device is
       // well-behaved and the debugger is prepared to handle large messages.
       maxPayload: 0,
+      // Native device clients do not send a browser Origin header. Reject
+      // cross-origin browser requests to prevent webpage hijacking/DoS of
+      // registered device sessions.
+      verifyClient: (
+        info: Readonly<{
+          origin?: string,
+          secure: boolean,
+          req: http$IncomingMessage<>,
+        }>,
+      ) => {
+        if (!info.origin) {
+          return true;
+        }
+        if (this.#serverBaseUrl.origin === info.origin) {
+          return true;
+        }
+        if (URL.canParse(info.origin)) {
+          const {hostname} = new URL(info.origin);
+          if (WS_DEBUGGER_ALLOWED_ORIGIN_HOSTNAMES.has(hostname)) {
+            return true;
+          }
+        }
+        this.#logger?.error(
+          "Connection from device failed for origin '%s' and path '%s'.",
+          info.origin,
+          info.req.url,
+        );
+        return false;
+      },
     });
     wss.on('connection', async (socket: WS, req) => {
       const wssTimestamp = Date.now();
@@ -471,7 +506,10 @@ export default class InspectorProxy implements InspectorProxyQueries {
           deviceName,
           error,
         );
-        socket.close(INTERNAL_ERROR_CODE, error?.toString() ?? 'Unknown error');
+        socket.close(
+          INTERNAL_ERROR_CODE,
+          truncateCloseReason(error?.toString() ?? 'Unknown error'),
+        );
       }
     });
     return wss;
@@ -641,7 +679,10 @@ export default class InspectorProxy implements InspectorProxyQueries {
           deviceId || 'unknown',
           error,
         );
-        socket.close(INTERNAL_ERROR_CODE, error?.toString() ?? 'Unknown error');
+        socket.close(
+          INTERNAL_ERROR_CODE,
+          truncateCloseReason(error?.toString() ?? 'Unknown error'),
+        );
         this.#eventReporter?.logEvent({
           type: 'connect_debugger_frontend',
           status: 'error',
@@ -654,10 +695,22 @@ export default class InspectorProxy implements InspectorProxyQueries {
   }
 }
 
-function tryParseQueryParams(urlString: string): ?URLSearchParams {
+function tryParseUrl(urlString: string): ?URL {
   try {
-    return new URL(urlString, 'http://example.com').searchParams;
+    return new URL(urlString, 'http://example.com');
   } catch {
     return null;
   }
+}
+
+function tryParseQueryParams(urlString: string): ?URLSearchParams {
+  return tryParseUrl(urlString)?.searchParams ?? null;
+}
+
+function truncateCloseReason(reason: string): string {
+  const buf = Buffer.from(reason, 'utf8');
+  if (buf.length <= 123) {
+    return reason;
+  }
+  return buf.subarray(0, 123).toString('utf8');
 }

@@ -17,7 +17,7 @@ const {
   packageJson,
 } = require('./constants');
 const {codegenLog, writeFileSyncIfChanged} = require('./utils');
-const {execSync} = require('node:child_process');
+const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -59,7 +59,7 @@ function getInputFiles(
   const resolvedAppPath = path.resolve(appPath);
 
   const xcodeproj = String(
-    execSync(`find ${resolvedAppPath} -type d -name "*.xcodeproj"`),
+    execFileSync('find', [resolvedAppPath, '-type', 'd', '-name', '*.xcodeproj']),
   )
     .trim()
     .split('\n')
@@ -73,10 +73,37 @@ function getInputFiles(
       `Cannot find .xcodeproj file inside ${resolvedAppPath}. This is required to determine codegen spec paths relative to native project.`,
     );
   }
-  const jsFiles = '-name "Native*.js" -or -name "*NativeComponent.js"';
-  const tsFiles = '-name "Native*.ts" -or -name "*NativeComponent.ts"';
-  const findCommand = `find ${path.join(resolvedAppPath, jsSrcsDir)} -type f -not -path "*/__mocks__/*" -and \\( ${jsFiles} -or ${tsFiles} \\)`;
-  const list = String(execSync(findCommand))
+  const searchRoot = path.resolve(resolvedAppPath, jsSrcsDir);
+  const relativeToRoot = path.relative(resolvedAppPath, searchRoot);
+  if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
+    throw new Error(
+      `Invalid codegenConfig.jsSrcsDir outside appPath: ${jsSrcsDir}`,
+    );
+  }
+  const list = String(
+    execFileSync('find', [
+      searchRoot,
+      '-type',
+      'f',
+      '-not',
+      '-path',
+      '*/__mocks__/*',
+      '-and',
+      '(',
+      '-name',
+      'Native*.js',
+      '-or',
+      '-name',
+      '*NativeComponent.js',
+      '-or',
+      '-name',
+      'Native*.ts',
+      '-or',
+      '-name',
+      '*NativeComponent.ts',
+      ')',
+    ]),
+  )
     .trim()
     .split('\n')
     .filter(Boolean)

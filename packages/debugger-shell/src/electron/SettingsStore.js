@@ -28,6 +28,8 @@ type Options = Readonly<{
  * - Maintains API and file format compatibility with `electron-store@8.2.0`.
  * - Supports the Electron main process only.
  */
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export default class SettingsStore {
   #defaultValues: any = {};
   path: string;
@@ -49,24 +51,28 @@ export default class SettingsStore {
 
   get(key: string, defaultValue?: any): any {
     const store = this.store;
-    return store[key] !== undefined ? store[key] : defaultValue;
+    return Object.hasOwn(store, key) && store[key] !== undefined
+      ? store[key]
+      : defaultValue;
   }
 
   set(key: string, value: any): void {
     const {store} = this;
-    if (typeof key === 'object') {
+    if (typeof key === 'object' && key !== null) {
       const object = key;
       for (const [k, v] of Object.entries(object)) {
-        store[k] = v;
+        if (!FORBIDDEN_KEYS.has(k)) {
+          store[k] = v;
+        }
       }
-    } else {
+    } else if (!FORBIDDEN_KEYS.has(key)) {
       store[key] = value;
     }
     this.store = store;
   }
 
   has(key: string): boolean {
-    return key in this.store;
+    return Object.hasOwn(this.store, key);
   }
 
   reset(...keys: Array<string>): void {
@@ -94,13 +100,19 @@ export default class SettingsStore {
     try {
       const data = fs.readFileSync(this.path, 'utf8');
       const deserializedData = this._deserialize(data);
-      return {
-        ...(deserializedData as any as {[key: string]: unknown}),
-      };
+      const safeStore: {[key: string]: unknown} = Object.create(null);
+      if (deserializedData != null && typeof deserializedData === 'object') {
+        for (const [k, v] of Object.entries(deserializedData)) {
+          if (!FORBIDDEN_KEYS.has(k)) {
+            safeStore[k] = v;
+          }
+        }
+      }
+      return safeStore;
     } catch (error) {
       if (error?.code === 'ENOENT') {
         this._ensureDirectory();
-        return {};
+        return Object.create(null);
       }
       throw error;
     }
@@ -122,6 +134,6 @@ export default class SettingsStore {
   _write(value: unknown): void {
     const data = this._serialize(value);
 
-    fs.writeFileSync(this.path, data, {mode: 0o666});
+    fs.writeFileSync(this.path, data, {mode: 0o600});
   }
 }

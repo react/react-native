@@ -54,7 +54,14 @@ async function saveAssets(
         return;
       }
       const src = asset.files[idx];
-      const dest = path.join(assetsDest, getAssetDestPath(asset, scale));
+      const resolvedRoot = path.resolve(assetsDest);
+      const dest = path.resolve(resolvedRoot, getAssetDestPath(asset, scale));
+      const rel = path.relative(resolvedRoot, dest);
+      if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+        throw new Error(
+          `Asset destination escapes assets directory: ${dest}`,
+        );
+      }
       filesToCopy[src] = dest;
     });
   };
@@ -130,9 +137,19 @@ function copy(
       callback(err);
       return;
     }
-    fs.createReadStream(src)
-      .pipe(fs.createWriteStream(dest))
-      .on('finish', callback);
+    const readStream = fs.createReadStream(src);
+    const writeStream = fs.createWriteStream(dest);
+    let settled = false;
+    const done = (streamErr?: Error) => {
+      if (!settled) {
+        settled = true;
+        callback(streamErr as any);
+      }
+    };
+    readStream.on('error', done);
+    writeStream.on('error', done);
+    writeStream.on('finish', () => done());
+    readStream.pipe(writeStream);
   });
 }
 

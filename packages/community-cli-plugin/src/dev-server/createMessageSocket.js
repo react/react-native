@@ -157,8 +157,11 @@ export default function createMessageSocket({logger, serverBaseUrl}: Options): {
           break;
         case 'request':
           if (message.target === 'server') {
+            if (message.method === 'getpeers' && !isTrustedClient) {
+              return;
+            }
             handleServerRequest(message);
-          } else {
+          } else if (isTrustedClient) {
             send(getClient(message.target).socket, {
               method: message.method,
               params: message.params,
@@ -170,11 +173,13 @@ export default function createMessageSocket({logger, serverBaseUrl}: Options): {
           }
           break;
         case 'response':
-          send(getClient(message.clientId).socket, {
-            result: message.result,
-            error: message.error,
-            id: message.requestId,
-          });
+          if (isTrustedClient) {
+            send(getClient(message.clientId).socket, {
+              result: message.result,
+              error: message.error,
+              id: message.requestId,
+            });
+          }
           break;
       }
     }

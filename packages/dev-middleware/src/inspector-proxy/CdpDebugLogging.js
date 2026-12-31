@@ -70,19 +70,24 @@ export default class CdpDebugLogging {
 
       this.#cdpMessagesLoggingBatchingFn[destination] = (message: string) => {
         if (message.length > 1024 * 100) {
-          const messagePreview = JSON.stringify(
-            JSON.parse(message, (key, value) => {
-              if (Array.isArray(value)) {
-                return '[ARRAY]';
-              }
-              if (typeof value === 'string' && value.length > 50) {
-                return value.slice(0, 50) + '...';
-              }
-              return value;
-            }),
-            null,
-            2,
-          );
+          let messagePreview;
+          try {
+            messagePreview = JSON.stringify(
+              JSON.parse(message, (key, value) => {
+                if (Array.isArray(value)) {
+                  return '[ARRAY]';
+                }
+                if (typeof value === 'string' && value.length > 50) {
+                  return value.slice(0, 50) + '...';
+                }
+                return value;
+              }),
+              null,
+              2,
+            );
+          } catch {
+            messagePreview = '[Unparseable JSON message]';
+          }
           debug(
             '%s A large message (%s MB) was %s- %s',
             getCDPLogPrefix(destination),

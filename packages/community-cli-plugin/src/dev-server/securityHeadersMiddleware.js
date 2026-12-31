@@ -28,7 +28,7 @@ export default function securityHeadersMiddleware({
     const {origin} = req.headers;
     if (
       typeof origin === 'string' &&
-      !origin.startsWith('devtools://devtools') &&
+      origin !== 'devtools://devtools' &&
       !isAllowedOrigin(origin, serverBaseUrl)
     ) {
       res.writeHead(403);

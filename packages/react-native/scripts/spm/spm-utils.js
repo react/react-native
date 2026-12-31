@@ -789,11 +789,15 @@ function runCodegenAndInstallTemplate(
     return;
   }
   logger.log('Running codegen...');
-  const {execSync} = require('node:child_process');
-  const codegenArgs =
-    `node "${codegenScript}" -p "${projectRoot}" -t ios` +
-    (projectRoot !== appRoot ? ` -o "${appRoot}"` : '');
-  execSync(codegenArgs, {stdio: 'inherit', cwd: projectRoot});
+  const {execFileSync} = require('node:child_process');
+  const codegenArgs = [codegenScript, '-p', projectRoot, '-t', 'ios'];
+  if (projectRoot !== appRoot) {
+    codegenArgs.push('-o', appRoot);
+  }
+  execFileSync(process.execPath, codegenArgs, {
+    stdio: 'inherit',
+    cwd: projectRoot,
+  });
   // Callers that re-point the xcframework symlinks after codegen (e.g. the SPM
   // sync, which runs generate-spm-package afterwards) install the template
   // themselves once the symlinks are final; they pass installTemplate: false to

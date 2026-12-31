@@ -233,7 +233,7 @@ export default function openDebuggerMiddleware({
         return;
       } catch (e) {
         logger?.error(
-          'Error launching DevTools: ' + e.message ?? 'Unknown error',
+          'Error launching DevTools: ' + (e?.message ?? 'Unknown error'),
         );
         res.writeHead(500);
         res.end();
