@@ -91,6 +91,9 @@ class ShadowNodeFamily final : public jsi::NativeState {
 
   /**
    * @param callback will be executed when this ShadowNodeFamily is destroyed.
+   * If a shadow node is released while another shadow node is being freed on
+   * the same thread, releasing its children can be deferred until the outermost
+   * release on that thread, which drops them before it returns.
    */
   void onFamilyDestroyed(std::function<void(const ShadowNodeFamily &family)> callback);
 

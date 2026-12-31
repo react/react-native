@@ -5,7 +5,15 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+#include <climits>
 #include <memory>
+#include <thread>
+#include <vector>
+
+#if defined(__unix__) || defined(__APPLE__)
+#include <pthread.h>
+#endif
 
 #include <gtest/gtest.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
@@ -497,4 +505,208 @@ TEST_F(ShadowNodeTest, cloneTree) {
   EXPECT_EQ(nodeA_->getChildren()[1].get(), nodeAB_.get());
   EXPECT_EQ(nodeAB_->getChildren().size(), 2);
   EXPECT_EQ(nodeAB_->getChildren()[1].get(), nodeABB_.get());
+}
+
+namespace {
+
+template <typename Fn>
+void runOnSmallStackThread(Fn&& fn) {
+#if defined(__unix__) || defined(__APPLE__)
+  struct Context {
+    Fn fn;
+  };
+  Context context{std::forward<Fn>(fn)};
+
+  pthread_attr_t attr{};
+  ASSERT_EQ(pthread_attr_init(&attr), 0);
+  const size_t stackSize =
+      std::max<size_t>(512 * 1024, static_cast<size_t>(PTHREAD_STACK_MIN));
+  ASSERT_EQ(pthread_attr_setstacksize(&attr, stackSize), 0);
+
+  pthread_t thread{};
+  auto startRoutine = [](void* arg) -> void* {
+    static_cast<Context*>(arg)->fn();
+    return nullptr;
+  };
+  const int createResult =
+      pthread_create(&thread, &attr, startRoutine, &context);
+  EXPECT_EQ(pthread_attr_destroy(&attr), 0);
+  ASSERT_EQ(createResult, 0);
+  ASSERT_EQ(pthread_join(thread, nullptr), 0);
+#else
+  std::thread thread(std::forward<Fn>(fn));
+  thread.join();
+#endif
+}
+
+std::shared_ptr<const ShadowNode> buildDeepTestTree(
+    const TestComponentDescriptor& componentDescriptor,
+    SurfaceId surfaceId,
+    int depth,
+    std::vector<std::weak_ptr<const ShadowNode>>* outNodes = nullptr) {
+  auto props = std::make_shared<const TestProps>();
+  auto traits = TestShadowNode::BaseTraits();
+  if (outNodes != nullptr) {
+    outNodes->resize(static_cast<size_t>(depth));
+  }
+
+  std::shared_ptr<const ShadowNode> current;
+  for (int i = depth - 1; i >= 0; --i) {
+    auto children = current
+        ? std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+              std::vector<std::shared_ptr<const ShadowNode>>{
+                  std::move(current)})
+        : ShadowNode::emptySharedShadowNodeSharedList();
+    auto family = componentDescriptor.createFamily(
+        ShadowNodeFamilyFragment{
+            .tag = i + 1,
+            .surfaceId = surfaceId,
+            .instanceHandle = nullptr,
+        });
+    current = std::make_shared<TestShadowNode>(
+        ShadowNodeFragment{
+            .props = props,
+            .children = std::move(children),
+        },
+        std::move(family),
+        traits);
+    if (outNodes != nullptr) {
+      (*outNodes)[static_cast<size_t>(i)] = current;
+    }
+  }
+  return current;
+}
+
+} // namespace
+
+TEST_F(ShadowNodeTest, destroysDeepTreeWithoutStackOverflow) {
+  constexpr int kDepth = 20000;
+  std::vector<Tag> destroyedTags;
+  std::vector<std::weak_ptr<const ShadowNode>> weakNodes;
+  auto root =
+      buildDeepTestTree(componentDescriptor_, surfaceId_, kDepth, &weakNodes);
+
+  for (int index : {0, 5, 10, kDepth / 2, kDepth - 1}) {
+    auto node = weakNodes[static_cast<size_t>(index)].lock();
+    ASSERT_NE(node, nullptr);
+    node->getFamilyShared()->onFamilyDestroyed(
+        [&destroyedTags](const ShadowNodeFamily& family) {
+          destroyedTags.push_back(family.getTag());
+        });
+  }
+
+  runOnSmallStackThread([&root, &weakNodes, &destroyedTags]() {
+    root.reset();
+    EXPECT_TRUE(weakNodes.front().expired());
+    EXPECT_TRUE(weakNodes[weakNodes.size() / 2].expired());
+    EXPECT_TRUE(weakNodes.back().expired());
+    EXPECT_EQ(
+        destroyedTags, (std::vector<Tag>{1, 6, 11, kDepth / 2 + 1, kDepth}));
+  });
+}
+
+TEST_F(ShadowNodeTest, destroysUnrelatedTreeFreedByCallbackDuringDrain) {
+  bool unrelatedCallbackRan = false;
+  std::vector<std::weak_ptr<const ShadowNode>> unrelatedWeak;
+  auto unrelatedRoot =
+      buildDeepTestTree(componentDescriptor_, surfaceId_, 32, &unrelatedWeak);
+  {
+    auto unrelatedLeaf = unrelatedWeak.back().lock();
+    ASSERT_NE(unrelatedLeaf, nullptr);
+    unrelatedLeaf->getFamilyShared()->onFamilyDestroyed(
+        [&unrelatedCallbackRan](const ShadowNodeFamily& /*family*/) {
+          unrelatedCallbackRan = true;
+        });
+  }
+
+  std::vector<std::weak_ptr<const ShadowNode>> outerWeak;
+  auto outerRoot =
+      buildDeepTestTree(componentDescriptor_, surfaceId_, 32, &outerWeak);
+  {
+    // Depth 16 is beyond the recursion threshold, so this callback runs while
+    // the iterative drain is active.
+    auto midNode = outerWeak[16].lock();
+    ASSERT_NE(midNode, nullptr);
+    midNode->getFamilyShared()->onFamilyDestroyed(
+        [&unrelatedRoot](const ShadowNodeFamily& /*family*/) {
+          unrelatedRoot.reset();
+        });
+  }
+
+  runOnSmallStackThread(
+      [&outerRoot, &outerWeak, &unrelatedWeak, &unrelatedCallbackRan]() {
+        outerRoot.reset();
+        EXPECT_TRUE(outerWeak.front().expired());
+        EXPECT_TRUE(outerWeak.back().expired());
+        EXPECT_TRUE(unrelatedWeak.front().expired());
+        EXPECT_TRUE(unrelatedWeak.back().expired());
+        EXPECT_TRUE(unrelatedCallbackRan);
+      });
+}
+
+TEST_F(ShadowNodeTest, destroysDeepBranchingTreeWithoutStackOverflow) {
+  auto props = std::make_shared<const TestProps>();
+  auto traits = TestShadowNode::BaseTraits();
+  constexpr int kBranchDepth = 1000;
+  std::vector<std::weak_ptr<const ShadowNode>> leftWeak;
+  std::vector<std::weak_ptr<const ShadowNode>> rightWeak;
+  auto leftBranch = buildDeepTestTree(
+      componentDescriptor_, surfaceId_, kBranchDepth, &leftWeak);
+  auto rightBranch = buildDeepTestTree(
+      componentDescriptor_, surfaceId_, kBranchDepth, &rightWeak);
+
+  // Place a 2-way fork below the recursion threshold so the pending stack
+  // holds sibling subtrees simultaneously.
+  auto forkChildren =
+      std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+          std::vector<std::shared_ptr<const ShadowNode>>{
+              std::move(leftBranch), std::move(rightBranch)});
+  std::shared_ptr<const ShadowNode> current = std::make_shared<TestShadowNode>(
+      ShadowNodeFragment{.props = props, .children = std::move(forkChildren)},
+      componentDescriptor_.createFamily(
+          ShadowNodeFamilyFragment{
+              .tag = 50000,
+              .surfaceId = surfaceId_,
+              .instanceHandle = nullptr,
+          }),
+      traits);
+  for (int i = 0; i < 32; ++i) {
+    auto children =
+        std::make_shared<std::vector<std::shared_ptr<const ShadowNode>>>(
+            std::vector<std::shared_ptr<const ShadowNode>>{std::move(current)});
+    current = std::make_shared<TestShadowNode>(
+        ShadowNodeFragment{.props = props, .children = std::move(children)},
+        componentDescriptor_.createFamily(
+            ShadowNodeFamilyFragment{
+                .tag = 50001 + i,
+                .surfaceId = surfaceId_,
+                .instanceHandle = nullptr,
+            }),
+        traits);
+  }
+
+  runOnSmallStackThread([&current, &leftWeak, &rightWeak]() {
+    current.reset();
+    EXPECT_TRUE(leftWeak.front().expired());
+    EXPECT_TRUE(leftWeak.back().expired());
+    EXPECT_TRUE(rightWeak.front().expired());
+    EXPECT_TRUE(rightWeak.back().expired());
+  });
+}
+
+TEST_F(ShadowNodeTest, destroysSharedChildrenListSafely) {
+  constexpr int kDepth = 20000;
+  std::vector<std::weak_ptr<const ShadowNode>> weakNodes;
+  auto rootA =
+      buildDeepTestTree(componentDescriptor_, surfaceId_, kDepth, &weakNodes);
+  auto rootB = rootA->clone({});
+
+  runOnSmallStackThread([&rootA]() { rootA.reset(); });
+  EXPECT_TRUE(weakNodes.front().expired());
+  EXPECT_FALSE(weakNodes[1].expired());
+  EXPECT_FALSE(weakNodes.back().expired());
+
+  runOnSmallStackThread([&rootB]() { rootB.reset(); });
+  EXPECT_TRUE(weakNodes[1].expired());
+  EXPECT_TRUE(weakNodes.back().expired());
 }
