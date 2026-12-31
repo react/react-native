@@ -162,6 +162,19 @@ static NSString *RCTAnimationNameForCurve(UIViewAnimationCurve curve)
   }
 }
 
+// Keyboard frames are documented to be in screen coordinates. After an iPad window is moved or resized with the
+// keyboard open, though, UIKit sends only the part of the keyboard over the window, already in the window's
+// coordinates. That part spans the window and, unlike a whole keyboard, ends above the bottom of the screen.
+static CGRect RCTConvertKeyboardFrameToWindow(CGRect frame, UIWindow *window)
+{
+  BOOL spansWindow = fabs(CGRectGetMinX(frame)) < 1 && fabs(frame.size.width - window.bounds.size.width) < 1;
+  BOOL reachesScreenBottom = CGRectGetMaxY(frame) > window.screen.bounds.size.height - 1;
+  if (!CGRectIsEmpty(frame) && spansWindow && !reachesScreenBottom) {
+    return frame;
+  }
+  return [window convertRect:frame fromCoordinateSpace:window.screen.coordinateSpace];
+}
+
 static NSDictionary *RCTParseKeyboardNotification(NSNotification *notification)
 {
   NSDictionary *userInfo = notification.userInfo;
@@ -173,8 +186,8 @@ static NSDictionary *RCTParseKeyboardNotification(NSNotification *notification)
   NSInteger isLocalUserInfoKey = [userInfo[UIKeyboardIsLocalUserInfoKey] integerValue];
 
   UIWindow *window = RCTKeyWindow();
-  beginFrame = [window convertRect:beginFrame fromCoordinateSpace:window.screen.coordinateSpace];
-  endFrame = [window convertRect:endFrame fromCoordinateSpace:window.screen.coordinateSpace];
+  beginFrame = RCTConvertKeyboardFrameToWindow(beginFrame, window);
+  endFrame = RCTConvertKeyboardFrameToWindow(endFrame, window);
 
   return @{
     @"startCoordinates" : RCTRectDictionaryValue(beginFrame),
