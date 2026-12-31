@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8090cd7084059525123f22ecc2028a2b>>
+ * @generated SignedSource<<ca404357862135ddaeeb1a0f824d1dd7>>
  */
 
 /**
@@ -410,6 +410,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool skipUnchangedChildrenInDifferentiator() override {
+    return false;
+  }
+
+  bool skipUnchangedOverflowInsetInLayout() override {
     return false;
   }
 

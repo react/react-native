@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<355c3aedf4bf117d8d5dc486a783b07f>>
+ * @generated SignedSource<<a0505567251ae3d430b2c319e866daa1>>
  */
 
 /**
@@ -120,6 +120,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
+  private var skipUnchangedOverflowInsetInLayoutCache: Boolean? = null
   private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
@@ -1094,6 +1095,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.skipUnchangedChildrenInDifferentiator()
       accessedFeatureFlags.add("skipUnchangedChildrenInDifferentiator")
       skipUnchangedChildrenInDifferentiatorCache = cached
+    }
+    return cached
+  }
+
+  override fun skipUnchangedOverflowInsetInLayout(): Boolean {
+    var cached = skipUnchangedOverflowInsetInLayoutCache
+    if (cached == null) {
+      cached = currentProvider.skipUnchangedOverflowInsetInLayout()
+      accessedFeatureFlags.add("skipUnchangedOverflowInsetInLayout")
+      skipUnchangedOverflowInsetInLayoutCache = cached
     }
     return cached
   }

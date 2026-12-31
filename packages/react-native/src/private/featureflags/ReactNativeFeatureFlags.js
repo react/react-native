@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<1479d64d497f679e52f39be83c183122>>
  * @flow strict
  * @noformat
  */
@@ -145,6 +145,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   skipActivityIdentityAssertionOnHostPause: Getter<boolean>,
   skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean>,
   skipUnchangedChildrenInDifferentiator: Getter<boolean>,
+  skipUnchangedOverflowInsetInLayout: Getter<boolean>,
   skipUnhandledImageLoadEventsAndroid: Getter<boolean>,
   syncAndroidClipBoundsWithOverflow: Getter<boolean>,
   traceTurboModulePromiseRejectionsOnAndroid: Getter<boolean>,
@@ -623,6 +624,10 @@ export const skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean> =
  * When a node changes, the differ leaves out its children that are unchanged in both trees instead of describing and comparing them.
  */
 export const skipUnchangedChildrenInDifferentiator: Getter<boolean> = createNativeFlagGetter('skipUnchangedChildrenInDifferentiator', false);
+/**
+ * Layout keeps the overflowInset of a node from its previous revision, instead of computing it again from its children, when neither the node nor its children changed.
+ */
+export const skipUnchangedOverflowInsetInLayout: Getter<boolean> = createNativeFlagGetter('skipUnchangedOverflowInsetInLayout', false);
 /**
  * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
  */

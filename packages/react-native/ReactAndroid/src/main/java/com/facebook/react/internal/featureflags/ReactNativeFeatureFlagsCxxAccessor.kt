@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f53bba8d300a31a45a98672d19ee0af0>>
+ * @generated SignedSource<<4e9a8184f9d470e8ba1b080b4df70dd4>>
  */
 
 /**
@@ -116,6 +116,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
   private var skipNativePropsForViewManagerWithDelegateAndroidCache: Boolean? = null
   private var skipUnchangedChildrenInDifferentiatorCache: Boolean? = null
+  private var skipUnchangedOverflowInsetInLayoutCache: Boolean? = null
   private var skipUnhandledImageLoadEventsAndroidCache: Boolean? = null
   private var syncAndroidClipBoundsWithOverflowCache: Boolean? = null
   private var traceTurboModulePromiseRejectionsOnAndroidCache: Boolean? = null
@@ -994,6 +995,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.skipUnchangedChildrenInDifferentiator()
       skipUnchangedChildrenInDifferentiatorCache = cached
+    }
+    return cached
+  }
+
+  override fun skipUnchangedOverflowInsetInLayout(): Boolean {
+    var cached = skipUnchangedOverflowInsetInLayoutCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.skipUnchangedOverflowInsetInLayout()
+      skipUnchangedOverflowInsetInLayoutCache = cached
     }
     return cached
   }

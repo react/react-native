@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<1b33b84b1c2832a498c20a4fee316866>>
  */
 
 /**
@@ -615,6 +615,12 @@ class ReactNativeFeatureFlagsJavaProvider
     return method(javaProvider_);
   }
 
+  bool skipUnchangedOverflowInsetInLayout() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("skipUnchangedOverflowInsetInLayout");
+    return method(javaProvider_);
+  }
+
   bool skipUnhandledImageLoadEventsAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("skipUnhandledImageLoadEventsAndroid");
@@ -1201,6 +1207,11 @@ bool JReactNativeFeatureFlagsCxxInterop::skipUnchangedChildrenInDifferentiator(
   return ReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::skipUnchangedOverflowInsetInLayout(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::skipUnchangedOverflowInsetInLayout();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::skipUnhandledImageLoadEventsAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid();
@@ -1605,6 +1616,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "skipUnchangedChildrenInDifferentiator",
         JReactNativeFeatureFlagsCxxInterop::skipUnchangedChildrenInDifferentiator),
+      makeNativeMethod(
+        "skipUnchangedOverflowInsetInLayout",
+        JReactNativeFeatureFlagsCxxInterop::skipUnchangedOverflowInsetInLayout),
       makeNativeMethod(
         "skipUnhandledImageLoadEventsAndroid",
         JReactNativeFeatureFlagsCxxInterop::skipUnhandledImageLoadEventsAndroid),

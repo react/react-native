@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d0535d80d333e464ab427a6ac95aa333>>
+ * @generated SignedSource<<9eeb941a8701fa8786fa8781630154ab>>
  */
 
 /**
@@ -517,6 +517,11 @@ bool NativeReactNativeFeatureFlags::skipNativePropsForViewManagerWithDelegateAnd
 bool NativeReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator();
+}
+
+bool NativeReactNativeFeatureFlags::skipUnchangedOverflowInsetInLayout(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::skipUnchangedOverflowInsetInLayout();
 }
 
 bool NativeReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid(

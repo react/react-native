@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2ac23d7a3c44f7b431f5f6d3e51b49b4>>
+ * @generated SignedSource<<e8231b7e6e22bb1b45203f4ebe8c1d6c>>
  */
 
 /**
@@ -909,6 +909,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::skipUnchangedChildrenInDifferentiator();
+  }
+
+  bool skipUnchangedOverflowInsetInLayout() override {
+    auto value = values_["skipUnchangedOverflowInsetInLayout"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::skipUnchangedOverflowInsetInLayout();
   }
 
   bool skipUnhandledImageLoadEventsAndroid() override {

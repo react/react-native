@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<44a9c2549a4ec1f261b0116001cfd77b>>
  */
 
 /**
@@ -605,6 +605,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun skipUnchangedChildrenInDifferentiator(): Boolean = accessor.skipUnchangedChildrenInDifferentiator()
+
+  /**
+   * Layout keeps the overflowInset of a node from its previous revision, instead of computing it again from its children, when neither the node nor its children changed.
+   */
+  @JvmStatic
+  public fun skipUnchangedOverflowInsetInLayout(): Boolean = accessor.skipUnchangedOverflowInsetInLayout()
 
   /**
    * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
