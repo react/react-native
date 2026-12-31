@@ -165,7 +165,11 @@ double NativeDOM::compareDocumentPosition(
       // Only the second is a document
       auto otherSurfaceId = otherNativeNodeReference.asNumber();
       shadowNode = getShadowNode(rt, nativeNodeReference);
-      otherShadowNode = getCurrentShadowTreeRevision(rt, otherSurfaceId);
+      // The id stays a double for the comparison below, so a fractional one
+      // still matches no surface. Only the lookup takes a SurfaceId, as the
+      // one at the top of this file already does.
+      otherShadowNode = getCurrentShadowTreeRevision(
+          rt, static_cast<SurfaceId>(otherSurfaceId));
 
       if (isRootShadowNode(*shadowNode)) {
         // If this is a root node, we just need to check if the other is its
