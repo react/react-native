@@ -10,10 +10,14 @@ package com.facebook.react.uimanager
 import android.annotation.SuppressLint
 import android.view.View
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.annotations.ReactProp
+import com.facebook.react.views.image.ReactImageManager
+import com.facebook.react.views.text.ReactTextViewManager
+import com.facebook.react.views.text.SelectableTextViewManager
 import com.facebook.react.views.view.ReactViewManager
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -45,15 +49,19 @@ class UIManagerModuleConstantsHelperTest {
   }
 
   @Test
-  fun nativeProps_withCoreGenericDelegateAndFlagDisabled_areGenerated() {
+  fun nativeProps_withCoreDelegateAndFlagDisabled_areGenerated() {
     assertThat(ReactViewManager().nativeProps).containsEntry("opacity", "number")
   }
 
+  @OptIn(UnstableReactNativeAPI::class)
   @Test
-  fun nativeProps_withCoreGenericDelegateAndFlagEnabled_areGenerated() {
+  fun nativeProps_withCoreDelegateAndFlagEnabled_areGenerated() {
     enableSkippingNativeProps()
 
     assertThat(ReactViewManager().nativeProps).containsEntry("opacity", "number")
+    assertThat(ReactTextViewManager().nativeProps).containsEntry("numberOfLines", "number")
+    assertThat(SelectableTextViewManager().nativeProps).containsEntry("numberOfLines", "number")
+    assertThat(ReactImageManager().nativeProps).containsEntry("blurRadius", "number")
   }
 
   @Test

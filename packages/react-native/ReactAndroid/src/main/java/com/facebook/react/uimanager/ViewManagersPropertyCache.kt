@@ -34,6 +34,17 @@ internal object ViewManagersPropertyCache {
   private val CLASS_PROPS_CACHE: MutableMap<Class<*>, Map<String, PropSetter>> = ConcurrentHashMap()
   private val EMPTY_PROPS_MAP: MutableMap<String, PropSetter> = HashMap()
 
+  /** Returns the exception thrown when setting [propName] on a view of [viewManager] fails. */
+  fun viewPropException(
+      propName: String,
+      viewManager: ViewManager<*, *>,
+      cause: Throwable,
+  ): JSApplicationIllegalArgumentException =
+      JSApplicationIllegalArgumentException(
+          "Error while updating property '$propName' of a view managed by: ${viewManager.name}",
+          cause,
+      )
+
   @JvmStatic
   fun clear() {
     CLASS_PROPS_CACHE.clear()
@@ -72,10 +83,7 @@ internal object ViewManagersPropertyCache {
         }
       } catch (t: Throwable) {
         FLog.e(ViewManager::class.java, "Error while updating prop $propName", t)
-        throw JSApplicationIllegalArgumentException(
-            "Error while updating property '$propName' of a view managed by: ${viewManager.name}",
-            t,
-        )
+        throw viewPropException(propName, viewManager, t)
       }
     }
 
