@@ -239,3 +239,44 @@ TEST(GeneratedPropsSetPropTest, cloneMatchesWithTheIteratorSetterOnAndOff) {
   EXPECT_EQ(iteratorSwipeRefresh[1]->colors.size(), 1);
   EXPECT_EQ(iteratorSwipeRefresh[2]->enabled, true);
 }
+
+TEST(
+    GeneratedPropsSetPropTest,
+    wrongTypeValueGivesTheDefaultLikeTheConstructor) {
+  // Each value has the wrong type for its prop. The constructor logs an error
+  // and uses the default for each; `setProp` must do the same, not throw,
+  // including for the `View` props that every codegen component inherits.
+  const auto updates = std::vector<folly::dynamic>{
+      folly::dynamic::object("opacity", 0.25)("nativeID", "a")("size", "large")(
+          "onClick", true)("width", 10)("borderTopLeftRadius", 4),
+      folly::dynamic::object("opacity", "half")("nativeID", 5)("size", 3)(
+          "onClick", "yes")("width", "wide")(
+          "accessibilityState", folly::dynamic::object("selected", "yes"))(
+          "borderTopLeftRadius", "round"),
+      folly::dynamic::object("opacity", 0.75),
+  };
+
+  std::vector<BuiltProps<ActivityIndicatorViewProps>> results;
+  ASSERT_NO_THROW(results = buildBothWays<ActivityIndicatorViewProps>(updates));
+  for (size_t i = 0; i < results.size(); i++) {
+    SCOPED_TRACE(i);
+    const auto& [constructed, set] = results[i];
+    EXPECT_EQ(set->opacity, constructed->opacity);
+    EXPECT_EQ(set->nativeId, constructed->nativeId);
+    EXPECT_EQ(set->accessibilityState, constructed->accessibilityState);
+    EXPECT_EQ(set->size, constructed->size);
+    EXPECT_TRUE(set->events == constructed->events);
+    EXPECT_TRUE(set->yogaStyle == constructed->yogaStyle);
+    EXPECT_EQ(set->borderRadii.topLeft, constructed->borderRadii.topLeft);
+  }
+  EXPECT_EQ(results[1].set->opacity, 1.0);
+  EXPECT_EQ(results[1].set->size, ActivityIndicatorViewSize::Small);
+  EXPECT_EQ(results[2].set->opacity, 0.75);
+
+  std::vector<std::shared_ptr<const ActivityIndicatorViewProps>> cloned;
+  ASSERT_NO_THROW(
+      cloned = cloneWithFlag<ActivityIndicatorViewComponentDescriptor>(
+          true, updates));
+  EXPECT_EQ(cloned[1]->opacity, 1.0);
+  EXPECT_EQ(cloned[2]->opacity, 0.75);
+}

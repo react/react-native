@@ -205,8 +205,8 @@ void AccessibilityProps::setProp(
   switch (hash) {
     RAW_SET_PROP_SWITCH_CASE_BASIC(accessible);
     case CONSTEXPR_RAW_PROPS_KEY_HASH("accessibilityState"): {
-      fromRawValue(
-          context, value, accessibilityState, defaults.accessibilityState);
+      accessibilityState = convertRawPropValue<decltype(accessibilityState)>(
+          context, value, "accessibilityState", defaults.accessibilityState);
       accessibilityTraits = deriveAccessibilityTraits(
           role, accessibilityRole, accessibilityState);
       return;

@@ -32,20 +32,16 @@ template <typename T>
 static inline const T getFieldValue(
     const PropsParserContext& context,
     const RawValue& value,
+    const char* propName,
     const T& defaultValue) {
-  if (value.hasValue()) {
-    T res;
-    fromRawValue(context, value, res);
-    return res;
-  }
-
-  return defaultValue;
+  return convertRawPropValue<T>(context, value, propName, defaultValue);
 }
 
-#define REBUILD_FIELD_SWITCH_CASE2(field, setter, fieldName)             \
-  case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldName): {                        \
-    yogaStyle.setter(getFieldValue(context, value, ygDefaults.field())); \
-    return;                                                              \
+#define REBUILD_FIELD_SWITCH_CASE2(field, setter, fieldName)           \
+  case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldName): {                      \
+    yogaStyle.setter(                                                  \
+        getFieldValue(context, value, fieldName, ygDefaults.field())); \
+    return;                                                            \
   }
 
 #define REBUILD_FIELD_SWITCH_CASE_YSP(field, setter) \
@@ -54,7 +50,8 @@ static inline const T getFieldValue(
 #define REBUILD_YG_FIELD_SWITCH_CASE_INDEXED(field, setter, index, fieldName) \
   case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldName): {                             \
     yogaStyle.setter(                                                         \
-        index, getFieldValue(context, value, ygDefaults.field(index)));       \
+        index,                                                                \
+        getFieldValue(context, value, fieldName, ygDefaults.field(index)));   \
     return;                                                                   \
   }
 
