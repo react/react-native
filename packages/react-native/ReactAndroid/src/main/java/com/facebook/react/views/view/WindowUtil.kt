@@ -123,6 +123,28 @@ internal fun Window.setStatusBarStyle(style: String?) {
   }
 }
 
+/**
+ * Returns the current style in the format [setStatusBarStyle] takes, read through the same API it
+ * writes with. WindowInsetsControllerCompat can't be used here: since androidx.core 1.18 it reads
+ * systemUiVisibility on API 30-34, which does not include what [setStatusBarStyle] has set.
+ */
+@Suppress("DEPRECATION")
+internal fun Window.getStatusBarStyle(): String {
+  val hasDarkIcons =
+      if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
+        insetsController?.let { controller ->
+          // Changes nothing as the mask is 0, but without it a style that comes from the theme is
+          // not returned.
+          controller.setSystemBarsAppearance(0, 0)
+          controller.systemBarsAppearance and WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS !=
+              0
+        } ?: false
+      } else {
+        decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR != 0
+      }
+  return if (hasDarkIcons) "dark-content" else "light-content"
+}
+
 @Suppress("DEPRECATION")
 private fun Window.statusBarHide() {
   if (!decorView.isAttachedToWindow) return

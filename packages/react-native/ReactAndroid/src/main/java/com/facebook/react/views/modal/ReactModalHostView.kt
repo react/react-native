@@ -59,7 +59,9 @@ import com.facebook.react.views.common.ContextUtils
 import com.facebook.react.views.view.ReactViewGroup
 import com.facebook.react.views.view.disableEdgeToEdge
 import com.facebook.react.views.view.enableEdgeToEdge
+import com.facebook.react.views.view.getStatusBarStyle
 import com.facebook.react.views.view.isEdgeToEdgeFeatureFlagOn
+import com.facebook.react.views.view.setStatusBarStyle
 import com.facebook.react.views.view.setStatusBarTranslucency
 
 internal fun getContentSizedPresentingBounds(decor: View): Rect {
@@ -636,8 +638,7 @@ public class ReactModalHostView(context: ThemedReactContext) :
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
       }
 
-      dialogWindowInsetsController.isAppearanceLightStatusBars =
-          activityWindowInsetsController.isAppearanceLightStatusBars
+      dialogWindow.setStatusBarStyle(activityWindow.getStatusBarStyle())
 
       activityWindow.decorView.rootWindowInsets?.let { insets ->
         val activityRootWindowInsets = WindowInsetsCompat.toWindowInsetsCompat(insets)
