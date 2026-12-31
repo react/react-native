@@ -304,6 +304,7 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
   if ([elements count] > 0) {
     elements[0].isAccessibilityElement =
         elements[0].accessibilityTraits & UIAccessibilityTraitLink || ![self isAccessibilityCoopted];
+    elements[0].accessibilityIdentifier = self.accessibilityIdentifier;
   }
   return elements;
 }
