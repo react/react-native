@@ -882,6 +882,140 @@ describe('VirtualizedList', () => {
     expect(onEndReached).toHaveBeenCalled();
   });
 
+  it('calls onEndReached within 2 visible lengths when onEndReachedThreshold is unset', async () => {
+    const ITEM_HEIGHT = 40;
+    const layout = {width: 300, height: 600};
+    const data = Array(100)
+      .fill()
+      .map((_, index) => ({key: `key-${index}`}));
+    const onEndReached = jest.fn();
+    const props = {
+      data,
+      initialNumToRender: 10,
+      windowSize: 10,
+      renderItem: ({item}) => <item value={item.key} />,
+      getItem: (items, index) => items[index],
+      getItemCount: items => items.length,
+      getItemLayout: (items, index) => ({
+        length: ITEM_HEIGHT,
+        offset: ITEM_HEIGHT * index,
+        index,
+      }),
+      onEndReached,
+    };
+
+    let component;
+    await act(() => {
+      component = create(<VirtualizedList {...props} />);
+    });
+    const instance = component.getInstance();
+
+    const scrollFromEnd = distanceFromEnd => {
+      instance._onScroll({
+        timeStamp: 1000,
+        nativeEvent: {
+          contentOffset: {
+            y: data.length * ITEM_HEIGHT - layout.height - distanceFromEnd,
+            x: 0,
+          },
+          layoutMeasurement: layout,
+          contentSize: {...layout, height: data.length * ITEM_HEIGHT},
+          zoomScale: 1,
+          contentInset: {right: 0, top: 0, left: 0, bottom: 0},
+        },
+      });
+      performAllBatches();
+    };
+
+    await act(() => {
+      instance._onLayout({nativeEvent: {layout, zoomScale: 1}});
+      instance._onContentSizeChange(300, data.length * ITEM_HEIGHT);
+      performAllBatches();
+    });
+
+    await act(() => {
+      // Default threshold is 2 visible lengths (2 * 600 = 1200).
+      scrollFromEnd(1300);
+    });
+    await advanceUntilLastCellIndexRendered(component, data.length - 1);
+    expect(onEndReached).not.toHaveBeenCalled();
+
+    await act(() => {
+      scrollFromEnd(1200);
+    });
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+    expect(onEndReached).toHaveBeenCalledWith({distanceFromEnd: 1200});
+  });
+
+  it('calls onStartReached within 2 visible lengths when onStartReachedThreshold is unset', async () => {
+    const ITEM_HEIGHT = 40;
+    const layout = {width: 300, height: 600};
+    const data = Array(100)
+      .fill()
+      .map((_, index) => ({key: `key-${index}`}));
+    const onStartReached = jest.fn();
+    const props = {
+      data,
+      initialNumToRender: 10,
+      windowSize: 10,
+      renderItem: ({item}) => <item value={item.key} />,
+      getItem: (items, index) => items[index],
+      getItemCount: items => items.length,
+      getItemLayout: (items, index) => ({
+        length: ITEM_HEIGHT,
+        offset: ITEM_HEIGHT * index,
+        index,
+      }),
+      onStartReached,
+    };
+
+    let component;
+    await act(() => {
+      component = create(<VirtualizedList {...props} />);
+    });
+    const instance = component.getInstance();
+
+    const scrollTo = offset => {
+      instance._onScroll({
+        timeStamp: 1000,
+        nativeEvent: {
+          contentOffset: {y: offset, x: 0},
+          layoutMeasurement: layout,
+          contentSize: {...layout, height: data.length * ITEM_HEIGHT},
+          zoomScale: 1,
+          contentInset: {right: 0, top: 0, left: 0, bottom: 0},
+        },
+      });
+      performAllBatches();
+    };
+
+    await act(() => {
+      instance._onLayout({nativeEvent: {layout, zoomScale: 1}});
+      instance._onContentSizeChange(300, data.length * ITEM_HEIGHT);
+      performAllBatches();
+    });
+
+    await act(() => {
+      // Scroll past the default 2 visible lengths threshold first, so the
+      // next call within the threshold is not deduplicated.
+      scrollTo(1500);
+    });
+    await advanceUntilFirstCellIndexRendered(component, 0);
+    onStartReached.mockClear();
+
+    await act(() => {
+      // Default threshold is 2 visible lengths (2 * 600 = 1200).
+      scrollTo(1300);
+    });
+    expect(onStartReached).not.toHaveBeenCalled();
+
+    await act(() => {
+      scrollTo(1200);
+    });
+    expect(onStartReached).toHaveBeenCalledTimes(1);
+    expect(onStartReached).toHaveBeenCalledWith({distanceFromStart: 1200});
+  });
+
   it('does not call onEndReached when onContentSizeChange happens after onLayout', async () => {
     const ITEM_HEIGHT = 40;
     const layout = {width: 300, height: 600};
@@ -3582,6 +3716,23 @@ async function advanceUntilLastCellIndexRendered(component, targetLastIndex) {
   }
 
   throw new Error(`Target last index ${targetLastIndex} not rendered`);
+}
+
+async function advanceUntilFirstCellIndexRendered(component, targetFirstIndex) {
+  const instance = component.getInstance();
+  const MAX_TIMER_STEPS = 20;
+
+  for (let step = 0; step < MAX_TIMER_STEPS; step++) {
+    if (instance.state.cellsAroundViewport.first === targetFirstIndex) {
+      return;
+    }
+
+    await act(() => {
+      performNextBatch();
+    });
+  }
+
+  throw new Error(`Target first index ${targetFirstIndex} not rendered`);
 }
 
 function performAllBatches() {
