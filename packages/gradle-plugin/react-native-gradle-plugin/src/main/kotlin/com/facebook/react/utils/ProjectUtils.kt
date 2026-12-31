@@ -111,6 +111,11 @@ internal object ProjectUtils {
   internal fun Project.reactNativeDir(extension: ReactExtension): String =
       extension.reactNativeDir.get().asFile.absolutePath
 
+  internal fun Project.isReactNativeBuiltFromSource(extension: ReactExtension): Boolean {
+    val reactNativeDir = extension.reactNativeDir.get().asFile.canonicalFile
+    return gradle.includedBuilds.any { it.projectDir.canonicalFile == reactNativeDir }
+  }
+
   internal fun Project.hasPropertySetToFalse(property: String): Boolean =
       this.hasProperty(property) && this.property(property).toString().toBoolean() == false
 }

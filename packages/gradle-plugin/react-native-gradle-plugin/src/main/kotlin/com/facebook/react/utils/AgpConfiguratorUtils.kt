@@ -51,6 +51,29 @@ internal object AgpConfiguratorUtils {
     project.pluginManager.withPlugin("com.android.application", action)
   }
 
+  /**
+   * Keeps libraries on the same ReactAndroid variant as a `debugOptimized` app. On `release`, they
+   * would make a build from source compile ReactAndroid a second time.
+   */
+  fun configureBuildTypesForLibraries(project: Project) {
+    project.extensions.getByType(LibraryAndroidComponentsExtension::class.java).finalizeDsl { ext ->
+      if (ext.buildFeatures.prefab != true || ext.buildTypes.findByName("debugOptimized") != null) {
+        return@finalizeDsl
+      }
+      ext.buildTypes.create("debugOptimized").apply {
+        initWith(ext.buildTypes.getByName("release"))
+        matchingFallbacks += listOf("release")
+        // AGP's default for `release`.
+        externalNativeBuild { cmake { arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo") } }
+      }
+      // `initWith` doesn't copy the source folders.
+      ext.sourceSets.getByName("debugOptimized").apply {
+        setRoot("src/release")
+        jniLibs.directories += ext.sourceSets.getByName("release").jniLibs.directories
+      }
+    }
+  }
+
   fun configureBuildConfigFieldsForApp(project: Project, extension: ReactExtension) {
     val action =
         Action<AppliedPlugin> {
