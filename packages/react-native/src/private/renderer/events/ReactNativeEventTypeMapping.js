@@ -31,21 +31,28 @@ type EventPropNames = {
 
 // Cache of already-resolved event types.
 const eventTypeToProps = new Map<string, EventPropNames>();
+const topLevelToEventTypeCache = new Map<string, string>();
 
 /**
  * Converts a topLevelType (e.g., "topPointerUp") to a DOM event type
  * (e.g., "pointerup"). Strips the "top" prefix and lowercases the result.
  */
 export function topLevelTypeToEventType(topLevelType: string): string {
+  const cached = topLevelToEventTypeCache.get(topLevelType);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let result = topLevelType;
   const fourthChar = topLevelType.charCodeAt(3);
   if (
     topLevelType.startsWith('top') &&
     fourthChar >= 65 /* A */ &&
     fourthChar <= 90 /* Z */
   ) {
-    return topLevelType.slice(3).toLowerCase();
+    result = topLevelType.slice(3).toLowerCase();
   }
-  return topLevelType;
+  topLevelToEventTypeCache.set(topLevelType, result);
+  return result;
 }
 
 function findEventPropNames(eventType: string): EventPropNames | null {
