@@ -18,6 +18,7 @@ import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.method.ArrowKeyMovementMethod;
 import android.text.method.LinkMovementMethod;
 import android.text.util.Linkify;
 import android.util.TypedValue;
@@ -81,7 +82,6 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
   private float mLetterSpacing;
   private int mLinkifyMaskType;
   private boolean mTextIsSelectable;
-  private boolean mNeedsSelectableRefresh;
   private boolean mShouldAdjustSpannableFontSize;
   private Overflow mOverflow = Overflow.VISIBLE;
 
@@ -142,7 +142,6 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
     mAdjustsFontSizeToFit = false;
     mLinkifyMaskType = 0;
     mTextIsSelectable = false;
-    mNeedsSelectableRefresh = false;
     mShouldAdjustSpannableFontSize = false;
     mEllipsizeLocation = TextUtils.TruncateAt.END;
     mFontSize = Float.NaN;
@@ -558,30 +557,18 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
     super.onAttachedToWindow();
 
     if (mTextIsSelectable) {
-      // Selection needs the view to be focusable in touch mode, which `setTextIsSelectable(true)`
-      // turns on, but props applied after it (such as `accessible`, through `setFocusable`) can
-      // turn it off again.
+      // Text set or laid out while the view has no window turns selection off in the Editor
+      // (`Editor.prepareCursorControllers`), and attaching doesn't turn it back on. Setting the
+      // movement method again re-runs that check without rebuilding the text layout, which
+      // `setTextIsSelectable` would do.
+      setMovementMethod(null);
+      setMovementMethod(ArrowKeyMovementMethod.getInstance());
+      // Props applied after `selectable` (such as `accessible`, through `setFocusable`) can turn
+      // off the focusability selection needs.
       setFocusableInTouchMode(true);
-      // Selection can also stop working after the view is re-attached, which turning
-      // `textIsSelectable` off and on again repairs. Both calls set the text again and rebuild its
-      // layout, so defer them to the first touch instead of doing them on every attach: a clipped
-      // list re-attaches each row that scrolls back into view, but few of them are touched.
-      mNeedsSelectableRefresh = true;
     } else {
       setTextIsSelectable(false);
     }
-  }
-
-  @Override
-  public boolean onTouchEvent(MotionEvent event) {
-    if (mNeedsSelectableRefresh && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-      mNeedsSelectableRefresh = false;
-      if (mTextIsSelectable) {
-        setTextIsSelectable(false);
-        setTextIsSelectable(true);
-      }
-    }
-    return super.onTouchEvent(event);
   }
 
   @Override

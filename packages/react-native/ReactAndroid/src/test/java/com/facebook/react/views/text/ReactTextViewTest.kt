@@ -7,6 +7,7 @@
 
 package com.facebook.react.views.text
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -20,9 +21,10 @@ import android.text.TextUtils
 import android.text.style.ReplacementSpan
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.MotionEvent
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import com.facebook.react.bridge.JavaOnlyArray
@@ -36,6 +38,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -298,32 +301,32 @@ class ReactTextViewTest {
   }
 
   @Test
-  fun firstTouchAfterAttachRefreshesSelectableTextOnce() {
+  fun selectionWorksWhenTextWasLaidOutBeforeTheViewHadAWindow() {
+    val container = windowContainer()
     val view = selectableTextView()
-    view.onAttachedToWindow()
-    val layout = view.layout
 
-    view.touchDown()
-    val refreshedLayout = view.layout
+    container.addView(view)
 
-    assertThat(refreshedLayout).isNotSameAs(layout)
-    assertThat(view.isTextSelectable).isTrue()
-    assertThat(view.isFocusableInTouchMode).isTrue()
-    assertThat(view.isLongClickable).isTrue()
-
-    view.touchDown()
-
-    assertThat(view.layout).isSameAs(refreshedLayout)
+    assertSelectAllWorks(view)
   }
 
   @Test
-  fun touchWithoutAttachDoesNotRefreshSelectableText() {
+  fun selectionWorksAfterTheViewIsReattachedToAWindow() {
+    val container = windowContainer()
     val view = selectableTextView()
-    val layout = view.layout
+    container.addView(view)
+    // A row scrolled out of a clipped list is detached, and can be updated while it is.
+    container.removeView(view)
+    view.setText(textUpdate(SpannableString("Updated selectable text"), textAttributes()))
+    view.measure(
+        View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(60, View.MeasureSpec.EXACTLY),
+    )
+    view.layout(0, 0, 200, 60)
 
-    view.touchDown()
+    container.addView(view)
 
-    assertThat(view.layout).isSameAs(layout)
+    assertSelectAllWorks(view)
   }
 
   private fun selectableTextView(): ReactTextView {
@@ -338,13 +341,21 @@ class ReactTextViewTest {
     return view
   }
 
-  private fun View.touchDown() {
-    val down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
-    onTouchEvent(down)
-    down.recycle()
-    val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 10f, 10f, 0)
-    onTouchEvent(cancel)
-    cancel.recycle()
+  private fun windowContainer(): FrameLayout {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val container = FrameLayout(activity)
+    activity.setContentView(container)
+    return container
+  }
+
+  private fun assertSelectAllWorks(view: ReactTextView) {
+    // Ctrl+A, like accessibility selection and the selection handles, only works when the Editor
+    // has selection turned on.
+    val ctrlA = KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, 0, KeyEvent.META_CTRL_ON)
+
+    assertThat(view.onKeyShortcut(KeyEvent.KEYCODE_A, ctrlA)).isTrue()
+    assertThat(view.selectionStart).isEqualTo(0)
+    assertThat(view.selectionEnd).isEqualTo(view.text.length)
   }
 
   private fun layoutAndDraw(view: TestReactTextView, width: Int, height: Int) {
