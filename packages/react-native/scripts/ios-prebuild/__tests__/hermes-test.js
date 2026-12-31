@@ -86,6 +86,46 @@ it.each(['0'.repeat(64), 'not a checksum'])(
   },
 );
 
+it.each([
+  ['recovers after a connection timeout', 'UND_ERR_CONNECT_TIMEOUT', 2, true],
+  ['stops after a second temporary DNS failure', 'EAI_AGAIN', 2, false],
+  ['does not retry certificate errors', 'CERT_HAS_EXPIRED', 1, false],
+  ['does not retry a missing archive', null, 1, false],
+])('%s', async (_name, code, expectedAttempts, recovers) => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    ENTERPRISE_REPOSITORY: 'https://example.test/maven2',
+  });
+  const fetchFixture = fetch.getMockImplementation();
+  let attempts = 0;
+  fetch.mockImplementation(async (url, options) => {
+    if (options?.method !== 'HEAD' && url.endsWith('.tar.gz')) {
+      attempts++;
+      if (!recovers || attempts === 1) {
+        if (code == null) {
+          return {ok: false, status: 404, statusText: 'Not Found'};
+        }
+        throw new TypeError('fetch failed', {
+          cause: Object.assign(new Error(code), {code}),
+        });
+      }
+    }
+    return fetchFixture(url, options);
+  });
+
+  const result = prepareHermesArtifactsAsync('1000.0.0', 'Debug');
+  if (recovers) {
+    await result;
+    expect(execFileSync).toHaveBeenCalledTimes(1);
+  } else {
+    await expect(result).rejects.toThrow(
+      'No repository supplied a verified Hermes archive',
+    );
+    expect(execFileSync).not.toHaveBeenCalled();
+  }
+  expect(attempts).toBe(expectedAttempts);
+});
+
 it('fails closed if the checksum cannot be downloaded', async () => {
   fetch.mockImplementation(async (url, options) => {
     if (options?.method === 'HEAD') return {status: 200};
