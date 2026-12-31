@@ -12,8 +12,9 @@ import type VirtualizedList from './VirtualizedList';
 
 import * as React from 'react';
 import {createContext, useContext, useMemo} from 'react';
+import {useModalLayer} from 'react-native/Libraries/Modal/ModalLayer';
 
-type Context = Readonly<{
+export type Context = Readonly<{
   cellKey: ?string,
   getScrollMetrics: () => {
     contentLength: number,
@@ -34,6 +35,9 @@ type Context = Readonly<{
   }) => void,
   unregisterAsNestedChild: (v: {ref: VirtualizedList}) => void,
   getCellVisibilityByKey?: (cellKey: string) => ?boolean,
+  // Enclosing `Modal` layer so a list inside a `Modal` ignores a parent list
+  // behind it; typed `unknown` to keep `ModalLayer` out of the public API
+  modalLayer?: unknown,
   ...
 }>;
 
@@ -44,7 +48,7 @@ if (__DEV__) {
 }
 
 /**
- * Resets the context. Intended for use by portal-like components (e.g. Modal).
+ * Resets the context. Intended for use by portal-like components.
  */
 export function VirtualizedListContextResetter({
   children,
@@ -60,14 +64,21 @@ export function VirtualizedListContextResetter({
 
 /**
  * Sets the context with memoization. Intended to be used by `VirtualizedList`.
+ *
+ * Also reads the enclosing `Modal` layer and passes it to `renderContents`,
+ * which class-based `VirtualizedList` uses instead of `children` so it
+ * receives the layer without an extra wrapper component.
  */
 export function VirtualizedListContextProvider({
   children,
+  renderContents,
   value,
 }: {
-  children: React.Node,
+  children?: React.Node,
+  renderContents?: (modalLayer: unknown) => React.Node,
   value: Context,
 }): React.Node {
+  const modalLayer = useModalLayer();
   // Avoid setting a newly created context object if the values are identical.
   const context = useMemo(
     () => ({
@@ -78,6 +89,7 @@ export function VirtualizedListContextProvider({
       registerAsNestedChild: value.registerAsNestedChild,
       unregisterAsNestedChild: value.unregisterAsNestedChild,
       getCellVisibilityByKey: value.getCellVisibilityByKey,
+      modalLayer,
     }),
     [
       value.getScrollMetrics,
@@ -86,11 +98,12 @@ export function VirtualizedListContextProvider({
       value.registerAsNestedChild,
       value.unregisterAsNestedChild,
       value.getCellVisibilityByKey,
+      modalLayer,
     ],
   );
   return (
     <VirtualizedListContext.Provider value={context}>
-      {children}
+      {renderContents != null ? renderContents(modalLayer) : children}
     </VirtualizedListContext.Provider>
   );
 }
