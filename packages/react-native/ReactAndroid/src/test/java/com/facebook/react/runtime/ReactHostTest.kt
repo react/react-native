@@ -17,7 +17,9 @@ import com.facebook.react.devsupport.ReleaseDevSupportManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlagsDefaults
+import com.facebook.react.modules.deviceinfo.DeviceInfoModule
 import com.facebook.react.runtime.internal.bolts.Task
+import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.events.BlackHoleEventDispatcher
 import com.facebook.testutils.shadows.ShadowSoLoader
 import org.assertj.core.api.Assertions.assertThat
@@ -167,5 +169,21 @@ class ReactHostTest {
     assertThat(reactHost.lifecycleState).isEqualTo(LifecycleState.BEFORE_RESUME)
     reactHost.onHostDestroy(activityController.get())
     assertThat(reactHost.lifecycleState).isEqualTo(LifecycleState.BEFORE_CREATE)
+  }
+
+  @Test
+  fun onConfigurationChanged_updatesTheFontScaleSentToJs() {
+    reactHost.start()
+    val activity = activityController.get()
+    val reactContext = checkNotNull(reactHost.currentReactContext)
+    whenever(reactContext.resources).thenReturn(activity.resources)
+    val deviceInfoModule = mock<DeviceInfoModule>()
+    whenever(reactContext.getNativeModule(DeviceInfoModule::class.java))
+        .thenReturn(deviceInfoModule)
+
+    DisplayMetricsHolder.initDisplayMetrics(activity)
+    reactHost.onConfigurationChanged(activity)
+
+    verify(deviceInfoModule).updateFontScale()
   }
 }
