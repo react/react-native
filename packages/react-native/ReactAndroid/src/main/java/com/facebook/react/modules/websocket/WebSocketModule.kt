@@ -419,11 +419,11 @@ public class WebSocketModule(context: ReactApplicationContext) :
 
     /** Map a WebSocket URI's scheme to its HTTP(S) equivalent, e.g. "wss" -> "https". */
     private fun httpSchemeFor(requestURI: URI): String =
-        when (requestURI.scheme) {
+        when (requestURI.scheme?.lowercase(java.util.Locale.ROOT)) {
           "wss" -> "https"
           "ws" -> "http"
           "http",
-          "https" -> requestURI.scheme
+          "https" -> requestURI.scheme.lowercase(java.util.Locale.ROOT)
           else -> ""
         }
 

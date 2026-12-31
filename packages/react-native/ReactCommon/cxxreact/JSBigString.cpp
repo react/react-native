@@ -15,12 +15,18 @@
 #include <folly/portability/Unistd.h>
 
 #include <cstring>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 
 namespace facebook::react {
 
 JSBigFileString::JSBigFileString(int fd, size_t size, off_t offset /*= 0*/)
     : m_fd{-1}, m_data{nullptr} {
+  if (offset < 0) {
+    throw std::invalid_argument(
+        "JSBigFileString::JSBigFileString - Offset must be non-negative");
+  }
   m_fd = dup(fd);
 
   if (m_fd == -1) {
@@ -40,7 +46,14 @@ JSBigFileString::JSBigFileString(int fd, size_t size, off_t offset /*= 0*/)
 
     m_mapOff = static_cast<off_t>(d.quot) * ps;
     m_pageOff = static_cast<off_t>(d.rem);
-    m_size = size + m_pageOff;
+    if (size >
+        std::numeric_limits<size_t>::max() - static_cast<size_t>(m_pageOff)) {
+      folly::fileops::close(m_fd);
+      m_fd = -1;
+      throw std::overflow_error(
+          "JSBigFileString::JSBigFileString - Size plus page offset overflows");
+    }
+    m_size = size + static_cast<size_t>(m_pageOff);
   } else {
     m_mapOff = 0;
     m_pageOff = 0;
@@ -109,7 +122,16 @@ std::unique_ptr<const JSBigFileString> JSBigFileString::fromPath(
     throw std::runtime_error(message.c_str());
   }
 
-  auto ptr = std::make_unique<const JSBigFileString>(fd, fileInfo.st_size);
+  if (fileInfo.st_size < 0) {
+    const std::string message =
+        "JSBigFileString::fromPath - Negative bundle file size: " + sourceURL;
+    LOG(ERROR) << message;
+    folly::fileops::close(fd);
+    throw std::runtime_error(message.c_str());
+  }
+
+  auto ptr = std::make_unique<const JSBigFileString>(
+      fd, static_cast<size_t>(fileInfo.st_size));
   CHECK(folly::fileops::close(fd) == 0);
   return ptr;
 }

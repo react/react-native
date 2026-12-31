@@ -156,12 +156,13 @@ void NetworkReporter::reportResponseStart(
       // TODO(T238364329): All relative values in timingData should be based on
       // fetchStart, once implemented.
       auto requestStart = it->second.requestStart;
+      auto connectStart = it->second.connectStart.value_or(now);
       timingData["requestTime"] = requestStart.toDOMHighResTimeStamp() / 1000;
       timingData["sendStart"] = 0;
       timingData["sendEnd"] =
-          (*it->second.connectStart - requestStart).toDOMHighResTimeStamp();
+          (connectStart - requestStart).toDOMHighResTimeStamp();
       timingData["receiveHeadersStart"] =
-          (*it->second.connectStart - requestStart).toDOMHighResTimeStamp();
+          (connectStart - requestStart).toDOMHighResTimeStamp();
       timingData["receiveHeadersEnd"] =
           (now - requestStart).toDOMHighResTimeStamp();
     }

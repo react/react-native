@@ -39,7 +39,7 @@
     NSString *key = [line substringToIndex:location];
     NSString *value = [[line substringFromIndex:location + 1]
         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    [headers setValue:value forKey:key];
+    headers[key] = value;
   }
   return headers;
 }
@@ -84,6 +84,11 @@
 - (BOOL)readAllPartsWithCompletionCallback:(RCTMultipartCallback)callback
                           progressCallback:(RCTMultipartProgressCallback)progressCallback
 {
+  if (_boundary.length == 0 ||
+      [_boundary rangeOfCharacterFromSet:[NSCharacterSet newlineCharacterSet]].location != NSNotFound) {
+    return NO;
+  }
+
   NSInteger chunkStart = 0;
   NSInteger bytesSeen = 0;
 
@@ -99,68 +104,70 @@
   uint8_t buffer[bufferLen];
 
   [_stream open];
-  while (true) {
-    BOOL isCloseDelimiter = NO;
-    // Search only a subset of chunk that we haven't seen before + few bytes
-    // to allow for the edge case when the delimiter is cut by read call
-    NSInteger searchStart = MAX(bytesSeen - (NSInteger)closeDelimiter.length, chunkStart);
-    NSRange remainingBufferRange = NSMakeRange(searchStart, content.length - searchStart);
+  @try {
+    while (true) {
+      BOOL isCloseDelimiter = NO;
+      // Search only a subset of chunk that we haven't seen before + few bytes
+      // to allow for the edge case when the delimiter is cut by read call
+      NSInteger searchStart = MAX(bytesSeen - (NSInteger)closeDelimiter.length, chunkStart);
+      NSRange remainingBufferRange = NSMakeRange(searchStart, content.length - searchStart);
 
-    // Check for delimiters.
-    NSRange range = [content rangeOfData:delimiter options:0 range:remainingBufferRange];
-    if (range.location == NSNotFound) {
-      isCloseDelimiter = YES;
-      range = [content rangeOfData:closeDelimiter options:0 range:remainingBufferRange];
-    }
+      // Check for delimiters.
+      NSRange range = [content rangeOfData:delimiter options:0 range:remainingBufferRange];
+      if (range.location == NSNotFound) {
+        isCloseDelimiter = YES;
+        range = [content rangeOfData:closeDelimiter options:0 range:remainingBufferRange];
+      }
 
-    if (range.location == NSNotFound) {
-      if (currentHeaders == nil) {
-        // Check for the headers delimiter.
-        NSData *headersMarker = [CRLF CRLF dataUsingEncoding:NSUTF8StringEncoding];
-        NSRange headersRange = [content rangeOfData:headersMarker options:0 range:remainingBufferRange];
-        if (headersRange.location != NSNotFound) {
-          NSData *headersData = [content subdataWithRange:NSMakeRange(chunkStart, headersRange.location - chunkStart)];
-          currentHeadersLength = headersData.length;
-          currentHeaders = [self parseHeaders:headersData];
+      if (range.location == NSNotFound) {
+        if (currentHeaders == nil) {
+          // Check for the headers delimiter.
+          NSData *headersMarker = [CRLF CRLF dataUsingEncoding:NSUTF8StringEncoding];
+          NSRange headersRange = [content rangeOfData:headersMarker options:0 range:remainingBufferRange];
+          if (headersRange.location != NSNotFound) {
+            NSData *headersData =
+                [content subdataWithRange:NSMakeRange(chunkStart, headersRange.location - chunkStart)];
+            currentHeadersLength = headersData.length;
+            currentHeaders = [self parseHeaders:headersData];
+          }
+        } else {
+          // When headers are loaded start sending progress callbacks.
+          NSUInteger reportedLength =
+              content.length > currentHeadersLength ? content.length - currentHeadersLength : 0;
+          [self emitProgress:currentHeaders contentLength:reportedLength final:NO callback:progressCallback];
         }
-      } else {
-        // When headers are loaded start sending progress callbacks.
-        [self emitProgress:currentHeaders
-             contentLength:content.length - currentHeadersLength
-                     final:NO
-                  callback:progressCallback];
+
+        bytesSeen = content.length;
+        NSInteger bytesRead = [_stream read:buffer maxLength:bufferLen];
+        if (bytesRead <= 0 || _stream.streamError) {
+          return NO;
+        }
+        [content appendBytes:buffer length:bytesRead];
+        continue;
       }
 
-      bytesSeen = content.length;
-      NSInteger bytesRead = [_stream read:buffer maxLength:bufferLen];
-      if (bytesRead <= 0 || _stream.streamError) {
-        return NO;
+      NSInteger chunkEnd = range.location;
+      NSInteger length = chunkEnd - chunkStart;
+      bytesSeen = chunkEnd;
+
+      // Ignore preamble
+      if (chunkStart > 0) {
+        NSData *chunk = [content subdataWithRange:NSMakeRange(chunkStart, length)];
+        NSUInteger reportedLength = chunk.length > currentHeadersLength ? chunk.length - currentHeadersLength : 0;
+        [self emitProgress:currentHeaders contentLength:reportedLength final:YES callback:progressCallback];
+        [self emitChunk:chunk headers:currentHeaders callback:callback done:isCloseDelimiter];
+        currentHeaders = nil;
+        currentHeadersLength = 0;
       }
-      [content appendBytes:buffer length:bytesRead];
-      continue;
+
+      if (isCloseDelimiter) {
+        return YES;
+      }
+
+      chunkStart = chunkEnd + delimiter.length;
     }
-
-    NSInteger chunkEnd = range.location;
-    NSInteger length = chunkEnd - chunkStart;
-    bytesSeen = chunkEnd;
-
-    // Ignore preamble
-    if (chunkStart > 0) {
-      NSData *chunk = [content subdataWithRange:NSMakeRange(chunkStart, length)];
-      [self emitProgress:currentHeaders
-           contentLength:chunk.length - currentHeadersLength
-                   final:YES
-                callback:progressCallback];
-      [self emitChunk:chunk headers:currentHeaders callback:callback done:isCloseDelimiter];
-      currentHeaders = nil;
-      currentHeadersLength = 0;
-    }
-
-    if (isCloseDelimiter) {
-      return YES;
-    }
-
-    chunkStart = chunkEnd + delimiter.length;
+  } @finally {
+    [_stream close];
   }
 }
 

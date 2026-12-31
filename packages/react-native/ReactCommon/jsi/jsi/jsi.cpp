@@ -246,7 +246,11 @@ bool isAllASCII(const char16_t* utf16, size_t length) {
 std::string getUtf16CodeUnitString(const char16_t* utf16, size_t length) {
   // Every character will need 4 hex digits + the character escape "\u".
   // Plus 2 character for the opening and closing single quote.
-  std::string s = std::string(6 * length + 2, 0);
+  std::string s;
+  if (length > (s.max_size() - 2) / 6) {
+    throw JSINativeException("UTF-16 string length exceeds maximum capacity");
+  }
+  s.assign(6 * length + 2, 0);
   s.front() = '\'';
 
   for (size_t i = 0; i != length; ++i) {

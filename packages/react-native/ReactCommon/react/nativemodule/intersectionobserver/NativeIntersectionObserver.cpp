@@ -38,6 +38,10 @@ jsi::Object tokenFromShadowNodeFamily(
 ShadowNodeFamily::Shared shadowNodeFamilyFromToken(
     jsi::Runtime& runtime,
     jsi::Object token) {
+  if (!token.hasNativeState<ShadowNodeFamily>(runtime)) {
+    throw jsi::JSError(
+        runtime, "Expected a valid IntersectionObserver target token");
+  }
   return token.getNativeState<ShadowNodeFamily>(runtime);
 }
 

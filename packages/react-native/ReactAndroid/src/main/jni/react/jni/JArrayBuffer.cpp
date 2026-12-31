@@ -8,6 +8,7 @@
 #include "JArrayBuffer.h"
 
 #include <cstring>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -90,6 +91,9 @@ jni::local_ref<JArrayBuffer::javaobject> JArrayBuffer::createUnowned(
 jni::local_ref<JArrayBuffer::javaobject> JArrayBuffer::createOwned(
     const void* bytes,
     size_t size) {
+  if (size > static_cast<size_t>(std::numeric_limits<jint>::max())) {
+    throw std::length_error("ArrayBuffer size exceeds maximum jint capacity");
+  }
   auto byteBuffer = jni::JByteBuffer::allocateDirect(static_cast<jint>(size));
   if (size > 0 && bytes != nullptr) {
     // @lint-ignore CLANGSECURITY facebook-security-vulnerable-memcpy

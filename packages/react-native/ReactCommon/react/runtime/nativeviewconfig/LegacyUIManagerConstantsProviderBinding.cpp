@@ -20,7 +20,7 @@ void install(
                           const jsi::Value* /*arguments*/,
                           size_t count) -> jsi::Value {
     if (count != 0) {
-      throw new jsi::JSError(runtime, "0 arguments expected.");
+      throw jsi::JSError(runtime, "0 arguments expected.");
     }
     return provider(runtime);
   };
@@ -42,11 +42,11 @@ void install(
                           const jsi::Value* args,
                           size_t count) -> jsi::Value {
     if (count != 1) {
-      throw new jsi::JSError(runtime, "1 argument expected.");
+      throw jsi::JSError(runtime, "1 argument expected.");
     }
 
     if (!args[0].isString()) {
-      throw new jsi::JSError(runtime, "First argument must be string.");
+      throw jsi::JSError(runtime, "First argument must be string.");
     }
 
     return provider(runtime, args[0].asString(runtime).utf8(runtime));

@@ -88,7 +88,8 @@ static NSString *RCTGenerateFormBoundary()
 
   for (NSUInteger i = 0; i < _parts.count; i++) {
     NSString *uri = _parts[i][@"uri"];
-    if (uri && [[uri substringToIndex:@"ph:".length] caseInsensitiveCompare:@"ph:"] == NSOrderedSame) {
+    if ([uri isKindOfClass:[NSString class]] && uri.length >= @"ph:".length &&
+        [[uri substringToIndex:@"ph:".length] caseInsensitiveCompare:@"ph:"] == NSOrderedSame) {
       uri = [RCTNetworkingPHUploadHackScheme stringByAppendingString:[uri substringFromIndex:@"ph".length]];
       NSMutableDictionary *mutableDict = [_parts[i] mutableCopy];
       mutableDict[@"uri"] = uri;
@@ -124,7 +125,14 @@ static NSString *RCTGenerateFormBoundary()
     headers[@"content-type"] = partContentType;
   }
   [headers enumerateKeysAndObjectsUsingBlock:^(NSString *parameterKey, NSString *parameterValue, BOOL *stop) {
-    [self->_multipartBody appendData:[[NSString stringWithFormat:@"%@: %@\r\n", parameterKey, parameterValue]
+    NSCharacterSet *forbidden = [NSCharacterSet characterSetWithCharactersInString:@"\r\n"];
+    NSString *safeKey = [[[parameterKey componentsSeparatedByCharactersInSet:forbidden] componentsJoinedByString:@""]
+        stringByReplacingOccurrencesOfString:@"\0"
+                                  withString:@""];
+    NSString *safeValue = [[[parameterValue componentsSeparatedByCharactersInSet:forbidden] componentsJoinedByString:@""]
+        stringByReplacingOccurrencesOfString:@"\0"
+                                  withString:@""];
+    [self->_multipartBody appendData:[[NSString stringWithFormat:@"%@: %@\r\n", safeKey, safeValue]
                                          dataUsingEncoding:NSUTF8StringEncoding]];
   }];
 
@@ -430,6 +438,9 @@ RCT_EXPORT_MODULE()
   NSString *base64String = [RCTConvert NSString:query[@"base64"]];
   if (base64String) {
     NSData *data = [[NSData alloc] initWithBase64EncodedString:base64String options:0];
+    if (data == nil) {
+      return callback(RCTErrorWithMessage(@"Invalid base64 string in request body"), nil);
+    }
     return callback(nil, @{@"body" : data});
   }
   NSURLRequest *request = [RCTConvert NSURLRequest:query[@"uri"]];
@@ -500,7 +511,7 @@ RCT_EXPORT_MODULE()
 
       NSUInteger removedBytes = 1;
 
-      while (removedBytes < maxCharLength) {
+      while (removedBytes < maxCharLength && removedBytes <= currentCarryData.length) {
         encodedResponse = [[NSString alloc]
             initWithData:[currentCarryData subdataWithRange:NSMakeRange(0, currentCarryData.length - removedBytes)]
                 encoding:encoding];

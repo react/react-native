@@ -67,7 +67,11 @@ BlobModuleJSIBindings::getBindingsInstaller(
                     jsi::Runtime& rt,
                     const jsi::Value& /*thisVal*/,
                     const jsi::Value* args,
-                    size_t /*count*/) {
+                    size_t count) {
+                  if (count < 1 || !args[0].isString()) {
+                    throw jsi::JSError(
+                        rt, "__blobCollectorProvider expects a string blobId");
+                  }
                   // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
                   auto blobId = args[0].asString(rt).utf8(rt);
                   auto blobCollector =

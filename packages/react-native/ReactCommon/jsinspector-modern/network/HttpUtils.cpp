@@ -8,6 +8,7 @@
 #include "HttpUtils.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace facebook::react::jsinspector_modern {
 
@@ -153,7 +154,10 @@ std::string mimeTypeFromHeaders(
   for (const auto& [name, value] : headers) {
     std::string lowerName = name;
     std::transform(
-        lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
+        lowerName.begin(),
+        lowerName.end(),
+        lowerName.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (lowerName == "content-type") {
       // Parse MIME type (discarding any parameters after ";") from the
       // Content-Type header

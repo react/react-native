@@ -36,7 +36,7 @@ inline void truncateToValidUTF8(std::vector<char> &buffer)
     // the number of continuation bytes following it.
     while ((buffer[length - continuationBytes - 1] & 0b11000000) != 0b11000000) {
       continuationBytes++;
-      if (continuationBytes > 3 || continuationBytes >= length - 1) {
+      if (continuationBytes > 3 || continuationBytes >= length) {
         throw std::runtime_error("Invalid UTF-8 sequence");
       }
     }

@@ -107,6 +107,11 @@ module.exports = {
     assumeNonnull: boolean = false,
     headerPrefix?: string,
   ): FilesOutput {
+    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(libraryName)) {
+      throw new Error(
+        `Invalid libraryName "${libraryName}": must match /^[A-Za-z_][A-Za-z0-9_-]*$/`,
+      );
+    }
     const nativeModules = getModules(schema);
     const modules = Object.keys(nativeModules)
       .filter(hasteModuleName => {

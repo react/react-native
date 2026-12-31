@@ -184,7 +184,8 @@ RCT_EXPORT_MODULE()
   NSString *scheme = [URL scheme];
   if (canOpen) {
     resolve(@YES);
-  } else if (![[scheme lowercaseString] hasPrefix:@"http"] && ![[scheme lowercaseString] hasPrefix:@"https"]) {
+  } else if (![[scheme lowercaseString] isEqualToString:@"http"] &&
+             ![[scheme lowercaseString] isEqualToString:@"https"]) {
     // On iOS 9 and above canOpenURL returns NO without a helpful error.
     // Check if a custom scheme is being used, and if it exists in LSApplicationQueriesSchemes
     NSArray *querySchemes = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"LSApplicationQueriesSchemes"];

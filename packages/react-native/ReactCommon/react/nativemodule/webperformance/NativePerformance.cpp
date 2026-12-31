@@ -368,14 +368,11 @@ void NativePerformance::observe(
 }
 
 void NativePerformance::disconnect(jsi::Runtime& rt, jsi::Object observerObj) {
-  auto observerWrapper = std::dynamic_pointer_cast<PerformanceObserverWrapper>(
-      observerObj.getNativeState(rt));
-
-  if (!observerWrapper) {
+  auto observer = tryGetObserver(rt, observerObj);
+  if (!observer) {
     return;
   }
 
-  auto observer = observerWrapper->observer;
   observer->disconnect();
 }
 
@@ -383,14 +380,11 @@ std::vector<NativePerformanceEntry> NativePerformance::takeRecords(
     jsi::Runtime& rt,
     jsi::Object observerObj,
     bool sort) {
-  auto observerWrapper = std::dynamic_pointer_cast<PerformanceObserverWrapper>(
-      observerObj.getNativeState(rt));
-
-  if (!observerWrapper) {
+  auto observer = tryGetObserver(rt, observerObj);
+  if (!observer) {
     return {};
   }
 
-  auto observer = observerWrapper->observer;
   auto records = observer->takeRecords();
   if (sort) {
     sortEntries(records);

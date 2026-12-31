@@ -35,6 +35,7 @@ import java.nio.charset.Charset
 import java.util.ArrayList
 import java.util.Arrays
 import java.util.HashMap
+import java.util.Locale
 import java.util.UUID
 import okhttp3.MediaType
 import okhttp3.RequestBody
@@ -69,7 +70,7 @@ public class BlobModule(reactContext: ReactApplicationContext) :
   internal val networkingUriHandler =
       object : NetworkingModule.UriHandler {
         override fun supports(uri: Uri, responseType: String): Boolean {
-          val scheme = uri.scheme
+          val scheme = uri.scheme?.lowercase(Locale.ROOT)
           val isRemote = scheme == "http" || scheme == "https"
           return !isRemote && responseType == "blob"
         }
@@ -171,11 +172,11 @@ public class BlobModule(reactContext: ReactApplicationContext) :
     var size = -1
     val offsetParam = uri.getQueryParameter("offset")
     if (offsetParam != null) {
-      offset = offsetParam.toInt()
+      offset = offsetParam.toIntOrNull() ?: return null
     }
     val sizeParam = uri.getQueryParameter("size")
     if (sizeParam != null) {
-      size = sizeParam.toInt()
+      size = sizeParam.toIntOrNull() ?: return null
     }
     return resolve(blobId, offset, size)
   }
@@ -186,9 +187,12 @@ public class BlobModule(reactContext: ReactApplicationContext) :
       if (data == null) {
         return null
       }
-      var newSize = size
-      if (newSize == -1) {
-        newSize = data.size - offset
+      if (offset < 0 || offset > data.size) {
+        return null
+      }
+      val newSize = if (size == -1) data.size - offset else size
+      if (newSize < 0 || newSize > data.size - offset) {
+        return null
       }
       if (offset > 0 || newSize != data.size) {
         return Arrays.copyOfRange(data, offset, offset + newSize)
@@ -303,20 +307,20 @@ public class BlobModule(reactContext: ReactApplicationContext) :
     for (i in 0 until parts.size()) {
       val part = checkNotNull(parts.getMap(i))
       val type = checkNotNull(part.getString("type"))
-      when (type) {
-        "blob" -> {
-          val blob = checkNotNull(part.getMap("data"))
-          totalBlobSize += blob.getInt("size")
-          partList.add(i, checkNotNull(resolve(blob)))
-        }
-        "string" -> {
-          val data = checkNotNull(part.getString("data"))
-          val bytes = data.toByteArray(Charset.forName("UTF-8"))
-          totalBlobSize += bytes.size
-          partList.add(i, bytes)
-        }
-        else -> throw IllegalArgumentException("Invalid type for blob: ${part.getString("type")}")
-      }
+      val bytes =
+          when (type) {
+            "blob" -> {
+              val blob = checkNotNull(part.getMap("data"))
+              checkNotNull(resolve(blob))
+            }
+            "string" -> {
+              val data = checkNotNull(part.getString("data"))
+              data.toByteArray(Charset.forName("UTF-8"))
+            }
+            else -> throw IllegalArgumentException("Invalid type for blob: $type")
+          }
+      totalBlobSize = Math.addExact(totalBlobSize, bytes.size)
+      partList.add(i, bytes)
     }
 
     val buffer = ByteBuffer.allocate(totalBlobSize)

@@ -150,12 +150,16 @@ RCT_EXPORT_MODULE()
                     newRequest:(NSURLRequest *)request
              completionHandler:(void (^)(NSURLRequest *))completionHandler
 {
-  // Reset the cookies on redirect.
-  // This is necessary because we're not letting iOS handle cookies by itself
+  // Reset the cookies on redirect when the original request opted into cookie handling.
+  // This is necessary because we're not letting iOS handle cookies by itself.
   NSMutableURLRequest *nextRequest = [request mutableCopy];
-
-  NSArray<NSHTTPCookie *> *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookiesForURL:request.URL];
-  nextRequest.allHTTPHeaderFields = [NSHTTPCookie requestHeaderFieldsWithCookies:cookies];
+  if (task.originalRequest.HTTPShouldHandleCookies) {
+    NSArray<NSHTTPCookie *> *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookiesForURL:request.URL];
+    nextRequest.allHTTPHeaderFields = [NSHTTPCookie requestHeaderFieldsWithCookies:cookies];
+  } else {
+    nextRequest.allHTTPHeaderFields = @{};
+    nextRequest.HTTPShouldHandleCookies = NO;
+  }
   completionHandler(nextRequest);
 }
 

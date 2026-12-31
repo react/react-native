@@ -68,11 +68,11 @@ bool PerformanceTracer::startTracingImpl(
       return false;
     }
 
-    tracingAtomic_ = true;
-
     if (maxDuration && *maxDuration < MIN_VALUE_FOR_MAX_TRACE_DURATION_OPTION) {
       throw std::invalid_argument("maxDuration should be at least 1 second");
     }
+
+    tracingAtomic_ = true;
 
     currentTraceStartTime_ = HighResTimeStamp::now();
     currentTraceMaxDuration_ = maxDuration;

@@ -13,8 +13,9 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
   CGFloat imageScale = inputImage.scale;
   UIImageOrientation imageOrientation = inputImage.imageOrientation;
 
-  // Image must be nonzero size
-  if (CGImageGetWidth(imageRef) * CGImageGetHeight(imageRef) == 0) {
+  // Image must be nonzero size and radius must be finite and positive
+  if (imageRef == nullptr || CGImageGetWidth(imageRef) == 0 || CGImageGetHeight(imageRef) == 0 ||
+      !isfinite(radius) || radius <= 0) {
     return inputImage;
   }
 
@@ -28,6 +29,9 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
     imageRef = [renderer imageWithActions:^(UIGraphicsImageRendererContext *_Nonnull context) {
                  [inputImage drawAtPoint:CGPointZero];
                }].CGImage;
+    if (imageRef == nullptr) {
+      return inputImage;
+    }
   }
 
   vImage_Buffer buffer1;
@@ -35,7 +39,10 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
   buffer1.width = buffer2.width = CGImageGetWidth(imageRef);
   buffer1.height = buffer2.height = CGImageGetHeight(imageRef);
   buffer1.rowBytes = buffer2.rowBytes = CGImageGetBytesPerRow(imageRef);
-  size_t bytes = buffer1.rowBytes * buffer1.height;
+  size_t bytes = 0;
+  if (__builtin_mul_overflow(buffer1.rowBytes, buffer1.height, &bytes) || bytes == 0) {
+    return inputImage;
+  }
   buffer1.data = malloc(bytes);
   if (buffer1.data == nullptr) {
     return inputImage;
@@ -49,7 +56,14 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
   // A description of how to compute the box kernel width from the Gaussian
   // radius (aka standard deviation) appears in the SVG spec:
   // http://www.w3.org/TR/SVG/filters.html#feGaussianBlurElement
-  uint32_t boxSize = floor((radius * imageScale * 3 * sqrt(2 * M_PI) / 4 + 0.5) / 2);
+  double rawBoxSize = floor((radius * imageScale * 3 * sqrt(2 * M_PI) / 4 + 0.5) / 2);
+  if (!isfinite(rawBoxSize) || rawBoxSize < 1.0) {
+    free(buffer1.data);
+    free(buffer2.data);
+    return inputImage;
+  }
+  const double maxBoxSize = 1023.0;
+  uint32_t boxSize = (uint32_t)(rawBoxSize > maxBoxSize ? maxBoxSize : rawBoxSize);
   boxSize |= 1; // Ensure boxSize is odd
 
   // create temp buffer
@@ -69,7 +83,22 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
 
   // copy image data
   CFDataRef dataSource = CGDataProviderCopyData(CGImageGetDataProvider(imageRef));
-  memcpy(buffer1.data, CFDataGetBytePtr(dataSource), bytes);
+  if (dataSource == NULL) {
+    free(buffer1.data);
+    free(buffer2.data);
+    free(tempBuffer);
+    return inputImage;
+  }
+  const UInt8 *sourceBytes = CFDataGetBytePtr(dataSource);
+  CFIndex sourceLength = CFDataGetLength(dataSource);
+  if (sourceBytes == NULL || sourceLength < 0 || (size_t)sourceLength < bytes) {
+    CFRelease(dataSource);
+    free(buffer1.data);
+    free(buffer2.data);
+    free(tempBuffer);
+    return inputImage;
+  }
+  memcpy(buffer1.data, sourceBytes, bytes);
   CFRelease(dataSource);
 
   // perform blur
@@ -90,11 +119,20 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
       buffer1.rowBytes,
       CGImageGetColorSpace(imageRef),
       CGImageGetBitmapInfo(imageRef));
+  if (ctx == NULL) {
+    free(buffer1.data);
+    return inputImage;
+  }
 
   // create image from context
-  imageRef = CGBitmapContextCreateImage(ctx);
-  UIImage *outputImage = [UIImage imageWithCGImage:imageRef scale:imageScale orientation:imageOrientation];
-  CGImageRelease(imageRef);
+  CGImageRef blurredImageRef = CGBitmapContextCreateImage(ctx);
+  if (blurredImageRef == NULL) {
+    CGContextRelease(ctx);
+    free(buffer1.data);
+    return inputImage;
+  }
+  UIImage *outputImage = [UIImage imageWithCGImage:blurredImageRef scale:imageScale orientation:imageOrientation];
+  CGImageRelease(blurredImageRef);
   CGContextRelease(ctx);
   free(buffer1.data);
   return outputImage;

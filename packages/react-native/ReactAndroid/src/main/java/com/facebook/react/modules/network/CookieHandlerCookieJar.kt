@@ -116,7 +116,8 @@ internal class CookieHandlerCookieJar(private val cookieHandler: CookieHandler) 
       return result
     }
 
-    private val PAIR_DELIMITERS = charArrayOf(';', ',')
+    // RFC 6265 section 4.2.1 separates Cookie header pairs strictly by ';'.
+    private val PAIR_DELIMITERS = charArrayOf(';')
 
     private fun isAsciiWhitespace(c: Char): Boolean =
         c == ' ' || c == '\t' || c == '\n' || c == '\u000C' || c == '\r'

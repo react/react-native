@@ -193,11 +193,33 @@ type CodeGenFile = {
   outputDir: string,
 };
 
+const SAFE_LIBRARY_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+
+function assertValidLibraryName(libraryName: string): void {
+  if (!SAFE_LIBRARY_NAME_REGEX.test(libraryName)) {
+    throw new Error(
+      `Invalid libraryName "${libraryName}": must match ${SAFE_LIBRARY_NAME_REGEX.toString()}`,
+    );
+  }
+}
+
+function assertPathInsideDir(rootDir: string, targetPath: string): void {
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedTarget = path.resolve(targetPath);
+  const relative = path.relative(resolvedRoot, resolvedTarget);
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error(
+      `Refusing to access generated file outside output directory: ${targetPath}`,
+    );
+  }
+}
+
 function writeMapToFiles(map: Array<CodeGenFile>) {
   let success = true;
   map.forEach(file => {
     try {
       const location = path.join(file.outputDir, file.name);
+      assertPathInsideDir(file.outputDir, location);
       const dirName = path.dirname(location);
       if (!fs.existsSync(dirName)) {
         fs.mkdirSync(dirName, {recursive: true});
@@ -217,6 +239,7 @@ function checkFilesForChanges(generated: Array<CodeGenFile>): boolean {
 
   generated.forEach(file => {
     const location = path.join(file.outputDir, file.name);
+    assertPathInsideDir(file.outputDir, location);
     const currentContents = fs.readFileSync(location, 'utf8');
     if (currentContents !== file.content) {
       console.error(`- ${file.name} has changed`);
@@ -254,6 +277,7 @@ module.exports = {
     }: LibraryOptions,
     {generators, test}: LibraryConfig,
   ): boolean {
+    assertValidLibraryName(libraryName);
     schemaValidator.validate(schema);
 
     const defaultHeaderPrefix = 'react/renderer/components';
@@ -335,6 +359,7 @@ module.exports = {
     libraryName,
     schema,
   }: Pick<LibraryOptions, 'libraryName' | 'schema'>): string {
+    assertValidLibraryName(libraryName);
     schemaValidator.validate(schema);
 
     const result = generateViewConfigJs

@@ -142,7 +142,7 @@ void TurboModuleBinding::install(
                 throw std::invalid_argument(
                     "__turboModuleProxy must be called with at least 1 argument");
               }
-              std::string moduleName = args[0].getString(rt).utf8(rt);
+              std::string moduleName = args[0].asString(rt).utf8(rt);
               return binding.getModule(rt, moduleName);
             }));
     return;

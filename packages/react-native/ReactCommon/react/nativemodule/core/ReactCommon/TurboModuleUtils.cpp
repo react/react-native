@@ -37,9 +37,13 @@ jsi::Value createPromiseAsJSIValue(
           jsi::Runtime& rt2,
           const jsi::Value& /*thisVal*/,
           const jsi::Value* args,
-          size_t /*count*/) {
-        jsi::Function resolve = args[0].getObject(rt2).getFunction(rt2);
-        jsi::Function reject = args[1].getObject(rt2).getFunction(rt2);
+          size_t count) {
+        if (count < 2) {
+          throw jsi::JSError(
+              rt2, "Promise executor must be called with 2 arguments");
+        }
+        jsi::Function resolve = args[0].asObject(rt2).asFunction(rt2);
+        jsi::Function reject = args[1].asObject(rt2).asFunction(rt2);
         auto wrapper = std::make_shared<Promise>(
             rt2, std::move(resolve), std::move(reject));
         func(rt2, wrapper);

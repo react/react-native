@@ -107,11 +107,15 @@ RCT_EXPORT_MODULE(BlobModule)
     std::lock_guard<std::mutex> lock(_blobsMutex);
     data = _blobs[blobId];
   }
-  if (!data) {
+  if (!data || offset < 0 || (NSUInteger)offset > data.length) {
     return nil;
   }
-  if (offset != 0 || (size != -1 && size != data.length)) {
-    data = [data subdataWithRange:NSMakeRange(offset, size)];
+  NSUInteger resolvedSize = size == -1 ? data.length - (NSUInteger)offset : (size >= 0 ? (NSUInteger)size : NSUIntegerMax);
+  if (resolvedSize > data.length - (NSUInteger)offset) {
+    return nil;
+  }
+  if (offset != 0 || resolvedSize != data.length) {
+    data = [data subdataWithRange:NSMakeRange((NSUInteger)offset, resolvedSize)];
   }
   return data;
 }
@@ -283,7 +287,11 @@ RCT_EXPORT_MODULE(BlobModule)
     contentType = blob[@"type"];
   }
 
-  return @{@"body" : [self resolve:blob], @"contentType" : contentType};
+  NSData *body = [self resolve:blob];
+  if (body == nil) {
+    return nil;
+  }
+  return @{@"body" : body, @"contentType" : contentType};
 }
 
 - (BOOL)canHandleNetworkingResponse:(NSString *)responseType

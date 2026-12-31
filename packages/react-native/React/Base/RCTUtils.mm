@@ -888,16 +888,21 @@ static NSString *RCTRelativePathForURL(NSString *basePath, NSURL *__nullable URL
     // Not a file path
     return nil;
   }
-  NSString *path = [NSString stringWithUTF8String:[URL fileSystemRepresentation]];
-  if (![path hasPrefix:basePath]) {
+  NSString *canonicalBase = [basePath stringByResolvingSymlinksInPath].stringByStandardizingPath;
+  NSString *rawPath = [NSString stringWithUTF8String:[URL fileSystemRepresentation]];
+  if (rawPath == nil) {
+    return nil;
+  }
+  NSString *canonicalPath = [rawPath stringByResolvingSymlinksInPath].stringByStandardizingPath;
+  if ([canonicalPath isEqualToString:canonicalBase]) {
+    return @"";
+  }
+  NSString *baseWithSlash = [canonicalBase hasSuffix:@"/"] ? canonicalBase : [canonicalBase stringByAppendingString:@"/"];
+  if (![canonicalPath hasPrefix:baseWithSlash]) {
     // Not a bundle-relative file
     return nil;
   }
-  path = [path substringFromIndex:basePath.length];
-  if ([path hasPrefix:@"/"]) {
-    path = [path substringFromIndex:1];
-  }
-  return path;
+  return [canonicalPath substringFromIndex:baseWithSlash.length];
 }
 
 NSString *__nullable RCTLibraryPath(void)
@@ -1103,15 +1108,19 @@ NSString *__nullable RCTAssetCatalogNameForURL(NSURL *__nullable URL)
 
 UIImage *__nullable RCTImageFromLocalBundleAssetURL(NSURL *imageURL)
 {
-  if (![imageURL.scheme isEqualToString:@"file"]) {
+  if (![imageURL.scheme isEqualToString:@"file"] || imageURL.host == nil) {
     // We only want to check for local file assets
     return nil;
   }
   // Get the bundle URL, and add the image URL
   // Note that we have to add both host and path, since host is the first "assets" part
   // while path is the rest of the URL
-  NSURL *bundleImageUrl = [[[NSBundle mainBundle] bundleURL]
-      URLByAppendingPathComponent:[imageURL.host stringByAppendingString:imageURL.path]];
+  NSURL *bundleURL = [[NSBundle mainBundle] bundleURL];
+  NSString *relativeAssetPath = [imageURL.host stringByAppendingString:imageURL.path ?: @""];
+  NSURL *bundleImageUrl = [bundleURL URLByAppendingPathComponent:relativeAssetPath];
+  if (RCTRelativePathForURL(bundleURL.path, bundleImageUrl) == nil) {
+    return nil;
+  }
   return RCTImageFromLocalAssetURL(bundleImageUrl);
 }
 

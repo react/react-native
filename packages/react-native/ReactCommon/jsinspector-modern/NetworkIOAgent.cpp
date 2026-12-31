@@ -13,6 +13,7 @@
 #include <jsinspector-modern/network/NetworkHandler.h>
 #include <react/utils/Base64.h>
 
+#include <cctype>
 #include <sstream>
 #include <tuple>
 #include <utility>
@@ -126,7 +127,10 @@ class Stream : public NetworkRequestListener,
     for (const auto& [name, value] : headers) {
       std::string lowerName = name;
       std::transform(
-          lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
+          lowerName.begin(),
+          lowerName.end(),
+          lowerName.begin(),
+          [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
       if (lowerName == "content-type") {
         isText_ = isTextMimeType(value);
         break;
@@ -223,7 +227,10 @@ class Stream : public NetworkRequestListener,
       if (buffer.size() < originalSize) {
         // Rewind the stream so that the next read starts from the start of
         // the code point we're removing from this chunk.
-        data_.seekg(buffer.size() - originalSize, std::ios_base::cur);
+        data_.seekg(
+            static_cast<std::streamoff>(buffer.size()) -
+                static_cast<std::streamoff>(originalSize),
+            std::ios_base::cur);
       }
       output = std::string(buffer.begin(), buffer.begin() + buffer.size());
     } else {
@@ -421,12 +428,12 @@ void NetworkIOAgent::handleIoRead(const cdp::PreparsedRequest& req) {
   if ((req.params.count("size") != 0u) && req.params.at("size").isInt()) {
     size = req.params.at("size").asInt();
 
-    if (size > MAX_BYTES_PER_READ) {
+    if (*size <= 0 || *size > static_cast<int64_t>(MAX_BYTES_PER_READ)) {
       frontendChannel_(
           cdp::jsonError(
               requestId,
               cdp::ErrorCode::InvalidParams,
-              "Invalid params: size cannot be greater than 10MB."));
+              "Invalid params: size must be between 1 and 10MB."));
       return;
     }
   }

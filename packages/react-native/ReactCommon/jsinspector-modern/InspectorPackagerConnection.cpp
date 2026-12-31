@@ -131,28 +131,35 @@ void InspectorPackagerConnection::Impl::handleConnect(
     disconnectNonLegacySessions(pageId);
   }
 
-  auto pageIt = inspectorSessionsByPage_.try_emplace(pageId).first;
-
-  auto sessionIt = pageIt->second.find(proxySessionId);
-  if (sessionIt != pageIt->second.end()) {
-    LOG(WARNING) << "Duplicate session, disconnecting (pageId=" << pageId
-                 << ", sessionId=" << proxySessionId << ")";
-    disconnectSession({pageIt, sessionIt});
-    // NOTE: At least as far back as D52134592, receiving a second
-    // `connect` message for the same page (and more specifically
-    // since D90174642, for the same proxySessionId) has been handled by
-    // disconnecting the previous session and returning *without* creating a new
-    // one. This seems like a bug and requires more investigation.
-    return;
-  }
-
   int pageIdInt = 0;
   try {
-    pageIdInt = std::stoi(pageId);
+    size_t pos = 0;
+    pageIdInt = std::stoi(pageId, &pos);
+    if (pos != pageId.size()) {
+      LOG(ERROR) << "Invalid page id: " << pageId;
+      return;
+    }
   } catch (...) {
     LOG(ERROR) << "Invalid page id: " << pageId;
     return;
   }
+
+  auto pageIt = inspectorSessionsByPage_.find(pageId);
+  if (pageIt != inspectorSessionsByPage_.end()) {
+    auto sessionIt = pageIt->second.find(proxySessionId);
+    if (sessionIt != pageIt->second.end()) {
+      LOG(WARNING) << "Duplicate session, disconnecting (pageId=" << pageId
+                   << ", sessionId=" << proxySessionId << ")";
+      disconnectSession({pageIt, sessionIt});
+      // NOTE: At least as far back as D52134592, receiving a second
+      // `connect` message for the same page (and more specifically
+      // since D90174642, for the same proxySessionId) has been handled by
+      // disconnecting the previous session and returning *without* creating a
+      // new one. This seems like a bug and requires more investigation.
+      return;
+    }
+  }
+
   auto sessionId = nextSessionId_++;
   auto remoteConnection =
       std::make_unique<InspectorPackagerConnection::Impl::RemoteConnection>(
@@ -170,6 +177,7 @@ void InspectorPackagerConnection::Impl::handleConnect(
     sendDisconnectToPackager(pageId, proxySessionId);
     return;
   }
+  pageIt = inspectorSessionsByPage_.try_emplace(pageId).first;
   pageIt->second.emplace(
       proxySessionId,
       Session{

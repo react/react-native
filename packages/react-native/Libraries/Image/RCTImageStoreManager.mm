@@ -176,14 +176,14 @@ RCT_EXPORT_MODULE()
       return;
     }
     CFStringRef UTI = CGImageSourceGetType(sourceRef);
+    NSString *MIMEType =
+        UTI != NULL ? (__bridge_transfer NSString *)UTTypeCopyPreferredTagWithClass(UTI, kUTTagClassMIMEType) : nil;
     CFRelease(sourceRef);
 
-    NSString *MIMEType = (__bridge_transfer NSString *)UTTypeCopyPreferredTagWithClass(UTI, kUTTagClassMIMEType);
     NSURLResponse *response = [[NSURLResponse alloc] initWithURL:request.URL
                                                         MIMEType:MIMEType
                                            expectedContentLength:imageData.length
                                                 textEncodingName:nil];
-    CFRelease(UTI);
 
     [delegate URLRequest:cancellationBlock didReceiveResponse:response];
     [delegate URLRequest:cancellationBlock didReceiveData:imageData];

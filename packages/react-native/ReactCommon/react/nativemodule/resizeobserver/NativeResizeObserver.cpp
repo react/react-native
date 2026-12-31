@@ -49,6 +49,10 @@ jsi::Object tokenFromShadowNodeFamily(
 ShadowNodeFamily::Shared shadowNodeFamilyFromToken(
     jsi::Runtime& runtime,
     const jsi::Object& token) {
+  if (!token.hasNativeState<ShadowNodeFamily>(runtime)) {
+    throw jsi::JSError(
+        runtime, "Expected a valid ResizeObserver target token");
+  }
   return token.getNativeState<ShadowNodeFamily>(runtime);
 }
 

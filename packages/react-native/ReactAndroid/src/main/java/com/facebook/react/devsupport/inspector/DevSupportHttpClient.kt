@@ -71,14 +71,26 @@ internal object DevSupportHttpClient {
   internal fun wsScheme(host: String): String = if (host.endsWith(":443")) "wss" else "ws"
 
   /**
-   * Returns whether OkHttp can build a request for the given host, for example "localhost:8081".
+   * Returns whether OkHttp can build a valid authority-only request for the given host, for example
+   * "localhost:8081".
    */
-  internal fun isValidHost(host: String): Boolean =
-      try {
-        // Request.Builder.url(String) exists in OkHttp 3 and 4; toHttpUrlOrNull is OkHttp 4 only.
-        Request.Builder().url("${httpScheme(host)}://$host/")
-        true
-      } catch (_: IllegalArgumentException) {
-        false
-      }
+  internal fun isValidHost(host: String): Boolean {
+    if (
+        host.isEmpty() ||
+            host.any { it.isWhitespace() || it == '/' || it == '\\' || it == '?' || it == '#' || it == '@' }
+    ) {
+      return false
+    }
+    return try {
+      // Request.Builder.url(String) exists in OkHttp 3 and 4; toHttpUrlOrNull is OkHttp 4 only.
+      val url = Request.Builder().url("${httpScheme(host)}://$host/").build().url()
+      url.username().isEmpty() &&
+          url.password().isEmpty() &&
+          url.encodedPath() == "/" &&
+          url.query() == null &&
+          url.fragment() == null
+    } catch (_: IllegalArgumentException) {
+      false
+    }
+  }
 }

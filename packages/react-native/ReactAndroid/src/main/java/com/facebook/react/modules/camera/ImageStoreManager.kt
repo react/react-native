@@ -25,6 +25,13 @@ import java.util.concurrent.Executors
 internal class ImageStoreManager(reactContext: ReactApplicationContext) :
     NativeImageStoreAndroidSpec(reactContext) {
 
+  private val executor = Executors.newSingleThreadExecutor()
+
+  override fun invalidate() {
+    super.invalidate()
+    executor.shutdownNow()
+  }
+
   /**
    * Calculate the base64 representation for an image. The "tag" comes from iOS naming.
    *
@@ -33,12 +40,16 @@ internal class ImageStoreManager(reactContext: ReactApplicationContext) :
    * @param error callback to be invoked on error (e.g. file not found, not readable etc.)
    */
   override fun getBase64ForTag(uri: String, success: Callback, error: Callback) {
-    val executor = Executors.newSingleThreadExecutor()
     executor.execute {
       try {
         val contentResolver = reactApplicationContext.contentResolver
         val parsedUri = Uri.parse(uri)
-        val inputStream = contentResolver.openInputStream(parsedUri) as InputStream
+        val inputStream =
+            contentResolver.openInputStream(parsedUri)
+                ?: run {
+                  error.invoke("Could not open input stream for URI")
+                  return@execute
+                }
         try {
           success.invoke(convertInputStreamToBase64OutputStream(inputStream))
         } catch (e: IOException) {

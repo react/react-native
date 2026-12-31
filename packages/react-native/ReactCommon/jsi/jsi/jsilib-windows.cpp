@@ -14,7 +14,7 @@ namespace jsi {
 
 FileBuffer::FileBuffer(const std::string&) {
   // TODO(T41045067) Implement this on Windows
-  throw new JSINativeException("FileBuffer is not implemented on Windows");
+  throw JSINativeException("FileBuffer is not implemented on Windows");
 }
 
 FileBuffer::~FileBuffer() {

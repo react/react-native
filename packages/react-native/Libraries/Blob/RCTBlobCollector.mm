@@ -31,7 +31,10 @@ void RCTBlobCollector::install(jsi::Runtime &runtime, RCTBlobManager *blobManage
       runtime,
       jsi::PropNameID::forAscii(runtime, "__blobCollectorProvider"),
       1,
-      [blobManager](jsi::Runtime &rt, const jsi::Value & /*thisVal*/, const jsi::Value *args, size_t /*count*/) {
+      [blobManager](jsi::Runtime &rt, const jsi::Value & /*thisVal*/, const jsi::Value *args, size_t count) {
+        if (count < 1 || !args[0].isString()) {
+          throw jsi::JSError(rt, "__blobCollectorProvider expects a string blobId");
+        }
         auto blobId = args[0].asString(rt).utf8(rt);
         auto blobCollector = std::make_shared<RCTBlobCollector>(blobManager, blobId);
         auto blobCollectorJsObject = jsi::Object::createFromHostObject(rt, blobCollector);
