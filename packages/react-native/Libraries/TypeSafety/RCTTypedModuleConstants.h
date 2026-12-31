@@ -35,13 +35,15 @@ namespace facebook::react {
 
 namespace detail {
 
-// Helper to detect if T is a Builder type.
-// Builder types have: nested Input struct and buildUnsafeRawValue() method.
+// Helper to detect if T is a Builder type that names its parent Constants type.
+// These types have: nested Input struct, ResultT type alias and buildUnsafeRawValue() method.
 template <typename T, typename = void>
-struct IsBuilder : std::false_type {};
+struct IsBuilderWithResult : std::false_type {};
 
 template <typename T>
-struct IsBuilder<T, std::void_t<typename T::Input, decltype(std::declval<T>().buildUnsafeRawValue())>>
+struct IsBuilderWithResult<
+    T,
+    std::void_t<typename T::Input, typename T::ResultT, decltype(std::declval<T>().buildUnsafeRawValue())>>
     : std::true_type {};
 
 // Resolve Builder to its parent Constants type.
@@ -49,9 +51,11 @@ struct IsBuilder<T, std::void_t<typename T::Input, decltype(std::declval<T>().bu
 // we resolve to the parent Constants type (JS::X::Constants).
 //
 // This requires Builder to have a type alias `using ResultT = Constants;` defined by codegen.
-template <typename T, bool = IsBuilder<T>::value>
+// Libraries can ship code from an older codegen, which does not define it. That code uses
+// ModuleConstants<Builder> everywhere, so T stays as it is.
+template <typename T, bool = IsBuilderWithResult<T>::value>
 struct ResolveConstantsType {
-  // Not a Builder, use T as-is
+  // Not a Builder, or a Builder without ResultT, use T as-is
   using type = T;
 };
 
