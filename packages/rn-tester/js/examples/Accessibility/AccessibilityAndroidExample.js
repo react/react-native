@@ -16,7 +16,13 @@ import RNTesterBlock from '../../components/RNTesterBlock';
 import RNTesterPage from '../../components/RNTesterPage';
 import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
-import {Alert, StyleSheet, TouchableWithoutFeedback, View} from 'react-native';
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  TouchableWithoutFeedback,
+  View,
+} from 'react-native';
 
 const importantForAccessibilityValues = [
   'auto',
@@ -234,6 +240,31 @@ class AccessibilityAndroidExample extends React.Component<
             </RNTesterText>
             This sentence has no links in it.
           </RNTesterText>
+        </RNTesterBlock>
+        <RNTesterBlock title="Pressable links">
+          <RNTesterText style={styles.paragraph}>
+            Views with role "link" should be reachable with TalkBack's links
+            navigation (reading controls) and listed in its Links menu.
+          </RNTesterText>
+          <Pressable
+            role="link"
+            onPress={() => {
+              Alert.alert('pressed Read the docs');
+            }}>
+            <RNTesterText style={[styles.paragraph, styles.link]}>
+              Read the docs
+            </RNTesterText>
+          </Pressable>
+          <Pressable
+            role="link"
+            accessibilityLabel="Privacy policy"
+            onPress={() => {
+              Alert.alert('pressed Privacy policy');
+            }}>
+            <RNTesterText style={[styles.paragraph, styles.link]}>
+              Privacy
+            </RNTesterText>
+          </Pressable>
         </RNTesterBlock>
       </RNTesterPage>
     );

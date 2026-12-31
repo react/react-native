@@ -10,7 +10,10 @@
 package com.facebook.react.uimanager
 
 import android.os.Bundle
+import android.text.Spanned
+import android.text.style.ClickableSpan
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.facebook.react.R
 import com.facebook.react.bridge.JavaOnlyArray
@@ -457,5 +460,85 @@ class ReactAccessibilityDelegateTest {
 
     assertThat(result).isTrue()
     assertThat(view.getTag(R.id.accessibility_state_expanded)).isEqualTo(false)
+  }
+
+  @Test
+  fun testLinkRole_withLabel_putsLabelInTextInsideClickableSpan() {
+    view.setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.LINK)
+    val info = nodeInfoFor(view, accessibilityDelegate, label = "Read the docs")
+
+    assertThat(info.contentDescription.toString()).isEqualTo("Read the docs")
+    assertThat(info.text.toString()).isEqualTo("Read the docs")
+    val spans = clickableSpansIn(info)
+    assertThat(spans).hasSize(1)
+    val text = info.text as Spanned
+    assertThat(text.getSpanStart(spans[0])).isEqualTo(0)
+    assertThat(text.getSpanEnd(spans[0])).isEqualTo(text.length)
+  }
+
+  @Test
+  fun testLinkRole_withoutLabel_usesChildTextInsideClickableSpan() {
+    view.setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.LINK)
+    view.addView(TextView(themedReactContext).apply { text = "Privacy policy" })
+
+    val info = nodeInfoFor(view, accessibilityDelegate)
+
+    assertThat(info.text.toString()).isEqualTo("Privacy policy")
+    assertThat(clickableSpansIn(info)).hasSize(1)
+  }
+
+  @Test
+  fun testLinkRole_clickingSpan_clicksTheViewWithTheSameSpanEachTime() {
+    view.setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.LINK)
+    var clicks = 0
+    view.setOnClickListener { clicks++ }
+
+    val first =
+        clickableSpansIn(nodeInfoFor(view, accessibilityDelegate, label = "Read the docs")).single()
+    val second =
+        clickableSpansIn(nodeInfoFor(view, accessibilityDelegate, label = "Read the docs")).single()
+    first.onClick(view)
+
+    assertThat(second).isSameAs(first)
+    assertThat(clicks).isEqualTo(1)
+  }
+
+  @Test
+  fun testLinkRole_viewWithOwnText_keepsItsText() {
+    val textView = TextView(themedReactContext).apply { text = "Terms" }
+    textView.setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.LINK)
+    val delegate = ReactAccessibilityDelegate(textView, false, 0)
+
+    val info = nodeInfoFor(textView, delegate)
+
+    assertThat(info.text.toString()).isEqualTo("Terms")
+    assertThat(clickableSpansIn(info)).isEmpty()
+  }
+
+  @Test
+  fun testButtonRole_withLabel_doesNotSetText() {
+    view.setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.BUTTON)
+    val info = nodeInfoFor(view, accessibilityDelegate, label = "Submit")
+
+    assertThat(info.text).isNull()
+  }
+
+  /**
+   * Builds the node info for [host]. On a device, View copies its contentDescription (from
+   * accessibilityLabel) into the node; Robolectric doesn't, so [label] stands in for it.
+   */
+  private fun nodeInfoFor(
+      host: android.view.View,
+      delegate: ReactAccessibilityDelegate,
+      label: CharSequence? = null,
+  ): AccessibilityNodeInfoCompat =
+      AccessibilityNodeInfoCompat.obtain().also {
+        it.contentDescription = label
+        delegate.onInitializeAccessibilityNodeInfo(host, it)
+      }
+
+  private fun clickableSpansIn(info: AccessibilityNodeInfoCompat): Array<ClickableSpan> {
+    val text = info.text as? Spanned ?: return emptyArray()
+    return text.getSpans(0, text.length, ClickableSpan::class.java)
   }
 }
