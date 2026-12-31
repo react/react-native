@@ -14,6 +14,7 @@ import type {
   ViewConfig,
 } from '../Renderer/shims/ReactNativeTypes';
 
+import {setViewConfigTagName} from '../../src/private/webapis/dom/nodes/internals/ViewConfigTagNames';
 import getNativeComponentAttributes from '../ReactNative/getNativeComponentAttributes';
 import UIManager from '../ReactNative/UIManager';
 import * as ReactNativeViewConfigRegistry from '../Renderer/shims/ReactNativeViewConfigRegistry';
@@ -43,6 +44,14 @@ export function setRuntimeConfigProvider(
   }
 }
 
+export type HostComponentOptions = Readonly<{
+  /**
+   * The tag name that instances of the component report as `tagName` and
+   * `nodeName`, as given, in place of `RN:` and the native component's name.
+   */
+  tagName?: ?string,
+}>;
+
 /**
  * Gets a `NativeComponent` that can be rendered by React Native.
  *
@@ -52,7 +61,9 @@ export function setRuntimeConfigProvider(
 export function get<Config extends {...}>(
   name: string,
   viewConfigProvider: () => PartialViewConfig,
+  options?: ?HostComponentOptions,
 ): HostComponent<Config> {
+  const tagName = options?.tagName;
   ReactNativeViewConfigRegistry.register(name, () => {
     const {native, verify} = getRuntimeConfig?.(name) ?? {
       native: !global.RN$Bridgeless,
@@ -88,7 +99,7 @@ export function get<Config extends {...}>(
             'Skipping static view config verification because the legacy view config interop binding is unavailable in bridgeless mode. Disable `verify` in `NativeComponentRegistry.setRuntimeConfigProvider` or enable `useNativeViewConfigsInBridgelessMode`.',
           );
         }
-        return viewConfig;
+        return withTagName(viewConfig, tagName);
       }
 
       const nativeViewConfig = native
@@ -97,7 +108,7 @@ export function get<Config extends {...}>(
 
       if (nativeViewConfig == null) {
         // Defer to static view config if native view config is missing.
-        return viewConfig;
+        return withTagName(viewConfig, tagName);
       }
 
       const staticViewConfig: ViewConfig = native
@@ -120,11 +131,18 @@ export function get<Config extends {...}>(
       }
     }
 
-    return viewConfig;
+    return withTagName(viewConfig, tagName);
   });
 
   // $FlowFixMe[incompatible-type] `NativeComponent` is actually string!
   return name;
+}
+
+function withTagName(viewConfig: ViewConfig, tagName: ?string): ViewConfig {
+  if (tagName != null && tagName !== '') {
+    setViewConfigTagName(viewConfig, tagName);
+  }
+  return viewConfig;
 }
 
 /**

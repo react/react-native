@@ -22,6 +22,7 @@
 #include <react/renderer/components/text/SelectableParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/TextComponentDescriptor.h>
 #include <react/renderer/components/text/TextEffectComponentDescriptor.h>
+#include <react/renderer/components/view/ElementComponentDescriptor.h>
 #include <react/renderer/components/view/LayoutConformanceComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 #include <react/renderer/components/virtualview/VirtualViewComponentDescriptor.h>
@@ -56,6 +57,8 @@ void addCoreComponents(
           AndroidTextInputComponentDescriptor>());
   providerRegistry->add(
       concreteComponentDescriptorProvider<ViewComponentDescriptor>());
+  providerRegistry->add(
+      concreteComponentDescriptorProvider<ElementComponentDescriptor>());
   providerRegistry->add(
       concreteComponentDescriptorProvider<ImageComponentDescriptor>());
   providerRegistry->add(

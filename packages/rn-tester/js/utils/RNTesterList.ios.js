@@ -24,6 +24,11 @@ const Components: Array<RNTesterModuleInfo> = [
     category: 'UI',
   },
   {
+    key: 'ElementExample',
+    module: require('../examples/Element/ElementExample').default,
+    category: 'Basic',
+  },
+  {
     key: 'FlatListExampleIndex',
     module: require('../examples/FlatList/FlatListExampleIndex').default,
     category: 'ListView',
@@ -123,6 +128,11 @@ const Components: Array<RNTesterModuleInfo> = [
     key: 'SwitchExample',
     module: require('../examples/Switch/SwitchExample'),
     category: 'UI',
+  },
+  {
+    key: 'TagNameExample',
+    module: require('../examples/TagName/TagNameExample').default,
+    category: 'Basic',
   },
   {
     key: 'TextExample',

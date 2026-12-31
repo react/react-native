@@ -13,6 +13,7 @@ internal object FabricNameComponentMapping {
       mapOf(
           // TODO T97384889: unify component names between JS - Android - iOS - C++
           "View" to "RCTView",
+          "element" to "RCTView",
           "Image" to "RCTImageView",
           "ScrollView" to "RCTScrollView",
           "Slider" to "RCTSlider",

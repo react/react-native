@@ -37,6 +37,9 @@
 #include <react/renderer/components/view/BaseViewEventEmitter.h>
 #include <react/renderer/components/view/BaseViewProps.h>
 #include <react/renderer/components/view/ConcreteViewShadowNode.h>
+#include <react/renderer/components/view/ElementComponentDescriptor.h>
+#include <react/renderer/components/view/ElementProps.h>
+#include <react/renderer/components/view/ElementShadowNode.h>
 #include <react/renderer/components/view/HostPlatformTouch.h>
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
 #include <react/renderer/components/view/HostPlatformViewProps.h>
