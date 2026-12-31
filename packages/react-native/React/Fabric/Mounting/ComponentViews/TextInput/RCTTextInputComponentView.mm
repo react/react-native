@@ -578,10 +578,9 @@ static std::vector<TextInputEventEmitter::PasteFile> RCTStorePastedFiles(
   double lastModified = [NSDate date].timeIntervalSince1970 * 1000;
   for (NSDictionary<NSString *, id> *file in files) {
     NSData *data = file[@"data"];
-    NSString *blobId = [blobStore store:data];
-    if (blobId == nil) {
-      continue;
-    }
+    // As on the web, a file that could not be loaded is still in the event, and the error comes when JS reads
+    // it: no blob has this ID.
+    NSString *blobId = (data != nil ? [blobStore store:data] : nil) ?: [NSUUID UUID].UUIDString;
     pastedFiles.push_back({
         .blobId = std::string(blobId.UTF8String),
         .size = static_cast<int64_t>(data.length),
@@ -748,10 +747,8 @@ static void RCTEmitPaste(
       dispatch_group_leave(group);
     });
   }
-  NSMutableArray *loadedFiles = [NSMutableArray arrayWithCapacity:pendingFiles.count];
-  for (NSUInteger i = 0; i < pendingFiles.count; i++) {
-    [loadedFiles addObject:[NSNull null]];
-  }
+  // A file whose load fails stays without `data`.
+  NSMutableArray<NSDictionary<NSString *, id> *> *loadedFiles = [pendingFiles mutableCopy];
   [pendingFiles enumerateObjectsUsingBlock:^(NSDictionary<NSString *, id> *file, NSUInteger fileIndex, BOOL *stop) {
     NSUInteger itemIndex = [file[@"index"] unsignedIntegerValue];
     if (itemIndex >= itemProviders.count) {
@@ -786,13 +783,9 @@ static void RCTEmitPaste(
     // The input can unmount, lose `onPaste` or become another input during the load. Then nothing would receive
     // the event and free its blobs, so the files are not stored.
     if (strongSelf != nil && strongSelf->_eventEmitter == eventEmitter && [strongSelf _acceptPasteTypes] != nil) {
-      NSMutableArray<NSDictionary<NSString *, id> *> *files = [NSMutableArray new];
+      NSArray<NSDictionary<NSString *, id> *> *files;
       @synchronized(loadedFiles) {
-        for (id file in loadedFiles) {
-          if (file != [NSNull null]) {
-            [files addObject:file];
-          }
-        }
+        files = [loadedFiles copy];
       }
       RCTEmitPaste(eventEmitter, target, text, RCTStorePastedFiles(blobStore, files));
     }

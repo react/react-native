@@ -22,7 +22,7 @@ import RNTesterText from '../../components/RNTesterText';
 import {RNTesterThemeContext} from '../../components/RNTesterTheme';
 import ExampleTextInput from './ExampleTextInput';
 import * as React from 'react';
-import {createRef, memo, useContext, useState} from 'react';
+import {createRef, memo, useContext, useEffect, useState} from 'react';
 import {
   Button,
   Image,
@@ -74,6 +74,42 @@ const PASTE_INPUTS: ReadonlyArray<{
   },
 ];
 
+function PastedFileView({
+  file,
+}: {
+  file: TextInputDataTransfer['files'][number],
+}): React.Node {
+  const [status, setStatus] = useState<string>('reading');
+
+  useEffect(() => {
+    // A file that could not be loaded, for example because it is too large, is
+    // still in the event. The error comes when it is read. One byte is enough
+    // to find out.
+    const reader = new FileReader();
+    reader.onload = () => setStatus('readable');
+    reader.onerror = () => setStatus(reader.error?.name ?? 'error');
+    // $FlowFixMe[incompatible-type] Flow types the global FileReader with the DOM Blob; RN's File is RN's Blob.
+    reader.readAsDataURL(file.slice(0, 1));
+  }, [file]);
+
+  return (
+    <View>
+      <RNTesterText>
+        {`${file.name} (${file.type}, ${file.size} bytes): ${status}`}
+      </RNTesterText>
+      {status === 'readable' && file.type.startsWith('image/') ? (
+        <Image
+          source={{
+            // $FlowFixMe[incompatible-type] Flow types the global URL with the DOM Blob; RN's File is RN's Blob.
+            uri: URL.createObjectURL(file),
+          }}
+          style={styles.pastedImage}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 function PastedContentView({pasted}: {pasted: ?PastedContent}): React.Node {
   if (pasted == null) {
     return (
@@ -87,20 +123,7 @@ function PastedContentView({pasted}: {pasted: ?PastedContent}): React.Node {
       <RNTesterText>{`text: ${JSON.stringify(pasted.text)}`}</RNTesterText>
       <RNTesterText>{`files: ${pasted.files.length}`}</RNTesterText>
       {pasted.files.map((file, index) => (
-        <View key={index}>
-          <RNTesterText>
-            {`${file.name} (${file.type}, ${file.size} bytes)`}
-          </RNTesterText>
-          {file.type.startsWith('image/') ? (
-            <Image
-              source={{
-                // $FlowFixMe[incompatible-type] Flow types the global URL with the DOM Blob; RN's File is RN's Blob.
-                uri: URL.createObjectURL(file),
-              }}
-              style={styles.pastedImage}
-            />
-          ) : null}
-        </View>
+        <PastedFileView file={file} key={`${pasted.count}-${index}`} />
       ))}
     </View>
   );

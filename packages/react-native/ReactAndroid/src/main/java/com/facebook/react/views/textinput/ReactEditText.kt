@@ -108,6 +108,7 @@ import com.facebook.react.views.text.internal.span.ReactStrikethroughSpan
 import com.facebook.react.views.text.internal.span.ReactTextPaintHolderSpan
 import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
 import java.io.InputStream
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -244,7 +245,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     var blobModule: BlobModule? = null
   }
 
-  private class ReadPastedFile(val bytes: ByteArray, val mimeType: String)
+  /** [bytes] is null when the file could not be read. [size] is then 0 when it is not known. */
+  private class ReadPastedFile(val bytes: ByteArray?, val size: Long, val mimeType: String)
 
   private var disableFullscreen: Boolean
   private var selectionWatcher: SelectionWatcher? = null
@@ -1542,7 +1544,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     // Files are only accepted when the Blob module exists.
     val module = checkNotNull(blobModule)
     pasteReadExecutor.execute {
-      var files = emptyList<ReadPastedFile>()
+      var files = pendingFiles.map { (_, mimeType) -> ReadPastedFile(null, 0, mimeType) }
       try {
         files = readPastedFiles(pendingFiles)
       } finally {
@@ -1573,8 +1575,10 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
           else
               paste.files.map { file ->
                 ReactTextInputPasteEvent.PastedFile(
-                    blobId = module.store(file.bytes),
-                    size = file.bytes.size,
+                    // As on the web, a file that could not be read is still in the event, and the
+                    // error comes when JS reads it: no blob has this ID.
+                    blobId = file.bytes?.let(module::store) ?: UUID.randomUUID().toString(),
+                    size = file.size,
                     type = file.mimeType,
                     name = pastedFileName(file.mimeType),
                     lastModified = System.currentTimeMillis().toDouble(),
@@ -1592,41 +1596,46 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
    */
   private fun readPastedFiles(files: List<Pair<Uri, String>>): List<ReadPastedFile> {
     val descriptors =
-        files.mapNotNull { (uri, mimeType) ->
+        files.map { (uri, _) ->
           try {
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.let { it to mimeType }
+            context.contentResolver.openAssetFileDescriptor(uri, "r")
           } catch (e: Exception) {
             FLog.w(TAG, "Could not read pasted content", e)
             null
           }
         }
-    return descriptors.mapNotNull { (descriptor, mimeType) ->
-      descriptor.use { readPastedFile(it)?.let { bytes -> ReadPastedFile(bytes, mimeType) } }
+    return descriptors.mapIndexed { index, descriptor ->
+      val mimeType = files[index].second
+      descriptor?.use { readPastedFile(it, mimeType) } ?: ReadPastedFile(null, 0, mimeType)
     }
   }
 
-  private fun readPastedFile(descriptor: AssetFileDescriptor): ByteArray? =
-      try {
-        val length =
-            if (descriptor.length != AssetFileDescriptor.UNKNOWN_LENGTH) descriptor.length
-            else descriptor.parcelFileDescriptor.statSize
-        val bytes =
-            if (length > MAX_PASTED_FILE_BYTES) null
-            else
-                descriptor.createInputStream().use { stream ->
-                  readPastedBytes(stream, if (length > 0) length.toInt() else 0)
-                }
-        if (bytes == null) {
-          FLog.w(TAG, "Pasted content is too large to read")
+  private fun readPastedFile(descriptor: AssetFileDescriptor, mimeType: String): ReadPastedFile {
+    val declaredLength = descriptor.length
+    val length =
+        if (declaredLength != AssetFileDescriptor.UNKNOWN_LENGTH) declaredLength
+        else descriptor.parcelFileDescriptor.statSize
+    val bytes =
+        try {
+          val bytes =
+              if (length > MAX_PASTED_FILE_BYTES) null
+              else
+                  descriptor.createInputStream().use { stream ->
+                    readPastedBytes(stream, if (length > 0) length.toInt() else 0)
+                  }
+          if (bytes == null) {
+            FLog.w(TAG, "Pasted content is too large to read")
+          }
+          bytes
+        } catch (e: Exception) {
+          FLog.w(TAG, "Could not read pasted content", e)
+          null
+        } catch (e: OutOfMemoryError) {
+          FLog.w(TAG, "Pasted content is too large to read", e)
+          null
         }
-        bytes
-      } catch (e: Exception) {
-        FLog.w(TAG, "Could not read pasted content", e)
-        null
-      } catch (e: OutOfMemoryError) {
-        FLog.w(TAG, "Pasted content is too large to read", e)
-        null
-      }
+    return ReadPastedFile(bytes, bytes?.size?.toLong() ?: max(length, 0L), mimeType)
+  }
 
   /**
    * The MIME type of a pasted item with a URI. For a clip with one item, the type that the source

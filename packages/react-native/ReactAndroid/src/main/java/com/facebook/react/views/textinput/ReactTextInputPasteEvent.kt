@@ -21,7 +21,7 @@ internal class ReactTextInputPasteEvent(
 
   internal data class PastedFile(
       val blobId: String,
-      val size: Int,
+      val size: Long,
       val type: String,
       val name: String,
       val lastModified: Double,
@@ -46,7 +46,8 @@ internal class ReactTextInputPasteEvent(
           Arguments.createMap().apply {
             putString("blobId", file.blobId)
             putInt("offset", 0)
-            putInt("size", file.size)
+            // A file that is too large to read can be larger than an Int.
+            putDouble("size", file.size.toDouble())
             putString("type", file.type)
             putString("name", file.name)
             putDouble("lastModified", file.lastModified)
