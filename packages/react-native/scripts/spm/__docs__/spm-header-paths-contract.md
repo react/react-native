@@ -134,13 +134,19 @@ discovery code**. A third thing is optional:
    need the config-gated `DEBUG` and `NDEBUG` defines that React Native's own
    targets get. Without `NDEBUG` in Release, the `DebugStringConvertible` vtable
    and the `ShadowNode` layout differ from the prebuilt React framework, and the
-   link fails. A library with Swift sources sets the define in `swiftSettings`
-   too, as CocoaPods does through `OTHER_SWIFT_FLAGS`:
+   link fails. `NS_BLOCK_ASSERTIONS` in Release matches Xcode's Release default
+   (`ENABLE_NS_ASSERTIONS = NO`), which a CocoaPods build gets and a Swift
+   package doesn't. A library with Swift sources sets the define in
+   `swiftSettings` too, as CocoaPods does through `OTHER_SWIFT_FLAGS`:
 
    ```swift
-   cSettings: [.define("RCT_NEW_ARCH_ENABLED", to: "1")],
+   cSettings: [
+       .define("RCT_NEW_ARCH_ENABLED", to: "1"),
+       .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
+   ],
    cxxSettings: [
        .define("RCT_NEW_ARCH_ENABLED", to: "1"),
+       .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
        .define("DEBUG", .when(configuration: .debug)),
        .define("NDEBUG", .when(configuration: .release)),
    ],

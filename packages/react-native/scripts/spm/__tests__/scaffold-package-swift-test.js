@@ -582,6 +582,16 @@ describe('emitScaffoldedPackageSwift', () => {
     expect(out).toContain('.define("NDEBUG", .when(configuration: .release))');
   });
 
+  it('blocks NSAssert in Release for C and C++ sources, as CocoaPods builds do', () => {
+    const out = emitScaffoldedPackageSwift(baseSpec());
+    const define =
+      '.define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release))';
+    const settingsLine = key =>
+      out.split('\n').find(line => line.trim().startsWith(`${key}: [`));
+    expect(settingsLine('cSettings')).toContain(define);
+    expect(settingsLine('cxxSettings')).toContain(define);
+  });
+
   it('is fully declarative — no runtime discovery code, no Foundation import', () => {
     const out = emitScaffoldedPackageSwift(baseSpec());
     expect(out).not.toContain('import Foundation');
@@ -1620,7 +1630,7 @@ describe('SCAFFOLDER_VERSION', () => {
   });
 
   it('is at the version the current emitter output requires', () => {
-    expect(SCAFFOLDER_VERSION).toBe(22);
+    expect(SCAFFOLDER_VERSION).toBe(23);
   });
 
   it('emitter writes the current version to the file', () => {

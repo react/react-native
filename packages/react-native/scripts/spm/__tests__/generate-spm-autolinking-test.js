@@ -204,6 +204,27 @@ describe('generateAutolinkedPackageSwift (aggregator)', () => {
     expect(result).toContain('.linkedFramework("CoreGraphics")');
   });
 
+  it('blocks NSAssert in Release for C and C++ sources of inline targets', () => {
+    const result = generateAutolinkedPackageSwift({
+      inlineTargets: [
+        {
+          name: 'ScreenshotManager',
+          path: 'sources/ScreenshotManager',
+          exclude: [],
+          publicHeadersPath: '.',
+        },
+      ],
+      xcframeworksRelPath: '../build/xcframeworks',
+      hasReactDep: true,
+    });
+    const define =
+      '.define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release))';
+    const settingsLine = key =>
+      result.split('\n').find(line => line.trim().startsWith(`${key}: [`));
+    expect(settingsLine('cSettings')).toContain(define);
+    expect(settingsLine('cxxSettings')).toContain(define);
+  });
+
   it('mixes npm sub-package deps and inline targets in a single aggregator', () => {
     const result = generateAutolinkedPackageSwift({
       npmDeps: [{swiftName: 'NpmA'}],
@@ -282,6 +303,16 @@ describe('generateSynthPackageSwift', () => {
     expect(result).toContain(
       '.define("NDEBUG", .when(configuration: .release))',
     );
+  });
+
+  it('blocks NSAssert in Release for C and C++ sources, as CocoaPods builds do', () => {
+    const result = generateSynthPackageSwift(baseSpec());
+    const define =
+      '.define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release))';
+    const settingsLine = key =>
+      result.split('\n').find(line => line.trim().startsWith(`${key}: [`));
+    expect(settingsLine('cSettings')).toContain(define);
+    expect(settingsLine('cxxSettings')).toContain(define);
   });
 
   it('defines its C++ API macros once each, next to the config-gated ABI defines', () => {
