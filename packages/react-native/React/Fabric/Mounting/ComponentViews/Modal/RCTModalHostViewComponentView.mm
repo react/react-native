@@ -200,6 +200,8 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
   BOOL _shouldPresent;
   BOOL _isPresented;
   BOOL _modalInPresentation;
+  BOOL _wasDismissedBySwipe;
+  BOOL _wasDismissedExternally;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -295,6 +297,7 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
 #endif
 
     _isPresented = YES;
+    _wasDismissedBySwipe = NO;
     _presentingViewController = contextController;
     UIViewController *modalVC = self.viewController;
     [self presentViewController:modalVC
@@ -419,6 +422,41 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
   }
 }
 
+- (void)modalHostViewControllerDidEndPresentation
+{
+  // Our own dismissals have already cleared `_isPresented`. For a swipe, UIKit calls
+  // `presentationControllerDidDismiss:` after this, so wait for it before deciding who dismissed the modal.
+  UIViewController *modalVC = _viewController;
+  __weak RCTModalHostViewComponentView *weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [weakSelf handleExternalDismissalOfViewController:modalVC];
+  });
+}
+
+// Something other than this view dismissed the modal, for example a native sheet it was presented over was closed.
+// UIKit doesn't call the presentation controller delegate in that case.
+- (void)handleExternalDismissalOfViewController:(UIViewController *)modalVC
+{
+  if (!_isPresented || _wasDismissedBySwipe || modalVC != _viewController || modalVC.presentingViewController != nil) {
+    return;
+  }
+
+  UIViewController *presentingVC = _presentingViewController;
+  _isPresented = NO;
+  _shouldPresent = NO;
+  _wasDismissedExternally = YES;
+  _presentingViewController = nil;
+
+  auto eventEmitter = [self modalEventEmitter];
+  if (eventEmitter) {
+    eventEmitter->onDismiss(ModalHostViewEventEmitter::OnDismiss{});
+  }
+  [self restoreAccessibilityFocusedView];
+  if (ReactNativeFeatureFlags::serializeModalPresentationIOS()) {
+    RCTDrainNextPendingModal(presentingVC);
+  }
+}
+
 #pragma mark - RCTComponentViewProtocol
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -438,6 +476,8 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
   _presentingViewController = nil;
   _isPresented = NO;
   _shouldPresent = NO;
+  _wasDismissedBySwipe = NO;
+  _wasDismissedExternally = NO;
 }
 
 - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &)oldProps
@@ -460,8 +500,11 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
     self.viewController.modalInPresentation = _modalInPresentation;
   }
 
-  if (!ReactNativeFeatureFlags::serializeModalPresentationIOS() || oldViewProps.visible != newProps.visible) {
+  // After an external dismissal, wait for `visible` to change instead of presenting again on the next update.
+  if (oldViewProps.visible != newProps.visible ||
+      (!ReactNativeFeatureFlags::serializeModalPresentationIOS() && !_wasDismissedExternally)) {
     _shouldPresent = newProps.visible;
+    _wasDismissedExternally = NO;
   }
   [self ensurePresentedOnlyIfNeeded];
 
@@ -496,6 +539,7 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
 
 - (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController
 {
+  _wasDismissedBySwipe = YES;
   BOOL serialize = ReactNativeFeatureFlags::serializeModalPresentationIOS();
   UIViewController *presentingVC = presentationController.presentingViewController ?: _presentingViewController;
   if (serialize) {

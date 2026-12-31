@@ -90,6 +90,11 @@
 {
   [super viewDidDisappear:animated];
   _lastViewBounds = CGRectZero;
+  // The view also disappears when a full screen controller covers it. The modal is still presented then.
+  if (self.presentingViewController == nil &&
+      [_delegate respondsToSelector:@selector(modalHostViewControllerDidEndPresentation)]) {
+    [_delegate modalHostViewControllerDidEndPresentation];
+  }
 }
 
 #if RCT_DEV && TARGET_OS_IOS

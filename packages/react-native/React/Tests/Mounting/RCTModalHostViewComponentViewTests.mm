@@ -205,13 +205,15 @@ static void RCTPumpMainQueue(void)
   (void)[XCTWaiter waitForExpectations:@[ exp ] timeout:2.0];
 }
 
-static void RCTUpdateModalVisible(RCTModalHostViewComponentView *modal, BOOL visible)
+static void RCTUpdateModalVisible(RCTModalHostViewComponentView *modal, BOOL visible, BOOL wasVisible = NO)
 {
   auto props = std::make_shared<ModalHostViewProps>();
   props->visible = visible;
   props->animationType = ModalHostViewAnimationType::None;
   props->allowSwipeDismissal = YES;
-  [modal updateProps:props oldProps:std::make_shared<ModalHostViewProps>()];
+  auto oldProps = std::make_shared<ModalHostViewProps>();
+  oldProps->visible = wasVisible;
+  [modal updateProps:props oldProps:oldProps];
 }
 
 @interface RCTModalHostViewSerializationTests : XCTestCase
@@ -349,6 +351,78 @@ static void RCTUpdateModalVisible(RCTModalHostViewComponentView *modal, BOOL vis
   RCTUpdateModalVisible(modalB, YES);
 
   XCTAssertEqual(modalA.presentCallCount, 1);
+  XCTAssertEqual(modalB.presentCallCount, 1);
+}
+
+- (void)testExternalDismissalLetsModalPresentAgainWhenSerializationDisabled
+{
+  [self assertExternalDismissalLetsModalPresentAgainWithSerialization:NO];
+}
+
+- (void)testExternalDismissalLetsModalPresentAgainWhenSerializationEnabled
+{
+  [self assertExternalDismissalLetsModalPresentAgainWithSerialization:YES];
+}
+
+- (void)assertExternalDismissalLetsModalPresentAgainWithSerialization:(BOOL)serialize
+{
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(serialize));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *presenter = [RCTFakePresentingViewController new];
+  [window addSubview:presenter.view];
+  RCTTestableModalHostViewComponentView *modal =
+      [[RCTTestableModalHostViewComponentView alloc] initWithFrame:CGRectZero];
+  modal.fakePresenter = presenter;
+  [presenter.view addSubview:modal];
+
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(modal.presentCallCount, 1);
+
+  // Something else dismisses the modal.
+  UIViewController *modalVC = presenter.trackedPresentedViewController;
+  presenter.trackedPresentedViewController = nil;
+  [modalVC viewDidDisappear:NO];
+  RCTPumpMainQueue();
+
+  // An update that doesn't change `visible` doesn't bring it back.
+  RCTUpdateModalVisible(modal, YES, YES);
+  XCTAssertEqual(modal.presentCallCount, 1);
+
+  // There is nothing left to dismiss, and the next `visible` presents it.
+  RCTUpdateModalVisible(modal, NO, YES);
+  XCTAssertEqual(modal.dismissCallCount, 0);
+  RCTUpdateModalVisible(modal, YES, NO);
+  XCTAssertEqual(modal.presentCallCount, 2);
+}
+
+- (void)testExternalDismissalDrainsNextQueuedSibling
+{
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(true));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *presenter = [RCTFakePresentingViewController new];
+  [window addSubview:presenter.view];
+  RCTTestableModalHostViewComponentView *modalA =
+      [[RCTTestableModalHostViewComponentView alloc] initWithFrame:CGRectZero];
+  modalA.fakePresenter = presenter;
+  RCTTestableModalHostViewComponentView *modalB =
+      [[RCTTestableModalHostViewComponentView alloc] initWithFrame:CGRectZero];
+  modalB.fakePresenter = presenter;
+  [presenter.view addSubview:modalA];
+  [presenter.view addSubview:modalB];
+
+  RCTUpdateModalVisible(modalA, YES);
+  RCTUpdateModalVisible(modalB, YES);
+  XCTAssertEqual(modalB.presentCallCount, 0);
+
+  UIViewController *modalVC = presenter.trackedPresentedViewController;
+  presenter.trackedPresentedViewController = nil;
+  [modalVC viewDidDisappear:NO];
+  RCTPumpMainQueue();
+
   XCTAssertEqual(modalB.presentCallCount, 1);
 }
 

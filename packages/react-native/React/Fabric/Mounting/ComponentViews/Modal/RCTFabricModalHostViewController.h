@@ -9,6 +9,10 @@
 
 @protocol RCTFabricModalHostViewControllerDelegate <NSObject>
 - (void)boundsDidChange:(CGRect)newBounds;
+
+@optional
+/// Called when the view disappeared because the controller is no longer presented, whoever dismissed it.
+- (void)modalHostViewControllerDidEndPresentation;
 @end
 
 @interface RCTFabricModalHostViewController : UIViewController
