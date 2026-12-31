@@ -82,6 +82,16 @@ class BlobModuleTest {
   }
 
   @Test
+  fun testResolveUriOfUnreadableFileLargerThanInt() {
+    val size = 10L * 1024 * 1024 * 1024
+    val uri = Uri.parse("content://blobs/${UUID.randomUUID()}?offset=0&size=$size")
+    assertThat(blobModule.resolve(uri)).isNull()
+
+    val slice = Uri.parse("content://blobs/${UUID.randomUUID()}?offset=${size - 1}&size=1")
+    assertThat(blobModule.resolve(slice)).isNull()
+  }
+
+  @Test
   fun testResolveMap() {
     val blob =
         JavaOnlyMap().apply {

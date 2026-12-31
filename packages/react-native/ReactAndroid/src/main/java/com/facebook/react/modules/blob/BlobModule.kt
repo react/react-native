@@ -174,11 +174,13 @@ public class BlobModule(reactContext: ReactApplicationContext) :
     var size = -1
     val offsetParam = uri.getQueryParameter("offset")
     if (offsetParam != null) {
-      offset = offsetParam.toInt()
+      // The size of a pasted file that is too large to read can be over the Int limit. No blob in
+      // memory is that large.
+      offset = offsetParam.toIntOrNull() ?: return null
     }
     val sizeParam = uri.getQueryParameter("size")
     if (sizeParam != null) {
-      size = sizeParam.toInt()
+      size = sizeParam.toIntOrNull() ?: return null
     }
     return resolve(blobId, offset, size)
   }

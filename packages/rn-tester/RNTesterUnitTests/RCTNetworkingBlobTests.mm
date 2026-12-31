@@ -7,6 +7,7 @@
 
 #import <FBReactNativeSpec/FBReactNativeSpec.h>
 #import <React/RCTBlobManager.h>
+#import <React/RCTFileRequestHandler.h>
 #import <React/RCTNetworking.h>
 #import <React/RCTURLRequestHandler.h>
 #import <XCTest/XCTest.h>
@@ -18,9 +19,9 @@
 
 @implementation RCTTestBlobRequestHandler
 
-- (BOOL)canHandleRequest:(__unused NSURLRequest *)request
+- (BOOL)canHandleRequest:(NSURLRequest *)request
 {
-  return YES;
+  return [request.URL.scheme isEqualToString:@"https"];
 }
 
 - (id)sendRequest:(NSURLRequest *)request withDelegate:(__unused id<RCTURLRequestDelegate>)delegate
@@ -64,9 +65,9 @@
   [_blobManager initialize];
   _handler = [RCTTestBlobRequestHandler new];
   _handler.requests = [NSMutableArray new];
-  RCTTestBlobRequestHandler *handler = _handler;
+  NSArray *handlers = @[ _handler, _blobManager, [RCTFileRequestHandler new] ];
   _networking = [[RCTTestBlobNetworking alloc] initWithHandlersProvider:^(__unused RCTModuleRegistry *registry) {
-    return @[ handler ];
+    return handlers;
   }];
   _networking.completions = [NSMutableArray new];
   [_networking setValue:dispatch_queue_create("RCTNetworkingBlobTests", DISPATCH_QUEUE_SERIAL) forKey:@"methodQueue"];
@@ -89,15 +90,29 @@
 {
   [self sendBody:@{@"blob" : [self blobWithId:[NSUUID UUID].UUIDString size:0]}];
   [self assertRequestFailed];
+  XCTAssertEqualObjects(_networking.completions.firstObject[1], @"The blob could not be read");
 }
 
-- (void)testRequestWithUnreadableBlobInFormDataFails
+- (void)testRequestWithBlobURLInFormData
 {
-  NSDictionary *part = @{
-    @"blob" : [self blobWithId:[NSUUID UUID].UUIDString size:0],
-    @"headers" : @{@"content-disposition" : @"form-data; name=\"file\""},
-  };
-  [self sendBody:@{@"formData" : @[ part ]}];
+  NSData *content = [@"file content" dataUsingEncoding:NSUTF8StringEncoding];
+  [self sendFormDataWithURI:[self blobURLWithId:[_blobManager store:content] size:content.length]];
+
+  XCTAssertEqual(_handler.requests.count, 1u);
+  NSData *body = _handler.requests.firstObject.HTTPBody;
+  XCTAssertNotEqual([body rangeOfData:content options:0 range:NSMakeRange(0, body.length)].location, NSNotFound);
+  XCTAssertEqual(_networking.completions.count, 0u);
+}
+
+- (void)testRequestWithUnreadableBlobURLInFormDataFails
+{
+  [self sendFormDataWithURI:[self blobURLWithId:[NSUUID UUID].UUIDString size:0]];
+  [self assertRequestFailed];
+}
+
+- (void)testRequestWithMissingFileInFormDataFails
+{
+  [self sendFormDataWithURI:@"file:///missing/photo.jpg"];
   [self assertRequestFailed];
 }
 
@@ -107,8 +122,29 @@
   XCTAssertEqual(_handler.requests.count, 0u);
   XCTAssertNotNil(_requestID);
   XCTAssertEqual(_networking.completions.count, 1u);
-  NSArray *expected = @[ _requestID ?: @0, @"The blob could not be read", @NO ];
-  XCTAssertEqualObjects(_networking.completions.firstObject, expected);
+  NSArray *completion = _networking.completions.firstObject;
+  XCTAssertEqualObjects(completion.firstObject, _requestID);
+  XCTAssertTrue([completion[1] isKindOfClass:[NSString class]]);
+}
+
+// The URL that `URL.createObjectURL` gives.
+- (NSString *)blobURLWithId:(NSString *)blobId size:(NSUInteger)size
+{
+  return [NSString stringWithFormat:@"blob:%@?offset=0&size=%lu", blobId, (unsigned long)size];
+}
+
+// The same data as `formData.append('file', {uri, name, type})` gives.
+- (void)sendFormDataWithURI:(NSString *)uri
+{
+  [self sendBody:@{
+    @"formData" : @[ @{
+      @"uri" : uri,
+      @"name" : @"image.png",
+      @"type" : @"image/png",
+      @"fieldName" : @"file",
+      @"headers" : @{@"content-disposition" : @"form-data; name=\"file\"; filename=\"image.png\""},
+    } ]
+  }];
 }
 
 - (NSDictionary *)blobWithId:(NSString *)blobId size:(NSUInteger)size
@@ -132,12 +168,14 @@
                                                callback:^(NSArray *response) {
                                                  self->_requestID = response.firstObject;
                                                }];
-  // The body of a request takes several steps on the method queue.
-  for (int i = 0; i < 10; i++) {
-    dispatch_sync(
-        _networking.methodQueue,
-        ^{
-        });
+  // The body of a request loads on other queues. Then the request is sent, or it fails.
+  __block BOOL finished = NO;
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+  while (!finished && deadline.timeIntervalSinceNow > 0) {
+    dispatch_sync(_networking.methodQueue, ^{
+      finished = self->_handler.requests.count > 0 || self->_networking.completions.count > 0;
+    });
+    [NSThread sleepForTimeInterval:0.001];
   }
 }
 

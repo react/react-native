@@ -1476,7 +1476,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             pastedItemMimeType(uri, clip)
           } catch (e: RuntimeException) {
             // `getType` throws SecurityException or IllegalArgumentException for a URI that
-            // this app cannot read. Skip the item, as a file that cannot be read.
+            // this app cannot read. Skip the item, as its type may not be accepted.
             FLog.w(TAG, "Could not get the type of pasted content", e)
             fileItems.add(item)
             continue
