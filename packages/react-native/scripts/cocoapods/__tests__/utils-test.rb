@@ -869,6 +869,62 @@ class UtilsTests < Test::Unit::TestCase
         assert_equal("echo 'export NODE_BINARY=$(command -v node)' > /.xcode.env", $collected_commands[0])
     end
 
+    def test_createXcodeEnvIfMissing_whenLocalNodeNoLongerExists_replacesOnlyNodeBinary
+        # Arrange
+        FileMock.mocked_existing_files(["/.xcode.env", "/.xcode.env.local"])
+        FileMock.files_to_read({
+            "/.xcode.env.local" => "export FOO=bar\nexport NODE_BINARY=/old/bin/node\nexport BAZ=qux\n",
+        })
+        # Act
+        ReactNativePodsUtils.create_xcode_env_if_missing(file_manager: FileMock)
+        # Assert
+        assert_equal({ "/.xcode.env.local" => "w" }, FileMock.open_files_with_mode)
+        assert_equal(["export FOO=bar\nexport NODE_BINARY=#{current_node_binary}\nexport BAZ=qux\n"], FileMock.open_files[0].collected_write)
+        assert_equal([], $collected_commands)
+    end
+
+    def test_createXcodeEnvIfMissing_whenLocalNodeIsEmpty_setsNodeBinary
+        ["", "''", '""'].each do |empty_value|
+            # Arrange
+            FileMock.reset()
+            FileMock.mocked_existing_files(["/.xcode.env", "/.xcode.env.local"])
+            FileMock.files_to_read({ "/.xcode.env.local" => "export NODE_BINARY=#{empty_value}\n" })
+            # Act
+            ReactNativePodsUtils.create_xcode_env_if_missing(file_manager: FileMock)
+            # Assert
+            assert_equal(["export NODE_BINARY=#{current_node_binary}\n"], FileMock.open_files[0].collected_write)
+        end
+    end
+
+    def test_createXcodeEnvIfMissing_whenLocalNodeIsUsable_doesNotChangeTheFile
+        [
+            "export NODE_BINARY=/usr/local/bin/node\n",
+            "export NODE_BINARY=/my\\ tools/node\n",
+            "export NODE_BINARY=\"/my tools/node\"\n",
+            "export NODE_BINARY=$(command -v node)\n",
+            "export NODE_BINARY=\"$HOME/node\"\n",
+            "export NODE_BINARY=/Users/$USER/node\n",
+            "export NODE_BINARY=node\n",
+            "export NODE_BINARY='/unclosed\n",
+            "# export NODE_BINARY=/old/bin/node\n",
+            "export FOO=bar\n",
+        ].each do |content|
+            # Arrange
+            FileMock.reset()
+            FileMock.mocked_existing_files(["/.xcode.env", "/.xcode.env.local", "/usr/local/bin/node", "/my tools/node"])
+            FileMock.files_to_read({ "/.xcode.env.local" => content })
+            # Act
+            ReactNativePodsUtils.create_xcode_env_if_missing(file_manager: FileMock)
+            # Assert
+            assert_equal({}, FileMock.open_files_with_mode, content)
+            assert_equal([], $collected_commands)
+        end
+    end
+
+    def current_node_binary
+        return Shellwords.escape(`node --print "process.argv[0]"`.strip)
+    end
+
     # ============================ #
     # Test - Detect Use Frameworks #
     # ============================ #
