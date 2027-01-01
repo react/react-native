@@ -14,6 +14,8 @@
 #include <unistd.h>
 #include <cerrno>
 #include <cstdarg>
+#include <cstdint>
+#include <limits>
 #include <stdexcept>
 
 #include <jsi/jsilib.h>
@@ -63,7 +65,17 @@ class ScopedFile {
       throwFormattedError(
           "Could not stat %s: %s", path_.c_str(), strerror(errno));
     }
-    return fileInfo.st_size;
+    if (fileInfo.st_size < 0) {
+      throwFormattedError("Invalid negative file size for %s", path_.c_str());
+    }
+    if constexpr (sizeof(fileInfo.st_size) > sizeof(size_t)) {
+      if (static_cast<uintmax_t>(fileInfo.st_size) >
+          std::numeric_limits<size_t>::max()) {
+        throwFormattedError(
+            "File %s is too large to map into memory", path_.c_str());
+      }
+    }
+    return static_cast<size_t>(fileInfo.st_size);
   }
 
   uint8_t* mmap(size_t size) {
