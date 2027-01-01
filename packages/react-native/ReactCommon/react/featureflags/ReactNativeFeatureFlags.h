@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<3325774cb00dad356c428777e9c2dd14>>
  */
 
 /**
@@ -350,6 +350,11 @@ class ReactNativeFeatureFlags {
    * On Android, stop polling frame callbacks while JavaScript timers wait for a distant deadline.
    */
   RN_EXPORT static bool enableTimerSleepAndroid();
+
+  /**
+   * Runs the display link that fires JS timers and requestAnimationFrame on the main run loop instead of the JS thread, so they can be queued while JS is busy and React transitions yield to them, as on Android.
+   */
+  RN_EXPORT static bool enableTimersOnMainThreadIOS();
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

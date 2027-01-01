@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<94cb1e7310864ea26e7e3b51a77808ea>>
  */
 
 /**
@@ -408,6 +408,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableTimerSleepAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableTimerSleepAndroid");
+    return method(javaProvider_);
+  }
+
+  bool enableTimersOnMainThreadIOS() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableTimersOnMainThreadIOS");
     return method(javaProvider_);
   }
 
@@ -1031,6 +1037,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableTimerSleepAndroid(
   return ReactNativeFeatureFlags::enableTimerSleepAndroid();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableTimersOnMainThreadIOS(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableTimersOnMainThreadIOS();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableViewCulling(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableViewCulling();
@@ -1503,6 +1514,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableTimerSleepAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableTimerSleepAndroid),
+      makeNativeMethod(
+        "enableTimersOnMainThreadIOS",
+        JReactNativeFeatureFlagsCxxInterop::enableTimersOnMainThreadIOS),
       makeNativeMethod(
         "enableViewCulling",
         JReactNativeFeatureFlagsCxxInterop::enableViewCulling),
