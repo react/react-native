@@ -30,7 +30,7 @@ module ReactNativeMavenArtifact
         end
 
         unless errors.empty?
-            raise "Could not determine prebuilt artifact availability (#{errors.join(', ')}). Check Maven repository access and retry pod install."
+            raise "Could not determine prebuilt artifact availability (#{errors.join(', ')}). Check Maven repository access and retry pod install. To build from source, set RCT_USE_RN_DEP=0, RCT_USE_PREBUILT_RNCORE=0 and RCT_BUILD_HERMES_FROM_SOURCE=true."
         end
         nil
     end

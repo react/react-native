@@ -59,7 +59,8 @@ class PrebuiltArtifactTests < Test::Unit::TestCase
 
     def test_a_missing_artifact_on_one_repository_does_not_hide_a_failed_probe
         with_repository(["403 Forbidden", "404 Not Found"]) do |root|
-            assert_raise(RuntimeError) { ReactNativeMavenArtifact.find_available(["#{root}/mirror", "#{root}/central"]) }
+            error = assert_raise(RuntimeError) { ReactNativeMavenArtifact.find_available(["#{root}/mirror", "#{root}/central"]) }
+            assert_include(error.message, "RCT_USE_RN_DEP=0, RCT_USE_PREBUILT_RNCORE=0 and RCT_BUILD_HERMES_FROM_SOURCE=true")
         end
     end
 
