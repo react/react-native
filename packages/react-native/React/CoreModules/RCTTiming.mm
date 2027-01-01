@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include <chrono>
+#include <mutex>
 
 #import <React/RCTAssert.h>
 #import <React/RCTConvert.h>
@@ -97,22 +98,46 @@ static NSTimeInterval RCTMonotonicTime()
 @end
 
 @implementation RCTTiming {
+  // Guards the timers and every field below it. Timers are created and deleted
+  // on the JS thread, while frames and app state changes arrive on the thread
+  // of the display link's run loop and on the main thread.
+  std::mutex _mutex;
   NSMutableDictionary<NSNumber *, _RCTTimer *> *_timers;
+  BOOL _paused;
   NSTimer *_sleepTimer;
   NSTimeInterval _sleepTimerTarget;
   BOOL _sendIdleEvents;
   BOOL _inBackground;
   id<RCTTimingDelegate> _timingDelegate;
+  dispatch_block_t _pauseCallback;
 }
 
-@synthesize paused = _paused;
-@synthesize pauseCallback = _pauseCallback;
+- (BOOL)isPaused
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _paused;
+}
+
+- (dispatch_block_t)pauseCallback
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  return _pauseCallback;
+}
+
+- (void)setPauseCallback:(dispatch_block_t)pauseCallback
+{
+  std::lock_guard<std::mutex> lock(_mutex);
+  _pauseCallback = [pauseCallback copy];
+}
 
 - (instancetype)initWithDelegate:(id<RCTTimingDelegate>)delegate
 {
   if (self = [super init]) {
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      _timingDelegate = delegate;
+    }
     [self setup];
-    _timingDelegate = delegate;
   }
   return self;
 }
@@ -124,11 +149,19 @@ static NSTimeInterval RCTMonotonicTime()
 
 - (void)setup
 {
-  _paused = YES;
-  _timers = [NSMutableDictionary new];
-  _inBackground = NO;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _paused = YES;
+    _timers = [NSMutableDictionary new];
+    _inBackground = NO;
+  }
   RCTExecuteOnMainQueue(^{
-    if (!self->_inBackground &&
+    BOOL inBackground = NO;
+    {
+      std::lock_guard<std::mutex> lock(self->_mutex);
+      inBackground = self->_inBackground;
+    }
+    if (!inBackground &&
         ([RCTSharedApplication() applicationState] == UIApplicationStateBackground ||
          [UIDevice currentDevice].proximityState)) {
       [self appDidMoveToBackground];
@@ -161,20 +194,36 @@ static NSTimeInterval RCTMonotonicTime()
 
 - (void)dealloc
 {
-  [_sleepTimer invalidate];
+  // The sleep timer can be on another thread's run loop; CF allows that.
+  if (_sleepTimer != nil) {
+    CFRunLoopTimerInvalidate((__bridge CFRunLoopTimerRef)_sleepTimer);
+  }
 }
 
 - (void)invalidate
 {
   [self stopTimers];
+  std::lock_guard<std::mutex> lock(_mutex);
   _timingDelegate = nil;
 }
 
 - (void)appDidMoveToBackground
 {
-  // Deactivate the CADisplayLink while in the background.
-  [self stopTimers];
-  _inBackground = YES;
+  // Deactivate the CADisplayLink while in the background. Pausing and entering
+  // the background happen together, so that a timer created in between can't
+  // restart the display link, which doesn't tick in the background.
+  BOOL pausedChanged = NO;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (!_inBackground && !_paused) {
+      _paused = YES;
+      pausedChanged = YES;
+    }
+    _inBackground = YES;
+  }
+  if (pausedChanged) {
+    [self _notifyPausedChanged];
+  }
 
   // Issue one final timer callback, which will schedule a
   // background NSTimer, if needed.
@@ -183,7 +232,10 @@ static NSTimeInterval RCTMonotonicTime()
 
 - (void)appDidMoveToForeground
 {
-  _inBackground = NO;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _inBackground = NO;
+  }
   [self startTimers];
 }
 
@@ -199,45 +251,56 @@ static NSTimeInterval RCTMonotonicTime()
 
 - (void)stopTimers
 {
-  if (_inBackground) {
-    return;
-  }
-
-  if (!_paused) {
-    _paused = YES;
-    if (_pauseCallback) {
-      _pauseCallback();
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (_inBackground || _paused) {
+      return;
     }
+    _paused = YES;
   }
+  [self _notifyPausedChanged];
 }
 
 - (void)startTimers
 {
-  if ((!_timingDelegate) || _inBackground || ![self hasPendingTimers]) {
-    return;
-  }
-
-  if (_paused) {
-    _paused = NO;
-    if (_pauseCallback) {
-      _pauseCallback();
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (!_timingDelegate || _inBackground || !_paused || ![self _hasPendingTimersLocked]) {
+      return;
     }
+    _paused = NO;
   }
+  [self _notifyPausedChanged];
+}
+
+- (void)_notifyPausedChanged
+{
+  dispatch_block_t pauseCallback = self.pauseCallback;
+  if (pauseCallback) {
+    pauseCallback();
+  }
+}
+
+- (BOOL)_hasPendingTimersLocked
+{
+  return _sendIdleEvents || _timers.count > 0;
 }
 
 - (BOOL)hasPendingTimers
 {
-  @synchronized(_timers) {
-    return _sendIdleEvents || _timers.count > 0;
-  }
+  std::lock_guard<std::mutex> lock(_mutex);
+  return [self _hasPendingTimersLocked];
 }
 
 - (void)didUpdateFrame:(RCTFrameUpdate *)update
 {
   NSTimeInterval nextScheduledTarget = kNoTimerTarget;
   NSMutableArray<_RCTTimer *> *timersToCall = [NSMutableArray new];
+  BOOL sendIdleEvents = NO;
+  id<RCTTimingDelegate> timingDelegate = nil;
   NSTimeInterval now = RCTMonotonicTime();
-  @synchronized(_timers) {
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
     for (_RCTTimer *timer in _timers.allValues) {
       if ([timer shouldFire:now]) {
         [timersToCall addObject:timer];
@@ -245,6 +308,43 @@ static NSTimeInterval RCTMonotonicTime()
         nextScheduledTarget = timer.target;
       }
     }
+
+    for (_RCTTimer *timer in timersToCall) {
+      if (timer.repeats) {
+        [timer reschedule];
+        if (timer.target < nextScheduledTarget) {
+          nextScheduledTarget = timer.target;
+        }
+      } else {
+        [_timers removeObjectForKey:timer.callbackID];
+      }
+    }
+
+    // Deciding to pause happens under the same lock as creating a timer, so a
+    // timer created on another thread either is seen here or sees `_paused`
+    // and starts the timers again.
+    if (_inBackground) {
+      if (nextScheduledTarget != kNoTimerTarget) {
+        [self _scheduleSleepTimerLocked:nextScheduledTarget];
+      }
+    } else if (!_sendIdleEvents && timersToCall.count == 0) {
+      // Switch to a paused state only if we didn't call any timer this frame, so if
+      // in response to this timer another timer is scheduled, we don't pause and unpause
+      // the displaylink frivolously. No need to call the pauseCallback: when the display
+      // link delivered this frame, it asks us about our paused status right after this
+      // call, and otherwise its next frame does.
+      if (_timers.count == 0) {
+        _paused = YES;
+      }
+      // If the next timer is more than 1 second out, pause and schedule an NSTimer;
+      else if (
+          nextScheduledTarget != kNoTimerTarget && nextScheduledTarget - RCTMonotonicTime() > kMinimumSleepInterval) {
+        [self _scheduleSleepTimerLocked:nextScheduledTarget];
+        _paused = YES;
+      }
+    }
+    sendIdleEvents = _sendIdleEvents;
+    timingDelegate = _timingDelegate;
   }
 
   // Call timers that need to be called
@@ -258,81 +358,49 @@ static NSTimeInterval RCTMonotonicTime()
       }
       return NSOrderedSame;
     }] valueForKey:@"callbackID"];
-    [_timingDelegate callTimers:sortedTimers];
+    [timingDelegate callTimers:sortedTimers];
   }
 
-  for (_RCTTimer *timer in timersToCall) {
-    if (timer.repeats) {
-      [timer reschedule];
-      if (timer.target < nextScheduledTarget) {
-        nextScheduledTarget = timer.target;
-      }
-    } else {
-      @synchronized(_timers) {
-        [_timers removeObjectForKey:timer.callbackID];
-      }
-    }
-  }
-
-  if (_sendIdleEvents) {
+  if (sendIdleEvents) {
     NSTimeInterval frameElapsed = (CACurrentMediaTime() - update.timestamp);
     if (kFrameDuration - frameElapsed >= kIdleCallbackFrameDeadline) {
       NSTimeInterval currentTimestamp = [[NSDate date] timeIntervalSince1970];
       NSNumber *absoluteFrameStartMS = @((currentTimestamp - frameElapsed) * 1000);
-      [_timingDelegate callIdleCallbacks:absoluteFrameStartMS];
-    }
-  }
-
-  // Switch to a paused state only if we didn't call any timer this frame, so if
-  // in response to this timer another timer is scheduled, we don't pause and unpause
-  // the displaylink frivolously.
-  NSUInteger timerCount = 0;
-  @synchronized(_timers) {
-    timerCount = _timers.count;
-  }
-  if (_inBackground) {
-    if (nextScheduledTarget != kNoTimerTarget) {
-      [self scheduleSleepTimer:nextScheduledTarget];
-    }
-  } else if (!_sendIdleEvents && timersToCall.count == 0) {
-    // No need to call the pauseCallback as RCTDisplayLink will ask us about our paused
-    // status immediately after completing this call
-    if (timerCount == 0) {
-      _paused = YES;
-    }
-    // If the next timer is more than 1 second out, pause and schedule an NSTimer;
-    else if (
-        nextScheduledTarget != kNoTimerTarget && nextScheduledTarget - RCTMonotonicTime() > kMinimumSleepInterval) {
-      [self scheduleSleepTimer:nextScheduledTarget];
-      _paused = YES;
+      [timingDelegate callIdleCallbacks:absoluteFrameStartMS];
     }
   }
 }
 
-- (void)scheduleSleepTimer:(NSTimeInterval)sleepTarget
+- (void)_scheduleSleepTimerLocked:(NSTimeInterval)sleepTarget
 {
-  @synchronized(self) {
-    NSTimeInterval delay = MAX(sleepTarget - RCTMonotonicTime(), 0);
-    if ((_sleepTimer == nil) || !_sleepTimer.valid) {
-      _sleepTimer = [NSTimer timerWithTimeInterval:delay
-                                            target:[_RCTTimingProxy proxyWithTarget:self]
-                                          selector:@selector(timerDidFire)
-                                          userInfo:nil
-                                           repeats:NO];
-      _sleepTimerTarget = sleepTarget;
-      [[NSRunLoop currentRunLoop] addTimer:_sleepTimer forMode:NSDefaultRunLoopMode];
-    } else if (sleepTarget <= _sleepTimerTarget) {
-      // Convert to a date only when setting the run loop's wakeup.
-      _sleepTimer.fireDate = [NSDate dateWithTimeIntervalSinceNow:delay];
-      _sleepTimerTarget = sleepTarget;
-    }
+  NSTimeInterval delay = MAX(sleepTarget - RCTMonotonicTime(), 0);
+  if ((_sleepTimer == nil) || !_sleepTimer.valid) {
+    _sleepTimer = [NSTimer timerWithTimeInterval:delay
+                                          target:[_RCTTimingProxy proxyWithTarget:self]
+                                        selector:@selector(timerDidFire)
+                                        userInfo:nil
+                                         repeats:NO];
+    _sleepTimerTarget = sleepTarget;
+    // CFRunLoopAddTimer, unlike NSRunLoop, is safe to call from any thread.
+    CFRunLoopAddTimer(CFRunLoopGetCurrent(), (__bridge CFRunLoopTimerRef)_sleepTimer, kCFRunLoopDefaultMode);
+  } else if (sleepTarget <= _sleepTimerTarget) {
+    // Convert to an absolute time only when setting the run loop's wakeup.
+    CFRunLoopTimerSetNextFireDate((__bridge CFRunLoopTimerRef)_sleepTimer, CFAbsoluteTimeGetCurrent() + delay);
+    _sleepTimerTarget = sleepTarget;
   }
 }
 
 - (void)timerDidFire
 {
-  _sleepTimer = nil;
-  if (_paused) {
+  BOOL shouldUpdate = NO;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _sleepTimer = nil;
+    // In the background the display link doesn't tick, so the sleep timer
+    // dispatches the frame whether or not the timers are paused.
+    shouldUpdate = _paused || _inBackground;
+  }
+  if (shouldUpdate) {
     [self startTimers];
 
     // Immediately dispatch frame, so we don't have to wait on the displaylink.
@@ -360,29 +428,39 @@ static NSTimeInterval RCTMonotonicTime()
                                                   interval:jsDuration
                                                 targetTime:targetTime
                                                    repeats:repeats];
-  @synchronized(_timers) {
+  BOOL shouldStart = NO;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
     _timers[callbackID] = timer;
-  }
 
-  if (_inBackground) {
-    [self scheduleSleepTimer:timer.target];
-  } else if (_paused) {
-    if (timer.target - RCTMonotonicTime() > kMinimumSleepInterval) {
-      [self scheduleSleepTimer:timer.target];
-    } else {
-      [self startTimers];
+    if (_inBackground) {
+      [self _scheduleSleepTimerLocked:timer.target];
+    } else if (_paused) {
+      if (timer.target - RCTMonotonicTime() > kMinimumSleepInterval) {
+        [self _scheduleSleepTimerLocked:timer.target];
+      } else {
+        shouldStart = YES;
+      }
     }
+  }
+  if (shouldStart) {
+    [self startTimers];
   }
 }
 
 - (void)deleteTimer:(double)timerID
 {
-  @synchronized(_timers) {
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
     [_timers removeObjectForKey:@(timerID)];
+    // Pausing under the same lock, so that a timer created meanwhile on
+    // another thread is never left paused.
+    if (_inBackground || _paused || [self _hasPendingTimersLocked]) {
+      return;
+    }
+    _paused = YES;
   }
-  if (![self hasPendingTimers]) {
-    [self stopTimers];
-  }
+  [self _notifyPausedChanged];
 }
 
 @end
