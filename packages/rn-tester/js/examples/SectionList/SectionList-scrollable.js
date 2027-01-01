@@ -224,7 +224,7 @@ export component SectionList_scrollable() {
       key: string,
       isViewable: boolean,
       item: {columns: Array<any>, ...},
-      index: ?number,
+      index: number | null,
       section?: any,
       ...
     }>,

@@ -19,7 +19,7 @@ const invariant = require('invariant');
 export type ViewToken = {
   item: any,
   key: string,
-  index: ?number,
+  index: number | null,
   isViewable: boolean,
   section?: any,
   ...
