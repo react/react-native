@@ -77,12 +77,19 @@ id<RCTTurboModule> RCTAppSetupDefaultModuleFromClass(Class moduleClass, id<RCTDe
         initWithHandlersProvider:^NSArray<id<RCTURLRequestHandler>> *(RCTModuleRegistry *moduleRegistry) {
           NSArray *URLRequestHandlerModules =
               extractModuleConformingToProtocol(moduleRegistry, @protocol(RCTURLRequestHandler));
-          return [@[
+          NSMutableArray<id<RCTURLRequestHandler>> *handlers = [NSMutableArray arrayWithArray:@[
             [RCTHTTPRequestHandler new],
             [RCTDataRequestHandler new],
             [RCTFileRequestHandler new],
-            [moduleRegistry moduleForName:"BlobModule"],
-          ] arrayByAddingObjectsFromArray:URLRequestHandlerModules];
+          ]];
+          // The registry answers nil once it is invalidated, e.g. for a request
+          // that runs after a reload has started.
+          id<RCTURLRequestHandler> blobModule = [moduleRegistry moduleForName:"BlobModule"];
+          if (blobModule != nil) {
+            [handlers addObject:blobModule];
+          }
+          [handlers addObjectsFromArray:URLRequestHandlerModules];
+          return handlers;
         }];
   }
   // No custom initializer here.
