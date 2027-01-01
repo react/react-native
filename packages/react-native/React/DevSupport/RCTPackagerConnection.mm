@@ -270,16 +270,13 @@ static BOOL isSupportedVersion(NSNumber *version)
   id parsedMessage = RCTJSONParse((NSString *)message, &error);
 
   if (error) {
-    RCTLogError(
-        @"%@ failed to parse message with error %@\n<message>\n%@\n</message>", [self class], error, message);
+    RCTLogError(@"%@ failed to parse message with error %@\n<message>\n%@\n</message>", [self class], error, message);
     return;
   }
 
   if (![parsedMessage isKindOfClass:[NSDictionary class]]) {
     RCTLogError(
-        @"%@ received a packager message that was not a JSON object\n<message>\n%@\n</message>",
-        [self class],
-        message);
+        @"%@ received a packager message that was not a JSON object\n<message>\n%@\n</message>", [self class], message);
     return;
   }
 

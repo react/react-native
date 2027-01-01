@@ -45,20 +45,20 @@
   RCTPackagerConnection *connection = [RCTPackagerConnection new];
   dispatch_queue_t queue = dispatch_queue_create("RCTPackagerConnectionTests", DISPATCH_QUEUE_SERIAL);
 
-  [connection addNotificationHandler:^(NSDictionary<NSString *, id> *params) {
-    receivedParams = params;
-    [expectation fulfill];
-  }
-                                      queue:queue
-                                  forMethod:@"reload"];
+  [connection
+      addNotificationHandler:^(NSDictionary<NSString *, id> *params) {
+        receivedParams = params;
+        [expectation fulfill];
+      }
+                       queue:queue
+                   forMethod:@"reload"];
 
-  NSString *message = [NSString stringWithFormat:
-                                 @"{\"version\":%d,\"method\":\"reload\",\"params\":{\"value\":1}}",
-                                 RCT_PACKAGER_CLIENT_PROTOCOL_VERSION];
+  NSString *message = [NSString stringWithFormat:@"{\"version\":%d,\"method\":\"reload\",\"params\":{\"value\":1}}",
+                                                 RCT_PACKAGER_CLIENT_PROTOCOL_VERSION];
   [connection reconnectingWebSocket:nil didReceiveMessage:message];
 
   [self waitForExpectations:@[ expectation ] timeout:1.0];
-  XCTAssertEqualObjects(receivedParams, (@{ @"value" : @1 }));
+  XCTAssertEqualObjects(receivedParams, (@{@"value" : @1}));
 }
 
 @end
