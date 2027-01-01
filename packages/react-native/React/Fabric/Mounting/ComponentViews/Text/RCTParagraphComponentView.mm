@@ -196,9 +196,9 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
-  if ((updateMask &
-       (RNComponentViewUpdateMaskProps | RNComponentViewUpdateMaskState | RNComponentViewUpdateMaskLayoutMetrics)) !=
-      0) {
+  if ((updateMask & (RNComponentViewUpdateMaskState | RNComponentViewUpdateMaskLayoutMetrics)) != 0 ||
+      ((updateMask & RNComponentViewUpdateMaskProps) != 0 && !self.contentView &&
+       [self _needsDedicatedTextViewWithFrame:self.bounds])) {
     [self _updateTextViewFrame];
   }
 }
@@ -273,6 +273,15 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 }
 
 #pragma mark - Drawing
+
+- (void)setNeedsDisplay
+{
+  if (self.contentView) {
+    [self.contentView setNeedsDisplay];
+    return;
+  }
+  [super setNeedsDisplay];
+}
 
 - (void)drawRect:(CGRect)rect
 {

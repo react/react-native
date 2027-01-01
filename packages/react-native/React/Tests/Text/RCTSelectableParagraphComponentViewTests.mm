@@ -149,6 +149,19 @@ class ScopedParagraphViewFlatteningFeatureFlags final {
   XCTAssertNotNil(paragraphView.contentView.layer.contents);
   XCTAssertEqualObjects(paragraphView.attributedText.string, @"Selectable paragraph link");
 
+  [paragraphView setNeedsDisplay];
+  XCTAssertFalse(paragraphView.layer.needsDisplay);
+  XCTAssertTrue(paragraphView.contentView.layer.needsDisplay);
+  [paragraphView.layer displayIfNeeded];
+  XCTAssertNil(paragraphView.layer.contents);
+  [paragraphView.contentView.layer displayIfNeeded];
+
+  auto opacityProps = std::make_shared<ParagraphProps>(*decoratedProps);
+  opacityProps->opacity = 0.5;
+  [view updateProps:opacityProps oldProps:decoratedProps];
+  [view finalizeUpdates:RNComponentViewUpdateMaskProps];
+  XCTAssertFalse(paragraphView.contentView.layer.needsDisplay);
+
   UIView *drawingView = paragraphView.contentView;
   [view prepareForRecycle];
   XCTAssertNil(paragraphView.attributedText);
