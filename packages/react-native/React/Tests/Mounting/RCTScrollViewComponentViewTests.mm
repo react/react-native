@@ -17,6 +17,7 @@
 #import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
 #import <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #import <react/renderer/components/scrollview/ScrollContentViewState.h>
+#import <react/renderer/components/scrollview/ScrollViewEventEmitter.h>
 #import <react/renderer/components/scrollview/ScrollViewProps.h>
 #import <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #import <react/renderer/components/view/TouchEventEmitter.h>
@@ -63,6 +64,7 @@ using facebook::react::RuntimeScheduler;
 using facebook::react::ScrollContentViewComponentDescriptor;
 using facebook::react::ScrollContentViewShadowNode;
 using facebook::react::ScrollContentViewState;
+using facebook::react::ScrollViewEventEmitter;
 using facebook::react::ShadowNodeFamily;
 using facebook::react::SharedTouchEventEmitter;
 using facebook::react::State;
@@ -167,10 +169,11 @@ class ScrollContentStateDispatch {
   std::shared_ptr<const ScrollContentViewState> initialData_ = std::make_shared<const ScrollContentViewState>();
 };
 
-// Records the types of the events that a touch event emitter dispatches, in order.
-class TouchEventRecorder {
+// Records the types of the events that an event emitter dispatches, in order.
+template <typename EventEmitterT>
+class EventRecorder {
  public:
-  TouchEventRecorder() : runtimeScheduler_([](std::function<void(facebook::jsi::Runtime &)> && /*callback*/) {})
+  EventRecorder() : runtimeScheduler_([](std::function<void(facebook::jsi::Runtime &)> && /*callback*/) {})
   {
     StatePipe statePipe = [](const StateUpdate & /*update*/) {};
     auto ownerBox = std::make_shared<EventBeat::OwnerBox>();
@@ -185,11 +188,11 @@ class TouchEventRecorder {
       [eventTypes addObject:@(event.type.c_str())];
       return true;
     }));
-    eventEmitter = std::make_shared<const TouchEventEmitter>(nullptr, dispatcher_);
+    eventEmitter = std::make_shared<EventEmitterT>(nullptr, dispatcher_);
   }
 
   NSMutableArray<NSString *> *eventTypes = [NSMutableArray new];
-  SharedTouchEventEmitter eventEmitter;
+  std::shared_ptr<EventEmitterT> eventEmitter;
 
  private:
   RuntimeScheduler runtimeScheduler_;
@@ -204,7 +207,7 @@ class TouchEventRecorder {
 @end
 
 @implementation RCTTouchRecordingView {
-  TouchEventRecorder _recorder;
+  EventRecorder<TouchEventEmitter> _recorder;
 }
 
 - (SharedTouchEventEmitter)touchEventEmitterAtPoint:(CGPoint)point
@@ -375,6 +378,33 @@ class TouchEventRecorder {
   [view _prepareForMaintainVisibleScrollPosition];
   [view _adjustForMaintainVisibleContentPosition];
   XCTAssertEqual(view.scrollView.contentOffset.y, -50);
+}
+
+- (void)testScrollEventThrottle
+{
+  // Values up to 16ms, including negative ones, do not throttle
+  XCTAssertEqual([self scrollEventCountWithThrottle:0], 5u);
+  XCTAssertEqual([self scrollEventCountWithThrottle:16], 5u);
+  XCTAssertEqual([self scrollEventCountWithThrottle:-1], 5u);
+  XCTAssertEqual([self scrollEventCountWithThrottle:60000], 1u);
+}
+
+// Scrolls five times in a row and returns the number of `onScroll` events.
+- (NSUInteger)scrollEventCountWithThrottle:(facebook::react::Float)scrollEventThrottle
+{
+  EventRecorder<ScrollViewEventEmitter> recorder;
+  RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  auto props = std::make_shared<ScrollViewProps>();
+  props->scrollEventThrottle = scrollEventThrottle;
+  [view updateProps:props oldProps:ScrollViewShadowNode::defaultSharedProps()];
+  view.scrollView.contentSize = CGSizeMake(100, 1000);
+  [view updateEventEmitter:recorder.eventEmitter];
+
+  for (int i = 1; i <= 5; i++) {
+    view.scrollView.contentOffset = CGPointMake(0, i * 10);
+  }
+  return
+      [recorder.eventTypes filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF == 'topScroll'"]].count;
 }
 
 - (void)testViewJSResponderDisablesScrollingAndIsNotCancelled
