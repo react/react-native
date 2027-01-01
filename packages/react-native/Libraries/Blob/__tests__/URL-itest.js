@@ -202,3 +202,26 @@ describe('URLSearchParams.sort', () => {
     ]);
   });
 });
+
+describe('URLSearchParams percent-decoding', () => {
+  it('keeps a "%" that does not start an escape', () => {
+    expect(new URLSearchParams('discount=100%').get('discount')).toBe('100%');
+    expect(new URLSearchParams('a=%zz&b=%2').toString()).toBe('a=%25zz&b=%252');
+    expect(new URLSearchParams('100%=yes').get('100%')).toBe('yes');
+  });
+
+  it('decodes the valid escapes next to a malformed one', () => {
+    const params = new URLSearchParams('q=50%+off%20caf%C3%A9+%F0%9F%98%80');
+    expect(params.get('q')).toBe('50% off caf\u00E9 \u{1F600}');
+  });
+
+  it('replaces bytes that are not valid UTF-8', () => {
+    expect(new URLSearchParams('a=x%FFy').get('a')).toBe('x\uFFFDy');
+  });
+
+  it('does not throw when read through URL.searchParams', () => {
+    const url = new URL('https://example.com/?discount=100%&page=2');
+    expect(url.searchParams.get('discount')).toBe('100%');
+    expect(url.searchParams.get('page')).toBe('2');
+  });
+});
