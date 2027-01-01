@@ -29,6 +29,7 @@ export default function processTransformOrigin(
     const transformOriginArray: Array<string | number> = ['50%', '50%', 0];
 
     let index = INDEX_X;
+    let startsWithCenter = false;
     let matches;
     outer: while (
       (matches = TRANSFORM_ORIGIN_REGEX.exec(transformOriginString))
@@ -41,8 +42,10 @@ export default function processTransformOrigin(
       switch (valueLower) {
         case 'left':
         case 'right': {
+          // `center` can also come before the horizontal keyword, in which case it
+          // is the y-position, which already defaults to 50%.
           invariant(
-            index === INDEX_X,
+            index === INDEX_X || (index === INDEX_Y && startsWithCenter),
             'Transform-origin %s can only be used for x-position',
             value,
           );
@@ -96,6 +99,9 @@ export default function processTransformOrigin(
             value,
           );
           transformOriginArray[index] = '50%';
+          if (index === INDEX_X) {
+            startsWithCenter = true;
+          }
           break;
         }
         default: {

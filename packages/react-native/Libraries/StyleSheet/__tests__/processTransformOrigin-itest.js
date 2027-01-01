@@ -63,6 +63,31 @@ describe('processTransformOrigin', () => {
       ]);
     });
 
+    it('should handle center before a horizontal keyword', () => {
+      expect(processTransformOrigin('center left')).toEqual([0, '50%', 0]);
+      expect(processTransformOrigin('center right')).toEqual([
+        '100%',
+        '50%',
+        0,
+      ]);
+      expect(processTransformOrigin('center left 5px')).toEqual([0, '50%', 5]);
+    });
+
+    it('should not allow a length or percentage before a horizontal keyword', () => {
+      expect(() => {
+        processTransformOrigin('50% left');
+      }).toThrow('Transform-origin left can only be used for x-position');
+      expect(() => {
+        processTransformOrigin('10px right');
+      }).toThrow('Transform-origin right can only be used for x-position');
+    });
+
+    it('should not allow a horizontal keyword for z-position', () => {
+      expect(() => {
+        processTransformOrigin('center center left');
+      }).toThrow('Transform-origin left can only be used for x-position');
+    });
+
     it('should not allow specifying same position twice', () => {
       expect(() => {
         processTransformOrigin('top top');
