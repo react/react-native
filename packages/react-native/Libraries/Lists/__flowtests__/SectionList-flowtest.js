@@ -102,6 +102,7 @@ export function testBadSectionsShape(): React.MixedElement {
       ],
     },
   ];
+  // $FlowExpectedError[incompatible-type] - sections are missing `data`
   return <SectionList renderItem={renderMyListItem} sections={sections} />;
 }
 

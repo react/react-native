@@ -967,6 +967,9 @@ export class SectionListTypedSectionTest extends React.Component<
       },
     ];
 
+    // @ts-expect-error a section needs its data
+    const noData: SectionListData<string, SectionT> = {displayTitle: false};
+
     const cellRenderer = ({children}: any) => {
       return <View>{children}</View>;
     };
@@ -989,6 +992,7 @@ export class SectionListTypedSectionTest extends React.Component<
           }}
           renderItem={info => {
             info; // $ExpectType SectionListRenderItemInfo<string, SectionT>
+            info.section.data; // $ExpectType readonly string[]
 
             return (
               <View>
