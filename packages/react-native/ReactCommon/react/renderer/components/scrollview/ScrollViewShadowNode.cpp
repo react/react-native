@@ -20,7 +20,9 @@ void ScrollViewShadowNode::updateStateIfNeeded() {
 
   auto contentBoundingRect = Rect{};
   for (const auto& childNode : getLayoutableChildNodes()) {
-    contentBoundingRect.unionInPlace(childNode->getLayoutMetrics().frame);
+    const auto layoutMetrics = childNode->getLayoutMetrics();
+    contentBoundingRect.unionInPlace(
+        insetBy(layoutMetrics.frame, layoutMetrics.overflowInset));
   }
 
   auto state = getStateData();

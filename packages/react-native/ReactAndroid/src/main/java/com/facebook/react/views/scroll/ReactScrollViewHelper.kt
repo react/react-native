@@ -43,6 +43,7 @@ public object ReactScrollViewHelper {
   private const val UNSET_SCROLL_POSITION = -1
   private const val CONTENT_OFFSET_LEFT = "contentOffsetLeft"
   private const val CONTENT_OFFSET_TOP = "contentOffsetTop"
+  private const val CONTENT_SIZE_HEIGHT = "contentSizeHeight"
   private const val SCROLL_AWAY_PADDING_TOP = "scrollAwayPaddingTop"
   private const val SCROLL_AWAY_PADDING_BOTTOM = "scrollAwayPaddingBottom"
 
@@ -443,6 +444,7 @@ public object ReactScrollViewHelper {
     // Assign the data loaded from the shadow node state
     val scrollX = toPixelFromDIP(stateData.getDouble(CONTENT_OFFSET_LEFT)).toInt()
     val scrollY = toPixelFromDIP(stateData.getDouble(CONTENT_OFFSET_TOP)).toInt()
+    val contentSizeHeight = toPixelFromDIP(stateData.getDouble(CONTENT_SIZE_HEIGHT)).toInt()
     val scrollAwayPaddingTop = toPixelFromDIP(stateData.getDouble(SCROLL_AWAY_PADDING_TOP)).toInt()
     val scrollAwayPaddingBottom =
         toPixelFromDIP(stateData.getDouble(SCROLL_AWAY_PADDING_BOTTOM)).toInt()
@@ -451,6 +453,7 @@ public object ReactScrollViewHelper {
         scrollView.reactScrollViewScrollState.copy(
             scrollAwayPaddingTop = scrollAwayPaddingTop,
             scrollAwayPaddingBottom = scrollAwayPaddingBottom,
+            contentSizeHeight = contentSizeHeight,
         )
     scrollState.setLastStateUpdateScroll(scrollX, scrollY)
     scrollView.reactScrollViewScrollState = scrollState
@@ -710,6 +713,7 @@ public object ReactScrollViewHelper {
       var scrollAwayPaddingTop: Int = 0,
       /** Get the padding on the bottom for tab bar */
       var scrollAwayPaddingBottom: Int = 0,
+      var contentSizeHeight: Int = 0,
       /** Get the Fabric state of last scroll position */
       val lastStateUpdateScroll: Point = Point(UNSET_SCROLL_POSITION, UNSET_SCROLL_POSITION),
       /** Get true if the previous animation was canceled */

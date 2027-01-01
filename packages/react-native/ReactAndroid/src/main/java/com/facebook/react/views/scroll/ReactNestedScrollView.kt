@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<66aaf543604d8655ee8801a948754d0e>>
+ * @generated SignedSource<<162ce021bae7bc53d2ed91e112fb09d1>>
  */
 
 /**
@@ -782,7 +782,10 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private fun getMaxScrollY(): Int {
     val contentHeight = contentView?.height ?: 0
     val viewportHeight = height - paddingBottom - paddingTop
-    return max(0, contentHeight - viewportHeight)
+    return max(
+        0,
+        maxOf(contentHeight, reactScrollViewScrollState.contentSizeHeight) - viewportHeight,
+    )
   }
 
   override fun draw(canvas: Canvas) {

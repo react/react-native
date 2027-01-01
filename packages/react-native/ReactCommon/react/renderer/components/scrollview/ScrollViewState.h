@@ -49,14 +49,19 @@ class ScrollViewState final {
   // padding defaults to 0 for platform code that doesn't send it.
   ScrollViewState(const ScrollViewState &previousState, folly::dynamic data)
       : contentOffset({(Float)data["contentOffsetLeft"].getDouble(), (Float)data["contentOffsetTop"].getDouble()}),
-        contentBoundingRect({}),
+        contentBoundingRect(previousState.contentBoundingRect),
         scrollAwayPaddingTop((Float)data["scrollAwayPaddingTop"].getDouble()),
-        scrollAwayPaddingBottom(static_cast<int>(data.getDefault("scrollAwayPaddingBottom", 0.0).asDouble())) {};
+        scrollAwayPaddingBottom(static_cast<int>(data.getDefault("scrollAwayPaddingBottom", 0.0).asDouble()))
+  {
+    contentBoundingRect.size.height =
+        static_cast<Float>(data.getDefault("contentSizeHeight", getContentSize().height).asDouble());
+  };
 
   folly::dynamic getDynamic() const
   {
     return folly::dynamic::object("contentOffsetLeft", contentOffset.x)("contentOffsetTop", contentOffset.y)(
-        "scrollAwayPaddingTop", scrollAwayPaddingTop)("scrollAwayPaddingBottom", scrollAwayPaddingBottom);
+        "contentSizeHeight", getContentSize().height)("scrollAwayPaddingTop", scrollAwayPaddingTop)(
+        "scrollAwayPaddingBottom", scrollAwayPaddingBottom);
   };
 #endif
 };

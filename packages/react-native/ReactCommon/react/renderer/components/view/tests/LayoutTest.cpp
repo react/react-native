@@ -6,6 +6,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <cstdint>
 
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
@@ -515,4 +516,93 @@ TEST_F(LayoutTest, overflowInsetScrollViewHitSlopTest) {
   EXPECT_EQ(layoutMetrics.overflowInset.bottom, -10);
 }
 
+TEST_F(LayoutTest, scrollViewContentSizeIncludesChildOverflow) {
+  uint32_t seed = 0x60351u;
+  auto next = [&seed]() {
+    seed = seed * 1664525u + 1013904223u;
+    return seed >> 8;
+  };
+  for (int caseIndex = 0; caseIndex < 24; ++caseIndex) {
+    const Float childHeight =
+        caseIndex == 0 ? 100.0f : static_cast<Float>(20 + next() % 71);
+    const Float overflow =
+        caseIndex == 0 ? 50.0f : static_cast<Float>(1 + next() % 80);
+    std::shared_ptr<RootShadowNode> rootShadowNode;
+    std::shared_ptr<ScrollViewShadowNode> scrollViewShadowNode;
+
+    auto element =
+        Element<RootShadowNode>()
+            .reference(rootShadowNode)
+            .tag(1)
+            .props([] {
+              auto sharedProps = std::make_shared<RootProps>();
+              auto& props = *sharedProps;
+              props.layoutConstraints = LayoutConstraints{
+                  .minimumSize = {.width = 0, .height = 0},
+                  .maximumSize = {.width = 200, .height = 200}};
+              props.yogaStyle.setDimension(
+                  yoga::Dimension::Width, yoga::StyleSizeLength::points(200));
+              props.yogaStyle.setDimension(
+                  yoga::Dimension::Height, yoga::StyleSizeLength::points(200));
+              return sharedProps;
+            })
+            .children(
+                {Element<ScrollViewShadowNode>()
+                     .reference(scrollViewShadowNode)
+                     .tag(2)
+                     .props([] {
+                       auto sharedProps = std::make_shared<ScrollViewProps>();
+                       auto& props = *sharedProps;
+                       props.yogaStyle.setDimension(
+                           yoga::Dimension::Width,
+                           yoga::StyleSizeLength::points(100));
+                       props.yogaStyle.setDimension(
+                           yoga::Dimension::Height,
+                           yoga::StyleSizeLength::points(100));
+                       return sharedProps;
+                     })
+                     .children(
+                         {Element<ViewShadowNode>()
+                              .tag(3)
+                              .props([childHeight] {
+                                auto sharedProps =
+                                    std::make_shared<ViewProps>();
+                                auto& props = *sharedProps;
+                                props.yogaStyle.setDimension(
+                                    yoga::Dimension::Width,
+                                    yoga::StyleSizeLength::points(100));
+                                props.yogaStyle.setDimension(
+                                    yoga::Dimension::Height,
+                                    yoga::StyleSizeLength::points(childHeight));
+                                return sharedProps;
+                              })
+                              .children({Element<ViewShadowNode>().tag(4).props(
+                                  [childHeight, overflow] {
+                                    auto sharedProps =
+                                        std::make_shared<ViewProps>();
+                                    auto& props = *sharedProps;
+                                    props.yogaStyle.setPositionType(
+                                        yoga::PositionType::Absolute);
+                                    props.yogaStyle.setPosition(
+                                        yoga::Edge::Top,
+                                        yoga::StyleLength::points(childHeight));
+                                    props.yogaStyle.setDimension(
+                                        yoga::Dimension::Width,
+                                        yoga::StyleSizeLength::points(100));
+                                    props.yogaStyle.setDimension(
+                                        yoga::Dimension::Height,
+                                        yoga::StyleSizeLength::points(
+                                            overflow));
+                                    return sharedProps;
+                                  })})})});
+
+    builder_.build(element);
+    rootShadowNode->layoutIfNeeded();
+
+    ASSERT_EQ(
+        scrollViewShadowNode->getStateData().getContentSize().height,
+        childHeight + overflow)
+        << "case " << caseIndex;
+  }
+}
 } // namespace facebook::react

@@ -5,9 +5,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#define RN_SERIALIZABLE_STATE
+
 #include <react/renderer/components/scrollview/ScrollViewState.h>
 
 #include <gtest/gtest.h>
+#include <cstdint>
 
 namespace facebook::react {
 
@@ -124,6 +127,43 @@ TEST(ScrollViewStateTest, defaultsMissingScrollAwayPaddingBottom) {
 
   EXPECT_EQ(state.scrollAwayPaddingBottom, 0);
 }
+
+TEST(ScrollViewStateTest, readsAndWritesContentSizeHeightForVariedSizes) {
+  uint32_t seed = 0x60351u;
+  auto next = [&seed]() {
+    seed = seed * 1664525u + 1013904223u;
+    return seed >> 8;
+  };
+  for (int caseIndex = 0; caseIndex < 24; ++caseIndex) {
+    const Float width = static_cast<Float>(1 + next() % 500);
+    const Float previousHeight = static_cast<Float>(1 + next() % 500);
+    const Float platformHeight = static_cast<Float>(1 + next() % 1000);
+    ScrollViewState previous(
+        Point{.x = 0.0f, .y = 0.0f},
+        Rect{
+            .origin = {.x = 0.0f, .y = 0.0f},
+            .size = {.width = width, .height = previousHeight}},
+        0);
+    const bool hasPlatformHeight = caseIndex % 2 == 0;
+    folly::dynamic data = folly::dynamic::object("contentOffsetLeft", 0.0)(
+        "contentOffsetTop", 0.0)("scrollAwayPaddingTop", 0.0);
+    if (hasPlatformHeight) {
+      data["contentSizeHeight"] = static_cast<double>(platformHeight);
+    }
+
+    ScrollViewState state(previous, data);
+
+    const Float expectedHeight =
+        hasPlatformHeight ? platformHeight : previousHeight;
+    EXPECT_EQ(state.getContentSize().width, width) << "case " << caseIndex;
+    EXPECT_EQ(state.getContentSize().height, expectedHeight)
+        << "case " << caseIndex;
+    EXPECT_EQ(
+        state.getDynamic()["contentSizeHeight"].asDouble(), expectedHeight)
+        << "case " << caseIndex;
+  }
+}
+
 #endif
 
 } // namespace facebook::react

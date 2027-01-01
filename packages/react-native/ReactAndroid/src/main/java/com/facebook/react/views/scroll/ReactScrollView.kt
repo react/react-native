@@ -774,7 +774,10 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private fun getMaxScrollY(): Int {
     val contentHeight = contentView?.height ?: 0
     val viewportHeight = height - paddingBottom - paddingTop
-    return max(0, contentHeight - viewportHeight)
+    return max(
+        0,
+        maxOf(contentHeight, reactScrollViewScrollState.contentSizeHeight) - viewportHeight,
+    )
   }
 
   override fun draw(canvas: Canvas) {
