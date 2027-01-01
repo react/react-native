@@ -35,11 +35,12 @@ public class ReactFontManager {
 
   // Read during text layout on any thread and written by font registration from other threads.
   private val fontCache: ConcurrentHashMap<String, AssetFontFamily> = ConcurrentHashMap()
-  private val customTypefaceCache: ConcurrentHashMap<String, Typeface> = ConcurrentHashMap()
+  // Font resources load on first use: reading font files at app start delays launch.
+  private val customFonts: ConcurrentHashMap<String, Lazy<Typeface?>> = ConcurrentHashMap()
 
   /** The set of font family names that have been registered via [addCustomFont]. */
   public val customFontFamilies: Set<String>
-    get() = customTypefaceCache.keys.toSet()
+    get() = customFonts.keys.toSet()
 
   public fun getTypeface(
       fontFamilyName: String,
@@ -66,7 +67,7 @@ public class ReactFontManager {
       typefaceStyle: TypefaceStyle,
       assetManager: AssetManager?,
   ): Typeface {
-    val customTypeface = customTypefaceCache[fontFamilyName]
+    val customTypeface = customFonts[fontFamilyName]?.value
     if (customTypeface != null) {
       // Apply `typefaceStyle` because custom fonts configure variants using `app:fontStyle` and
       // `app:fontWeight` in their resource XML configuration file.
@@ -89,7 +90,8 @@ public class ReactFontManager {
    * ReactFontManager.getInstance().addCustomFont(this, "Srisakdi", R.font.srisakdi);
    */
   public fun addCustomFont(context: Context, fontFamily: String, fontId: Int) {
-    addCustomFont(fontFamily, ResourcesCompat.getFont(context, fontId))
+    val appContext = context.applicationContext ?: context
+    customFonts[fontFamily] = lazy { ResourcesCompat.getFont(appContext, fontId) }
   }
 
   /**
@@ -98,7 +100,7 @@ public class ReactFontManager {
    */
   public fun addCustomFont(fontFamily: String, font: Typeface?) {
     if (font != null) {
-      customTypefaceCache[fontFamily] = font
+      customFonts[fontFamily] = lazyOf(font)
     }
   }
 
