@@ -77,6 +77,11 @@ class FabricUIManagerTest {
   }
 
   @Test
+  fun getViewManagerRegistry_returnsTheRegistryItWasCreatedWith() {
+    assertThat(underTest.viewManagerRegistry).isSameAs(viewManagerRegistry)
+  }
+
+  @Test
   fun initializeAndInvalidate_createAndDestroySpannableCache() {
     val originalChoreographer = ReactChoreographer.overrideInstanceForTest(mock())
     try {
