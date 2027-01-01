@@ -153,6 +153,9 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   internal var parsedFontVariationSettings: String? = null
     private set
 
+  internal var excludedFromKeyboardFocus = false
+  private var isHandlingTouch = false
+  private var isHandingFocusOn = false
   private var autoFocus = false
   private var contextMenuHidden = false
   private var didAttachToWindow = false
@@ -361,6 +364,7 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
             }
           }
     }
+    isHandlingTouch = true
     return try {
       super.onTouchEvent(ev)
     } catch (e: IndexOutOfBoundsException) {
@@ -368,6 +372,8 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       // selection handle drag (e.g. Editor.performCursorDrag -> DynamicLayout.getLineStart).
       logSoftException(TAG, e)
       true
+    } finally {
+      isHandlingTouch = false
     }
   }
 
@@ -464,6 +470,32 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
   internal fun clearFocusFromJS() {
     clearFocusAndMaybeRefocus()
+  }
+
+  override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+    // A focused view stays in the list so that focus moves on from its position.
+    if (excludedFromKeyboardFocus && !isInTouchMode && !isFocused) {
+      return
+    }
+    super.addFocusables(views, direction, focusableMode)
+  }
+
+  // The first key press after a touch, and nextFocus props, request focus without addFocusables().
+  // Requests from JS go through requestFocusProgrammatically(), which bypasses this method.
+  override fun requestFocus(direction: Int, previouslyFocusedRect: Rect?): Boolean {
+    if (excludedFromKeyboardFocus && !isInTouchMode && !isHandlingTouch) {
+      // Two inputs can name each other as their next focus.
+      if (isHandingFocusOn) {
+        return false
+      }
+      isHandingFocusOn = true
+      return try {
+        focusSearch(direction)?.requestFocus(direction, previouslyFocusedRect) ?: false
+      } finally {
+        isHandingFocusOn = false
+      }
+    }
+    return super.requestFocus(direction, previouslyFocusedRect)
   }
 
   // For cases like autoFocus, or ref.focus() where we request focus programmatically and not
