@@ -1136,6 +1136,10 @@ void FabricMountingManager::drainPreallocateViewsQueue() {
   std::vector<QueuedView> queuedViews;
   std::vector<ShadowView> shadowViews;
 
+  // Cleared before the queue is taken: a view queued from here on requests a
+  // drain of its own, which may find the queue empty but never misses a view.
+  preallocateDrainRequested_.store(false);
+
   {
     std::lock_guard lock(preallocateMutex_);
     std::swap(queuedViews, preallocatedViewsQueue_);
@@ -1249,6 +1253,16 @@ void FabricMountingManager::maybePreallocateShadowNode(
     preallocatedViewsQueue_.push_back(
         {.shadowView = std::move(shadowView),
          .family = shadowNode.getFamilyShared()});
+  }
+
+  // The frame callback drains the queue once per frame. A render that commits
+  // before the next frame would get no views preallocated at all, so the UI
+  // thread is also asked to drain as soon as there is something queued.
+  if (!preallocateDrainRequested_.exchange(true)) {
+    static auto requestPreallocateViewsDrain =
+        JFabricUIManager::javaClassStatic()->getMethod<void()>(
+            "requestPreallocateViewsDrain");
+    requestPreallocateViewsDrain(javaUIManager_);
   }
 }
 
