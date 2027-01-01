@@ -123,12 +123,10 @@ inline static CGFloat RCTEffectiveFontSizeMultiplierFromTextAttributes(const Tex
     CGFloat fontSizeMultiplier = !isnan(textAttributes.fontSizeMultiplier) ? textAttributes.fontSizeMultiplier : 1.0;
     if (textAttributes.dynamicTypeRamp.has_value()) {
       DynamicTypeRamp dynamicTypeRamp = textAttributes.dynamicTypeRamp.value();
-      UIFontMetrics *fontMetrics =
-          [UIFontMetrics metricsForTextStyle:RCTUIFontTextStyleForDynamicTypeRamp(dynamicTypeRamp)];
-      // Using a specific font size reduces rounding errors from -scaledValueForValue:
-      CGFloat requestedSize =
-          isnan(textAttributes.fontSize) ? RCTBaseSizeForDynamicTypeRamp(dynamicTypeRamp) : textAttributes.fontSize;
-      fontSizeMultiplier = [fontMetrics scaledValueForValue:requestedSize] / requestedSize;
+      // Scale by how much the text style's own font grows from its size at the default content size category.
+      // -[UIFontMetrics scaledValueForValue:] follows the style's leading instead, which grows more slowly.
+      UIFont *preferredFont = [UIFont preferredFontForTextStyle:RCTUIFontTextStyleForDynamicTypeRamp(dynamicTypeRamp)];
+      fontSizeMultiplier = preferredFont.pointSize / RCTBaseSizeForDynamicTypeRamp(dynamicTypeRamp);
     }
     CGFloat maxFontSizeMultiplier =
         !isnan(textAttributes.maxFontSizeMultiplier) ? textAttributes.maxFontSizeMultiplier : 0.0;
