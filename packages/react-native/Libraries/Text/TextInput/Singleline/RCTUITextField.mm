@@ -144,6 +144,19 @@
   self.attributedText = originalText;
 }
 
+- (void)setText:(NSString *)text
+{
+  BOOL hadText = self.attributedText.length > 0;
+  [super setText:text];
+
+  // UIKit empties some fields by setting `text`, which doesn't send UIControlEventEditingChanged.
+  // For example, it clears the password fields when the user declines a suggested strong password.
+  // React Native only sets `attributedText`, so report this as an edit, or JS keeps the old value.
+  if (hadText && self.attributedText.length == 0) {
+    [self sendActionsForControlEvents:UIControlEventEditingChanged];
+  }
+}
+
 - (void)setDisableKeyboardShortcuts:(BOOL)disableKeyboardShortcuts
 {
   _disableKeyboardShortcuts = disableKeyboardShortcuts;
