@@ -331,7 +331,9 @@ static NSTimeInterval RCTMonotonicTime()
 
 - (void)timerDidFire
 {
-  _sleepTimer = nil;
+  @synchronized(self) {
+    _sleepTimer = nil;
+  }
   if (_paused) {
     [self startTimers];
 
