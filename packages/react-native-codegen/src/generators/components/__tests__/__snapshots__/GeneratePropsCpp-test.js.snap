@@ -40,6 +40,70 @@ AllPropProps::AllPropProps(
     objectPrimitiveRequiredProp(convertRawProp(context, rawProps, \\"objectPrimitiveRequiredProp\\", sourceProps.objectPrimitiveRequiredProp, {})),
     nestedPropA(convertRawProp(context, rawProps, \\"nestedPropA\\", sourceProps.nestedPropA, {})),
     nestedArrayAsProperty(convertRawProp(context, rawProps, \\"nestedArrayAsProperty\\", sourceProps.nestedArrayAsProperty, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void AllPropProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringPropNoDefault\\"):
+      this->stringPropNoDefault = convertRawPropValue<decltype(this->stringPropNoDefault)>(propsParserContext, rawValue, \\"stringPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanPropNoDefault\\"):
+      this->booleanPropNoDefault = convertRawPropValue<decltype(this->booleanPropNoDefault)>(propsParserContext, rawValue, \\"booleanPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatPropNoDefault\\"):
+      this->floatPropNoDefault = convertRawPropValue<decltype(this->floatPropNoDefault)>(propsParserContext, rawValue, \\"floatPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringProp\\"):
+      this->stringProp = convertRawPropValue<decltype(this->stringProp)>(propsParserContext, rawValue, \\"stringProp\\", {std::string{\\"\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanProp\\"):
+      this->booleanProp = convertRawPropValue<decltype(this->booleanProp)>(propsParserContext, rawValue, \\"booleanProp\\", {false});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatProp\\"):
+      this->floatProp = convertRawPropValue<decltype(this->floatProp)>(propsParserContext, rawValue, \\"floatProp\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intProp\\"):
+      this->intProp = convertRawPropValue<decltype(this->intProp)>(propsParserContext, rawValue, \\"intProp\\", {0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringUserDefaultProp\\"):
+      this->stringUserDefaultProp = convertRawPropValue<decltype(this->stringUserDefaultProp)>(propsParserContext, rawValue, \\"stringUserDefaultProp\\", {std::string{\\"user_default\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanUserDefaultProp\\"):
+      this->booleanUserDefaultProp = convertRawPropValue<decltype(this->booleanUserDefaultProp)>(propsParserContext, rawValue, \\"booleanUserDefaultProp\\", {true});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatUserDefaultProp\\"):
+      this->floatUserDefaultProp = convertRawPropValue<decltype(this->floatUserDefaultProp)>(propsParserContext, rawValue, \\"floatUserDefaultProp\\", {3.14});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intUserDefaultProp\\"):
+      this->intUserDefaultProp = convertRawPropValue<decltype(this->intUserDefaultProp)>(propsParserContext, rawValue, \\"intUserDefaultProp\\", {9999});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringEnumProp\\"):
+      this->stringEnumProp = convertRawPropValue<decltype(this->stringEnumProp)>(propsParserContext, rawValue, \\"stringEnumProp\\", {AllPropStringEnumProp::Option1});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intEnumProp\\"):
+      this->intEnumProp = convertRawPropValue<decltype(this->intEnumProp)>(propsParserContext, rawValue, \\"intEnumProp\\", {AllPropIntEnumProp::IntEnumProp0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectArrayProp\\"):
+      this->objectArrayProp = convertRawPropValue<decltype(this->objectArrayProp)>(propsParserContext, rawValue, \\"objectArrayProp\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectPrimitiveRequiredProp\\"):
+      this->objectPrimitiveRequiredProp = convertRawPropValue<decltype(this->objectPrimitiveRequiredProp)>(propsParserContext, rawValue, \\"objectPrimitiveRequiredProp\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nestedPropA\\"):
+      this->nestedPropA = convertRawPropValue<decltype(this->nestedPropA)>(propsParserContext, rawValue, \\"nestedPropA\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nestedArrayAsProperty\\"):
+      this->nestedArrayAsProperty = convertRawPropValue<decltype(this->nestedArrayAsProperty)>(propsParserContext, rawValue, \\"nestedArrayAsProperty\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName AllPropProps::getDiffPropsImplementationTarget() const {
@@ -173,6 +237,70 @@ AllPropWithOptionalGenProps::AllPropWithOptionalGenProps(
     objectPrimitiveRequiredProp(convertRawProp(context, rawProps, \\"objectPrimitiveRequiredProp\\", sourceProps.objectPrimitiveRequiredProp, {})),
     nestedPropA(convertRawProp(context, rawProps, \\"nestedPropA\\", sourceProps.nestedPropA, {})),
     nestedArrayAsProperty(convertRawProp(context, rawProps, \\"nestedArrayAsProperty\\", sourceProps.nestedArrayAsProperty, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void AllPropWithOptionalGenProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringPropNoDefault\\"):
+      this->stringPropNoDefault = convertRawPropValue<decltype(this->stringPropNoDefault)>(propsParserContext, rawValue, \\"stringPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanPropNoDefault\\"):
+      this->booleanPropNoDefault = convertRawPropValue<decltype(this->booleanPropNoDefault)>(propsParserContext, rawValue, \\"booleanPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatPropNoDefault\\"):
+      this->floatPropNoDefault = convertRawPropValue<decltype(this->floatPropNoDefault)>(propsParserContext, rawValue, \\"floatPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringProp\\"):
+      this->stringProp = convertRawPropValue<decltype(this->stringProp)>(propsParserContext, rawValue, \\"stringProp\\", {std::string{\\"\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanProp\\"):
+      this->booleanProp = convertRawPropValue<decltype(this->booleanProp)>(propsParserContext, rawValue, \\"booleanProp\\", {false});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatProp\\"):
+      this->floatProp = convertRawPropValue<decltype(this->floatProp)>(propsParserContext, rawValue, \\"floatProp\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intProp\\"):
+      this->intProp = convertRawPropValue<decltype(this->intProp)>(propsParserContext, rawValue, \\"intProp\\", {0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringUserDefaultProp\\"):
+      this->stringUserDefaultProp = convertRawPropValue<decltype(this->stringUserDefaultProp)>(propsParserContext, rawValue, \\"stringUserDefaultProp\\", {std::string{\\"user_default\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanUserDefaultProp\\"):
+      this->booleanUserDefaultProp = convertRawPropValue<decltype(this->booleanUserDefaultProp)>(propsParserContext, rawValue, \\"booleanUserDefaultProp\\", {true});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatUserDefaultProp\\"):
+      this->floatUserDefaultProp = convertRawPropValue<decltype(this->floatUserDefaultProp)>(propsParserContext, rawValue, \\"floatUserDefaultProp\\", {3.14});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intUserDefaultProp\\"):
+      this->intUserDefaultProp = convertRawPropValue<decltype(this->intUserDefaultProp)>(propsParserContext, rawValue, \\"intUserDefaultProp\\", {9999});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringEnumProp\\"):
+      this->stringEnumProp = convertRawPropValue<decltype(this->stringEnumProp)>(propsParserContext, rawValue, \\"stringEnumProp\\", {AllPropWithOptionalGenStringEnumProp::Option1});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intEnumProp\\"):
+      this->intEnumProp = convertRawPropValue<decltype(this->intEnumProp)>(propsParserContext, rawValue, \\"intEnumProp\\", {AllPropWithOptionalGenIntEnumProp::IntEnumProp0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectArrayProp\\"):
+      this->objectArrayProp = convertRawPropValue<decltype(this->objectArrayProp)>(propsParserContext, rawValue, \\"objectArrayProp\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectPrimitiveRequiredProp\\"):
+      this->objectPrimitiveRequiredProp = convertRawPropValue<decltype(this->objectPrimitiveRequiredProp)>(propsParserContext, rawValue, \\"objectPrimitiveRequiredProp\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nestedPropA\\"):
+      this->nestedPropA = convertRawPropValue<decltype(this->nestedPropA)>(propsParserContext, rawValue, \\"nestedPropA\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nestedArrayAsProperty\\"):
+      this->nestedArrayAsProperty = convertRawPropValue<decltype(this->nestedArrayAsProperty)>(propsParserContext, rawValue, \\"nestedArrayAsProperty\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName AllPropWithOptionalGenProps::getDiffPropsImplementationTarget() const {
@@ -320,6 +448,70 @@ AllPropWithOptionalObjectGenProps::AllPropWithOptionalObjectGenProps(
     objectPrimitiveRequiredProp(convertRawProp(context, rawProps, \\"objectPrimitiveRequiredProp\\", sourceProps.objectPrimitiveRequiredProp, {})),
     nestedPropA(convertRawProp(context, rawProps, \\"nestedPropA\\", sourceProps.nestedPropA, {})),
     nestedArrayAsProperty(convertRawProp(context, rawProps, \\"nestedArrayAsProperty\\", sourceProps.nestedArrayAsProperty, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void AllPropWithOptionalObjectGenProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringPropNoDefault\\"):
+      this->stringPropNoDefault = convertRawPropValue<decltype(this->stringPropNoDefault)>(propsParserContext, rawValue, \\"stringPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanPropNoDefault\\"):
+      this->booleanPropNoDefault = convertRawPropValue<decltype(this->booleanPropNoDefault)>(propsParserContext, rawValue, \\"booleanPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatPropNoDefault\\"):
+      this->floatPropNoDefault = convertRawPropValue<decltype(this->floatPropNoDefault)>(propsParserContext, rawValue, \\"floatPropNoDefault\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringProp\\"):
+      this->stringProp = convertRawPropValue<decltype(this->stringProp)>(propsParserContext, rawValue, \\"stringProp\\", {std::string{\\"\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanProp\\"):
+      this->booleanProp = convertRawPropValue<decltype(this->booleanProp)>(propsParserContext, rawValue, \\"booleanProp\\", {false});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatProp\\"):
+      this->floatProp = convertRawPropValue<decltype(this->floatProp)>(propsParserContext, rawValue, \\"floatProp\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intProp\\"):
+      this->intProp = convertRawPropValue<decltype(this->intProp)>(propsParserContext, rawValue, \\"intProp\\", {0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringUserDefaultProp\\"):
+      this->stringUserDefaultProp = convertRawPropValue<decltype(this->stringUserDefaultProp)>(propsParserContext, rawValue, \\"stringUserDefaultProp\\", {std::string{\\"user_default\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"booleanUserDefaultProp\\"):
+      this->booleanUserDefaultProp = convertRawPropValue<decltype(this->booleanUserDefaultProp)>(propsParserContext, rawValue, \\"booleanUserDefaultProp\\", {true});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"floatUserDefaultProp\\"):
+      this->floatUserDefaultProp = convertRawPropValue<decltype(this->floatUserDefaultProp)>(propsParserContext, rawValue, \\"floatUserDefaultProp\\", {3.14});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intUserDefaultProp\\"):
+      this->intUserDefaultProp = convertRawPropValue<decltype(this->intUserDefaultProp)>(propsParserContext, rawValue, \\"intUserDefaultProp\\", {9999});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"stringEnumProp\\"):
+      this->stringEnumProp = convertRawPropValue<decltype(this->stringEnumProp)>(propsParserContext, rawValue, \\"stringEnumProp\\", {AllPropWithOptionalObjectGenStringEnumProp::Option1});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"intEnumProp\\"):
+      this->intEnumProp = convertRawPropValue<decltype(this->intEnumProp)>(propsParserContext, rawValue, \\"intEnumProp\\", {AllPropWithOptionalObjectGenIntEnumProp::IntEnumProp0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectArrayProp\\"):
+      this->objectArrayProp = convertRawPropValue<decltype(this->objectArrayProp)>(propsParserContext, rawValue, \\"objectArrayProp\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectPrimitiveRequiredProp\\"):
+      this->objectPrimitiveRequiredProp = convertRawPropValue<decltype(this->objectPrimitiveRequiredProp)>(propsParserContext, rawValue, \\"objectPrimitiveRequiredProp\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nestedPropA\\"):
+      this->nestedPropA = convertRawPropValue<decltype(this->nestedPropA)>(propsParserContext, rawValue, \\"nestedPropA\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nestedArrayAsProperty\\"):
+      this->nestedArrayAsProperty = convertRawPropValue<decltype(this->nestedArrayAsProperty)>(propsParserContext, rawValue, \\"nestedArrayAsProperty\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName AllPropWithOptionalObjectGenProps::getDiffPropsImplementationTarget() const {
@@ -464,6 +656,58 @@ ArrayPropsNativeComponentProps::ArrayPropsNativeComponentProps(
     array(convertRawProp(context, rawProps, \\"array\\", sourceProps.array, {})),
     arrayOfArrayOfObject(convertRawProp(context, rawProps, \\"arrayOfArrayOfObject\\", sourceProps.arrayOfArrayOfObject, {})),
     arrayOfMixed(convertRawProp(context, rawProps, \\"arrayOfMixed\\", sourceProps.arrayOfMixed, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ArrayPropsNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"names\\"):
+      this->names = convertRawPropValue<decltype(this->names)>(propsParserContext, rawValue, \\"names\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disableds\\"):
+      this->disableds = convertRawPropValue<decltype(this->disableds)>(propsParserContext, rawValue, \\"disableds\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"progress\\"):
+      this->progress = convertRawPropValue<decltype(this->progress)>(propsParserContext, rawValue, \\"progress\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"radii\\"):
+      this->radii = convertRawPropValue<decltype(this->radii)>(propsParserContext, rawValue, \\"radii\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"colors\\"):
+      this->colors = convertRawPropValue<decltype(this->colors)>(propsParserContext, rawValue, \\"colors\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"srcs\\"):
+      this->srcs = convertRawPropValue<decltype(this->srcs)>(propsParserContext, rawValue, \\"srcs\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"points\\"):
+      this->points = convertRawPropValue<decltype(this->points)>(propsParserContext, rawValue, \\"points\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"dimensions\\"):
+      this->dimensions = convertRawPropValue<decltype(this->dimensions)>(propsParserContext, rawValue, \\"dimensions\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"sizes\\"):
+      this->sizes = convertRawPropValue<ArrayPropsNativeComponentSizesMaskWrapped>(propsParserContext, rawValue, \\"sizes\\", {static_cast<ArrayPropsNativeComponentSizesMask>(ArrayPropsNativeComponentSizes::Small)}).value;
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"object\\"):
+      this->object = convertRawPropValue<decltype(this->object)>(propsParserContext, rawValue, \\"object\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"array\\"):
+      this->array = convertRawPropValue<decltype(this->array)>(propsParserContext, rawValue, \\"array\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"arrayOfArrayOfObject\\"):
+      this->arrayOfArrayOfObject = convertRawPropValue<decltype(this->arrayOfArrayOfObject)>(propsParserContext, rawValue, \\"arrayOfArrayOfObject\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"arrayOfMixed\\"):
+      this->arrayOfMixed = convertRawPropValue<decltype(this->arrayOfMixed)>(propsParserContext, rawValue, \\"arrayOfMixed\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ArrayPropsNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -564,6 +808,22 @@ ArrayPropsNativeComponentProps::ArrayPropsNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     nativePrimitives(convertRawProp(context, rawProps, \\"nativePrimitives\\", sourceProps.nativePrimitives, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ArrayPropsNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nativePrimitives\\"):
+      this->nativePrimitives = convertRawPropValue<decltype(this->nativePrimitives)>(propsParserContext, rawValue, \\"nativePrimitives\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ArrayPropsNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -616,6 +876,22 @@ ArrayPropsOptionalGenNativeComponentProps::ArrayPropsOptionalGenNativeComponentP
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     nativePrimitives(convertRawProp(context, rawProps, \\"nativePrimitives\\", sourceProps.nativePrimitives, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ArrayPropsOptionalGenNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nativePrimitives\\"):
+      this->nativePrimitives = convertRawPropValue<decltype(this->nativePrimitives)>(propsParserContext, rawValue, \\"nativePrimitives\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ArrayPropsOptionalGenNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -672,6 +948,22 @@ ArrayPropsOptionalObjectGenNativeComponentProps::ArrayPropsOptionalObjectGenNati
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     nativePrimitives(convertRawProp(context, rawProps, \\"nativePrimitives\\", sourceProps.nativePrimitives, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ArrayPropsOptionalObjectGenNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"nativePrimitives\\"):
+      this->nativePrimitives = convertRawPropValue<decltype(this->nativePrimitives)>(propsParserContext, rawValue, \\"nativePrimitives\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ArrayPropsOptionalObjectGenNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -742,6 +1034,58 @@ ArrayPropsWithOptionalGenNativeComponentProps::ArrayPropsWithOptionalGenNativeCo
     array(convertRawProp(context, rawProps, \\"array\\", sourceProps.array, {})),
     arrayOfArrayOfObject(convertRawProp(context, rawProps, \\"arrayOfArrayOfObject\\", sourceProps.arrayOfArrayOfObject, {})),
     arrayOfMixed(convertRawProp(context, rawProps, \\"arrayOfMixed\\", sourceProps.arrayOfMixed, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ArrayPropsWithOptionalGenNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"names\\"):
+      this->names = convertRawPropValue<decltype(this->names)>(propsParserContext, rawValue, \\"names\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disableds\\"):
+      this->disableds = convertRawPropValue<decltype(this->disableds)>(propsParserContext, rawValue, \\"disableds\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"progress\\"):
+      this->progress = convertRawPropValue<decltype(this->progress)>(propsParserContext, rawValue, \\"progress\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"radii\\"):
+      this->radii = convertRawPropValue<decltype(this->radii)>(propsParserContext, rawValue, \\"radii\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"colors\\"):
+      this->colors = convertRawPropValue<decltype(this->colors)>(propsParserContext, rawValue, \\"colors\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"srcs\\"):
+      this->srcs = convertRawPropValue<decltype(this->srcs)>(propsParserContext, rawValue, \\"srcs\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"points\\"):
+      this->points = convertRawPropValue<decltype(this->points)>(propsParserContext, rawValue, \\"points\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"dimensions\\"):
+      this->dimensions = convertRawPropValue<decltype(this->dimensions)>(propsParserContext, rawValue, \\"dimensions\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"sizes\\"):
+      this->sizes = convertRawPropValue<ArrayPropsWithOptionalGenNativeComponentSizesMaskWrapped>(propsParserContext, rawValue, \\"sizes\\", {static_cast<ArrayPropsWithOptionalGenNativeComponentSizesMask>(ArrayPropsWithOptionalGenNativeComponentSizes::Small)}).value;
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"object\\"):
+      this->object = convertRawPropValue<decltype(this->object)>(propsParserContext, rawValue, \\"object\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"array\\"):
+      this->array = convertRawPropValue<decltype(this->array)>(propsParserContext, rawValue, \\"array\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"arrayOfArrayOfObject\\"):
+      this->arrayOfArrayOfObject = convertRawPropValue<decltype(this->arrayOfArrayOfObject)>(propsParserContext, rawValue, \\"arrayOfArrayOfObject\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"arrayOfMixed\\"):
+      this->arrayOfMixed = convertRawPropValue<decltype(this->arrayOfMixed)>(propsParserContext, rawValue, \\"arrayOfMixed\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ArrayPropsWithOptionalGenNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -908,6 +1252,58 @@ ArrayPropsWithOptionalObjectGenNativeComponentProps::ArrayPropsWithOptionalObjec
     array(convertRawProp(context, rawProps, \\"array\\", sourceProps.array, {})),
     arrayOfArrayOfObject(convertRawProp(context, rawProps, \\"arrayOfArrayOfObject\\", sourceProps.arrayOfArrayOfObject, {})),
     arrayOfMixed(convertRawProp(context, rawProps, \\"arrayOfMixed\\", sourceProps.arrayOfMixed, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ArrayPropsWithOptionalObjectGenNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"names\\"):
+      this->names = convertRawPropValue<decltype(this->names)>(propsParserContext, rawValue, \\"names\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disableds\\"):
+      this->disableds = convertRawPropValue<decltype(this->disableds)>(propsParserContext, rawValue, \\"disableds\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"progress\\"):
+      this->progress = convertRawPropValue<decltype(this->progress)>(propsParserContext, rawValue, \\"progress\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"radii\\"):
+      this->radii = convertRawPropValue<decltype(this->radii)>(propsParserContext, rawValue, \\"radii\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"colors\\"):
+      this->colors = convertRawPropValue<decltype(this->colors)>(propsParserContext, rawValue, \\"colors\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"srcs\\"):
+      this->srcs = convertRawPropValue<decltype(this->srcs)>(propsParserContext, rawValue, \\"srcs\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"points\\"):
+      this->points = convertRawPropValue<decltype(this->points)>(propsParserContext, rawValue, \\"points\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"dimensions\\"):
+      this->dimensions = convertRawPropValue<decltype(this->dimensions)>(propsParserContext, rawValue, \\"dimensions\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"sizes\\"):
+      this->sizes = convertRawPropValue<ArrayPropsWithOptionalObjectGenNativeComponentSizesMaskWrapped>(propsParserContext, rawValue, \\"sizes\\", {static_cast<ArrayPropsWithOptionalObjectGenNativeComponentSizesMask>(ArrayPropsWithOptionalObjectGenNativeComponentSizes::Small)}).value;
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"object\\"):
+      this->object = convertRawPropValue<decltype(this->object)>(propsParserContext, rawValue, \\"object\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"array\\"):
+      this->array = convertRawPropValue<decltype(this->array)>(propsParserContext, rawValue, \\"array\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"arrayOfArrayOfObject\\"):
+      this->arrayOfArrayOfObject = convertRawPropValue<decltype(this->arrayOfArrayOfObject)>(propsParserContext, rawValue, \\"arrayOfArrayOfObject\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"arrayOfMixed\\"):
+      this->arrayOfMixed = convertRawPropValue<decltype(this->arrayOfMixed)>(propsParserContext, rawValue, \\"arrayOfMixed\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ArrayPropsWithOptionalObjectGenNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1060,6 +1456,22 @@ BooleanPropNativeComponentProps::BooleanPropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void BooleanPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {false});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName BooleanPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1112,6 +1524,22 @@ ColorPropNativeComponentProps::ColorPropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     tintColor(convertRawProp(context, rawProps, \\"tintColor\\", sourceProps.tintColor, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ColorPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"tintColor\\"):
+      this->tintColor = convertRawPropValue<decltype(this->tintColor)>(propsParserContext, rawValue, \\"tintColor\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ColorPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1164,6 +1592,16 @@ CommandNativeComponentProps::CommandNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps)
 
      {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void CommandNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName CommandNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1213,6 +1651,22 @@ CommandNativeComponentProps::CommandNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     accessibilityHint(convertRawProp(context, rawProps, \\"accessibilityHint\\", sourceProps.accessibilityHint, {std::string{\\"\\"}})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void CommandNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"accessibilityHint\\"):
+      this->accessibilityHint = convertRawPropValue<decltype(this->accessibilityHint)>(propsParserContext, rawValue, \\"accessibilityHint\\", {std::string{\\"\\"}});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName CommandNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1266,6 +1720,22 @@ DimensionPropNativeComponentProps::DimensionPropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     marginBack(convertRawProp(context, rawProps, \\"marginBack\\", sourceProps.marginBack, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void DimensionPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"marginBack\\"):
+      this->marginBack = convertRawPropValue<decltype(this->marginBack)>(propsParserContext, rawValue, \\"marginBack\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName DimensionPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1323,6 +1793,37 @@ DoublePropNativeComponentProps::DoublePropNativeComponentProps(
     blurRadius4(convertRawProp(context, rawProps, \\"blurRadius4\\", sourceProps.blurRadius4, {0.0})),
     blurRadius5(convertRawProp(context, rawProps, \\"blurRadius5\\", sourceProps.blurRadius5, {1.0})),
     blurRadius6(convertRawProp(context, rawProps, \\"blurRadius6\\", sourceProps.blurRadius6, {0.0})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void DoublePropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius\\"):
+      this->blurRadius = convertRawPropValue<decltype(this->blurRadius)>(propsParserContext, rawValue, \\"blurRadius\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius2\\"):
+      this->blurRadius2 = convertRawPropValue<decltype(this->blurRadius2)>(propsParserContext, rawValue, \\"blurRadius2\\", {0.001});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius3\\"):
+      this->blurRadius3 = convertRawPropValue<decltype(this->blurRadius3)>(propsParserContext, rawValue, \\"blurRadius3\\", {2.1});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius4\\"):
+      this->blurRadius4 = convertRawPropValue<decltype(this->blurRadius4)>(propsParserContext, rawValue, \\"blurRadius4\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius5\\"):
+      this->blurRadius5 = convertRawPropValue<decltype(this->blurRadius5)>(propsParserContext, rawValue, \\"blurRadius5\\", {1.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius6\\"):
+      this->blurRadius6 = convertRawPropValue<decltype(this->blurRadius6)>(propsParserContext, rawValue, \\"blurRadius6\\", {0.0});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName DoublePropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1395,6 +1896,22 @@ EventsNestedObjectNativeComponentProps::EventsNestedObjectNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void EventsNestedObjectNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {false});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName EventsNestedObjectNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1447,6 +1964,22 @@ EventsNativeComponentProps::EventsNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void EventsNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {false});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName EventsNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1499,6 +2032,16 @@ InterfaceOnlyComponentProps::InterfaceOnlyComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps)
 
      {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void InterfaceOnlyComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName InterfaceOnlyComponentProps::getDiffPropsImplementationTarget() const {
@@ -1548,6 +2091,16 @@ ExcludedAndroidComponentProps::ExcludedAndroidComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps)
 
      {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ExcludedAndroidComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ExcludedAndroidComponentProps::getDiffPropsImplementationTarget() const {
@@ -1597,6 +2150,16 @@ ExcludedAndroidIosComponentProps::ExcludedAndroidIosComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps)
 
      {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ExcludedAndroidIosComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ExcludedAndroidIosComponentProps::getDiffPropsImplementationTarget() const {
@@ -1646,6 +2209,16 @@ ExcludedIosComponentProps::ExcludedIosComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps)
 
      {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ExcludedIosComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ExcludedIosComponentProps::getDiffPropsImplementationTarget() const {
@@ -1672,6 +2245,22 @@ MultiFileIncludedNativeComponentProps::MultiFileIncludedNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {true})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void MultiFileIncludedNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {true});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName MultiFileIncludedNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1729,6 +2318,37 @@ FloatPropNativeComponentProps::FloatPropNativeComponentProps(
     blurRadius4(convertRawProp(context, rawProps, \\"blurRadius4\\", sourceProps.blurRadius4, {0.0})),
     blurRadius5(convertRawProp(context, rawProps, \\"blurRadius5\\", sourceProps.blurRadius5, {1.0})),
     blurRadius6(convertRawProp(context, rawProps, \\"blurRadius6\\", sourceProps.blurRadius6, {0.0})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void FloatPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius\\"):
+      this->blurRadius = convertRawPropValue<decltype(this->blurRadius)>(propsParserContext, rawValue, \\"blurRadius\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius2\\"):
+      this->blurRadius2 = convertRawPropValue<decltype(this->blurRadius2)>(propsParserContext, rawValue, \\"blurRadius2\\", {0.001});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius3\\"):
+      this->blurRadius3 = convertRawPropValue<decltype(this->blurRadius3)>(propsParserContext, rawValue, \\"blurRadius3\\", {2.1});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius4\\"):
+      this->blurRadius4 = convertRawPropValue<decltype(this->blurRadius4)>(propsParserContext, rawValue, \\"blurRadius4\\", {0.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius5\\"):
+      this->blurRadius5 = convertRawPropValue<decltype(this->blurRadius5)>(propsParserContext, rawValue, \\"blurRadius5\\", {1.0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"blurRadius6\\"):
+      this->blurRadius6 = convertRawPropValue<decltype(this->blurRadius6)>(propsParserContext, rawValue, \\"blurRadius6\\", {0.0});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName FloatPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1802,6 +2422,22 @@ ImagePropNativeComponentProps::ImagePropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     thumbImage(convertRawProp(context, rawProps, \\"thumbImage\\", sourceProps.thumbImage, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ImagePropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"thumbImage\\"):
+      this->thumbImage = convertRawPropValue<decltype(this->thumbImage)>(propsParserContext, rawValue, \\"thumbImage\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ImagePropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1854,6 +2490,22 @@ InsetsPropNativeComponentProps::InsetsPropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     contentInset(convertRawProp(context, rawProps, \\"contentInset\\", sourceProps.contentInset, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void InsetsPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"contentInset\\"):
+      this->contentInset = convertRawPropValue<decltype(this->contentInset)>(propsParserContext, rawValue, \\"contentInset\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName InsetsPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1906,6 +2558,22 @@ Int32EnumPropsNativeComponentProps::Int32EnumPropsNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     maxInterval(convertRawProp(context, rawProps, \\"maxInterval\\", sourceProps.maxInterval, {Int32EnumPropsNativeComponentMaxInterval::MaxInterval0})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void Int32EnumPropsNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"maxInterval\\"):
+      this->maxInterval = convertRawPropValue<decltype(this->maxInterval)>(propsParserContext, rawValue, \\"maxInterval\\", {Int32EnumPropsNativeComponentMaxInterval::MaxInterval0});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName Int32EnumPropsNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -1960,6 +2628,28 @@ IntegerPropNativeComponentProps::IntegerPropNativeComponentProps(
     progress1(convertRawProp(context, rawProps, \\"progress1\\", sourceProps.progress1, {0})),
     progress2(convertRawProp(context, rawProps, \\"progress2\\", sourceProps.progress2, {-1})),
     progress3(convertRawProp(context, rawProps, \\"progress3\\", sourceProps.progress3, {10})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void IntegerPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"progress1\\"):
+      this->progress1 = convertRawPropValue<decltype(this->progress1)>(propsParserContext, rawValue, \\"progress1\\", {0});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"progress2\\"):
+      this->progress2 = convertRawPropValue<decltype(this->progress2)>(propsParserContext, rawValue, \\"progress2\\", {-1});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"progress3\\"):
+      this->progress3 = convertRawPropValue<decltype(this->progress3)>(propsParserContext, rawValue, \\"progress3\\", {10});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName IntegerPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2020,6 +2710,22 @@ InterfaceOnlyComponentProps::InterfaceOnlyComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     accessibilityHint(convertRawProp(context, rawProps, \\"accessibilityHint\\", sourceProps.accessibilityHint, {std::string{\\"\\"}})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void InterfaceOnlyComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"accessibilityHint\\"):
+      this->accessibilityHint = convertRawPropValue<decltype(this->accessibilityHint)>(propsParserContext, rawValue, \\"accessibilityHint\\", {std::string{\\"\\"}});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName InterfaceOnlyComponentProps::getDiffPropsImplementationTarget() const {
@@ -2073,6 +2779,22 @@ MixedPropNativeComponentProps::MixedPropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     mixedProp(convertRawProp(context, rawProps, \\"mixedProp\\", sourceProps.mixedProp, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void MixedPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"mixedProp\\"):
+      this->mixedProp = convertRawPropValue<decltype(this->mixedProp)>(propsParserContext, rawValue, \\"mixedProp\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName MixedPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2129,6 +2851,31 @@ ImageColorPropNativeComponentProps::ImageColorPropNativeComponentProps(
     color(convertRawProp(context, rawProps, \\"color\\", sourceProps.color, {})),
     thumbTintColor(convertRawProp(context, rawProps, \\"thumbTintColor\\", sourceProps.thumbTintColor, {})),
     point(convertRawProp(context, rawProps, \\"point\\", sourceProps.point, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ImageColorPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"thumbImage\\"):
+      this->thumbImage = convertRawPropValue<decltype(this->thumbImage)>(propsParserContext, rawValue, \\"thumbImage\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"color\\"):
+      this->color = convertRawPropValue<decltype(this->color)>(propsParserContext, rawValue, \\"color\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"thumbTintColor\\"):
+      this->thumbTintColor = convertRawPropValue<decltype(this->thumbTintColor)>(propsParserContext, rawValue, \\"thumbTintColor\\", {});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"point\\"):
+      this->point = convertRawPropValue<decltype(this->point)>(propsParserContext, rawValue, \\"point\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ImageColorPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2193,6 +2940,16 @@ NoPropsNoEventsComponentProps::NoPropsNoEventsComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps)
 
      {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void NoPropsNoEventsComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName NoPropsNoEventsComponentProps::getDiffPropsImplementationTarget() const {
@@ -2243,6 +3000,22 @@ ObjectPropsProps::ObjectPropsProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     objectProp(convertRawProp(context, rawProps, \\"objectProp\\", sourceProps.objectProp, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ObjectPropsProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectProp\\"):
+      this->objectProp = convertRawPropValue<decltype(this->objectProp)>(propsParserContext, rawValue, \\"objectProp\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ObjectPropsProps::getDiffPropsImplementationTarget() const {
@@ -2296,6 +3069,22 @@ ObjectPropsWithOptionalGenProps::ObjectPropsWithOptionalGenProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     objectProp(convertRawProp(context, rawProps, \\"objectProp\\", sourceProps.objectProp, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ObjectPropsWithOptionalGenProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectProp\\"):
+      this->objectProp = convertRawPropValue<decltype(this->objectProp)>(propsParserContext, rawValue, \\"objectProp\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ObjectPropsWithOptionalGenProps::getDiffPropsImplementationTarget() const {
@@ -2353,6 +3142,22 @@ ObjectPropsWithOptionalObjectGenProps::ObjectPropsWithOptionalObjectGenProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     objectProp(convertRawProp(context, rawProps, \\"objectProp\\", sourceProps.objectProp, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void ObjectPropsWithOptionalObjectGenProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"objectProp\\"):
+      this->objectProp = convertRawPropValue<decltype(this->objectProp)>(propsParserContext, rawValue, \\"objectProp\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName ObjectPropsWithOptionalObjectGenProps::getDiffPropsImplementationTarget() const {
@@ -2409,6 +3214,22 @@ PointPropNativeComponentProps::PointPropNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     startPoint(convertRawProp(context, rawProps, \\"startPoint\\", sourceProps.startPoint, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void PointPropNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"startPoint\\"):
+      this->startPoint = convertRawPropValue<decltype(this->startPoint)>(propsParserContext, rawValue, \\"startPoint\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName PointPropNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2461,6 +3282,22 @@ StringEnumPropsNativeComponentProps::StringEnumPropsNativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     alignment(convertRawProp(context, rawProps, \\"alignment\\", sourceProps.alignment, {StringEnumPropsNativeComponentAlignment::Center})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void StringEnumPropsNativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"alignment\\"):
+      this->alignment = convertRawPropValue<decltype(this->alignment)>(propsParserContext, rawValue, \\"alignment\\", {StringEnumPropsNativeComponentAlignment::Center});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName StringEnumPropsNativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2514,6 +3351,25 @@ StringPropComponentProps::StringPropComponentProps(
 
     accessibilityHint(convertRawProp(context, rawProps, \\"accessibilityHint\\", sourceProps.accessibilityHint, {std::string{\\"\\"}})),
     accessibilityRole(convertRawProp(context, rawProps, \\"accessibilityRole\\", sourceProps.accessibilityRole, {})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void StringPropComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"accessibilityHint\\"):
+      this->accessibilityHint = convertRawPropValue<decltype(this->accessibilityHint)>(propsParserContext, rawValue, \\"accessibilityHint\\", {std::string{\\"\\"}});
+      return;
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"accessibilityRole\\"):
+      this->accessibilityRole = convertRawPropValue<decltype(this->accessibilityRole)>(propsParserContext, rawValue, \\"accessibilityRole\\", {});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName StringPropComponentProps::getDiffPropsImplementationTarget() const {
@@ -2570,6 +3426,22 @@ MultiFile1NativeComponentProps::MultiFile1NativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void MultiFile1NativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {false});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName MultiFile1NativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2599,6 +3471,22 @@ MultiFile2NativeComponentProps::MultiFile2NativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {true})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void MultiFile2NativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {true});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName MultiFile2NativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2651,6 +3539,22 @@ MultiComponent1NativeComponentProps::MultiComponent1NativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {false})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void MultiComponent1NativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {false});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName MultiComponent1NativeComponentProps::getDiffPropsImplementationTarget() const {
@@ -2680,6 +3584,22 @@ MultiComponent2NativeComponentProps::MultiComponent2NativeComponentProps(
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
     disabled(convertRawProp(context, rawProps, \\"disabled\\", sourceProps.disabled, {true})) {}
+
+#ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+void MultiComponent2NativeComponentProps::setProp(
+    const PropsParserContext &propsParserContext,
+    RawPropsPropNameHash propNameHash,
+    const char *rawPropName,
+    const RawValue &rawValue) {
+  ViewProps::setProp(propsParserContext, propNameHash, rawPropName, rawValue);
+
+  switch (propNameHash) {
+    case CONSTEXPR_RAW_PROPS_KEY_HASH(\\"disabled\\"):
+      this->disabled = convertRawPropValue<decltype(this->disabled)>(propsParserContext, rawValue, \\"disabled\\", {true});
+      return;
+  }
+}
+#endif
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName MultiComponent2NativeComponentProps::getDiffPropsImplementationTarget() const {

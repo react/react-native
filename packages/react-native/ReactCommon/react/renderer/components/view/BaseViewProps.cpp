@@ -341,16 +341,13 @@ BaseViewProps::BaseViewProps(
           sourceProps.focusable,
           false)) {}
 
-#define VIEW_EVENT_CASE(eventType)                      \
-  case CONSTEXPR_RAW_PROPS_KEY_HASH("on" #eventType): { \
-    const auto offset = ViewEvents::Offset::eventType;  \
-    ViewEvents defaultViewEvents{};                     \
-    bool res = defaultViewEvents[offset];               \
-    if (value.hasValue()) {                             \
-      fromRawValue(context, value, res);                \
-    }                                                   \
-    events[offset] = res;                               \
-    return;                                             \
+#define VIEW_EVENT_CASE(eventType)                                   \
+  case CONSTEXPR_RAW_PROPS_KEY_HASH("on" #eventType): {              \
+    const auto offset = ViewEvents::Offset::eventType;               \
+    ViewEvents defaultViewEvents{};                                  \
+    events[offset] = convertRawPropValue<bool>(                      \
+        context, value, "on" #eventType, defaultViewEvents[offset]); \
+    return;                                                          \
   }
 
 void BaseViewProps::setProp(

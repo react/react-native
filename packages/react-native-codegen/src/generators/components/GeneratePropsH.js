@@ -87,6 +87,10 @@ class ${className} final${extendClasses} {
   ${className}() = default;
   ${className}(const PropsParserContext& context, const ${className} &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   ${props}
@@ -277,7 +281,7 @@ const ArrayEnumTemplate = ({
 using ${enumMask} = uint32_t;
 
 struct ${enumMask}Wrapped {
-  ${enumMask} value;
+  ${enumMask} value{};
 };
 
 enum class ${enumName}: ${enumMask} {
