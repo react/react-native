@@ -11,6 +11,8 @@ package com.facebook.react.uimanager
 
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
+import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.facebook.react.R
 import com.facebook.react.bridge.JavaOnlyArray
@@ -457,5 +459,101 @@ class ReactAccessibilityDelegateTest {
 
     assertThat(result).isTrue()
     assertThat(view.getTag(R.id.accessibility_state_expanded)).isEqualTo(false)
+  }
+
+  @Test
+  fun testEditText_accessibilityLabel_empty_setsHintTextAndClearsContentDescription() {
+    val editText = EditText(themedReactContext)
+    editText.contentDescription = "Stale description"
+    editText.setTag(R.id.accessibility_label, "Your GUID")
+    val delegate = ReactAccessibilityDelegate(editText, editText.isFocusable, 0)
+
+    val nodeInfo = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(editText, nodeInfo)
+
+    assertThat(nodeInfo.hintText).isEqualTo("Your GUID")
+    assertThat(nodeInfo.text).isEqualTo("Your GUID")
+    assertThat(nodeInfo.isShowingHintText).isTrue()
+    assertThat(nodeInfo.contentDescription).isNull()
+  }
+
+  @Test
+  fun testEditText_accessibilityLabel_withText_setsHintTextAndPreservesText() {
+    val editText = EditText(themedReactContext)
+    editText.setText("12345")
+    editText.contentDescription = "Your GUID"
+    editText.setTag(R.id.accessibility_label, "Your GUID")
+    val delegate = ReactAccessibilityDelegate(editText, editText.isFocusable, 0)
+
+    val nodeInfo = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(editText, nodeInfo)
+
+    assertThat(nodeInfo.hintText).isEqualTo("Your GUID")
+    assertThat(nodeInfo.text.toString()).isEqualTo("12345")
+    assertThat(nodeInfo.isShowingHintText).isFalse()
+    assertThat(nodeInfo.contentDescription).isNull()
+  }
+
+  @Test
+  fun testEditText_accessibilityLabel_overridesPlaceholderHintText() {
+    val editText = EditText(themedReactContext)
+    editText.hint = "Your GUID (plac)"
+    editText.setTag(R.id.accessibility_label, "Your GUID (lbl)")
+    val delegate = ReactAccessibilityDelegate(editText, editText.isFocusable, 0)
+
+    val emptyNodeInfo = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(editText, emptyNodeInfo)
+
+    assertThat(emptyNodeInfo.hintText).isEqualTo("Your GUID (lbl)")
+    assertThat(emptyNodeInfo.text).isEqualTo("Your GUID (lbl)")
+    assertThat(emptyNodeInfo.isShowingHintText).isTrue()
+    assertThat(emptyNodeInfo.contentDescription).isNull()
+
+    editText.setText("abc")
+    val filledNodeInfo = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(editText, filledNodeInfo)
+
+    assertThat(filledNodeInfo.hintText).isEqualTo("Your GUID (lbl)")
+    assertThat(filledNodeInfo.text.toString()).isEqualTo("abc")
+    assertThat(filledNodeInfo.isShowingHintText).isFalse()
+    assertThat(filledNodeInfo.contentDescription).isNull()
+  }
+
+  @Test
+  fun testEditText_withoutAccessibilityLabel_preservesPlaceholderHintText() {
+    val editText = EditText(themedReactContext)
+    editText.hint = "Enter email"
+    editText.contentDescription = "Unexpected description"
+    val delegate = ReactAccessibilityDelegate(editText, editText.isFocusable, 0)
+
+    val nodeInfo = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(editText, nodeInfo)
+
+    assertThat(nodeInfo.hintText).isEqualTo("Enter email")
+    assertThat(nodeInfo.text).isEqualTo("Enter email")
+    assertThat(nodeInfo.isShowingHintText).isTrue()
+    assertThat(nodeInfo.contentDescription).isNull()
+  }
+
+  @Test
+  fun testEditText_withAccessibilityRoleAndNoText_doesNotSetContentDescription() {
+    val editText = EditText(themedReactContext)
+    editText.setTag(R.id.accessibility_role, ReactAccessibilityDelegate.AccessibilityRole.SEARCH)
+    val delegate = ReactAccessibilityDelegate(editText, editText.isFocusable, 0)
+
+    val nodeInfo = AccessibilityNodeInfoCompat.obtain()
+    delegate.onInitializeAccessibilityNodeInfo(editText, nodeInfo)
+
+    assertThat(nodeInfo.contentDescription).isNull()
+  }
+
+  @Test
+  fun testSetDelegate_attachesDelegateForEditTextWithAccessibilityLabel() {
+    val editText = EditText(themedReactContext)
+    editText.setTag(R.id.accessibility_label, "Username")
+
+    ReactAccessibilityDelegate.setDelegate(editText, editText.isFocusable, 0)
+
+    assertThat(ViewCompat.hasAccessibilityDelegate(editText)).isTrue()
   }
 }

@@ -77,6 +77,19 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
   override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
     super.onInitializeAccessibilityNodeInfo(host, info)
 
+    if (host is EditText) {
+      val accessibilityLabel = host.getTag(R.id.accessibility_label) as String?
+      if (!accessibilityLabel.isNullOrEmpty()) {
+        info.hintText = accessibilityLabel
+        val isEmpty = host.text.isNullOrEmpty()
+        info.isShowingHintText = isEmpty
+        if (isEmpty) {
+          info.text = accessibilityLabel
+        }
+      }
+      info.contentDescription = null
+    }
+
     if (host.getTag(R.id.accessibility_state_expanded) != null) {
       val accessibilityStateExpanded = host.getTag(R.id.accessibility_state_expanded) as Boolean
       info.addAction(
@@ -188,7 +201,7 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
             accessibilityState != null ||
             accessibilityLabelledBy != null ||
             accessibilityRole != null
-    if (missingTextAndDescription && hasContentToAnnounce) {
+    if (host !is EditText && missingTextAndDescription && hasContentToAnnounce) {
       info.contentDescription = getTalkbackDescription(host, info)
     }
   }
@@ -625,7 +638,8 @@ public open class ReactAccessibilityDelegate( // The View this delegate is attac
                   view.getTag(R.id.react_test_id) != null ||
                   view.getTag(R.id.accessibility_collection_item) != null ||
                   view.getTag(R.id.accessibility_links) != null ||
-                  view.getTag(R.id.role) != null)
+                  view.getTag(R.id.role) != null ||
+                  (view is EditText && view.getTag(R.id.accessibility_label) != null))
       ) {
         ViewCompat.setAccessibilityDelegate(
             view,
