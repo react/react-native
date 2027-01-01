@@ -230,6 +230,73 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
   }
 }
 
+static inline int accessibilityCollectionInt(const RawValue &value, int defaultValue)
+{
+  if (value.hasType<int>()) {
+    return (int)value;
+  }
+  if (value.hasType<int64_t>()) {
+    return static_cast<int>((int64_t)value);
+  }
+  if (value.hasType<double>()) {
+    return static_cast<int>((double)value);
+  }
+  return defaultValue;
+}
+
+inline void fromRawValue(const PropsParserContext & /*unused*/, const RawValue &value, AccessibilityCollection &result)
+{
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto itemCount = map.find("itemCount");
+  if (itemCount != map.end()) {
+    result.itemCount = accessibilityCollectionInt(itemCount->second, result.itemCount);
+  }
+  auto rowCount = map.find("rowCount");
+  if (rowCount != map.end()) {
+    result.rowCount = accessibilityCollectionInt(rowCount->second, result.rowCount);
+  }
+  auto columnCount = map.find("columnCount");
+  if (columnCount != map.end()) {
+    result.columnCount = accessibilityCollectionInt(columnCount->second, result.columnCount);
+  }
+  auto hierarchical = map.find("hierarchical");
+  if (hierarchical != map.end() && hierarchical->second.hasType<bool>()) {
+    result.hierarchical = (bool)hierarchical->second;
+  }
+}
+
+inline void
+fromRawValue(const PropsParserContext & /*unused*/, const RawValue &value, AccessibilityCollectionItem &result)
+{
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto itemIndex = map.find("itemIndex");
+  if (itemIndex != map.end()) {
+    result.itemIndex = accessibilityCollectionInt(itemIndex->second, result.itemIndex);
+  }
+  auto rowIndex = map.find("rowIndex");
+  if (rowIndex != map.end()) {
+    result.rowIndex = accessibilityCollectionInt(rowIndex->second, result.rowIndex);
+  }
+  auto rowSpan = map.find("rowSpan");
+  if (rowSpan != map.end()) {
+    result.rowSpan = accessibilityCollectionInt(rowSpan->second, result.rowSpan);
+  }
+  auto columnIndex = map.find("columnIndex");
+  if (columnIndex != map.end()) {
+    result.columnIndex = accessibilityCollectionInt(columnIndex->second, result.columnIndex);
+  }
+  auto columnSpan = map.find("columnSpan");
+  if (columnSpan != map.end()) {
+    result.columnSpan = accessibilityCollectionInt(columnSpan->second, result.columnSpan);
+  }
+  auto heading = map.find("heading");
+  if (heading != map.end() && heading->second.hasType<bool>()) {
+    result.heading = (bool)heading->second;
+  }
+}
+
 inline void fromRawValue(const PropsParserContext & /*unused*/, const RawValue &value, AccessibilityValue &result)
 {
   auto map = (std::unordered_map<std::string, RawValue>)value;
@@ -837,6 +904,24 @@ inline std::string toString(const AccessibilityState &accessibilityState)
   return "{disabled:" + toString(accessibilityState.disabled) + ",selected:" + toString(accessibilityState.selected) +
       ",checked:" + toString(accessibilityState.checked) + ",busy:" + toString(accessibilityState.busy) +
       ",expanded:" + toString(accessibilityState.expanded) + "}";
+}
+
+inline std::string toString(const AccessibilityCollection &accessibilityCollection)
+{
+  return "{itemCount:" + toString(accessibilityCollection.itemCount) +
+      ",rowCount:" + toString(accessibilityCollection.rowCount) +
+      ",columnCount:" + toString(accessibilityCollection.columnCount) +
+      ",hierarchical:" + toString(accessibilityCollection.hierarchical) + "}";
+}
+
+inline std::string toString(const AccessibilityCollectionItem &accessibilityCollectionItem)
+{
+  return "{itemIndex:" + toString(accessibilityCollectionItem.itemIndex) +
+      ",rowIndex:" + toString(accessibilityCollectionItem.rowIndex) +
+      ",rowSpan:" + toString(accessibilityCollectionItem.rowSpan) +
+      ",columnIndex:" + toString(accessibilityCollectionItem.columnIndex) +
+      ",columnSpan:" + toString(accessibilityCollectionItem.columnSpan) +
+      ",heading:" + toString(accessibilityCollectionItem.heading) + "}";
 }
 #endif
 

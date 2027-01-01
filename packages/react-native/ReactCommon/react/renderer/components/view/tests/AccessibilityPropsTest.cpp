@@ -38,6 +38,36 @@ bool hasTrait(AccessibilityTraits traits, AccessibilityTraits expected) {
 
 } // namespace
 
+TEST(AccessibilityPropsTest, parses_accessibility_collection) {
+  auto props = parse(
+      folly::dynamic::object(
+          "accessibilityCollection",
+          folly::dynamic::object("itemCount", 3)("rowCount", 3)(
+              "columnCount", 1)("hierarchical", false)));
+
+  ASSERT_TRUE(props.accessibilityCollection.has_value());
+  EXPECT_EQ(props.accessibilityCollection->itemCount, 3);
+  EXPECT_EQ(props.accessibilityCollection->rowCount, 3);
+  EXPECT_EQ(props.accessibilityCollection->columnCount, 1);
+  EXPECT_FALSE(props.accessibilityCollection->hierarchical);
+}
+
+TEST(AccessibilityPropsTest, parses_accessibility_collection_item) {
+  auto props = parse(
+      folly::dynamic::object(
+          "accessibilityCollectionItem",
+          folly::dynamic::object("itemIndex", 2)("rowIndex", 2)("rowSpan", 1)(
+              "columnIndex", 0)("columnSpan", 1)("heading", false)));
+
+  ASSERT_TRUE(props.accessibilityCollectionItem.has_value());
+  EXPECT_EQ(props.accessibilityCollectionItem->itemIndex, 2);
+  EXPECT_EQ(props.accessibilityCollectionItem->rowIndex, 2);
+  EXPECT_EQ(props.accessibilityCollectionItem->rowSpan, 1);
+  EXPECT_EQ(props.accessibilityCollectionItem->columnIndex, 0);
+  EXPECT_EQ(props.accessibilityCollectionItem->columnSpan, 1);
+  EXPECT_FALSE(props.accessibilityCollectionItem->heading);
+}
+
 TEST(AccessibilityPropsTest, derives_traits_from_role) {
   auto props = parse(folly::dynamic::object("role", "button"));
 

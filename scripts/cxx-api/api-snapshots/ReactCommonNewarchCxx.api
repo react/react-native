@@ -263,6 +263,8 @@ void facebook::react::fromRawValue(const facebook::react::PropsParserContext& co
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::yoga::PositionType& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::yoga::Style::Length& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext& context, const facebook::react::RawValue& value, facebook::yoga::Wrap& result);
+void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::AccessibilityCollection& result);
+void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::AccessibilityCollectionItem& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::AccessibilityValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::BlendMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::CornerInsets& result);
@@ -288,6 +290,8 @@ void facebook::react::setTouchPayloadOnObject(facebook::jsi::Object& object, fac
 bool facebook::react::operator==(const facebook::react::LayoutConstraints& lhs, const facebook::react::LayoutConstraints& rhs);
 bool facebook::react::operator==(const facebook::react::LayoutContext& lhs, const facebook::react::LayoutContext& rhs);
 bool facebook::react::operator==(const facebook::react::Size& rhs, const facebook::react::Size& lhs) noexcept;
+constexpr bool facebook::react::operator==(const facebook::react::AccessibilityCollection& lhs, const facebook::react::AccessibilityCollection& rhs);
+constexpr bool facebook::react::operator==(const facebook::react::AccessibilityCollectionItem& lhs, const facebook::react::AccessibilityCollectionItem& rhs);
 constexpr bool facebook::react::operator==(const facebook::react::AccessibilityState& lhs, const facebook::react::AccessibilityState& rhs);
 constexpr bool facebook::react::operator==(const facebook::react::AccessibilityValue& lhs, const facebook::react::AccessibilityValue& rhs);
 constexpr enum facebook::react::AccessibilityTraits facebook::react::operator&(const enum facebook::react::AccessibilityTraits lhs, const enum facebook::react::AccessibilityTraits rhs);
@@ -323,6 +327,8 @@ class facebook::react::AccessibilityProps {
   public facebook::react::AccessibilityTraits accessibilityTraits;
   public facebook::react::AccessibilityValue accessibilityValue;
   public facebook::react::ImportantForAccessibility importantForAccessibility;
+  public std::optional<facebook::react::AccessibilityCollection> accessibilityCollection;
+  public std::optional<facebook::react::AccessibilityCollectionItem> accessibilityCollectionItem;
   public std::optional<facebook::react::AccessibilityState> accessibilityState;
   public std::optional<facebook::react::Role> role;
   public std::string accessibilityHint;
@@ -1649,6 +1655,22 @@ enum facebook::react::UnitType {
 struct facebook::react::AccessibilityAction {
   public std::optional<std::string> label;
   public std::string name;
+}
+
+struct facebook::react::AccessibilityCollection {
+  public bool hierarchical;
+  public int columnCount;
+  public int itemCount;
+  public int rowCount;
+}
+
+struct facebook::react::AccessibilityCollectionItem {
+  public bool heading;
+  public int columnIndex;
+  public int columnSpan;
+  public int itemIndex;
+  public int rowIndex;
+  public int rowSpan;
 }
 
 struct facebook::react::AccessibilityLabelledBy {

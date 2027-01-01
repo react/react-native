@@ -74,6 +74,8 @@ void ViewShadowNode::initialize() noexcept {
       viewProps.role.value_or(Role::None) != Role::None ||
       (viewProps.accessibilityState.has_value() &&
        viewProps.accessibilityState->isMeaningful()) ||
+      viewProps.accessibilityCollection.has_value() ||
+      viewProps.accessibilityCollectionItem.has_value() ||
       !viewProps.accessibilityActions.empty() ||
       viewProps.onAccessibilityEscape || viewProps.onAccessibilityMagicTap ||
       viewProps.accessibilityShowsLargeContentViewer ||

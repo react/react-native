@@ -26,7 +26,14 @@ TEST(ViewPropsIteratorSetterParityTest, setsAndClearsViewProps) {
       "outlineColor", 0xFFFF0000)("outlineWidth", 2)("borderTopLeftRadius", 6)(
       "borderColor", 0xFF00FFFF)("padding", 10)("width", 100)("height", 50)(
       "nativeID", "native")("testID", "test")("accessible", true)(
-      "accessibilityLabel", "label")("onPointerUp", true)("focusable", true));
+      "accessibilityLabel", "label")(
+      "accessibilityCollection",
+      dynamic::object("itemCount", 3)("rowCount", 3)("columnCount", 1)(
+          "hierarchical", false))(
+      "accessibilityCollectionItem",
+      dynamic::object("itemIndex", 1)("rowIndex", 1)("rowSpan", 1)(
+          "columnIndex", 0)("columnSpan", 1)("heading", false))(
+      "onPointerUp", true)("focusable", true));
 
   EXPECT_ITERATOR_SETTER_PARITY(parity, opacity);
   EXPECT_ITERATOR_SETTER_PARITY(parity, backgroundColor);
@@ -50,6 +57,8 @@ TEST(ViewPropsIteratorSetterParityTest, setsAndClearsViewProps) {
   EXPECT_ITERATOR_SETTER_PARITY(parity, testId);
   EXPECT_ITERATOR_SETTER_PARITY(parity, accessible);
   EXPECT_ITERATOR_SETTER_PARITY(parity, accessibilityLabel);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, accessibilityCollection);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, accessibilityCollectionItem);
   EXPECT_ITERATOR_SETTER_PARITY(parity, events);
   EXPECT_ITERATOR_SETTER_PARITY(parity, focusable);
 }

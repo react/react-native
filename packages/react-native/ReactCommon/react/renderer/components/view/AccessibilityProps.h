@@ -32,6 +32,8 @@ class AccessibilityProps {
 
   bool accessible{false};
   std::optional<AccessibilityState> accessibilityState{std::nullopt};
+  std::optional<AccessibilityCollection> accessibilityCollection{std::nullopt};
+  std::optional<AccessibilityCollectionItem> accessibilityCollectionItem{std::nullopt};
   std::string accessibilityLabel;
   std::vector<std::string> accessibilityOrder{};
   AccessibilityLabelledBy accessibilityLabelledBy{};

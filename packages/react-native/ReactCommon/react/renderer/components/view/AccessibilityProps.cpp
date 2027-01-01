@@ -58,6 +58,18 @@ AccessibilityProps::AccessibilityProps(
           "accessibilityState",
           sourceProps.accessibilityState,
           {})),
+      accessibilityCollection(convertRawProp(
+          context,
+          rawProps,
+          "accessibilityCollection",
+          sourceProps.accessibilityCollection,
+          {})),
+      accessibilityCollectionItem(convertRawProp(
+          context,
+          rawProps,
+          "accessibilityCollectionItem",
+          sourceProps.accessibilityCollectionItem,
+          {})),
       accessibilityLabel(convertRawProp(
           context,
           rawProps,
@@ -204,6 +216,8 @@ void AccessibilityProps::setProp(
 
   switch (hash) {
     RAW_SET_PROP_SWITCH_CASE_BASIC(accessible);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(accessibilityCollection);
+    RAW_SET_PROP_SWITCH_CASE_BASIC(accessibilityCollectionItem);
     case CONSTEXPR_RAW_PROPS_KEY_HASH("accessibilityState"): {
       accessibilityState = convertRawPropValue<decltype(accessibilityState)>(
           context, value, "accessibilityState", defaults.accessibilityState);
@@ -272,6 +286,14 @@ SharedDebugStringConvertibleList AccessibilityProps::getDebugProps() const {
           "accessibilityState",
           accessibilityState,
           defaultProps.accessibilityState),
+      debugStringConvertibleItem(
+          "accessibilityCollection",
+          accessibilityCollection,
+          defaultProps.accessibilityCollection),
+      debugStringConvertibleItem(
+          "accessibilityCollectionItem",
+          accessibilityCollectionItem,
+          defaultProps.accessibilityCollectionItem),
       debugStringConvertibleItem(
           "accessibilityElementsHidden",
           accessibilityElementsHidden,

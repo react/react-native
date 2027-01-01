@@ -706,6 +706,36 @@ describe('<View>', () => {
         });
       });
 
+      describe('accessibilityCollectionItem', () => {
+        it('unflattens view', () => {
+          const root = Fantom.createRoot();
+
+          Fantom.runTask(() => {
+            root.render(
+              // $FlowFixMe[incompatible-type] Internal native prop.
+              <View
+                accessibilityCollectionItem={{
+                  itemIndex: 0,
+                  rowIndex: 0,
+                  rowSpan: 1,
+                  columnIndex: 0,
+                  columnSpan: 1,
+                  heading: false,
+                }}
+              />,
+            );
+          });
+
+          expect(
+            root
+              .getRenderedOutput({props: ['accessibilityCollectionItem']})
+              .toJSX(),
+          ).toEqual(
+            <rn-view accessibilityCollectionItem="{itemIndex:0,rowIndex:0,rowSpan:1,columnIndex:0,columnSpan:1,heading:false}" />,
+          );
+        });
+      });
+
       describe('accessibilityRole', () => {
         it('is propagated to the mounting layer', () => {
           const root = Fantom.createRoot();

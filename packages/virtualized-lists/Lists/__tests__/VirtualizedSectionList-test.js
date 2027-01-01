@@ -16,6 +16,7 @@ import nullthrows from 'nullthrows';
 
 const VirtualizedSectionList = require('../VirtualizedSectionList').default;
 const React = require('react');
+const Platform = require('react-native/Libraries/Utilities/Platform').default;
 const ReactTestRenderer = require('react-test-renderer');
 
 function removeOwner(obj: unknown): unknown {
@@ -47,6 +48,254 @@ describe('VirtualizedSectionList', () => {
       );
     });
     expect(component).toMatchSnapshot();
+  });
+
+  it('adds Android accessibility collection metadata to section data items', async () => {
+    const originalOS = Platform.OS;
+    // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+    Platform.OS = 'android';
+
+    try {
+      let component;
+      await ReactTestRenderer.act(() => {
+        component = ReactTestRenderer.create(
+          <VirtualizedSectionList
+            sections={[
+              // $FlowFixMe[incompatible-type]
+              {title: 's1', data: [{key: 'i1'}, {key: 'i2'}]},
+              // $FlowFixMe[incompatible-type]
+              {title: 's2', data: [{key: 'i3'}]},
+            ]}
+            renderItem={({item}) => <item value={item.key} />}
+            renderSectionHeader={({section}) => (
+              <header title={section.title} />
+            )}
+            renderSectionFooter={({section}) => (
+              <footer title={section.title} />
+            )}
+            getItem={(data, key) => data[key]}
+            getItemCount={data => data.length}
+          />,
+        );
+      });
+
+      const instance = nullthrows(component);
+      const root = instance.toJSON();
+      expect(root?.props.accessibilityRole).toBe('list');
+      expect(root?.props.accessibilityCollection).toEqual({
+        itemCount: 3,
+        rowCount: 3,
+        columnCount: 1,
+        hierarchical: false,
+      });
+      expect(
+        instance.root
+          .findAllByType('item')
+          .map(item => item.props.accessibilityCollectionItem),
+      ).toEqual([
+        {
+          itemIndex: 0,
+          rowIndex: 0,
+          rowSpan: 1,
+          columnIndex: 0,
+          columnSpan: 1,
+          heading: false,
+        },
+        {
+          itemIndex: 1,
+          rowIndex: 1,
+          rowSpan: 1,
+          columnIndex: 0,
+          columnSpan: 1,
+          heading: false,
+        },
+        {
+          itemIndex: 2,
+          rowIndex: 2,
+          rowSpan: 1,
+          columnIndex: 0,
+          columnSpan: 1,
+          heading: false,
+        },
+      ]);
+      expect(
+        instance.root
+          .findAllByType('header')
+          .every(header => header.props.accessibilityCollectionItem == null),
+      ).toBe(true);
+      expect(
+        instance.root
+          .findAllByType('footer')
+          .every(footer => footer.props.accessibilityCollectionItem == null),
+      ).toBe(true);
+    } finally {
+      // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+      Platform.OS = originalOS;
+    }
+  });
+
+  it('preserves explicit Android accessibility role and collection props', async () => {
+    const originalOS = Platform.OS;
+    // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+    Platform.OS = 'android';
+
+    try {
+      let component;
+      await ReactTestRenderer.act(() => {
+        component = ReactTestRenderer.create(
+          // $FlowFixMe[incompatible-type] Internal native prop.
+          <VirtualizedSectionList
+            accessibilityRole="grid"
+            accessibilityCollection={{
+              itemCount: 9,
+              rowCount: 3,
+              columnCount: 3,
+              hierarchical: true,
+            }}
+            sections={[
+              // $FlowFixMe[incompatible-type]
+              {title: 's1', data: [{key: 'i1'}]},
+            ]}
+            renderItem={({item}) => (
+              <item
+                value={item.key}
+                accessibilityCollectionItem={{
+                  itemIndex: 4,
+                  rowIndex: 4,
+                  rowSpan: 1,
+                  columnIndex: 0,
+                  columnSpan: 1,
+                  heading: false,
+                }}
+              />
+            )}
+            getItem={(data, key) => data[key]}
+            getItemCount={data => data.length}
+          />,
+        );
+      });
+
+      const instance = nullthrows(component);
+      const root = instance.toJSON();
+      expect(root?.props.accessibilityRole).toBe('grid');
+      expect(root?.props.accessibilityCollection).toEqual({
+        itemCount: 9,
+        rowCount: 3,
+        columnCount: 3,
+        hierarchical: true,
+      });
+      expect(
+        instance.root.findByType('item').props.accessibilityCollectionItem,
+      ).toEqual({
+        itemIndex: 4,
+        rowIndex: 4,
+        rowSpan: 1,
+        columnIndex: 0,
+        columnSpan: 1,
+        heading: false,
+      });
+    } finally {
+      // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+      Platform.OS = originalOS;
+    }
+  });
+
+  it('does not override an explicit role with the default Android list role', async () => {
+    const originalOS = Platform.OS;
+    // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+    Platform.OS = 'android';
+
+    try {
+      let component;
+      await ReactTestRenderer.act(() => {
+        component = ReactTestRenderer.create(
+          <VirtualizedSectionList
+            role="grid"
+            sections={[
+              // $FlowFixMe[incompatible-type]
+              {title: 's1', data: [{key: 'i1'}]},
+            ]}
+            renderItem={({item}) => <item value={item.key} />}
+            getItem={(data, key) => data[key]}
+            getItemCount={data => data.length}
+          />,
+        );
+      });
+
+      const root = nullthrows(component).toJSON();
+      expect(root?.props.role).toBe('grid');
+      expect(root?.props.accessibilityRole).toBe(undefined);
+    } finally {
+      // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+      Platform.OS = originalOS;
+    }
+  });
+
+  it('uses column collection indexes for a horizontal Android list', async () => {
+    const originalOS = Platform.OS;
+    // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+    Platform.OS = 'android';
+
+    try {
+      let component;
+      await ReactTestRenderer.act(() => {
+        component = ReactTestRenderer.create(
+          <VirtualizedSectionList
+            horizontal={true}
+            sections={[
+              // $FlowFixMe[incompatible-type]
+              {title: 's1', data: [{key: 'i1'}, {key: 'i2'}]},
+              // $FlowFixMe[incompatible-type]
+              {title: 's2', data: [{key: 'i3'}]},
+            ]}
+            renderItem={({item}) => <item value={item.key} />}
+            getItem={(data, key) => data[key]}
+            getItemCount={data => data.length}
+          />,
+        );
+      });
+
+      const instance = nullthrows(component);
+      expect(instance.toJSON()?.props.accessibilityCollection).toEqual({
+        itemCount: 3,
+        rowCount: 1,
+        columnCount: 3,
+        hierarchical: false,
+      });
+      expect(
+        instance.root
+          .findAllByType('item')
+          .map(item => item.props.accessibilityCollectionItem),
+      ).toEqual([
+        {
+          itemIndex: 0,
+          rowIndex: 0,
+          rowSpan: 1,
+          columnIndex: 0,
+          columnSpan: 1,
+          heading: false,
+        },
+        {
+          itemIndex: 1,
+          rowIndex: 0,
+          rowSpan: 1,
+          columnIndex: 1,
+          columnSpan: 1,
+          heading: false,
+        },
+        {
+          itemIndex: 2,
+          rowIndex: 0,
+          rowSpan: 1,
+          columnIndex: 2,
+          columnSpan: 1,
+          heading: false,
+        },
+      ]);
+    } finally {
+      // $FlowFixMe[incompatible-type] Platform.OS is read-only in production.
+      Platform.OS = originalOS;
+    }
   });
 
   it('renders empty list', async () => {

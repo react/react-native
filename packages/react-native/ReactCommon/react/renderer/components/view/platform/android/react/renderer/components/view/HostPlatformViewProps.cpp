@@ -420,6 +420,19 @@ inline static void updateNativeDrawableProp(
   result[propName] = nativeDrawableResult;
 }
 
+static folly::dynamic toDynamic(const AccessibilityCollection& collection) {
+  return folly::dynamic::object("itemCount", collection.itemCount)(
+      "rowCount", collection.rowCount)("columnCount", collection.columnCount)(
+      "hierarchical", collection.hierarchical);
+}
+
+static folly::dynamic toDynamic(const AccessibilityCollectionItem& item) {
+  return folly::dynamic::object("itemIndex", item.itemIndex)(
+      "rowIndex", item.rowIndex)("rowSpan", item.rowSpan)(
+      "columnIndex", item.columnIndex)("columnSpan", item.columnSpan)(
+      "heading", item.heading);
+}
+
 static folly::dynamic toDynamic(const AccessibilityState& state) {
   folly::dynamic result = folly::dynamic::object();
   result["disabled"] = state.disabled;
@@ -921,6 +934,19 @@ folly::dynamic HostPlatformViewProps::getDiffProps(
     result["accessibilityState"] = accessibilityState.has_value()
         ? toDynamic(*accessibilityState)
         : folly::dynamic::object();
+  }
+
+  if (accessibilityCollection != oldProps->accessibilityCollection) {
+    result["accessibilityCollection"] = accessibilityCollection.has_value()
+        ? toDynamic(*accessibilityCollection)
+        : folly::dynamic(nullptr);
+  }
+
+  if (accessibilityCollectionItem != oldProps->accessibilityCollectionItem) {
+    result["accessibilityCollectionItem"] =
+        accessibilityCollectionItem.has_value()
+        ? toDynamic(*accessibilityCollectionItem)
+        : folly::dynamic(nullptr);
   }
 
   if (accessibilityLabel != oldProps->accessibilityLabel) {
