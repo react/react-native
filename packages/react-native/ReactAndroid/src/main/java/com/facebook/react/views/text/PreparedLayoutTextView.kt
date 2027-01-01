@@ -23,6 +23,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewParent
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.ColorInt
 import androidx.annotation.DoNotInline
@@ -454,6 +455,30 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
             accessibilityDelegateCompat is ReactTextViewAccessibilityDelegate
     ) {
       accessibilityDelegateCompat.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+    }
+  }
+
+  // TextView adds its text to accessibility events itself, but a ViewGroup does not. A parent
+  // populates its events by dispatching to each child, so without this a focused container with no
+  // label of its own, or a newly opened window, has no text from this view to announce.
+  override fun onPopulateAccessibilityEvent(event: AccessibilityEvent) {
+    super.onPopulateAccessibilityEvent(event)
+    // The offsets in this event index the content description when there is one, not this text.
+    // ReactTextViewAccessibilityDelegate sends its own event, with the text, when there is none.
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {
+      return
+    }
+    // Like TextView, keep text this view withholds out of events from services that may not see it.
+    if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            isAccessibilityDataSensitive &&
+            !event.isAccessibilityDataSensitive
+    ) {
+      return
+    }
+    val text = text
+    if (!text.isNullOrEmpty()) {
+      event.text.add(text)
     }
   }
 
