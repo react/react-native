@@ -19,6 +19,46 @@
 
 namespace facebook::react {
 
+namespace {
+
+void removeAnimatedNativeProps(
+    const ShadowNodeFamily& family,
+    const AnimatedProps& animatedProps) {
+  std::lock_guard<std::mutex> lock(family.nativePropsMutex);
+  auto& nativeProps = family.nativeProps_DEPRECATED;
+  if (nativeProps == nullptr || !nativeProps->props.isObject()) {
+    return;
+  }
+
+  folly::dynamic rawProps;
+  if (!animatedProps.props.empty()) {
+    rawProps = animationbackend::packAnimatedPropsForClone(animatedProps);
+  } else if (animatedProps.rawProps != nullptr) {
+    rawProps = animatedProps.rawProps->toDynamic();
+  } else {
+    return;
+  }
+  if (!rawProps.isObject()) {
+    return;
+  }
+
+  // Animated keys take precedence over older setNativeProps values.
+  auto changed = false;
+  for (const auto& name : rawProps.keys()) {
+    if (nativeProps->props.erase(name.getString()) > 0) {
+      changed = true;
+    }
+  }
+  if (changed) {
+    nativeProps->appliedProps = nullptr;
+    if (nativeProps->props.empty()) {
+      nativeProps.reset();
+    }
+  }
+}
+
+} // namespace
+
 static inline Props::Shared cloneProps(
     AnimatedProps& animatedProps,
     const ShadowNode& shadowNode) {
@@ -265,13 +305,16 @@ void AnimationBackend::commitUpdates(
                                 shadowNode.getFamilyShared())) {
                           auto& animatedProps =
                               surfaceUpdates.at(shadowNode.getTag()).props;
+                          removeAnimatedNativeProps(
+                              shadowNode.getFamily(), animatedProps);
                           newProps = cloneProps(animatedProps, shadowNode);
                           if (animatedProps.text) {
                             children = childrenWithText(
                                 shadowNode, fragment, *animatedProps.text);
                           }
                         }
-                        return shadowNode.clone(
+                        return animationbackend::cloneWithNativeOverrides(
+                            shadowNode,
                             {.props = newProps,
                              .children = children,
                              .state = shadowNode.getState()});

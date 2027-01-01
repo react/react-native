@@ -313,4 +313,19 @@ TEST_F(FabricUIManagerTest, CloneAppliesSetNativePropsAfterReactRender) {
   EXPECT_FLOAT_EQ(props.opacity, 0.5);
 }
 
+TEST_F(FabricUIManagerTest, UpdateShadowTreeOverridesSetNativeProps) {
+  uiManager_->setNativeProps_DEPRECATED(
+      currentViewNode(), RawProps(folly::dynamic::object("width", 10)));
+  EXPECT_EQ(
+      viewPropsInTree().yogaStyle.dimension(yoga::Dimension::Width),
+      yoga::StyleSizeLength::points(10));
+
+  uiManager_->updateShadowTree(
+      {{viewTag_, folly::dynamic::object("width", 100)}});
+
+  EXPECT_EQ(
+      viewPropsInTree().yogaStyle.dimension(yoga::Dimension::Width),
+      yoga::StyleSizeLength::points(100));
+}
+
 } // namespace facebook::react

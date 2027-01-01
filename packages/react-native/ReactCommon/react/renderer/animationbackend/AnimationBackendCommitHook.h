@@ -16,6 +16,12 @@
 
 namespace facebook::react {
 
+namespace animationbackend {
+
+std::shared_ptr<ShadowNode> cloneWithNativeOverrides(const ShadowNode &shadowNode, const ShadowNodeFragment &fragment);
+
+} // namespace animationbackend
+
 class AnimationBackendCommitHook : public UIManagerCommitHook {
   std::shared_ptr<AnimatedPropsRegistry> animatedPropsRegistry_;
 
