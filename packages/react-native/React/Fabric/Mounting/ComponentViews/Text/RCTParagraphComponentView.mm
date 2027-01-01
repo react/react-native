@@ -22,6 +22,7 @@
 
 #import "RCTConversions.h"
 #import "RCTFabricComponentsPlugins.h"
+#import "RCTViewComponentView+Internal.h"
 
 using namespace facebook::react;
 
@@ -46,7 +47,7 @@ static BOOL RCTAttributedStringHasAttachments(const AttributedString &attributed
 
 // ParagraphTextView is an auxiliary view we set as contentView so the drawing
 // can happen on top of the layers manipulated by RCTViewComponentView (the parent view)
-@interface RCTParagraphTextView : UIView
+@interface RCTParagraphTextView : RCTClippingAwareLeafView
 
 @property (nonatomic) ParagraphShadowNode::ConcreteState::Shared state;
 @property (nonatomic) ParagraphAttributes paragraphAttributes;
