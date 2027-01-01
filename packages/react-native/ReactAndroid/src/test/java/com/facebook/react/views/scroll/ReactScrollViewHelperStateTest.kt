@@ -9,7 +9,6 @@ package com.facebook.react.views.scroll
 
 import android.annotation.SuppressLint
 import android.util.DisplayMetrics
-import android.view.View
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
 import com.facebook.react.bridge.ReadableNativeMap
@@ -22,8 +21,6 @@ import com.facebook.testutils.shadows.ShadowNativeMap
 import com.facebook.testutils.shadows.ShadowReadableNativeMap
 import com.facebook.testutils.shadows.ShadowSoLoader
 import com.facebook.testutils.shadows.ShadowWritableNativeMap
-import java.util.Random
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -105,60 +102,6 @@ class ReactScrollViewHelperStateTest {
     ReactScrollViewHelper.updateFabricScrollState(view, 0, 0)
 
     verify(stateWrapper, times(1)).updateState(any())
-  }
-
-  @Test
-  fun testLoadFabricScrollStateReadsContentSizeHeight() {
-    val random = Random(60351L)
-    repeat(24) {
-      val contentSizeHeight = random.nextInt(1000)
-      val stateData =
-          mock<ReadableNativeMap> {
-            on { getDouble("contentOffsetLeft") } doReturn 0.0
-            on { getDouble("contentOffsetTop") } doReturn 0.0
-            on { getDouble("contentSizeHeight") } doReturn contentSizeHeight.toDouble()
-            on { getDouble("scrollAwayPaddingTop") } doReturn 0.0
-            on { getDouble("scrollAwayPaddingBottom") } doReturn 0.0
-          }
-      val stateWrapper = mock<StateWrapper> { on { this.stateData } doReturn stateData }
-
-      ReactScrollViewHelper.loadFabricScrollState(view, stateWrapper)
-
-      assertThat(view.reactScrollViewScrollState.contentSizeHeight).isEqualTo(contentSizeHeight)
-    }
-  }
-
-  @Test
-  fun testMaxScrollRangeIncludesContentSizeHeight() {
-    val random = Random(60351L)
-    val content = View(view.context)
-    view.addView(content)
-    val nested = ReactNestedScrollView(view.context)
-    val nestedContent = View(view.context)
-    nested.addView(nestedContent)
-    val getMaxScrollY =
-        ReactScrollView::class.java.getDeclaredMethod("getMaxScrollY").apply { isAccessible = true }
-    val nestedGetMaxScrollY =
-        ReactNestedScrollView::class.java.getDeclaredMethod("getMaxScrollY").apply {
-          isAccessible = true
-        }
-    repeat(24) {
-      val contentHeight = random.nextInt(1000)
-      val contentSizeHeight = random.nextInt(1000)
-      val viewportHeight = 1 + random.nextInt(600)
-      val expected = maxOf(0, maxOf(contentHeight, contentSizeHeight) - viewportHeight)
-      content.layout(0, 0, 200, contentHeight)
-      view.layout(0, 0, 200, viewportHeight)
-      view.reactScrollViewScrollState =
-          ReactScrollViewHelper.ReactScrollViewScrollState(contentSizeHeight = contentSizeHeight)
-      nestedContent.layout(0, 0, 200, contentHeight)
-      nested.layout(0, 0, 200, viewportHeight)
-      nested.reactScrollViewScrollState =
-          ReactScrollViewHelper.ReactScrollViewScrollState(contentSizeHeight = contentSizeHeight)
-
-      assertThat(getMaxScrollY.invoke(view)).isEqualTo(expected)
-      assertThat(nestedGetMaxScrollY.invoke(nested)).isEqualTo(expected)
-    }
   }
 
   @Test

@@ -523,10 +523,12 @@ TEST_F(LayoutTest, scrollViewContentSizeIncludesChildOverflow) {
     return seed >> 8;
   };
   for (int caseIndex = 0; caseIndex < 24; ++caseIndex) {
-    const Float childHeight =
-        caseIndex == 0 ? 100.0f : static_cast<Float>(20 + next() % 71);
-    const Float overflow =
-        caseIndex == 0 ? 50.0f : static_cast<Float>(1 + next() % 80);
+    const Float childHeight = static_cast<Float>(20 + next() % 71);
+    const Float overflowTop = static_cast<Float>(1 + next() % 80);
+    const Float overflowBottom = static_cast<Float>(1 + next() % 80);
+    const Float overflowLeft = static_cast<Float>(1 + next() % 80);
+    const Float overflowRight = static_cast<Float>(1 + next() % 80);
+    const bool isRTL = caseIndex % 2 == 1;
     std::shared_ptr<RootShadowNode> rootShadowNode;
     std::shared_ptr<ScrollViewShadowNode> scrollViewShadowNode;
 
@@ -550,7 +552,7 @@ TEST_F(LayoutTest, scrollViewContentSizeIncludesChildOverflow) {
                 {Element<ScrollViewShadowNode>()
                      .reference(scrollViewShadowNode)
                      .tag(2)
-                     .props([] {
+                     .props([isRTL] {
                        auto sharedProps = std::make_shared<ScrollViewProps>();
                        auto& props = *sharedProps;
                        props.yogaStyle.setDimension(
@@ -559,6 +561,8 @@ TEST_F(LayoutTest, scrollViewContentSizeIncludesChildOverflow) {
                        props.yogaStyle.setDimension(
                            yoga::Dimension::Height,
                            yoga::StyleSizeLength::points(100));
+                       props.yogaStyle.setDirection(
+                           isRTL ? yoga::Direction::RTL : yoga::Direction::LTR);
                        return sharedProps;
                      })
                      .children(
@@ -576,32 +580,103 @@ TEST_F(LayoutTest, scrollViewContentSizeIncludesChildOverflow) {
                                     yoga::StyleSizeLength::points(childHeight));
                                 return sharedProps;
                               })
-                              .children({Element<ViewShadowNode>().tag(4).props(
-                                  [childHeight, overflow] {
-                                    auto sharedProps =
-                                        std::make_shared<ViewProps>();
-                                    auto& props = *sharedProps;
-                                    props.yogaStyle.setPositionType(
-                                        yoga::PositionType::Absolute);
-                                    props.yogaStyle.setPosition(
-                                        yoga::Edge::Top,
-                                        yoga::StyleLength::points(childHeight));
-                                    props.yogaStyle.setDimension(
-                                        yoga::Dimension::Width,
-                                        yoga::StyleSizeLength::points(100));
-                                    props.yogaStyle.setDimension(
-                                        yoga::Dimension::Height,
-                                        yoga::StyleSizeLength::points(
-                                            overflow));
-                                    return sharedProps;
-                                  })})})});
+                              .children(
+                                  {Element<ViewShadowNode>().tag(4).props(
+                                       [overflowTop] {
+                                         auto sharedProps =
+                                             std::make_shared<ViewProps>();
+                                         auto& props = *sharedProps;
+                                         props.yogaStyle.setPositionType(
+                                             yoga::PositionType::Absolute);
+                                         props.yogaStyle.setPosition(
+                                             yoga::Edge::Top,
+                                             yoga::StyleLength::points(
+                                                 -overflowTop));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Width,
+                                             yoga::StyleSizeLength::points(
+                                                 100));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Height,
+                                             yoga::StyleSizeLength::points(
+                                                 overflowTop));
+                                         return sharedProps;
+                                       }),
+                                   Element<ViewShadowNode>().tag(5).props(
+                                       [childHeight, overflowBottom] {
+                                         auto sharedProps =
+                                             std::make_shared<ViewProps>();
+                                         auto& props = *sharedProps;
+                                         props.yogaStyle.setPositionType(
+                                             yoga::PositionType::Absolute);
+                                         props.yogaStyle.setPosition(
+                                             yoga::Edge::Top,
+                                             yoga::StyleLength::points(
+                                                 childHeight));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Width,
+                                             yoga::StyleSizeLength::points(
+                                                 100));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Height,
+                                             yoga::StyleSizeLength::points(
+                                                 overflowBottom));
+                                         return sharedProps;
+                                       }),
+                                   Element<ViewShadowNode>().tag(6).props(
+                                       [overflowLeft] {
+                                         auto sharedProps =
+                                             std::make_shared<ViewProps>();
+                                         auto& props = *sharedProps;
+                                         props.yogaStyle.setPositionType(
+                                             yoga::PositionType::Absolute);
+                                         props.yogaStyle.setPosition(
+                                             yoga::Edge::Left,
+                                             yoga::StyleLength::points(
+                                                 -overflowLeft));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Width,
+                                             yoga::StyleSizeLength::points(
+                                                 overflowLeft));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Height,
+                                             yoga::StyleSizeLength::points(1));
+                                         return sharedProps;
+                                       }),
+                                   Element<ViewShadowNode>().tag(7).props(
+                                       [overflowRight] {
+                                         auto sharedProps =
+                                             std::make_shared<ViewProps>();
+                                         auto& props = *sharedProps;
+                                         props.yogaStyle.setPositionType(
+                                             yoga::PositionType::Absolute);
+                                         props.yogaStyle.setPosition(
+                                             yoga::Edge::Left,
+                                             yoga::StyleLength::points(100));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Width,
+                                             yoga::StyleSizeLength::points(
+                                                 overflowRight));
+                                         props.yogaStyle.setDimension(
+                                             yoga::Dimension::Height,
+                                             yoga::StyleSizeLength::points(1));
+                                         return sharedProps;
+                                       })})})});
 
     builder_.build(element);
     rootShadowNode->layoutIfNeeded();
 
-    ASSERT_EQ(
-        scrollViewShadowNode->getStateData().getContentSize().height,
-        childHeight + overflow)
+    const auto contentBoundingRect =
+        scrollViewShadowNode->getStateData().contentBoundingRect;
+    const Float expectedOriginX = isRTL ? -overflowLeft : 0.0f;
+    const Float expectedWidth = 100.0f + (isRTL ? overflowLeft : overflowRight);
+    const Float expectedHeight = childHeight + overflowBottom;
+    EXPECT_EQ(contentBoundingRect.origin.x, expectedOriginX)
+        << "case " << caseIndex;
+    EXPECT_EQ(contentBoundingRect.origin.y, 0.0f) << "case " << caseIndex;
+    EXPECT_EQ(contentBoundingRect.size.width, expectedWidth)
+        << "case " << caseIndex;
+    EXPECT_EQ(contentBoundingRect.size.height, expectedHeight)
         << "case " << caseIndex;
   }
 }
