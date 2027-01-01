@@ -55,6 +55,9 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
   // Whether the text has a ClickableSpan. Only touch handling needs it, so it is found on first use
   // rather than on every text update; null until then.
   private var hasClickableSpansCache: Boolean? = null
+  // The root told that this view handles the current gesture natively, so it can be told when the
+  // gesture ends.
+  private var nativeGestureRoot: RootView? = null
   private var selection: TextSelection? = null
   private var lastFrameTimeNanos: Long = 0L
 
@@ -262,8 +265,30 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     invalidate()
   }
 
-  @OptIn(UnstableReactNativeAPI::class)
   override fun onTouchEvent(event: MotionEvent): Boolean {
+    val handled = handleTouchEvent(event)
+    val action = event.actionMasked
+    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+      // The root ignores touches while a child handles a gesture natively, until it's told that the
+      // gesture ended. On ACTION_CANCEL an ancestor such as a ScrollView has usually taken the
+      // gesture over, and it tells the root when it ends; ending it here would make the root see
+      // the rest of that gesture as touches without a start.
+      if (action == MotionEvent.ACTION_UP) {
+        nativeGestureRoot?.onChildEndedNativeGesture(this, event)
+      }
+      nativeGestureRoot = null
+    }
+    return handled
+  }
+
+  private fun startNativeGesture(event: MotionEvent) {
+    val root = findRootView() ?: return
+    root.onChildStartedNativeGesture(this, event)
+    nativeGestureRoot = root
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun handleTouchEvent(event: MotionEvent): Boolean {
     if (!isEnabled) {
       return super.onTouchEvent(event)
     }
@@ -296,7 +321,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
           // but RN's gesture responder runs at the JS layer and would still let an ancestor
           // <Pressable> fire onPress on this gesture. Tell the React root we're taking over so
           // it cancels in-flight JS responder tracking — same hook ScrollView uses on intercept.
-          findRootView()?.onChildStartedNativeGesture(this, event)
+          startNativeGesture(event)
         }
         invalidate()
         return true
