@@ -18,6 +18,41 @@ void RCTCopyBackedTextInput(
     UIView<RCTBackedTextInputViewProtocol> *fromTextInput,
     UIView<RCTBackedTextInputViewProtocol> *toTextInput);
 
+/*
+ * Returns `paragraphStyle` with `NSLineBreakByTruncatingTail` in place of a wrapping line break mode, as
+ * `UITextField`'s own default paragraph style has. A text field that is not being edited lays out its text as the
+ * paragraph style says, so a wrapping mode draws a second line.
+ */
+NSParagraphStyle *RCTSingleLineParagraphStyle(NSParagraphStyle *paragraphStyle);
+
+/*
+ * Returns `attributedString` with each paragraph style replaced as `RCTSingleLineParagraphStyle` does.
+ */
+NSAttributedString *RCTAttributedStringWithSingleLineParagraphStyles(NSAttributedString *attributedString);
+
+/*
+ * Returns `paragraphStyle` with no minimum or maximum line height and the rest of the style unchanged.
+ */
+NSParagraphStyle *RCTParagraphStyleByOmittingLineHeight(NSParagraphStyle *paragraphStyle);
+
+/*
+ * Returns `attributedString` with each paragraph style that has a line height replaced as
+ * `RCTParagraphStyleByOmittingLineHeight` does. A private attribute records the replaced style of each range
+ * where it is not `inputParagraphStyle`, the input's own, so that the other ranges follow the input when its
+ * style changes.
+ */
+NSAttributedString *RCTAttributedStringByOmittingLineHeight(
+    NSAttributedString *attributedString,
+    NSParagraphStyle *inputParagraphStyle);
+
+/*
+ * Reverses `RCTAttributedStringByOmittingLineHeight`: each range gets back the paragraph style recorded for it. A
+ * range with no record, such as the input's own text and text typed into the field, gets `inputParagraphStyle`.
+ */
+NSAttributedString *RCTAttributedStringByRestoringLineHeight(
+    NSAttributedString *attributedString,
+    NSParagraphStyle *inputParagraphStyle);
+
 UITextAutocorrectionType RCTUITextAutocorrectionTypeFromOptionalBool(std::optional<bool> autoCorrect);
 
 UITextAutocapitalizationType RCTUITextAutocapitalizationTypeFromAutocapitalizationType(
