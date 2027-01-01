@@ -265,17 +265,8 @@ void Node::setLayoutLastOwnerDirection(Direction direction) {
   layout_.lastOwnerDirection = direction;
 }
 
-void Node::setLayoutComputedFlexBasis(const FloatOptional computedFlexBasis) {
-  layout_.computedFlexBasis = computedFlexBasis;
-}
-
 void Node::setLayoutPosition(float position, PhysicalEdge edge) {
   layout_.setPosition(edge, position);
-}
-
-void Node::setLayoutComputedFlexBasisGeneration(
-    uint32_t computedFlexBasisGeneration) {
-  layout_.computedFlexBasisGeneration = computedFlexBasisGeneration;
 }
 
 void Node::setLayoutMeasuredDimension(
@@ -315,10 +306,10 @@ void Node::setPosition(
     const Direction direction,
     const float ownerWidth,
     const float ownerHeight) {
-  /* Root nodes should be always layouted as LTR, so we don't return negative
+  /* Root nodes should always be laid out as LTR, so we don't return negative
    * values. */
   const Direction directionRespectingRoot =
-      owner_ != nullptr ? direction : Direction::LTR;
+      getOwner() != nullptr ? direction : Direction::LTR;
   const FlexDirection mainAxis =
       yoga::resolveDirection(style_.flexDirection(), directionRespectingRoot);
   const FlexDirection crossAxis =
@@ -375,8 +366,22 @@ FloatOptional Node::resolveFlexBasis(
     FlexDirection flexDirection,
     float referenceLength,
     float ownerWidth) const {
-  FloatOptional value = processFlexBasis().resolve(referenceLength);
-  if (style_.boxSizing() == BoxSizing::BorderBox) {
+  return resolveProcessedFlexBasis(
+      processFlexBasis(),
+      direction,
+      flexDirection,
+      referenceLength,
+      ownerWidth);
+}
+
+FloatOptional Node::resolveProcessedFlexBasis(
+    Style::SizeLength flexBasis,
+    Direction direction,
+    FlexDirection flexDirection,
+    float referenceLength,
+    float ownerWidth) const {
+  FloatOptional value = flexBasis.resolve(referenceLength);
+  if (style_.boxSizing() == BoxSizing::BorderBox || value.isUndefined()) {
     return value;
   }
 
@@ -401,7 +406,7 @@ void Node::processDimensions() {
   }
 }
 
-Direction Node::resolveDirection(const Direction ownerDirection) {
+Direction Node::resolveDirection(const Direction ownerDirection) const {
   if (style_.direction() == Direction::Inherit) {
     return ownerDirection != Direction::Inherit ? ownerDirection
                                                 : Direction::LTR;
@@ -418,22 +423,26 @@ void Node::clearChildren() {
 // Other Methods
 
 void Node::cloneChildrenIfNeeded() {
-  size_t i = 0;
-  for (Node*& child : children_) {
-    if (child->getOwner() != this) {
-      child = resolveRef(config_->cloneNode(child, this, i));
-      child->setOwner(this);
+  for (size_t i = 0; i < children_.size(); i++) {
+    cloneChildIfNeeded(i);
+  }
+}
 
-      if (child->style().display() == Display::Contents) [[unlikely]] {
-        // The contents node's children are treated as children of the
-        // contents node's parent for layout purposes, so they need
-        // to be cloned as well.
-        child->cloneChildrenIfNeeded();
-      } else if (child->hasContentsChildren()) [[unlikely]] {
-        child->cloneContentsChildrenIfNeeded();
-      }
-    }
-    i += 1;
+void Node::cloneChildIfNeeded(size_t index) {
+  Node*& child = children_[index];
+  if (child->getOwner() == this) {
+    return;
+  }
+  child = resolveRef(config_->cloneNode(child, this, index));
+  child->setOwner(this);
+
+  if (child->style().display() == Display::Contents) [[unlikely]] {
+    // The contents node's children are treated as children of the
+    // contents node's parent for layout purposes, so they need
+    // to be cloned as well.
+    child->cloneChildrenIfNeeded();
+  } else if (child->hasContentsChildren()) [[unlikely]] {
+    child->cloneContentsChildrenIfNeeded();
   }
 }
 
@@ -454,15 +463,15 @@ void Node::markDirtyAndPropagate() {
   if (!isDirty_) {
     setDirty(true);
     setLayoutComputedFlexBasis(FloatOptional());
-    if (owner_ != nullptr) {
-      owner_->markDirtyAndPropagate();
+    if (Node* owner = getOwner()) {
+      owner->markDirtyAndPropagate();
     }
   }
 }
 
 float Node::resolveFlexGrow() const {
   // Root nodes flexGrow should always be 0
-  if (owner_ == nullptr) {
+  if (getOwner() == nullptr) {
     return 0.0;
   }
   if (style_.flexGrow().isDefined()) {
@@ -475,7 +484,7 @@ float Node::resolveFlexGrow() const {
 }
 
 float Node::resolveFlexShrink() const {
-  if (owner_ == nullptr) {
+  if (getOwner() == nullptr) {
     return 0.0;
   }
   if (style_.flexShrink().isDefined()) {
@@ -501,7 +510,9 @@ void Node::reset() {
       children_.empty(),
       "Cannot reset a node which still has children attached");
   yoga::assertFatalWithNode(
-      this, owner_ == nullptr, "Cannot reset a node still attached to a owner");
+      this,
+      getOwner() == nullptr,
+      "Cannot reset a node still attached to a owner");
 
   *this = Node{getConfig()};
 }

@@ -111,6 +111,21 @@ class UnsupportedModuleEventEmitterPropertyParserError extends ParserError {
   }
 }
 
+class UnsupportedModuleEventEmitterPayloadTypeParserError extends ParserError {
+  constructor(
+    nativeModuleName: string,
+    propertyValue: $FlowFixMe,
+    propertyName: string,
+    payloadType: string,
+  ) {
+    super(
+      nativeModuleName,
+      propertyValue,
+      `EventEmitter '${propertyName}' cannot have payload type '${payloadType}'.`,
+    );
+  }
+}
+
 class UnsupportedModulePropertyParserError extends ParserError {
   constructor(
     nativeModuleName: string,
@@ -243,6 +258,16 @@ class UnsupportedObjectPropertyWithIndexerTypeAnnotationParserError extends Pars
       "'ObjectTypeAnnotation' cannot contain both an indexer and properties.";
 
     super(nativeModuleName, propertyAST, message);
+  }
+}
+
+class UnsupportedRecordTypeParserError extends ParserError {
+  constructor(nativeModuleName: string, recordTypeAST: $FlowFixMe) {
+    super(
+      nativeModuleName,
+      recordTypeAST,
+      "'Record' is only supported as Record<string, T>.",
+    );
   }
 }
 
@@ -456,11 +481,13 @@ module.exports = {
   UnsupportedEnumDeclarationParserError,
   UnsupportedModuleEventEmitterTypePropertyParserError,
   UnsupportedModuleEventEmitterPropertyParserError,
+  UnsupportedModuleEventEmitterPayloadTypeParserError,
   UnsupportedModulePropertyParserError,
   UnsupportedObjectPropertyTypeAnnotationParserError,
   UnsupportedObjectPropertyWithIndexerTypeAnnotationParserError,
   UnsupportedObjectPropertyValueTypeAnnotationParserError,
   UnsupportedObjectDirectRecursivePropertyParserError,
+  UnsupportedRecordTypeParserError,
   UnusedModuleInterfaceParserError,
   MoreThanOneModuleRegistryCallsParserError,
   UntypedModuleRegistryCallParserError,

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -16,9 +17,10 @@ try {
   isMetaInternal = false;
 }
 
-let additionalConfig /*: Readonly<{
-  appVersionHash: ?string,
-}> */ = {
+/** @type {Readonly<{
+ *   appVersionHash: string | null | undefined,
+ * }>} */
+let additionalConfig = {
   appVersionHash: null,
 };
 
@@ -65,6 +67,10 @@ const platformConfigs = [
     platform: ['linux'],
     arch: ['x64', 'arm64'],
     icon: path.join(ICON_BASE, 'icon.png'),
+    // Chromium's Linux SUID sandbox launch splits the chrome-sandbox path on
+    // whitespace, so the Linux app directory and executable must not contain
+    // spaces. See https://github.com/react/react-native/issues/54906.
+    name: APP_NAME.toLowerCase().replaceAll(' ', '-'),
   },
 ];
 
@@ -98,9 +104,9 @@ async function main() {
   await Promise.all(
     platformConfigs.map(platformConfig =>
       packager({
+        name: APP_NAME,
         ...platformConfig,
         dir: PACKAGE_ROOT,
-        name: APP_NAME,
         appVersion: pkg.version,
         appCopyright: COPYRIGHT,
         appCategoryType: 'public.app-category.developer-tools',
@@ -154,6 +160,7 @@ if (require.main === module) {
   });
 }
 
-function escapeRegex(str /*: string */) /*: string */ {
+/** @type {(str: string) => string} */
+function escapeRegex(str) {
   return str.replace(/[-[\]\\/{}()*+?.^$|]/g, '\\$&');
 }

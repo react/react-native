@@ -4,24 +4,16 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-// This file uses Flow comment syntax so that it may be used from source as a
+// This file uses JSDoc type annotations so that it may be used from source as a
 // transformer without itself requiring transformation, such as in
 // facebook/react-native's own tests.
 
 'use strict';
-
-/*::
-import type {BabelCoreOptions, Plugins, TransformResult} from '@babel/core';
-import type {File as BabelNodeFile} from '@babel/types';
-import type {
-  BabelTransformer,
-  MetroBabelFileMetadata,
-} from 'metro-babel-transformer';
-*/
 
 const {parseSync, transformFromAstSync} = require('@babel/core');
 const {getCacheKey: getPresetCacheKey} = require('@react-native/babel-preset');
@@ -34,11 +26,11 @@ const nullthrows = require('nullthrows');
 const cacheKeyParts = [getPresetCacheKey(), fs.readFileSync(__filename)];
 
 // TS detection conditions copied from @react-native/babel-preset
-function isTypeScriptSource(fileName /*: string */) {
+function isTypeScriptSource(/** @type {string} */ fileName) {
   return !!fileName && fileName.endsWith('.ts');
 }
 
-function isTSXSource(fileName /*: string */) {
+function isTSXSource(/** @type {string} */ fileName) {
   return !!fileName && fileName.endsWith('.tsx');
 }
 
@@ -48,7 +40,8 @@ function isTSXSource(fileName /*: string */) {
  * default RN babelrc file and uses that.
  */
 const getBabelRC = (function () {
-  let babelRC /*: ?BabelCoreOptions */ = null;
+  /** @type {import('@babel/core').BabelCoreOptions | null | undefined} */
+  let babelRC = null;
 
   /* $FlowFixMe[missing-local-annot] The type annotation(s) required by Flow's
    * LTI update could not be added via codemod */
@@ -100,9 +93,13 @@ const getBabelRC = (function () {
     // If a babel config file doesn't exist in the project then
     // the default preset for react-native will be used instead.
     // $FlowFixMe[incompatible-use] `extends` is missing in null or undefined.
-    // $FlowFixMe[incompatible-type] `extends` is missing in null or undefined.
     if (!babelRC.extends) {
-      const {experimentalImportSupport, ...presetOptions} = options;
+      const {
+        babelRuntimeModuleName,
+        babelRuntimeVersion,
+        experimentalImportSupport,
+        ...presetOptions
+      } = options;
 
       // $FlowFixMe[incompatible-use] `presets` is missing in null or undefined.
       babelRC.presets = [
@@ -112,7 +109,14 @@ const getBabelRC = (function () {
             projectRoot,
             ...presetOptions,
             disableImportExportTransform: experimentalImportSupport,
-            enableBabelRuntime: options.enableBabelRuntime,
+            // A version is only safe to target alongside the module it
+            // describes, so Metro's `@babel/runtime` is passed as a pair.
+            ...(babelRuntimeModuleName != null && babelRuntimeVersion != null
+              ? {
+                  babelRuntimeModuleName,
+                  enableBabelRuntime: babelRuntimeVersion,
+                }
+              : {enableBabelRuntime: options.enableBabelRuntime}),
           },
         ],
       ];
@@ -125,17 +129,14 @@ const getBabelRC = (function () {
 /**
  * Given a filename and options, build a Babel
  * config object with the appropriate plugins.
+ *
+ * @type {(filename: string, options: import('metro-babel-transformer').BabelTransformerArgs['options'], plugins?: import('@babel/core').Plugins) => import('@babel/core').BabelCoreOptions}
  */
-function buildBabelConfig(
-  filename /*: string */,
-  /* $FlowFixMe[missing-local-annot] The type annotation(s) required by Flow's
-   * LTI update could not be added via codemod */
-  options,
-  plugins /*:: ?: Plugins*/ = [],
-) /*: BabelCoreOptions*/ {
+function buildBabelConfig(filename, options, plugins = []) {
   const babelRC = getBabelRC(options);
 
-  const extraConfig /*: BabelCoreOptions */ = {
+  /** @type {import('@babel/core').BabelCoreOptions} */
+  const extraConfig = {
     babelrc:
       typeof options.enableBabelRCLookup === 'boolean'
         ? options.enableBabelRCLookup
@@ -149,7 +150,8 @@ function buildBabelConfig(
     highlightCode: true,
   };
 
-  let config /*: BabelCoreOptions */ = {
+  /** @type {import('@babel/core').BabelCoreOptions} */
+  let config = {
     ...babelRC,
     ...extraConfig,
   };
@@ -159,7 +161,10 @@ function buildBabelConfig(
     ...plugins,
   ]);
 
-  if (options.dev && options.hot) {
+  // Callers that don't define `$RefreshReg$` and `$RefreshSig$` (e.g. Jest)
+  // opt out with `hot: false`. Metro doesn't pass `hot`.
+  // $FlowFixMe[prop-missing] `hot` is our own option, not one of Metro's.
+  if (options.dev && options.hot !== false) {
     // Note: this intentionally doesn't include the path separator because
     // I'm not sure which one it should use on Windows, and false positives
     // are unlikely anyway. If you later decide to include the separator,
@@ -181,13 +186,11 @@ function buildBabelConfig(
   };
 }
 
-const transform /*: BabelTransformer['transform'] */ = ({
-  filename,
-  options,
-  src,
-  plugins,
-}) => {
-  const babelConfig /*: BabelCoreOptions */ = {
+/** @type {import('metro-babel-transformer').BabelTransformer['transform']} */
+const transform = ({filename, options, src, plugins}) => {
+  const {babelRuntimeModuleName, babelRuntimeVersion} = options;
+  /** @type {import('@babel/core').BabelCoreOptions} */
+  const babelConfig = {
     // ES modules require sourceType='module' but OSS may not always want that
     sourceType: 'unambiguous',
     ...buildBabelConfig(filename, options, plugins),
@@ -197,7 +200,16 @@ const transform /*: BabelTransformer['transform'] */ = ({
       name: 'metro',
       bundler: 'metro',
       platform: options.platform,
+      inlinePlatform: options.inlinePlatform,
+      experimentalImportSupport: options.experimentalImportSupport,
       unstable_transformProfile: options.unstable_transformProfile,
+      // Metro's own `@babel/runtime`, for a preset configured by a project
+      // Babel config. The keys match the preset's own options.
+      ...(babelRuntimeModuleName != null && babelRuntimeVersion != null
+        ? {babelRuntimeModuleName, enableBabelRuntime: babelRuntimeVersion}
+        : null),
+      // Whether `metro:inline` specifiers will resolve.
+      supportsInlineModules: options.supportsInlineModules,
     },
     ast: true,
 
@@ -207,7 +219,8 @@ const transform /*: BabelTransformer['transform'] */ = ({
     // You get this behavior by default when using Babel's `transform` method directly.
     cloneInputAst: false,
   };
-  const sourceAst /*: BabelNodeFile */ =
+  /** @type {import('@babel/types').File} */
+  const sourceAst =
     isTypeScriptSource(filename) ||
     isTSXSource(filename) ||
     !options.hermesParser
@@ -215,12 +228,13 @@ const transform /*: BabelTransformer['transform'] */ = ({
       : // $FlowFixMe[incompatible-exact]
         require('flow-parser').parse(src, {
           babel: true,
+          flow: 'detect',
           reactRuntimeTarget: '19',
           sourceType: babelConfig.sourceType,
         });
 
-  const result /*: TransformResult<MetroBabelFileMetadata> */ =
-    transformFromAstSync(sourceAst, src, babelConfig);
+  /** @type {import('@babel/core').TransformResult<import('metro-babel-transformer').MetroBabelFileMetadata>} */
+  const result = transformFromAstSync(sourceAst, src, babelConfig);
 
   // The result from `transformFromAstSync` can be null (if the file is ignored)
   if (!result) {
@@ -238,7 +252,8 @@ function getCacheKey() {
   return key.digest('hex');
 }
 
-const babelTransformer /*: BabelTransformer */ = {
+/** @type {import('metro-babel-transformer').BabelTransformer} */
+const babelTransformer = {
   transform,
   getCacheKey,
 };

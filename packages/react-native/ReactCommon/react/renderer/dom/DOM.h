@@ -7,8 +7,11 @@
 
 #pragma once
 
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/RendererCore.h>
 #include <react/renderer/components/root/RootShadowNode.h>
-#include <react/renderer/core/ShadowNode.h>
+#include <react/renderer/textlayoutmanager/TextMeasureCache.h>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -81,10 +84,22 @@ uint_fast16_t compareDocumentPosition(
 
 std::string getTextContent(const RootShadowNode::Shared &currentRevision, const ShadowNode &shadowNode);
 
+/*
+ * The lines a paragraph kept from its last layout for `onTextLayout`. Null when
+ * the node is not a paragraph in the current revision or kept no lines.
+ */
+std::shared_ptr<const LinesMeasurements> getTextLayoutLines(
+    const RootShadowNode::Shared &currentRevision,
+    const ShadowNode &shadowNode);
+
+// `transformOverrideProvider` (optional, not owned) supplies transforms that
+// were applied to the mounted views without a commit, see
+// `LayoutableShadowNode::TransformOverrideProvider`.
 DOMRect getBoundingClientRect(
     const RootShadowNode::Shared &currentRevision,
     const ShadowNode &shadowNode,
-    bool includeTransform);
+    bool includeTransform,
+    const LayoutableShadowNode::TransformOverrideProvider *transformOverrideProvider = nullptr);
 
 DOMOffset getOffset(const RootShadowNode::Shared &currentRevision, const ShadowNode &shadowNode);
 
@@ -100,9 +115,15 @@ std::string getTagName(const ShadowNode &shadowNode);
 
 // Non-standard methods from React Native
 
-RNMeasureRect measure(const RootShadowNode::Shared &currentRevision, const ShadowNode &shadowNode);
+RNMeasureRect measure(
+    const RootShadowNode::Shared &currentRevision,
+    const ShadowNode &shadowNode,
+    const LayoutableShadowNode::TransformOverrideProvider *transformOverrideProvider = nullptr);
 
-DOMRect measureInWindow(const RootShadowNode::Shared &currentRevision, const ShadowNode &shadowNode);
+DOMRect measureInWindow(
+    const RootShadowNode::Shared &currentRevision,
+    const ShadowNode &shadowNode,
+    const LayoutableShadowNode::TransformOverrideProvider *transformOverrideProvider = nullptr);
 
 // This method returns an optional to signal to go through the error callback
 // instead of going through the success callback with an empty DOMRect.

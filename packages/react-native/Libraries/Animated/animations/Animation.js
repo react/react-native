@@ -35,8 +35,6 @@ export type AnimationConfig = Readonly<{
   ...
 }>;
 
-let startNativeAnimationNextId = 1;
-
 // Important note: start() and stop() will only be called at most once.
 // Once an animation has been stopped or finished its course, it will
 // not be reused.
@@ -47,7 +45,6 @@ export default class Animation {
 
   __active: boolean;
   __isInteraction: boolean;
-  __isLooping: ?boolean;
   __iterations: number;
   __debugID: ?string;
 
@@ -56,7 +53,6 @@ export default class Animation {
 
     this.__active = false;
     this.__isInteraction = config.isInteraction ?? !this._useNativeDriver;
-    this.__isLooping = config.isLooping;
     this.__iterations = config.iterations ?? 1;
     if (__DEV__) {
       this.__debugID = config.debugID;
@@ -85,16 +81,7 @@ export default class Animation {
 
   stop(): void {
     if (this._nativeID != null) {
-      const nativeID = this._nativeID;
-      const identifier = `${nativeID}:stopAnimation`;
-      try {
-        // This is only required when singleOpBatching is used, as otherwise
-        // we flush calls immediately when there's no pending queue.
-        NativeAnimatedHelper.API.setWaitingForIdentifier(identifier);
-        NativeAnimatedHelper.API.stopAnimation(nativeID);
-      } finally {
-        NativeAnimatedHelper.API.unsetWaitingForIdentifier(identifier);
-      }
+      NativeAnimatedHelper.API.stopAnimation(this._nativeID);
     }
     this.__active = false;
   }
@@ -128,62 +115,41 @@ export default class Animation {
       return false;
     }
 
-    const startNativeAnimationWaitId = `${startNativeAnimationNextId}:startAnimation`;
-    startNativeAnimationNextId += 1;
-    NativeAnimatedHelper.API.setWaitingForIdentifier(
-      startNativeAnimationWaitId,
-    );
-    try {
-      const config = this.__getNativeAnimationConfig();
-      animatedValue.__makeNative(config.platformConfig);
-      this._nativeID = NativeAnimatedHelper.generateNewAnimationId();
-      NativeAnimatedHelper.API.startAnimatingNode(
-        this._nativeID,
-        animatedValue.__getNativeTag(),
-        config,
-        result => {
-          // When using natively driven animations, once the animation completes,
-          // we need to ensure that the JS side nodes are synced with the updated
-          // values.
-          const {value, offset} = result;
-          const syncBeforeCallback =
-            ReactNativeFeatureFlags.animatedShouldSyncValueBeforeStartCallback();
-          if (syncBeforeCallback && value != null) {
+    const config = this.__getNativeAnimationConfig();
+    animatedValue.__makeNative(config.platformConfig);
+    this._nativeID = NativeAnimatedHelper.generateNewAnimationId();
+    NativeAnimatedHelper.API.startAnimatingNode(
+      this._nativeID,
+      animatedValue.__getNativeTag(),
+      config,
+      result => {
+        // When using natively driven animations, once the animation completes,
+        // we need to ensure that the JS side nodes are synced with the updated
+        // values.
+        const {value, offset} = result;
+        const syncBeforeCallback =
+          ReactNativeFeatureFlags.animatedShouldSyncValueBeforeStartCallback();
+        if (syncBeforeCallback && value != null) {
+          animatedValue.__onAnimatedValueUpdateReceived(value, offset);
+        }
+
+        this.__notifyAnimationEnd(result);
+
+        if (value != null) {
+          if (!syncBeforeCallback) {
             animatedValue.__onAnimatedValueUpdateReceived(value, offset);
           }
 
-          this.__notifyAnimationEnd(result);
+          // Trigger an update on the AnimatedProps nodes to call any
+          // registered callbacks now that the JS-side node is in sync.
+          this.__findAnimatedPropsNodes(animatedValue).forEach(node =>
+            node.update(),
+          );
+        }
+      },
+    );
 
-          if (value != null) {
-            if (!syncBeforeCallback) {
-              animatedValue.__onAnimatedValueUpdateReceived(value, offset);
-            }
-
-            const isJsSyncRemoved =
-              ReactNativeFeatureFlags.cxxNativeAnimatedEnabled();
-            if (!isJsSyncRemoved) {
-              if (this.__isLooping === true) {
-                return;
-              }
-            }
-
-            // Trigger an update on the AnimatedProps nodes to call any
-            // registered callbacks now that the JS-side node is in sync.
-            this.__findAnimatedPropsNodes(animatedValue).forEach(node =>
-              node.update(),
-            );
-          }
-        },
-      );
-
-      return true;
-    } catch (e: unknown) {
-      throw e;
-    } finally {
-      NativeAnimatedHelper.API.unsetWaitingForIdentifier(
-        startNativeAnimationWaitId,
-      );
-    }
+    return true;
   }
 
   /**

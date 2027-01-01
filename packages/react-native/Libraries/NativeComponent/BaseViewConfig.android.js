@@ -204,6 +204,9 @@ const directEventTypes = {
   topLayout: {
     registrationName: 'onLayout',
   },
+  topSafeAreaInsetsChange: {
+    registrationName: 'experimental_onSafeAreaInsetsChange',
+  },
 };
 
 const validAttributesForNonEventProps = {
@@ -213,8 +216,11 @@ const validAttributesForNonEventProps = {
   transformOrigin: true,
   backgroundImage: backgroundImageAttribute,
   experimental_backgroundImage: backgroundImageAttribute,
+  backgroundSize: backgroundSizeAttribute,
   experimental_backgroundSize: backgroundSizeAttribute,
+  backgroundPosition: backgroundPositionAttribute,
   experimental_backgroundPosition: backgroundPositionAttribute,
+  backgroundRepeat: backgroundRepeatAttribute,
   experimental_backgroundRepeat: backgroundRepeatAttribute,
   boxShadow: boxShadowAttribute,
   filter: filterAttribute,
@@ -225,6 +231,7 @@ const validAttributesForNonEventProps = {
   shadowColor: colorAttribute,
   zIndex: true,
   renderToHardwareTextureAndroid: true,
+  removeClippedSubviewsMargin: true,
   testID: true,
   nativeID: true,
   id: true,
@@ -327,6 +334,12 @@ const validAttributesForNonEventProps = {
   borderBottomWidth: true,
   borderLeftWidth: true,
   borderRightWidth: true,
+  borderBlockWidth: true,
+  borderBlockEndWidth: true,
+  borderBlockStartWidth: true,
+  borderInlineWidth: true,
+  borderInlineEndWidth: true,
+  borderInlineStartWidth: true,
 
   outlineColor: colorAttribute,
   outlineOffset: true,
@@ -357,7 +370,6 @@ const validAttributesForNonEventProps = {
 
   // ReactViewManager @ReactProps
   accessible: true,
-  hasTVPreferredFocus: true,
   nextFocusDown: true,
   nextFocusForward: true,
   nextFocusLeft: true,
@@ -394,6 +406,9 @@ const validAttributesForNonEventProps = {
   borderBlockColor: colorAttribute,
   borderBlockEndColor: colorAttribute,
   borderBlockStartColor: colorAttribute,
+  borderInlineColor: colorAttribute,
+  borderInlineEndColor: colorAttribute,
+  borderInlineStartColor: colorAttribute,
   focusable: true,
   tabIndex: true,
   backfaceVisibility: true,
@@ -402,6 +417,7 @@ const validAttributesForNonEventProps = {
 // Props for bubbling and direct events
 const validAttributesForEventProps = {
   onLayout: true,
+  experimental_onSafeAreaInsetsChange: true,
 
   // PanResponder handlers
   onMoveShouldSetResponder: true,

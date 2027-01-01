@@ -5,6 +5,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -15,54 +16,65 @@ const fetch = require('node-fetch');
 const {execSync: exec} = require('node:child_process');
 const {styleText} = require('node:util');
 
-/*::
-type CIHeaders = {
-  Authorization: string,
-  Accept: string,
-  'X-GitHub-Api-Version': string
-}
-
-type WorkflowRun = {
-  id: number,
-  name: string,
-  run_number: number,
-  status: "queued" | "in_progress" | "completed",
-  workflow_id: number,
-  url: string,
-  created_at: string,
-  conclusion: "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed_out" | "action_required" | null,
-  head_commit: {
-    author: {
-      name: string,
-    },
-    message: string,
-    ...
-  };
-  triggering_actor: {
-    login: string,
-    ...
-  };
-  run_started_at: string,
-};
-
-
-type Artifact = {
-  id: number,
-  name: string,
-  url: string,
-  archive_download_url: string,
-}
-
-type WorkflowRuns = {
-  total_count: number,
-  workflow_runs: Array<WorkflowRun>,
-}
-
-type Artifacts = {
-  total_count: number,
-  artifacts: Array<Artifact>,
-}
-*/
+/**
+ * @typedef {{
+ *   Authorization: string,
+ *   Accept: string,
+ *   'X-GitHub-Api-Version': string,
+ * }} CIHeaders
+ */
+/**
+ * @typedef {{
+ *   id: number,
+ *   name: string,
+ *   run_number: number,
+ *   status: 'queued' | 'in_progress' | 'completed',
+ *   workflow_id: number,
+ *   url: string,
+ *   created_at: string,
+ *   conclusion:
+ *     | 'success'
+ *     | 'failure'
+ *     | 'neutral'
+ *     | 'cancelled'
+ *     | 'skipped'
+ *     | 'timed_out'
+ *     | 'action_required'
+ *     | null,
+ *   head_commit: {
+ *     author: {
+ *       name: string,
+ *     },
+ *     message: string,
+ *     ...
+ *   },
+ *   triggering_actor: {
+ *     login: string,
+ *     ...
+ *   },
+ *   run_started_at: string,
+ * }} WorkflowRun
+ */
+/**
+ * @typedef {{
+ *   id: number,
+ *   name: string,
+ *   url: string,
+ *   archive_download_url: string,
+ * }} Artifact
+ */
+/**
+ * @typedef {{
+ *   total_count: number,
+ *   workflow_runs: Array<WorkflowRun>,
+ * }} WorkflowRuns
+ */
+/**
+ * @typedef {{
+ *   total_count: number,
+ *   artifacts: Array<Artifact>,
+ * }} Artifacts
+ */
 
 let token;
 let ciHeaders;
@@ -73,7 +85,8 @@ let baseTemporaryPath;
 const reactNativeRepo = 'https://api.github.com/repos/facebook/react-native/';
 const reactNativeActionsURL = `${reactNativeRepo}actions/runs`;
 
-async function _getActionRunsOnBranch() /*: Promise<WorkflowRuns> */ {
+/** @type {() => Promise<WorkflowRuns>} */
+async function _getActionRunsOnBranch() {
   const url = `${reactNativeActionsURL}?branch=${branch}&per_page=100`;
   const options = {
     method: 'GET',
@@ -87,13 +100,13 @@ async function _getActionRunsOnBranch() /*: Promise<WorkflowRuns> */ {
     throw new Error(JSON.stringify(await response.json()));
   }
 
-  const body = await response
-    .json /*::<WorkflowRuns>*/
-    ();
+  /** @type {WorkflowRuns} */
+  const body = await response.json();
   return body;
 }
 
-async function _getArtifacts(run_id /*: number */) /*: Promise<Artifacts> */ {
+/** @type {(run_id: number) => Promise<Artifacts>} */
+async function _getArtifacts(run_id) {
   const url = `${reactNativeActionsURL}/${run_id}/artifacts?per_page=100`;
   const options = {
     method: 'GET',
@@ -107,13 +120,15 @@ async function _getArtifacts(run_id /*: number */) /*: Promise<Artifacts> */ {
     throw new Error(JSON.stringify(await response.json()));
   }
 
-  const body = await response
-    .json /*::<Artifacts>*/
-    ();
+  /** @type {Artifacts} */
+  const body = await response.json();
   return body;
 }
 
-function quote(text /*: string*/, prefix /*: string */ = ' > ') {
+function quote(
+  /** @type {string} */ text,
+  /** @type {string} */ prefix = ' > ',
+) {
   return text
     .split('\n')
     .map(line => prefix + line)
@@ -122,10 +137,10 @@ function quote(text /*: string*/, prefix /*: string */ = ' > ') {
 
 // === Public Interface === //
 async function initialize(
-  ciToken /*: string */,
-  baseTempPath /*: string */,
-  branchName /*: string */,
-  useLastSuccessfulPipeline /*: boolean */ = false,
+  /** @type {string} */ ciToken,
+  /** @type {string} */ baseTempPath,
+  /** @type {string} */ branchName,
+  /** @type {boolean} */ useLastSuccessfulPipeline = false,
 ) {
   console.info('Getting GHA information');
   baseTemporaryPath = baseTempPath;
@@ -189,8 +204,8 @@ ${styleText('magentaBright', quote(commit.message))}
 }
 
 function downloadArtifact(
-  artifactURL /*: string */,
-  destination /*: string */,
+  /** @type {string} */ artifactURL,
+  /** @type {string} */ destination,
 ) {
   exec(`rm -rf ${destination}`);
 
@@ -203,23 +218,23 @@ function downloadArtifact(
   exec(command, {stdio: 'inherit'});
 }
 
-async function artifactURLForRNTesterAPK(
-  emulatorArch /*: string */,
-) /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForRNTesterAPK() {
   return getArtifactURL('rntester-debug');
 }
 
-async function artifactURLForHermesRNTesterApp() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForHermesRNTesterApp() {
   return getArtifactURL('RNTesterApp-NewArch-Debug');
 }
 
-async function artifactURLForMavenLocal() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForMavenLocal() {
   return getArtifactURL('maven-local');
 }
 
-async function getArtifactURL(
-  artifactName /*: string */,
-) /*: Promise<string> */ {
+/** @type {(artifactName: string) => Promise<string>} */
+async function getArtifactURL(artifactName) {
   const filteredUrls = artifacts.artifacts.filter(a => a.name === artifactName);
 
   if (filteredUrls.length === 0) {
@@ -231,15 +246,18 @@ async function getArtifactURL(
   return filteredUrls[0].archive_download_url;
 }
 
-async function artifactURLHermesDebug() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLHermesDebug() {
   return getArtifactURL('hermes-darwin-bin-Debug');
 }
 
-async function artifactURLForReactNative() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function artifactURLForReactNative() {
   return getArtifactURL('react-native-package');
 }
 
-function baseTmpPath() /*: string */ {
+/** @type {() => string} */
+function baseTmpPath() {
   return baseTemporaryPath;
 }
 

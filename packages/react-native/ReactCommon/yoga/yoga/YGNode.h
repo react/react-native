@@ -225,17 +225,23 @@ YG_EXPORT bool YGNodeHasMeasureFunc(YGNodeConstRef node);
  * automatic minimum sizing path when probing this node for its min-content
  * size along the main axis.
  *
- * The signature mirrors `YGMeasureFunc`. The algorithm calls this with
- * `AtMost 0` along the probed axis and `Undefined` on the other. A
- * min-content-aware Primitive can return its true minimum (e.g., `Image`
- * and `Collection` along the scroll axis can return 0; text returns its
- * longest-word width; etc.) without doing a full measure pass.
+ * The signature mirrors `YGMeasureFunc`. The algorithm always passes an
+ * `Undefined` height. It probes a width with an `AtMost 0` width, and a height
+ * with the node's content width as an `AtMost` width, or with an `Undefined`
+ * width when neither the node nor a box above it gives it one, as below a row
+ * or in a column sized by its content. It reads the width of the result for a
+ * width probe and the height for a height probe. A min-content-aware Primitive
+ * can return its true minimum (e.g., `Image` and `Collection` along the scroll
+ * axis can return 0; text returns its longest-word width, and the height of
+ * the lines it wraps to at the given width; etc.) without doing a full measure
+ * pass.
  *
- * When unset, the algorithm falls back to the regular `YGMeasureFunc`
- * invoked with the same `AtMost 0` constraint — preserving today's
- * behavior. Setting this is a perf opt-in for Primitives whose min-content
- * size is cheap to compute or differs from what the regular measure would
- * return.
+ * When unset, the algorithm falls back to the regular `YGMeasureFunc` with
+ * the same arguments. Setting this is a perf opt-in for Primitives whose
+ * min-content size is cheap to compute or differs from what the regular
+ * measure would return. Its results are kept, as a measure function's are,
+ * until the node is marked dirty. A height result is also measured again when
+ * the content width of the box around the node changes.
  */
 typedef YGSize (*YGMinContentMeasureFunc)(
     YGNodeConstRef node,
@@ -259,7 +265,8 @@ YG_EXPORT bool YGNodeHasMinContentMeasureFunc(YGNodeConstRef node);
 
 /**
  * Static per-axis min-content size used by the CSS Flexbox §4.5 automatic
- * minimum sizing probe. Pass `YGUndefined` to clear.
+ * minimum sizing probe. Pass `YGUndefined` to clear. A new value marks the node
+ * dirty, as a style change does.
  *
  * When set, the algorithm's probe short-circuits at this node along the
  * matching axis — skipping both the regular `YGMeasureFunc` / `YGMinContent
@@ -271,7 +278,8 @@ YG_EXPORT bool YGNodeHasMinContentMeasureFunc(YGNodeConstRef node);
  * Precedence inside the probe is:
  *   1. Static value via `YGNodeSetMinContentWidth/Height` (this API)
  *   2. Dynamic callback via `YGNodeSetMinContentMeasureFunc`
- *   3. Regular `YGMeasureFunc` with `AtMost 0` (today's default)
+ *   3. Regular `YGMeasureFunc`, called with the arguments
+ *      `YGMinContentMeasureFunc` receives
  *   4. Container recursion (sum on main axis, max on cross)
  *
  * Static is preferred for known-constant values because it skips the JNI

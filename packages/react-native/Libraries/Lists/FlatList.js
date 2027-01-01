@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -21,13 +21,13 @@ import type {
 import * as ReactNativeFeatureFlags from '../../src/private/featureflags/ReactNativeFeatureFlags';
 import {type ScrollResponderType} from '../Components/ScrollView/ScrollView';
 import View from '../Components/View/View';
+import Platform from '../Utilities/Platform';
 import VirtualizedLists from '@react-native/virtualized-lists';
 import memoizeOne from 'memoize-one';
 import * as React from 'react';
 
 const StyleSheet = require('../StyleSheet/StyleSheet').default;
 const deepDiffer = require('../Utilities/differ/deepDiffer').default;
-const Platform = require('../Utilities/Platform').default;
 const invariant = require('invariant');
 
 const VirtualizedList = VirtualizedLists.VirtualizedList;
@@ -78,7 +78,7 @@ type OptionalFlatListProps<ItemT> = {
    * any of your `renderItem`, Header, Footer, etc. functions depend on anything outside of the
    * `data` prop, stick it here and treat it immutably.
    */
-  extraData?: any,
+  extraData?: unknown,
   /**
    * `getItemLayout` is an optional optimizations that let us skip measurement of dynamic content if
    * you know the height of items a priori. `getItemLayout` is the most efficient, and is easy to
@@ -172,9 +172,10 @@ function numColumnsOrDefault(numColumns: ?number) {
   return numColumns ?? 1;
 }
 
-function isArrayLike(data: unknown): boolean {
-  // $FlowExpectedError[incompatible-use]
-  return typeof Object(data).length === 'number';
+function isArrayLike<ItemT>(
+  data: ?Readonly<$ArrayLike<ItemT>>,
+): implies data is Readonly<$ArrayLike<ItemT>> {
+  return data != null && typeof data.length === 'number';
 }
 
 type FlatListBaseProps<ItemT> = {
@@ -305,6 +306,7 @@ export type FlatListProps<ItemT> = Readonly<{
  *
  * Also inherits [ScrollView Props](docs/scrollview.html#props), unless it is nested in another FlatList of same orientation.
  */
+// $FlowFixMe[unclear-type]
 class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
   /**
    * Scrolls to the end of the content. May be janky without `getItemLayout` prop.
@@ -404,13 +406,13 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
     }
   }
 
-  getScrollableNode(): any {
+  getScrollableNode(): ?number {
     if (this._listRef) {
       return this._listRef.getScrollableNode();
     }
   }
 
-  setNativeProps(props: {[string]: unknown, ...}) {
+  setNativeProps(props: {[key: string]: unknown, ...}) {
     if (this._listRef) {
       this._listRef.setNativeProps(props);
     }
@@ -449,7 +451,6 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
     }
   }
 
-  // $FlowFixMe[missing-local-annot]
   componentDidUpdate(prevProps: FlatListProps<ItemT>) {
     invariant(
       prevProps.numColumns === this.props.numColumns,
@@ -481,7 +482,6 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
     this._listRef = ref;
   };
 
-  // $FlowFixMe[missing-local-annot]
   _checkProps(props: FlatListProps<ItemT>) {
     const {
       // $FlowFixMe[prop-missing] this prop doesn't exist, is only used for an invariant
@@ -499,7 +499,10 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
       'FlatList does not support custom data formats.',
     );
     if (numColumns > 1) {
-      invariant(!horizontal, 'numColumns does not support horizontal.');
+      invariant(
+        Boolean(horizontal) === false,
+        'numColumns does not support horizontal.',
+      );
     } else {
       invariant(
         !columnWrapperStyle,
@@ -611,11 +614,13 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
   }
 
   _renderer = (
-    ListItemComponent: ?(React.ComponentType<any> | React.MixedElement),
+    ListItemComponent: ?(
+      React.ComponentType<ListRenderItemInfo<ItemT>> | React.MixedElement
+    ),
     renderItem: ?ListRenderItem<ItemT>,
     columnWrapperStyle: ?ViewStyleProp,
     numColumns: ?number,
-    extraData: ?any,
+    extraData: ?unknown,
     // $FlowFixMe[missing-local-annot]
   ) => {
     const cols = numColumnsOrDefault(numColumns);
@@ -623,10 +628,8 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
     const render = (props: ListRenderItemInfo<ItemT>): React.Node => {
       if (ListItemComponent) {
         // $FlowFixMe[not-a-component] Component isn't valid
-        // $FlowFixMe[incompatible-type] Component isn't valid
         return <ListItemComponent {...props} />;
       } else if (renderItem) {
-        // $FlowFixMe[incompatible-type]
         return renderItem(props);
       } else {
         return null;
@@ -679,7 +682,6 @@ class FlatList<ItemT = any> extends React.PureComponent<FlatListProps<ItemT>> {
     const renderer = strictMode ? this._memoizedRenderer : this._renderer;
 
     return (
-      // $FlowFixMe[incompatible-exact] - `restProps` (`Props`) is inexact.
       <VirtualizedList
         {...restProps}
         getItem={this._getItem}

@@ -47,6 +47,7 @@ export type DynamicColorIOSTuplePrivate = {
 export const DynamicColorIOSPrivate = (
   tuple: DynamicColorIOSTuplePrivate,
 ): ColorValue => {
+  // $FlowFixMe[incompatible-type]
   return {
     dynamic: {
       light: tuple.light,

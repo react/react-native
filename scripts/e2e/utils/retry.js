@@ -10,7 +10,7 @@
 
 const {spawnSync} = require('node:child_process');
 
-async function retry(command, options, maxRetries, delay, args) {
+async function retry(command, options, maxRetries, delay, args, onRetry) {
   for (let i = 1; i <= maxRetries; i++) {
     console.log(`Attempt ${i}: ${command}`);
     const result = spawnSync(command, args ? args : [], options);
@@ -25,6 +25,10 @@ async function retry(command, options, maxRetries, delay, args) {
     if (i >= maxRetries) {
       console.log('Maximum retries reached. Exiting.');
       return false;
+    }
+
+    if (onRetry) {
+      await onRetry();
     }
 
     if (delay > 0) {

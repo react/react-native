@@ -50,7 +50,9 @@ void YGNodeFree(const YGNodeRef nodeRef) {
   const size_t childCount = node->getChildCount();
   for (size_t i = 0; i < childCount; i++) {
     auto child = node->getChild(i);
-    child->setOwner(nullptr);
+    if (child->getOwner() == node) {
+      child->setOwner(nullptr);
+    }
   }
 
   node->clearChildren();
@@ -198,12 +200,9 @@ void YGNodeRemoveAllChildren(const YGNodeRef ownerRef) {
     // This is an empty set already. Nothing to do.
     return;
   }
-  auto* firstChild = owner->getChild(0);
-  if (firstChild->getOwner() == owner) {
-    // If the first child has this node as its owner, we assume that this child
-    // set is unique.
-    for (size_t i = 0; i < childCount; i++) {
-      yoga::Node* oldChild = owner->getChild(i);
+  for (size_t i = 0; i < childCount; i++) {
+    yoga::Node* oldChild = owner->getChild(i);
+    if (oldChild->getOwner() == owner) {
       oldChild->setLayout({}); // layout is no longer valid
       oldChild->setOwner(nullptr);
       // Mark dirty to invalidate cache, but suppress the dirtied callback
@@ -214,12 +213,7 @@ void YGNodeRemoveAllChildren(const YGNodeRef ownerRef) {
       oldChild->setDirty(true);
       oldChild->setDirtiedFunc(dirtiedFunc);
     }
-    owner->clearChildren();
-    owner->markDirtyAndPropagate();
-    return;
   }
-  // Otherwise, we are not the owner of the child set. We don't have to do
-  // anything to clear it.
   owner->setChildren({});
   owner->markDirtyAndPropagate();
 }
@@ -320,12 +314,22 @@ bool YGNodeHasMinContentMeasureFunc(YGNodeConstRef node) {
   return resolveRef(node)->hasMinContentMeasureFunc();
 }
 
-void YGNodeSetMinContentWidth(YGNodeRef node, float minContentWidth) {
-  resolveRef(node)->setMinContentWidth(FloatOptional{minContentWidth});
+void YGNodeSetMinContentWidth(YGNodeRef nodeRef, float minContentWidth) {
+  const auto node = resolveRef(nodeRef);
+  const FloatOptional value{minContentWidth};
+  if (node->getMinContentWidth() != value) {
+    node->setMinContentWidth(value);
+    node->markDirtyAndPropagate();
+  }
 }
 
-void YGNodeSetMinContentHeight(YGNodeRef node, float minContentHeight) {
-  resolveRef(node)->setMinContentHeight(FloatOptional{minContentHeight});
+void YGNodeSetMinContentHeight(YGNodeRef nodeRef, float minContentHeight) {
+  const auto node = resolveRef(nodeRef);
+  const FloatOptional value{minContentHeight};
+  if (node->getMinContentHeight() != value) {
+    node->setMinContentHeight(value);
+    node->markDirtyAndPropagate();
+  }
 }
 
 float YGNodeGetMinContentWidth(YGNodeConstRef node) {

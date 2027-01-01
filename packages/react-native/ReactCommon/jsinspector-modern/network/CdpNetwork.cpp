@@ -40,7 +40,8 @@ folly::dynamic Request::toDynamic() const {
     const std::string& url,
     uint16_t status,
     const Headers& headers,
-    int encodedDataLength) {
+    int encodedDataLength,
+    bool fromDiskCache) {
   return {
       .url = url,
       .status = status,
@@ -48,6 +49,7 @@ folly::dynamic Request::toDynamic() const {
       .headers = headers,
       .mimeType = mimeTypeFromHeaders(headers),
       .encodedDataLength = encodedDataLength,
+      .fromDiskCache = fromDiskCache,
   };
 }
 
@@ -60,6 +62,7 @@ folly::dynamic Response::toDynamic() const {
   result["headers"] = headersToDynamic(headers);
   result["mimeType"] = mimeType;
   result["encodedDataLength"] = encodedDataLength;
+  result["fromDiskCache"] = fromDiskCache;
 
   return result;
 }
@@ -79,6 +82,14 @@ folly::dynamic RequestWillBeSentParams::toDynamic() const {
   if (redirectResponse.has_value()) {
     params["redirectResponse"] = redirectResponse->toDynamic();
   }
+
+  return params;
+}
+
+folly::dynamic RequestServedFromCacheParams::toDynamic() const {
+  folly::dynamic params = folly::dynamic::object;
+
+  params["requestId"] = requestId;
 
   return params;
 }

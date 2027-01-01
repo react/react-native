@@ -262,6 +262,52 @@ TEST(LayoutableShadowNodeTest, contentOriginOffset) {
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
 }
 
+#ifndef ANDROID
+/*
+ * Horizontal RTL <ScrollView> 100 wide with 300 of content, scrolled 50 from
+ * the left edge of the content in UIKit coordinates. The last <View> sits at
+ * x=200 in the content and shows at x=50 on screen.
+ */
+TEST(LayoutableShadowNodeTest, contentOriginOffsetInRightToLeftScrollView) {
+  auto builder = simpleComponentBuilder();
+  auto childShadowNode = std::shared_ptr<ViewShadowNode>{};
+  // clang-format off
+  auto element =
+    Element<ScrollViewShadowNode>()
+      .finalize([](ScrollViewShadowNode &shadowNode){
+        auto layoutMetrics = EmptyLayoutMetrics;
+        layoutMetrics.frame.size = {.width=100, .height=100};
+        layoutMetrics.layoutDirection = LayoutDirection::RightToLeft;
+        shadowNode.setLayoutMetrics(layoutMetrics);
+      })
+      .stateData([](ScrollViewState &data) {
+        data.contentOffset = {.x=50, .y=0};
+        data.contentBoundingRect = {.size={.width=300, .height=100}};
+      })
+      .children({
+        Element<ViewShadowNode>()
+        .finalize([](ViewShadowNode &shadowNode){
+          auto layoutMetrics = EmptyLayoutMetrics;
+          layoutMetrics.frame.origin = {.x=200, .y=0};
+          layoutMetrics.frame.size = {.width=100, .height=100};
+          shadowNode.setLayoutMetrics(layoutMetrics);
+        })
+        .reference(childShadowNode)
+    });
+  // clang-format on
+
+  auto parentShadowNode = builder.build(element);
+
+  auto relativeLayoutMetrics =
+      LayoutableShadowNode::computeRelativeLayoutMetrics(
+          childShadowNode->getFamily(),
+          *parentShadowNode,
+          {.includeTransform = true});
+
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 50);
+}
+#endif
+
 /*
  * ┌────────────────────────┐
  * │<View>                  │
@@ -673,54 +719,66 @@ TEST(LayoutableShadowNodeTest, relativeLayoutMetricsOnTransformedParent) {
  * └────────────────────────┘
  */
 TEST(LayoutableShadowNodeTest, relativeLayoutMetricsOnParentWithClipping) {
-  auto builder = simpleComponentBuilder();
-  auto childShadowNode = std::shared_ptr<ViewShadowNode>{};
-  // clang-format off
-  auto element =
-    Element<RootShadowNode>()
-      .finalize([](RootShadowNode &shadowNode){
-        auto layoutMetrics = EmptyLayoutMetrics;
-        layoutMetrics.frame.size = {.width=900, .height=900};
-        shadowNode.setLayoutMetrics(layoutMetrics);
-      })
-      .children({
-        Element<ViewShadowNode>()
-        .finalize([](ViewShadowNode &shadowNode){
+  for (const auto overflow :
+       {yoga::Overflow::Visible,
+        yoga::Overflow::Hidden,
+        yoga::Overflow::Scroll}) {
+    SCOPED_TRACE(static_cast<int>(overflow));
+    auto builder = simpleComponentBuilder();
+    auto childShadowNode = std::shared_ptr<ViewShadowNode>{};
+    // clang-format off
+    auto element =
+      Element<RootShadowNode>()
+        .finalize([](RootShadowNode &shadowNode){
           auto layoutMetrics = EmptyLayoutMetrics;
-          layoutMetrics.frame.origin = {.x=10, .y=10};
-          layoutMetrics.frame.size = {.width=100, .height=100};
+          layoutMetrics.frame.size = {.width=900, .height=900};
           shadowNode.setLayoutMetrics(layoutMetrics);
         })
         .children({
           Element<ViewShadowNode>()
-          .reference(childShadowNode)
+          .props([overflow] {
+            auto sharedProps = std::make_shared<ViewProps>();
+            sharedProps->yogaStyle.setOverflow(overflow);
+            return sharedProps;
+          })
           .finalize([](ViewShadowNode &shadowNode){
             auto layoutMetrics = EmptyLayoutMetrics;
             layoutMetrics.frame.origin = {.x=10, .y=10};
-            layoutMetrics.frame.size = {.width=150, .height=150};
+            layoutMetrics.frame.size = {.width=100, .height=100};
             shadowNode.setLayoutMetrics(layoutMetrics);
           })
-        })
-    });
-  // clang-format on
+          .children({
+            Element<ViewShadowNode>()
+            .reference(childShadowNode)
+            .finalize([](ViewShadowNode &shadowNode){
+              auto layoutMetrics = EmptyLayoutMetrics;
+              layoutMetrics.frame.origin = {.x=10, .y=10};
+              layoutMetrics.frame.size = {.width=150, .height=150};
+              shadowNode.setLayoutMetrics(layoutMetrics);
+            })
+          })
+      });
+    // clang-format on
 
-  auto parentShadowNode = builder.build(element);
+    auto parentShadowNode = builder.build(element);
 
-  auto relativeLayoutMetrics =
-      LayoutableShadowNode::computeRelativeLayoutMetrics(
-          childShadowNode->getFamily(),
-          *parentShadowNode,
-          {
-              .includeTransform = true,
-              .includeViewportOffset = false,
-              .enableOverflowClipping = true,
-          });
+    const auto relativeLayoutMetrics =
+        LayoutableShadowNode::computeRelativeLayoutMetrics(
+            childShadowNode->getFamily(),
+            *parentShadowNode,
+            {
+                .includeTransform = true,
+                .includeViewportOffset = false,
+                .enableOverflowClipping = true,
+            });
 
-  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 20);
-  EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
+    EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 20);
+    EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
 
-  EXPECT_EQ(relativeLayoutMetrics.frame.size.width, 90);
-  EXPECT_EQ(relativeLayoutMetrics.frame.size.height, 90);
+    const auto expectedSize = overflow == yoga::Overflow::Visible ? 150 : 90;
+    EXPECT_EQ(relativeLayoutMetrics.frame.size.width, expectedSize);
+    EXPECT_EQ(relativeLayoutMetrics.frame.size.height, expectedSize);
+  }
 }
 
 /*
@@ -742,59 +800,67 @@ TEST(LayoutableShadowNodeTest, relativeLayoutMetricsOnParentWithClipping) {
 TEST(
     LayoutableShadowNodeTest,
     relativeLayoutMetricsOnTransformedParentWithClipping) {
-  auto builder = simpleComponentBuilder();
-  auto childShadowNode = std::shared_ptr<ViewShadowNode>{};
-  // clang-format off
-  auto element =
-    Element<RootShadowNode>()
-      .finalize([](RootShadowNode &shadowNode){
-        auto layoutMetrics = EmptyLayoutMetrics;
-        layoutMetrics.frame.size = {.width=900, .height=900};
-        shadowNode.setLayoutMetrics(layoutMetrics);
-      })
-      .children({
-        Element<ViewShadowNode>()
-        .props([] {
-          auto sharedProps = std::make_shared<ViewProps>();
-          sharedProps->transform = Transform::Scale(0.5, 0.5, 1);
-          return sharedProps;
-        })
-        .finalize([](ViewShadowNode &shadowNode){
+  for (const auto overflow :
+       {yoga::Overflow::Visible,
+        yoga::Overflow::Hidden,
+        yoga::Overflow::Scroll}) {
+    SCOPED_TRACE(static_cast<int>(overflow));
+    auto builder = simpleComponentBuilder();
+    auto childShadowNode = std::shared_ptr<ViewShadowNode>{};
+    // clang-format off
+    auto element =
+      Element<RootShadowNode>()
+        .finalize([](RootShadowNode &shadowNode){
           auto layoutMetrics = EmptyLayoutMetrics;
-          layoutMetrics.frame.origin = {.x=10, .y=10};
-          layoutMetrics.frame.size = {.width=100, .height=100};
+          layoutMetrics.frame.size = {.width=900, .height=900};
           shadowNode.setLayoutMetrics(layoutMetrics);
         })
         .children({
           Element<ViewShadowNode>()
-          .reference(childShadowNode)
+          .props([overflow] {
+            auto sharedProps = std::make_shared<ViewProps>();
+            sharedProps->transform = Transform::Scale(0.5, 0.5, 1);
+            sharedProps->yogaStyle.setOverflow(overflow);
+            return sharedProps;
+          })
           .finalize([](ViewShadowNode &shadowNode){
             auto layoutMetrics = EmptyLayoutMetrics;
             layoutMetrics.frame.origin = {.x=10, .y=10};
-            layoutMetrics.frame.size = {.width=150, .height=150};
+            layoutMetrics.frame.size = {.width=100, .height=100};
             shadowNode.setLayoutMetrics(layoutMetrics);
           })
-        })
-    });
-  // clang-format on
+          .children({
+            Element<ViewShadowNode>()
+            .reference(childShadowNode)
+            .finalize([](ViewShadowNode &shadowNode){
+              auto layoutMetrics = EmptyLayoutMetrics;
+              layoutMetrics.frame.origin = {.x=10, .y=10};
+              layoutMetrics.frame.size = {.width=150, .height=150};
+              shadowNode.setLayoutMetrics(layoutMetrics);
+            })
+          })
+      });
+    // clang-format on
 
-  auto parentShadowNode = builder.build(element);
+    auto parentShadowNode = builder.build(element);
 
-  auto relativeLayoutMetrics =
-      LayoutableShadowNode::computeRelativeLayoutMetrics(
-          childShadowNode->getFamily(),
-          *parentShadowNode,
-          {
-              .includeTransform = true,
-              .includeViewportOffset = false,
-              .enableOverflowClipping = true,
-          });
+    const auto relativeLayoutMetrics =
+        LayoutableShadowNode::computeRelativeLayoutMetrics(
+            childShadowNode->getFamily(),
+            *parentShadowNode,
+            {
+                .includeTransform = true,
+                .includeViewportOffset = false,
+                .enableOverflowClipping = true,
+            });
 
-  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 40);
-  EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 40);
+    EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 40);
+    EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 40);
 
-  EXPECT_EQ(relativeLayoutMetrics.frame.size.width, 45);
-  EXPECT_EQ(relativeLayoutMetrics.frame.size.height, 45);
+    const auto expectedSize = overflow == yoga::Overflow::Visible ? 75 : 45;
+    EXPECT_EQ(relativeLayoutMetrics.frame.size.width, expectedSize);
+    EXPECT_EQ(relativeLayoutMetrics.frame.size.height, expectedSize);
+  }
 }
 
 /*
@@ -1429,6 +1495,143 @@ TEST(LayoutableShadowNodeTest, inversedContentOriginOffset) {
 
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 180);
   EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 130);
+}
+
+namespace {
+
+/*
+ * Overrides the transform of a single node, like `AnimatedPropsRegistry` does
+ * for views that the Animation Backend transformed without a commit.
+ */
+class SingleNodeTransformOverrideProvider
+    : public LayoutableShadowNode::TransformOverrideProvider {
+ public:
+  SingleNodeTransformOverrideProvider(Tag tag, Transform transform)
+      : tag_(tag), transform_(std::move(transform)) {}
+
+  std::optional<Transform> getTransformOverride(
+      const LayoutableShadowNode& shadowNode) const override {
+    callCount++;
+    if (shadowNode.getTag() == tag_) {
+      return transform_;
+    }
+    return std::nullopt;
+  }
+
+  mutable int callCount{0};
+
+ private:
+  Tag tag_;
+  Transform transform_;
+};
+
+} // namespace
+
+/*
+ * The provided transform takes precedence over the committed `transform` prop
+ * of the node and of its ancestors, while the nodes without an override keep
+ * using their props.
+ */
+TEST(LayoutableShadowNodeTest, relativeLayoutMetricsWithTransformOverride) {
+  auto builder = simpleComponentBuilder();
+  auto childShadowNode = std::shared_ptr<ViewShadowNode>{};
+  auto grandChildShadowNode = std::shared_ptr<ViewShadowNode>{};
+  // clang-format off
+  auto element =
+    Element<ViewShadowNode>()
+      .tag(1)
+      .finalize([](ViewShadowNode &shadowNode){
+        auto layoutMetrics = EmptyLayoutMetrics;
+        layoutMetrics.frame.size = {.width=1000, .height=1000};
+        shadowNode.setLayoutMetrics(layoutMetrics);
+      })
+      .children({
+        Element<ViewShadowNode>()
+        .tag(2)
+        .finalize([](ViewShadowNode &shadowNode){
+          auto layoutMetrics = EmptyLayoutMetrics;
+          layoutMetrics.frame.origin = {.x=10, .y=20};
+          layoutMetrics.frame.size = {.width=100, .height=200};
+          shadowNode.setLayoutMetrics(layoutMetrics);
+        })
+        .props([] {
+          // The committed (stale) transform.
+          auto sharedProps = std::make_shared<ViewProps>();
+          sharedProps->transform = Transform::Translate(5, 5, 0);
+          return sharedProps;
+        })
+        .reference(childShadowNode)
+        .children({
+          Element<ViewShadowNode>()
+          .tag(3)
+          .finalize([](ViewShadowNode &shadowNode){
+            auto layoutMetrics = EmptyLayoutMetrics;
+            layoutMetrics.frame.origin = {.x=1, .y=2};
+            layoutMetrics.frame.size = {.width=10, .height=10};
+            shadowNode.setLayoutMetrics(layoutMetrics);
+          })
+          .props([] {
+            auto sharedProps = std::make_shared<ViewProps>();
+            sharedProps->transform = Transform::Translate(0, 100, 0);
+            return sharedProps;
+          })
+          .reference(grandChildShadowNode)
+        })
+    });
+  // clang-format on
+
+  auto parentShadowNode = builder.build(element);
+
+  // Without a provider the committed transform is used.
+  auto relativeLayoutMetrics =
+      LayoutableShadowNode::computeRelativeLayoutMetrics(
+          childShadowNode->getFamily(), *parentShadowNode, {});
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 15);
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 25);
+
+  auto provider =
+      SingleNodeTransformOverrideProvider{2, Transform::Translate(100, 0, 0)};
+
+  relativeLayoutMetrics = LayoutableShadowNode::computeRelativeLayoutMetrics(
+      childShadowNode->getFamily(),
+      *parentShadowNode,
+      {.transformOverrideProvider = &provider});
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 110);
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
+  EXPECT_EQ(relativeLayoutMetrics.frame.size.width, 100);
+  EXPECT_EQ(relativeLayoutMetrics.frame.size.height, 200);
+
+  // The override of an ancestor applies to descendants, which keep their
+  // own committed transform.
+  relativeLayoutMetrics = LayoutableShadowNode::computeRelativeLayoutMetrics(
+      grandChildShadowNode->getFamily(),
+      *parentShadowNode,
+      {.transformOverrideProvider = &provider});
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 111);
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 122);
+
+  // `includeTransform = false` ignores the override as well, without querying
+  // the provider.
+  auto callCount = provider.callCount;
+  relativeLayoutMetrics = LayoutableShadowNode::computeRelativeLayoutMetrics(
+      childShadowNode->getFamily(),
+      *parentShadowNode,
+      {.includeTransform = false, .transformOverrideProvider = &provider});
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.x, 10);
+  EXPECT_EQ(relativeLayoutMetrics.frame.origin.y, 20);
+  EXPECT_EQ(provider.callCount, callCount);
+
+  // Hit-testing uses the override too: (150, 100) is outside of the committed
+  // frame of the child, but inside of the overridden one.
+  EXPECT_EQ(
+      LayoutableShadowNode::findNodeAtPoint(parentShadowNode, {150, 100})
+          ->getTag(),
+      1);
+  EXPECT_EQ(
+      LayoutableShadowNode::findNodeAtPoint(
+          parentShadowNode, {150, 100}, &provider)
+          ->getTag(),
+      2);
 }
 
 } // namespace facebook::react

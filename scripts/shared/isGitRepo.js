@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -12,7 +13,8 @@
 
 const childProcess = require('node:child_process');
 
-function isGitRepo() /*: boolean */ {
+/** @type {() => boolean} */
+function isGitRepo() {
   try {
     const result = childProcess.execSync(
       'git rev-parse --is-inside-work-tree',

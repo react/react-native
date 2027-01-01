@@ -23,6 +23,7 @@ const {
   getNativeTypeFromAnnotation,
 } = require('./ComponentsGeneratorUtils.js');
 const {
+  convertDefaultTypeToString,
   generateStructName,
   getDefaultInitializerString,
   getEnumMaskName,
@@ -86,6 +87,10 @@ class ${className} final${extendClasses} {
   ${className}() = default;
   ${className}(const PropsParserContext& context, const ${className} &sourceProps, const RawProps &rawProps);
 
+  #ifdef RN_HAS_CONVERT_RAW_PROP_VALUE
+  void setProp(const PropsParserContext& propsParserContext, RawPropsPropNameHash propNameHash, const char *rawPropName, const RawValue &rawValue);
+  #endif
+
 #pragma mark - Props
 
   ${props}
@@ -106,11 +111,13 @@ const EnumTemplate = ({
   values,
   fromCases,
   toCases,
+  defaultValue,
 }: {
   enumName: string,
   values: string,
   fromCases: string,
   toCases: string,
+  defaultValue: string,
 }) =>
   `
 enum class ${enumName} { ${values} };
@@ -118,7 +125,7 @@ enum class ${enumName} { ${values} };
 static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, ${enumName} &result) {
   auto string = (std::string)value;
   ${fromCases}
-  abort();
+  result = ${defaultValue};
 }
 
 static inline std::string toString(const ${enumName} &value) {
@@ -142,12 +149,14 @@ const IntEnumTemplate = ({
   fromCases,
   toCases,
   toDynamicCases,
+  defaultValue,
 }: {
   enumName: string,
   values: string,
   fromCases: string,
   toCases: string,
   toDynamicCases: string,
+  defaultValue: string,
 }) =>
   `
 enum class ${enumName} { ${values} };
@@ -157,7 +166,7 @@ static inline void fromRawValue(const PropsParserContext& context, const RawValu
   auto integerValue = (int)value;
   switch (integerValue) {${fromCases}
     default:
-      abort();
+      result = ${defaultValue};
   }
 }
 
@@ -272,7 +281,7 @@ const ArrayEnumTemplate = ({
 using ${enumMask} = uint32_t;
 
 struct ${enumMask}Wrapped {
-  ${enumMask} value;
+  ${enumMask} value{};
 };
 
 enum class ${enumName}: ${enumMask} {
@@ -419,6 +428,7 @@ function generateStringEnum(
       values: values.map(toSafeCppString).join(', '),
       fromCases: fromCases,
       toCases: toCases,
+      defaultValue: convertDefaultTypeToString(componentName, prop),
     });
   }
 
@@ -474,6 +484,7 @@ function generateIntEnum(
       fromCases,
       toCases,
       toDynamicCases,
+      defaultValue: convertDefaultTypeToString(componentName, prop),
     });
   }
 
@@ -561,17 +572,14 @@ function getExtendsImports(
 ): Set<string> {
   const imports: Set<string> = new Set();
 
-  imports.add('#include <react/renderer/core/PropsParserContext.h>');
-  imports.add('#include <react/renderer/debug/DebugStringConvertible.h>');
+  imports.add('#include <React/RendererCore.h>');
 
   extendsProps.forEach(extendProps => {
     switch (extendProps.type) {
       case 'ReactNativeBuiltInType':
         switch (extendProps.knownTypeName) {
           case 'ReactNativeCoreViewProps':
-            imports.add(
-              '#include <react/renderer/components/view/ViewProps.h>',
-            );
+            imports.add('#include <React/View.h>');
             return;
           default:
             extendProps.knownTypeName as empty;
@@ -889,9 +897,7 @@ module.exports = {
             const extendsImports = getExtendsImports(component.extendsProps);
             const imports = getLocalImports(component.props);
 
-            // $FlowFixMe[method-unbinding] added when improving typing for this parameters
             extendsImports.forEach(allImports.add, allImports);
-            // $FlowFixMe[method-unbinding] added when improving typing for this parameters
             imports.forEach(allImports.add, allImports);
 
             const replacedTemplate = ClassTemplate({

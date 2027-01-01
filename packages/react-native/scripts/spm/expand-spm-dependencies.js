@@ -4,94 +4,306 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
 
-const {toSwiftName} = require('./spm-utils');
+const {
+  findPodspecs,
+  readPodspecCached,
+  readPodspecNames,
+} = require('./read-podspec');
+const {
+  RESERVED_SWIFT_NAMES,
+  isValidSwiftName,
+  makeLogger,
+  swiftNameKey,
+  toC99Name,
+  toSwiftName,
+} = require('./spm-utils');
+const {readSwiftpmConfig, stringList} = require('./swiftpm-config');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const {warn} = makeLogger('expand-spm-dependencies');
+
 /**
- * expand-spm-dependencies.js — Resolves transitive native deps declared via
- * `spm.dependencies` in a library's react-native.config.js.
+ * expand-spm-dependencies.js — Resolves transitive native deps a library
+ * declares in its `swiftpmConfig`.
  *
  * SPM has no equivalent of CocoaPods' podspec `s.dependency`, so library
  * authors declare the same relationships explicitly:
  *
- *   // react-native-reanimated/react-native.config.js
- *   module.exports = {
- *     dependency: { platforms: { ios: {} } },
- *     spm: { dependencies: ['react-native-worklets'] },
- *   };
+ *   // react-native-reanimated/package.json
+ *   { "swiftpmConfig": { "dependencies": ["react-native-worklets"] } }
  *
  * This module reads the directly-autolinked deps (from autolinking.json),
- * follows each one's spm.dependencies recursively, and returns the deduped
+ * follows each one's declared dependencies recursively, and returns the deduped
  * list with autolinking-shaped entries so the downstream pipeline can convert
  * each to an SPM target without further branching.
  *
- * I/O is injected (readConfig, resolveDep) so the logic stays pure and
- * testable.
+ * It also resolves each dep's Swift target name — see resolveSwiftName.
+ *
+ * I/O is injected (readConfig, resolveDep, readPodspec) so the logic stays pure
+ * and testable.
  */
 
-/*::
-import type {AutolinkedDep} from './spm-types';
-
-// react-native.config.js entries have a user-defined shape, so we use an
-// inexact object type and access properties dynamically.
-type RnConfig = {...};
-type ReadConfig = (root: string) => ?RnConfig;
-type ResolveDep = (name: string, fromRoot: string) => ?string;
-type Options = {
-  readConfig: ReadConfig,
-  resolveDep: ResolveDep,
-};
-*/
-
-// Validates and returns the Swift target name for a dep. Falls back to
-// toSwiftName(npmName) when no override is set. The override is the dep's
-// `react-native.config.js` `spm.name`, intended for libraries whose import
-// prefix differs from the auto-derived name (e.g. `react-native-worklets`
-// publishes headers under `<worklets/...>` via the podspec `s.header_dir`,
-// so the SPM target name should be `worklets`, not `ReactNativeWorklets`).
-function resolveSwiftName(
-  npmName /*: string */,
-  config /*: ?RnConfig */,
-) /*: string */ {
-  // $FlowFixMe[prop-missing] config has dynamic shape
-  const override = config?.spm?.name;
-  if (override == null) {
-    return toSwiftName(npmName);
+/**
+ * A misconfiguration rather than a resolution failure: scaffoldAll degrades past
+ * a transitive dep it cannot find, but must still surface this.
+ */
+class SpmNameCollisionError extends Error {
+  constructor(/** @type {string} */ message) {
+    super(message);
+    this.name = 'SpmNameCollisionError';
   }
-  if (typeof override !== 'string' || override.length === 0) {
-    throw new Error(
-      `react-native autolinking: '${npmName}' has an invalid 'spm.name' override: expected a non-empty string, got ${JSON.stringify(override)}.`,
-    );
-  }
-  // Accept Swift-identifier style (TitleCase / snake_case) and header-dir
-  // style (lowercase, optional hyphens). Reject whitespace, slashes, and
-  // other characters that would break SPM target / module identifiers.
-  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(override)) {
-    throw new Error(
-      `react-native autolinking: '${npmName}' has an invalid 'spm.name' override '${override}': must start with a letter or underscore and contain only letters, digits, underscores, or hyphens.`,
-    );
-  }
-  return override;
 }
 
-function expandSpmDependencies(
-  directDeps /*: Array<AutolinkedDep> */,
-  options /*: Options */,
-) /*: Array<AutolinkedDep> */ {
-  const {readConfig, resolveDep} = options;
-  const byName /*: Map<string, AutolinkedDep> */ = new Map();
+/**
+ * @type {(
+ *   extraReservedNames: ReadonlyArray<string> | null | undefined,
+ * ) => import('./spm-types').ReservedNames}
+ */
+function reservedSwiftNames(extraReservedNames) {
+  return new Map(
+    [...RESERVED_SWIFT_NAMES, ...(extraReservedNames ?? [])].map(name => [
+      swiftNameKey(name),
+      name,
+    ]),
+  );
+}
+
+// The prefix a podspec publishes its headers under, and the field it came from
+// — or null when the podspec declares none. A prefix Swift cannot spell is
+// normalized rather than abandoned: reverting to the npm name would silently
+// produce a prefix nothing imports.
+/**
+ * @type {(
+ *   npmName: string,
+ *   podspec: import('./spm-types').PodspecFacts | null | undefined,
+ * ) => {
+ *   name: string,
+ *   key: import('./spm-types').PodspecNameKey,
+ * } | null | undefined}
+ */
+function podspecSwiftName(npmName, podspec) {
+  // CocoaPods' own order is `module_name` first (specification.rb), but our
+  // single name is the ObjC include prefix as well as the Swift module: a
+  // declared `header_dir` IS the prefix a library's consumers write, so it keeps
+  // winning. `module_name` comes next, being what Swift and `@import` consumers
+  // spell, and the pod name — often dashed — is the last resort.
+  /**
+   * @type {ReadonlyArray<
+   *   [import('./spm-types').PodspecNameKey, string | null | undefined],
+   * >}
+   */
+  const candidates = [
+    ['header_dir', podspec?.headerDir],
+    ['module_name', podspec?.moduleName],
+    ['name', podspec?.name],
+  ];
+  for (const [key, candidate] of candidates) {
+    if (typeof candidate !== 'string' || candidate.length === 0) {
+      continue;
+    }
+    // Ruby the evaluator never ran: what the prefix would be is unknowable, so
+    // the npm name is the honest answer — and, not being derived, it is not
+    // recorded in the library's package.json.
+    if (candidate.includes('#{')) {
+      return null;
+    }
+    if (isValidSwiftName(candidate)) {
+      return {name: candidate, key};
+    }
+    const normalized = toC99Name(candidate);
+    warn(
+      `'${npmName}' declares the podspec prefix '${candidate}', which is not a valid Swift target name; using '${normalized}'. ` +
+        `Set 'swiftpmConfig.name' in ${npmName}'s package.json to choose the prefix yourself.`,
+    );
+    return {name: normalized, key};
+  }
+  return null;
+}
+
+/**
+ * The Swift target name for one dep, which is also the prefix its headers are
+ * imported under (`#import <Name/Header.h>`), and where it came from. The name
+ * a library declares wins; the podspec is the transitional source of truth
+ * behind it — `react-native-svg` publishes `RNSVG`, not `ReactNativeSvg` — in
+ * the order `header_dir` → `module_name` → pod name. The npm name is the last
+ * resort, for a library that ships a `Package.swift` and no podspec.
+ *
+ * The source is what tells the scaffolder which names are safe to write into a
+ * library's package.json: a derived one, never a guessed one.
+ */
+/**
+ * @type {(
+ *   npmName: string,
+ *   spmConfig: import('./spm-types').SwiftpmConfig | null | undefined,
+ *   podspec: import('./spm-types').PodspecFacts | null | undefined,
+ * ) => import('./spm-types').ResolvedSwiftName}
+ */
+function resolveSwiftName(npmName, spmConfig, podspec) {
+  const declared = spmConfig?.name;
+  if (declared != null) {
+    if (typeof declared !== 'string' || declared.length === 0) {
+      throw new Error(
+        `react-native autolinking: '${npmName}' declares an invalid SwiftPM name: expected a non-empty string, got ${String(declared)}. Set 'swiftpmConfig.name' in its package.json.`,
+      );
+    }
+    if (!isValidSwiftName(declared)) {
+      throw new Error(
+        `react-native autolinking: '${npmName}' declares an invalid SwiftPM name '${declared}': must start with a letter or underscore and contain only letters, digits, underscores, or hyphens. Set 'swiftpmConfig.name' in its package.json.`,
+      );
+    }
+    return {name: declared, source: 'config'};
+  }
+
+  const fromPodspec = podspecSwiftName(npmName, podspec);
+  if (fromPodspec != null) {
+    return {
+      name: fromPodspec.name,
+      source: 'podspec',
+      podspecKey: fromPodspec.key,
+    };
+  }
+  const fromNpm = toSwiftName(npmName);
+  if (podspec != null) {
+    warn(
+      `'${npmName}' ships a podspec React Native could not read a name from (CocoaPods may not be installed), so it is named '${fromNpm}' after its npm package instead. ` +
+        `A machine that can read the podspec may resolve a different name — set 'swiftpmConfig.name' in ${npmName}'s package.json to settle it everywhere.`,
+    );
+  }
+  return {name: fromNpm, source: 'npm'};
+}
+
+/** @type {(existing: string, swiftName: string) => string} */
+function collisionDiagnosis(existing, swiftName) {
+  if (existing === swiftName) {
+    return `both resolve to '${swiftName}'.`;
+  }
+  if (existing.toLowerCase() === swiftName.toLowerCase()) {
+    return `differ only in case, which collides on case-insensitive filesystems.`;
+  }
+  return `both compile as the module '${toC99Name(swiftName)}' — SwiftPM replaces every character C99 rejects.`;
+}
+
+// Vaguer about the clash than the dep-vs-dep message on purpose: this set spans
+// package identities and product names, which collide differently.
+/** @type {(swiftName: string, reservedName: string) => string} */
+function reservedDiagnosis(swiftName, reservedName) {
+  if (reservedName === swiftName) {
+    return `which React Native reserves for its own SPM package and products.`;
+  }
+  if (reservedName.toLowerCase() === swiftName.toLowerCase()) {
+    return `which differs from React Native's reserved '${reservedName}' only in case — not distinct enough for the build to keep the two apart.`;
+  }
+  return `which compiles as the same module as React Native's reserved '${reservedName}'.`;
+}
+
+/**
+ * @type {(
+ *   swiftName: string,
+ *   reserved: import('./spm-types').ReservedNames,
+ *   labels: {label: string, remedy: string},
+ * ) => void}
+ */
+function assertNameNotReserved(swiftName, reserved, labels) {
+  const reservedName = reserved.get(swiftNameKey(swiftName));
+  if (reservedName == null) {
+    return;
+  }
+  throw new SpmNameCollisionError(
+    `react-native autolinking: SPM Swift name collision: ${labels.label} resolves to '${swiftName}', ` +
+      reservedDiagnosis(swiftName, reservedName) +
+      ` ${labels.remedy}`,
+  );
+}
+
+/**
+ * Throws when `swiftName` is one React Native's own manifests use. `remedy` is
+ * the fix: a library sets `swiftpmConfig.name`, an app renames its
+ * `swiftpmConfig.modules` entry.
+ */
+/**
+ * @type {(
+ *   swiftName: string,
+ *   options: {
+ *     label: string,
+ *     remedy: string,
+ *     extraReservedNames?: ReadonlyArray<string> | null | undefined,
+ *   },
+ * ) => void}
+ */
+function assertSwiftNameNotReserved(swiftName, options) {
+  const {label, remedy, extraReservedNames} = options;
+  assertNameNotReserved(swiftName, reservedSwiftNames(extraReservedNames), {
+    label,
+    remedy,
+  });
+}
+
+// Reserved-name backstop over the resolved set. Unconditional: a plugin-shipping
+// library is checked like any other, so `spm scaffold` — which knows nothing
+// about plugins — cannot disagree with the autolinker about the same dep.
+/**
+ * @type {(
+ *   deps: ReadonlyArray<import('./spm-types').AutolinkedDep>,
+ *   reserved: import('./spm-types').ReservedNames,
+ * ) => void}
+ */
+function assertNoReservedSwiftNames(deps, reserved) {
+  for (const dep of deps) {
+    const swiftName = dep.swiftName;
+    if (swiftName == null) {
+      continue;
+    }
+    assertNameNotReserved(swiftName, reserved, {
+      label: `'${dep.name}'`,
+      remedy: `Set a different 'swiftpmConfig.name' in ${dep.name}'s package.json.`,
+    });
+  }
+}
+
+/**
+ * @type {(
+ *   directDeps: Array<import('./spm-types').AutolinkedDep>,
+ *   options: import('./spm-types').ExpandSpmDependenciesOptions,
+ * ) => Array<import('./spm-types').AutolinkedDep>}
+ */
+function expandSpmDependencies(directDeps, options) {
+  const {readConfig, resolveDep, readPodspec, extraReservedNames} = options;
+  const spmConfigOf = options.readSwiftpmConfig ?? readSwiftpmConfig;
+  const reserved = reservedSwiftNames(extraReservedNames);
+  /** @type {Map<string, import('./spm-types').AutolinkedDep>} */
+  const byName = new Map();
   for (const dep of directDeps) {
     byName.set(dep.name, {...dep, spmDependencies: []});
   }
+  // A podspec that cannot be read leaves the name to the next precedence step,
+  // rather than failing a build over a file only CocoaPods needs.
+  /**
+   * @type {(
+   *   root: string,
+   *   podspecPath: string | null | undefined,
+   * ) => import('./spm-types').PodspecFacts | null | undefined}
+   */
+  const podspecFor = (root, podspecPath) => {
+    if (readPodspec == null) {
+      return null;
+    }
+    try {
+      return readPodspec(root, podspecPath);
+    } catch {
+      return null;
+    }
+  };
 
-  const queue /*: Array<string> */ = directDeps.map(d => d.name);
+  /** @type {Array<string>} */
+  const queue = directDeps.map(d => d.name);
   while (queue.length > 0) {
     const currentName = queue.shift();
     if (typeof currentName !== 'string') {
@@ -101,22 +313,27 @@ function expandSpmDependencies(
     if (current == null) {
       continue;
     }
-    const config = readConfig(current.root);
-    // Resolve swiftName lazily from the same config read we already need for
-    // spm.dependencies — saves a duplicate readConfig call per direct dep.
+    const spmConfig = spmConfigOf(current.root, readConfig(current.root));
     if (current.swiftName == null) {
-      current.swiftName = resolveSwiftName(currentName, config);
+      const resolved = resolveSwiftName(
+        currentName,
+        spmConfig,
+        podspecFor(current.root, current.platforms.ios.podspecPath),
+      );
+      current.swiftName = resolved.name;
+      current.swiftNameSource = resolved.source;
+      current.swiftNamePodspecKey = resolved.podspecKey;
     }
-    // $FlowFixMe[prop-missing] config has dynamic shape
-    const transitives /*: Array<string> */ = config?.spm?.dependencies ?? [];
+    const transitives = stringList(spmConfig?.dependencies);
 
-    const currentSpmDeps /*: Array<string> */ = [];
+    /** @type {Array<string>} */
+    const currentSpmDeps = [];
     for (const transitiveName of transitives) {
       if (!byName.has(transitiveName)) {
         const transitiveRoot = resolveDep(transitiveName, current.root);
         if (transitiveRoot == null) {
           throw new Error(
-            `react-native autolinking: '${currentName}' declares an unresolvable spm.dependency '${transitiveName}'. Ensure '${transitiveName}' is installed and visible via Node module resolution from ${current.root}.`,
+            `react-native autolinking: '${currentName}' declares an unresolvable SwiftPM dependency '${transitiveName}'. Ensure '${transitiveName}' is installed and visible via Node module resolution from ${current.root}.`,
           );
         }
 
@@ -130,11 +347,18 @@ function expandSpmDependencies(
           continue;
         }
 
+        const resolved = resolveSwiftName(
+          transitiveName,
+          spmConfigOf(transitiveRoot, transitiveConfig),
+          podspecFor(transitiveRoot, iosPlatform.podspecPath),
+        );
         byName.set(transitiveName, {
           name: transitiveName,
           root: transitiveRoot,
           platforms: {ios: iosPlatform},
-          swiftName: resolveSwiftName(transitiveName, transitiveConfig),
+          swiftName: resolved.name,
+          swiftNameSource: resolved.source,
+          swiftNamePodspecKey: resolved.podspecKey,
           spmDependencies: [],
         });
         queue.push(transitiveName);
@@ -144,60 +368,86 @@ function expandSpmDependencies(
     current.spmDependencies = currentSpmDeps;
   }
 
-  // Collision check: two deps mapping to the same Swift name (whether via
-  // override or auto-derivation) would clobber each other in the synth
-  // package layout and the centralized headers tree. Surface it now with a
-  // clear message instead of letting SPM emit a confusing duplicate-target
-  // error later.
-  // Key case-INSENSITIVELY: resolveSwiftName permits lowercase ('worklets')
-  // while toSwiftName produces TitleCase ('Worklets') — an exact-equality check
-  // passes but the two still collide as directories on the default
-  // case-insensitive macOS filesystem (synth package layout + headers tree).
-  const seen /*: Map<string, {name: string, swiftName: string}> */ = new Map();
-  for (const dep of byName.values()) {
+  /** @type {Array<import('./spm-types').AutolinkedDep>} */
+  const allDeps = Array.from(byName.values());
+
+  assertNoReservedSwiftNames(allDeps, reserved);
+
+  // Collision check: two deps mapping to the same Swift name would clobber each
+  // other in the synth package layout and the centralized headers tree. Surface
+  // it now with a clear message instead of letting SPM emit a confusing
+  // duplicate-target error later. swiftNameKey is what makes two names two
+  // targets — punctuation collapses into one module, case into one directory.
+  /** @type {Map<string, {name: string, swiftName: string}>} */
+  const seen = new Map();
+  for (const dep of allDeps) {
     const swiftName = dep.swiftName;
     if (swiftName == null) {
       continue;
     }
-    const key = swiftName.toLowerCase();
+    const key = swiftNameKey(swiftName);
     const existing = seen.get(key);
     if (existing != null) {
-      const same = existing.swiftName === swiftName;
-      throw new Error(
+      throw new SpmNameCollisionError(
         `react-native autolinking: SPM Swift name collision: '${existing.name}' ('${existing.swiftName}') and '${dep.name}' ('${swiftName}') ` +
-          (same
-            ? `both resolve to '${swiftName}'.`
-            : `differ only in case, which collides on case-insensitive filesystems.`) +
-          ` Set a distinct 'spm.name' in one of their react-native.config.js files.`,
+          collisionDiagnosis(existing.swiftName, swiftName) +
+          ` Set a distinct 'swiftpmConfig.name' in one of their package.json files.`,
       );
     }
     seen.set(key, {name: dep.name, swiftName});
   }
 
-  return Array.from(byName.values());
+  return allDeps;
 }
 
 // ---------------------------------------------------------------------------
 // Default I/O implementations
 // ---------------------------------------------------------------------------
 
-function defaultReadConfig(root /*: string */) /*: ?RnConfig */ {
+/**
+ * @type {(root: string) => import('./spm-types').RnConfig | null | undefined}
+ */
+function defaultReadConfig(root) {
   const configPath = path.join(root, 'react-native.config.js');
   if (!fs.existsSync(configPath)) {
     return null;
   }
   try {
     // $FlowFixMe[unsupported-syntax]
-    return require(configPath);
-  } catch {
+    const mod = require(configPath);
+    // Read both export styles, because the community CLI's two loaders
+    // disagree with each other: its sync path (`loadConfig`) requires the
+    // module and sees named exports at top level, its async path
+    // (`loadConfigAsync`) takes the default export only. Merging covers both,
+    // with named exports winning — the shape the sync path already resolves.
+    // Every sibling key of the default export is preserved
+    // (`dependency.platforms.ios` is read from this result too).
+    // A function-style config (`module.exports = () => ({...})`) and other
+    // non-objects pass through untouched — there is no default export to
+    // unwrap, and nulling them would hide a config that used to be read.
+    if (mod == null || typeof mod !== 'object') {
+      return mod;
+    }
+    const dflt = mod.default;
+    if (dflt == null || typeof dflt !== 'object') {
+      return mod;
+    }
+    const {default: _unused, ...named} = mod;
+    return {...dflt, ...named};
+  } catch (e) {
+    // A config can fail to load for reasons unrelated to SPM (it may import a
+    // devDependency absent in a consumer install), so this stays a warning —
+    // but a silent null turns a dropped `spm` block into a link error much
+    // later.
+    warn(
+      `Failed to load ${configPath}: ${e.message}. Any 'spm' settings in it are ignored.`,
+    );
     return null;
   }
 }
 
-function defaultResolveDep(
-  name /*: string */,
-  fromRoot /*: string */,
-) /*: ?string */ {
+/** @type {(name: string, fromRoot: string) => string | null | undefined} */
+function defaultResolveDep(name, fromRoot) {
   try {
     const pkgJsonPath = require.resolve(`${name}/package.json`, {
       paths: [fromRoot],
@@ -208,9 +458,34 @@ function defaultResolveDep(
   }
 }
 
+/**
+ * @type {(
+ *   root: string,
+ *   podspecPath: string | null | undefined,
+ * ) => import('./spm-types').PodspecFacts | null | undefined}
+ */
+function defaultReadPodspec(root, podspecPath) {
+  // Deps synthesized from declared dependencies carry no podspecPath — only
+  // autolinking.json records one — so the dep root is searched as well.
+  const found = podspecPath ?? findPodspecs(root)[0];
+  if (found == null) {
+    return null;
+  }
+  try {
+    // Ruby-computed fields need the real evaluator; everything else is spared
+    // the `pod ipc spec` spawn.
+    return readPodspecNames(found) ?? readPodspecCached(found);
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
+  SpmNameCollisionError,
+  assertSwiftNameNotReserved,
   expandSpmDependencies,
   resolveSwiftName,
   defaultReadConfig,
+  defaultReadPodspec,
   defaultResolveDep,
 };

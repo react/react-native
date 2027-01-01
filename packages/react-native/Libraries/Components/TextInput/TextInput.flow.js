@@ -22,6 +22,87 @@ import ReactNativeElement from '../../../src/private/webapis/dom/nodes/ReactNati
 import {type ColorValue, type TextStyleProp} from '../../StyleSheet/StyleSheet';
 import * as React from 'react';
 
+type PersonNameComponents = Readonly<{
+  namePrefix?: string | null,
+  givenName?: string | null,
+  middleName?: string | null,
+  familyName?: string | null,
+  nameSuffix?: string | null,
+  nickname?: string | null,
+  phoneticRepresentation?: PersonNameComponents | null,
+}>;
+
+type ConversationEntry = Readonly<{
+  text: string,
+  senderIdentifier: string,
+  /** Unix timestamp in milliseconds. */
+  sentDate: number,
+  entryIdentifier: string,
+  replyThreadIdentifier?: string | null,
+  primaryRecipientIdentifiers: ReadonlyArray<string>,
+}>;
+
+type MessageConversationEntry = Readonly<{
+  ...ConversationEntry,
+  dataKind: 'text' | 'attachment' | 'other',
+  wasSentBySelf: boolean,
+}>;
+
+type MailConversationEntry = Readonly<{
+  ...ConversationEntry,
+  kind: 'none' | 'personal' | 'promotion' | 'social' | 'transaction' | 'news',
+  responseSecondaryRecipientIdentifiers: ReadonlyArray<string>,
+}>;
+
+type ConversationContext = Readonly<{
+  threadIdentifier: string,
+  selfIdentifiers: ReadonlyArray<string>,
+  responsePrimaryRecipientIdentifiers: ReadonlyArray<string>,
+  participantNameByIdentifier: Readonly<{
+    [identifier: string]: PersonNameComponents,
+  }>,
+}>;
+
+/**
+ * Describes the participants and entries in a conversation.
+ *
+ * Mirrors UIKit's [UIConversationContext](https://developer.apple.com/documentation/uikit/uiconversationcontext).
+ * Use `kind: 'message'` for [UIMessageConversationContext](https://developer.apple.com/documentation/uikit/uimessageconversationcontext)
+ * or `kind: 'mail'` for [UIMailConversationContext](https://developer.apple.com/documentation/uikit/uimailconversationcontext).
+ */
+export type TextInputConversationContext =
+  | Readonly<{
+      ...ConversationContext,
+      kind: 'base',
+      entries: ReadonlyArray<ConversationEntry>,
+    }>
+  | Readonly<{
+      ...ConversationContext,
+      kind: 'message',
+      entries: ReadonlyArray<MessageConversationEntry>,
+      isJunk?: boolean,
+    }>
+  | Readonly<{
+      ...ConversationContext,
+      kind: 'mail',
+      entries: ReadonlyArray<MailConversationEntry>,
+      responseSubject: string,
+      responseHasCustomSignature?: boolean,
+      responseSecondaryRecipientIdentifiers: ReadonlyArray<string>,
+    }>;
+
+export type TextInputInsertInputSuggestionEvent = NativeSyntheticEvent<
+  | Readonly<{kind: 'smartReply', smartReply: string}>
+  | Readonly<{
+      kind: 'photoSearch',
+      whoValues: ReadonlyArray<string>,
+      whatValues: ReadonlyArray<string>,
+      whereValues: ReadonlyArray<string>,
+      whenValues: ReadonlyArray<string>,
+    }>
+  | Readonly<{kind: 'base'}>,
+>;
+
 /**
  * @see TextInputProps.onChange
  */
@@ -378,6 +459,33 @@ export type TextInputIOSProps = Readonly<{
    * @platform ios
    */
   smartInsertDelete?: ?boolean,
+
+  /**
+   * The messaging or mail thread the system keyboard uses to suggest Smart Replies.
+   *
+   * Provide the context before the keyboard appears. Update it when the app sends
+   * or receives a message. Pass `null` to clear it.
+   *
+   * Available on iOS 18.4 and later. Matches UIKit's
+   * [UITextInputTraits.conversationContext](https://developer.apple.com/documentation/uikit/uitextinputtraits/conversationcontext).
+   * @platform ios
+   */
+  conversationContext?: TextInputConversationContext | null,
+
+  /**
+   * Called when the keyboard delivers an input suggestion to the app.
+   *
+   * Use this callback to handle a selected mail Smart Reply. UIKit inserts
+   * messaging Smart Replies into the input as text edits. For mail, if
+   * `onInsertInputSuggestion` is not set, a tapped Smart Reply does nothing.
+   * Photo search suggestions are available on iOS 27 and later.
+   *
+   * Matches UIKit's
+   * [`textField(_:insertInputSuggestion:)`](https://developer.apple.com/documentation/uikit/uitextfielddelegate/textfield(_:insertinputsuggestion:))
+   * and [`textView(_:insertInputSuggestion:)`](https://developer.apple.com/documentation/uikit/uitextviewdelegate/textview(_:insertinputsuggestion:)).
+   * @platform ios
+   */
+  onInsertInputSuggestion?: ?(e: TextInputInsertInputSuggestionEvent) => void,
 }>;
 
 export type TextInputAndroidProps = Readonly<{
@@ -964,20 +1072,6 @@ type TextInputBaseProps = Readonly<{
    * If `true`, all text will automatically be selected on focus.
    */
   selectTextOnFocus?: ?boolean,
-
-  /**
-   * If `true`, the text field will blur when submitted.
-   * The default value is true for single-line fields and false for
-   * multiline fields. Note that for multiline fields, setting `blurOnSubmit`
-   * to `true` means that pressing return will blur the field and trigger the
-   * `onSubmitEditing` event instead of inserting a newline into the field.
-   *
-   * @deprecated
-   * Note that `submitBehavior` now takes the place of `blurOnSubmit` and will
-   * override any behavior defined by `blurOnSubmit`.
-   * @see submitBehavior
-   */
-  blurOnSubmit?: ?boolean,
 
   /**
    * When the return key is pressed,

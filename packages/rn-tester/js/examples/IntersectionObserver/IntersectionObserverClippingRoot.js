@@ -9,9 +9,8 @@
  */
 
 import type {HostInstance} from 'react-native';
-import type IntersectionObserverType from 'react-native/src/private/webapis/intersectionobserver/IntersectionObserver';
-import type IntersectionObserverEntry from 'react-native/src/private/webapis/intersectionobserver/IntersectionObserverEntry';
 
+import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
 import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {Button, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -19,8 +18,6 @@ import {Button, StyleSheet, Text, TextInput, View} from 'react-native';
 export const name = 'IntersectionObserver Root Clipping Example';
 export const title = name;
 export const description = 'A root that clips its target';
-
-declare var IntersectionObserver: Class<IntersectionObserverType>;
 
 export function render(): React.Node {
   return <IntersectionObserverClippingRootExample />;
@@ -35,13 +32,9 @@ function roundRect(rect: unknown): ?{
   if (rect == null || typeof rect !== 'object') {
     return null;
   }
-  // $FlowFixMe[prop-missing]
   const x = rect.x;
-  // $FlowFixMe[prop-missing]
   const y = rect.y;
-  // $FlowFixMe[prop-missing]
   const width = rect.width;
-  // $FlowFixMe[prop-missing]
   const height = rect.height;
 
   if (
@@ -94,10 +87,10 @@ component IntersectionObserverClippingRootExample() {
       return;
     }
 
+    // $FlowFixMe[incompatible-type] React Native host instances implement the global Element interface.
     observer.current = new IntersectionObserver(onObserve, {
-      // $FlowFixMe[incompatible-type]
+      // $FlowFixMe[incompatible-type] React Native host instances implement the global Element interface.
       root: rootNode,
-      // $FlowExpectedError[prop-missing] rootMargin is not even defined in Flow.
       rootMargin: rootMarginValue,
     });
     // $FlowFixMe[incompatible-type]
@@ -123,7 +116,7 @@ component IntersectionObserverClippingRootExample() {
   return (
     <>
       <View style={styles.inputContainer}>
-        <Text style={styles.label}>Root Margin (px):</Text>
+        <RNTesterText style={styles.label}>Root Margin (px):</RNTesterText>
         <TextInput
           style={styles.input}
           value={rootMarginInput}
@@ -133,9 +126,9 @@ component IntersectionObserverClippingRootExample() {
         />
         <Button title="Submit" onPress={handleSubmit} />
       </View>
-      <Text style={styles.currentMargin}>
+      <RNTesterText style={styles.currentMargin}>
         Current Root Margin: {rootMarginValue}
-      </Text>
+      </RNTesterText>
       <Text style={styles.description}>
         This example shows an explicit root (yellow) that clips its target
         (red). The solid background colors show what is visible. The dashed
@@ -146,19 +139,27 @@ component IntersectionObserverClippingRootExample() {
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, styles.legendClipping]} />
-          <Text style={styles.legendText}>Clipped (100x100)</Text>
+          <RNTesterText style={styles.legendText}>
+            Clipped (100x100)
+          </RNTesterText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, styles.legendRoot]} />
-          <Text style={styles.legendText}>Unclipped Root (200x200)</Text>
+          <RNTesterText style={styles.legendText}>
+            Unclipped Root (200x200)
+          </RNTesterText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, styles.legendTarget]} />
-          <Text style={styles.legendText}>Target (100x100)</Text>
+          <RNTesterText style={styles.legendText}>
+            Target (100x100)
+          </RNTesterText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, styles.legendRootMargin]} />
-          <Text style={styles.legendText}>Root + Margin (purple)</Text>
+          <RNTesterText style={styles.legendText}>
+            Root + Margin (purple)
+          </RNTesterText>
         </View>
       </View>
       <View style={styles.visualizationContainer}>

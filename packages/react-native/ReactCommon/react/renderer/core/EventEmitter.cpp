@@ -7,6 +7,8 @@
 
 #include "EventEmitter.h"
 
+#include <react/renderer/core/ShadowNodeFamily.h>
+
 #include <cxxreact/TraceSection.h>
 #include <folly/dynamic.h>
 #include <jsi/jsi.h>
@@ -36,15 +38,22 @@ static bool hasPrefix(const std::string& str, const std::string& prefix) {
   return "top" + prefixedType;
 }
 
+#if defined(__clang__)
+#define NO_DESTROY [[clang::no_destroy]]
+#else
+#define NO_DESTROY
+#endif
+
 std::mutex& EventEmitter::DispatchMutex() {
-  static std::mutex mutex;
+  // Never destroyed: host platform callbacks can still dispatch events while
+  // `exit()` runs static destructors, and locking a destroyed mutex throws
+  // `std::system_error`.
+  NO_DESTROY static std::mutex mutex;
   return mutex;
 }
 
 ValueFactory EventEmitter::defaultPayloadFactory() {
-  static auto payloadFactory =
-      ValueFactory{[](jsi::Runtime& runtime) { return jsi::Object(runtime); }};
-  return payloadFactory;
+  return [](jsi::Runtime& runtime) { return jsi::Object(runtime); };
 }
 
 EventEmitter::EventEmitter(
@@ -232,6 +241,13 @@ void EventEmitter::setEnabled(bool enabled) {
 void EventEmitter::setShadowNodeFamily(
     std::weak_ptr<const ShadowNodeFamily> shadowNodeFamily) {
   shadowNodeFamily_ = std::move(shadowNodeFamily);
+}
+
+Tag EventEmitter::getTag() const {
+  if (auto family = shadowNodeFamily_.lock()) {
+    return family->getTag();
+  }
+  return kNoTag;
 }
 
 const SharedEventTarget& EventEmitter::getEventTarget() const {

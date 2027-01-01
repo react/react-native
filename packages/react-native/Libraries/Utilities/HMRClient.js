@@ -13,9 +13,9 @@ import type {ExtendedError} from '../Core/ExtendedError';
 import getDevServer from '../Core/Devtools/getDevServer';
 import LogBox from '../LogBox/LogBox';
 import NativeRedBox from '../NativeModules/specs/NativeRedBox';
+import Platform from './Platform';
 
 const DevSettings = require('./DevSettings').default;
-const Platform = require('./Platform').default;
 const invariant = require('invariant');
 const MetroHMRClient = require('metro-runtime/src/modules/HMRClient');
 const prettyFormat = require('pretty-format');
@@ -23,7 +23,6 @@ const prettyFormat = require('pretty-format');
 const pendingEntryPoints = [];
 let hmrClient = null;
 let hmrUnavailableReason: string | null = null;
-let hmrOrigin: string | null = null;
 let currentCompileErrorMessage: string | null = null;
 let didConnect: boolean = false;
 let pendingLogs: Array<[LogLevel, ReadonlyArray<unknown>]> = [];
@@ -101,12 +100,9 @@ const HMRClient: HMRClientNativeInterface = {
   },
 
   registerBundle(requestUrl: string) {
-    invariant(
-      hmrOrigin != null && hmrClient != null,
-      'Expected HMRClient.setup() call at startup.',
-    );
+    invariant(hmrClient, 'Expected HMRClient.setup() call at startup.');
     // only process registerBundle calls from the same origin
-    if (!requestUrl.startsWith(hmrOrigin)) {
+    if (!requestUrl.startsWith(getDevServer().url)) {
       return;
     }
     pendingEntryPoints.push(requestUrl);
@@ -162,6 +158,18 @@ const HMRClient: HMRClientNativeInterface = {
     invariant(host, 'Missing required parameter `host`');
     invariant(!hmrClient, 'Cannot initialize hmrClient twice');
 
+    // HMR requires a Metro-served bundle so the server can map source edits back
+    // to the running module set. When the bundle was loaded from a local file
+    // there's nothing to hot-reload — registering with the server would just log
+    // spurious "Unable to resolve module" errors.
+    if (!getDevServer().bundleLoadedFromServer) {
+      console.log(
+        'Not enabling Hot Module Reloading: the JS bundle was loaded from a local ' +
+          'file, not from Metro. To use HMR, load the bundle from the packager.',
+      );
+      return;
+    }
+
     // Moving to top gives errors due to NativeModules not being initialized
     const DevLoadingView = require('./DevLoadingView').default;
 
@@ -171,10 +179,8 @@ const HMRClient: HMRClientNativeInterface = {
 
     const serverScheme = scheme;
 
-    const origin = `${serverScheme}://${serverHost}`;
-    const client = new MetroHMRClient(`${origin}/hot`);
+    const client = new MetroHMRClient(`${serverScheme}://${serverHost}/hot`);
 
-    hmrOrigin = origin;
     hmrClient = client;
 
     const {fullBundleUrl} = getDevServer();
@@ -311,7 +317,8 @@ function setHMRUnavailableReason(reason: string) {
   // the warning to native engineers who use cached bundles without Metro.
   if (hmrClient.isEnabled() && didConnect) {
     DevLoadingView.showMessage(
-      'Fast Refresh disconnected. Reload app to reconnect.',
+      // Keeps 'to reconnect.' together when the banner wraps.
+      'Fast Refresh disconnected. Reload app to\u00A0reconnect.',
       'error',
       {dismissButton: true},
     );
@@ -375,8 +382,6 @@ function showCompileError() {
   const message = currentCompileErrorMessage;
   currentCompileErrorMessage = null;
 
-  /* $FlowFixMe[class-object-subtyping] added when improving typing for this
-   * parameters */
   // $FlowFixMe[incompatible-type]
   const error: ExtendedError = new Error(message);
   // Symbolicating compile errors is wasted effort

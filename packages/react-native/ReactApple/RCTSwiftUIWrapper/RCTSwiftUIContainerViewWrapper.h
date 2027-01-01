@@ -13,12 +13,19 @@ NS_ASSUME_NONNULL_BEGIN
 @interface RCTSwiftUIContainerViewWrapper : NSObject
 
 - (UIView *_Nullable)contentView;
-- (void)updateBlurRadius:(NSNumber *)radius;
-- (void)updateGrayscale:(NSNumber *)grayscale;
-- (void)updateDropShadow:(NSNumber *)standardDeviation x:(NSNumber *)x y:(NSNumber *)y color:(UIColor *)color;
-- (void)updateSaturation:(NSNumber *)saturation;
-- (void)updateContrast:(NSNumber *)contrast;
-- (void)updateHueRotate:(NSNumber *)degrees;
+
+// Filters apply in the order they are added, and a filter can be added more
+// than once. To set the filters of a view, call `beginFilterUpdates`, then the
+// `add*` methods in order, then `commitFilterUpdates`. An `add*` call outside
+// this pair appends to the current filters.
+- (void)beginFilterUpdates;
+- (void)commitFilterUpdates;
+- (void)addBlurRadius:(NSNumber *)radius;
+- (void)addGrayscale:(NSNumber *)grayscale;
+- (void)addDropShadow:(NSNumber *)standardDeviation x:(NSNumber *)x y:(NSNumber *)y color:(UIColor *)color;
+- (void)addSaturation:(NSNumber *)saturation;
+- (void)addContrast:(NSNumber *)contrast;
+- (void)addHueRotate:(NSNumber *)degrees;
 - (void)updateContentView:(UIView *)view;
 - (UIView *_Nullable)hostingView;
 - (void)resetStyles;

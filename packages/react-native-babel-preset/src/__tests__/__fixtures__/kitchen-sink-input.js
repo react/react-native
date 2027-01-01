@@ -128,7 +128,6 @@ function mergeConfigs<T extends {}>(
   base: T,
   ...overrides: ReadonlyArray<Partial<T>>
 ): T {
-  // $FlowExpectedError[incompatible-return] - Testing spread syntax
   // $FlowExpectedError[incompatible-type] - Testing spread syntax
   return {...base, ...overrides.reduce((acc, o) => ({...acc, ...o}), {})};
 }
@@ -196,8 +195,11 @@ const LegacyComponent = React.createClass({
   getInitialState() {
     return {count: 0};
   },
+  // $FlowFixMe[missing-local-annot]
   render() {
     // $FlowExpectedError[object-this-reference] - Testing legacy this reference
+    // $FlowFixMe[prop-missing]
+    // $FlowFixMe[incompatible-use]
     return <div>{this.state.count}</div>;
   },
 });

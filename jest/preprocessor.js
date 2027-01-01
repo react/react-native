@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -58,7 +59,8 @@ const babelPluginPreventBabelRegister = [
 ];
 
 module.exports = {
-  process(src /*: string */, file /*: string */) /*: {code: string, ...} */ {
+  /** @type {(src: string, file: string) => {code: string, ...}} */
+  process(src, file) {
     if (file.endsWith('.json')) {
       return {code: src};
     }

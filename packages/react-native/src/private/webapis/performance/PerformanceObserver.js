@@ -15,6 +15,8 @@ import type {
 } from './PerformanceEntry';
 import type {OpaqueNativeObserverHandle} from './specs/NativePerformance';
 
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 import {PerformanceEventTiming} from './EventTiming';
 import {
   performanceEntryTypeToRaw,
@@ -24,9 +26,9 @@ import {
 import NativePerformance from './specs/NativePerformance';
 import nullthrows from 'nullthrows';
 
-export {PerformanceEntry} from './PerformanceEntry';
+export {default as PerformanceEntry} from './PerformanceEntry';
 
-export class PerformanceObserverEntryList {
+class PerformanceObserverEntryList {
   #entries: PerformanceEntryList;
 
   constructor(entries: PerformanceEntryList) {
@@ -55,18 +57,15 @@ export class PerformanceObserverEntryList {
   }
 }
 
-export const PerformanceObserverEntryList_public: typeof PerformanceObserverEntryList =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceObserverEntryList() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceObserverEntryList': Illegal constructor",
-    );
-  };
+export function createPerformanceObserverEntryList(
+  entries: PerformanceEntryList,
+): PerformanceObserverEntryList {
+  return new PerformanceObserverEntryList(entries);
+}
 
-// $FlowExpectedError[prop-missing]
-PerformanceObserverEntryList_public.prototype =
-  PerformanceObserverEntryList.prototype;
+const PublicPerformanceObserverEntryList: typeof PerformanceObserverEntryList =
+  withIllegalConstructor(PerformanceObserverEntryList);
+export {PublicPerformanceObserverEntryList as PerformanceObserverEntryList};
 
 export type PerformanceObserverCallbackOptions = {
   droppedEntriesCount: number,
@@ -121,6 +120,18 @@ export class PerformanceObserver {
   #calledAtLeastOnce = false;
 
   constructor(callback: PerformanceObserverCallback) {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to construct 'PerformanceObserver': 1 argument required, but only 0 present.",
+      );
+    }
+
+    if (typeof callback !== 'function') {
+      throw new TypeError(
+        "Failed to construct 'PerformanceObserver': parameter 1 is not of type 'Function'.",
+      );
+    }
+
     this.#callback = callback;
   }
 
@@ -195,24 +206,41 @@ export class PerformanceObserver {
           this.#calledAtLeastOnce = true;
         }
 
-        this.#callback(entryList, this, {droppedEntriesCount});
+        try {
+          this.#callback(entryList, this, {droppedEntriesCount});
+        } catch (error: unknown) {
+          // TODO: Use reportError once it is available and does not crash the app.
+          console.error(error);
+        }
       });
 
     return observerHandle;
   }
 
-  #validateObserveOptions(options: PerformanceObserverInit): void {
-    const {type, entryTypes, durationThreshold} = options;
+  #validateObserveOptions(options: ?PerformanceObserverInit): void {
+    if (options == null) {
+      throw new TypeError(
+        "Failed to execute 'observe' on 'PerformanceObserver': 1 argument required, but only 0 present.",
+      );
+    }
+
+    const {type, entryTypes, durationThreshold, buffered} = options;
 
     if (!type && !entryTypes) {
       throw new TypeError(
-        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and type arguments.",
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments.",
       );
     }
 
     if (entryTypes && type) {
       throw new TypeError(
-        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments.",
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and type arguments.",
+      );
+    }
+
+    if (entryTypes && buffered != null) {
+      throw new TypeError(
+        "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and buffered arguments.",
       );
     }
 
@@ -240,3 +268,12 @@ export class PerformanceObserver {
 }
 
 export {PerformanceEventTiming};
+
+setWebInterfaceToStringTag(
+  PerformanceObserver.prototype,
+  'PerformanceObserver',
+);
+setWebInterfaceToStringTag(
+  PerformanceObserverEntryList.prototype,
+  'PerformanceObserverEntryList',
+);

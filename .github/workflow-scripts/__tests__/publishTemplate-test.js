@@ -7,11 +7,6 @@
  * @format
  */
 
-const {
-  publishTemplate,
-  verifyPublishedTemplate,
-} = require('../publishTemplate');
-
 const mockRun = jest.fn();
 const mockSleep = jest.fn();
 const mockGetNpmPackageInfo = jest.fn();
@@ -28,6 +23,11 @@ jest.mock('../utils.js', () => ({
 jest.mock('../verifyPublishedPackage.js', () => ({
   verifyPublishedPackage: mockVerifyPublishedPackage,
 }));
+
+const {
+  publishTemplate,
+  verifyPublishedTemplate,
+} = require('../publishTemplate');
 
 const getMockGithub = () => ({
   rest: {
@@ -95,7 +95,7 @@ describe('#verifyPublishedTemplate', () => {
       '@react-native-community/template',
       version,
       null,
-      18,
+      90,
     );
   });
 
@@ -109,7 +109,7 @@ describe('#verifyPublishedTemplate', () => {
       '@react-native-community/template',
       version,
       'latest',
-      18,
+      90,
     );
   });
 

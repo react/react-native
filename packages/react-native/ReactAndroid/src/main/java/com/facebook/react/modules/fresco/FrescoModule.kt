@@ -20,13 +20,15 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.common.ReactConstants
+import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.common.ModuleDataCleaner
+import com.facebook.react.modules.network.CookieHandlerCookieJar
 import com.facebook.react.modules.network.CookieJarContainer
 import com.facebook.react.modules.network.ForwardingCookieHandler
+import com.facebook.react.modules.network.InspectorNetworkInterceptor
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.turbomodule.core.interfaces.TurboModule
-import okhttp3.JavaNetCookieJar
 
 /**
  * Module to initialize the Fresco library.
@@ -75,9 +77,11 @@ constructor(
     super.initialize()
     val reactContext = reactApplicationContext
     reactContext.addLifecycleEventListener(this)
+    inspectorCacheListener?.interceptor?.startSession()
     if (!hasBeenInitialized()) {
       val pipelineConfig = config ?: getDefaultConfig(reactContext)
       val draweeConfigBuilder = DraweeConfig.newBuilder()
+      inspectorCacheListener?.let { draweeConfigBuilder.setImagePerfDataListener(it) }
       Fresco.initialize(
           reactContext.applicationContext,
           pipelineConfig,
@@ -130,6 +134,9 @@ constructor(
   public companion object {
     public const val NAME: String = "FrescoModule"
     private var hasBeenInitialized = false
+    private val inspectorCacheListener: InspectorNetworkCacheListener? =
+        if (ReactBuildConfig.DEBUG) InspectorNetworkCacheListener(InspectorNetworkInterceptor())
+        else null
 
     /**
      * Check whether the FrescoModule has already been initialized. If this is the case, Calls to
@@ -153,7 +160,10 @@ constructor(
     public fun getDefaultConfigBuilder(context: ReactContext): ImagePipelineConfig.Builder {
       val requestListeners = HashSet<RequestListener>()
       requestListeners.add(SystraceRequestListener())
-      val client = OkHttpClientProvider.createClient()
+      var client = OkHttpClientProvider.createClient()
+      inspectorCacheListener?.let {
+        client = client.newBuilder().addInterceptor(it.interceptor).build()
+      }
 
       // make sure to forward cookies for any requests via the okHttpClient
       // so that image requests to endpoints that use cookies still work
@@ -162,12 +172,13 @@ constructor(
       val container = client.cookieJar() as CookieJarContainer
 
       val handler = ForwardingCookieHandler()
-      container.setCookieJar(JavaNetCookieJar(handler))
+      container.setCookieJar(CookieHandlerCookieJar(handler))
       val builder =
           OkHttpImagePipelineConfigFactory.newBuilder(context.applicationContext, client)
               .setNetworkFetcher(ReactOkHttpNetworkFetcher(client))
               .setDownsampleMode(DownsampleMode.AUTO)
               .setRequestListeners(requestListeners)
+      inspectorCacheListener?.let { builder.setRequestListener2s(setOf(it)) }
       builder.experiment().setBinaryXmlEnabled(true)
       return builder
     }

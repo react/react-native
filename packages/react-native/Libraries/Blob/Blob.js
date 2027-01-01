@@ -12,6 +12,8 @@
 
 import type {BlobData, BlobOptions} from './BlobTypes';
 
+import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
+
 /**
  * Opaque JS representation of some binary data in native.
  *
@@ -81,7 +83,7 @@ class Blob {
     return this._data;
   }
 
-  slice(start?: number, end?: number, contentType?: string = ''): Blob {
+  slice(start?: number = 0, end?: number, contentType?: string = ''): Blob {
     const BlobManager = require('./BlobManager').default;
     let {offset, size} = this.data;
 
@@ -160,5 +162,7 @@ class Blob {
     return this.data.type || '';
   }
 }
+
+setWebInterfaceToStringTag(Blob.prototype, 'Blob');
 
 export default Blob;

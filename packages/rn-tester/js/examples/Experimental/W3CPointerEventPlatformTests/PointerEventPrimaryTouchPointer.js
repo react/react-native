@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
 
 const listenedEvents = ['pointerDown', 'pointerUp'];
 
-const expectedOrder = [
+const expectedOrder: Array<[string, string, boolean]> = [
   ['red', 'pointerDown', true],
   ['green', 'pointerDown', false],
   ['red', 'pointerUp', true],
@@ -45,7 +45,7 @@ function PointerEventPrimaryTouchPointerTestCase(
 ) {
   const {harness} = props;
 
-  const detected_eventsRef = useRef({} as {[string]: boolean});
+  const detected_eventsRef = useRef({} as {[key: string]: boolean});
 
   const handleIncomingPointerEvent = useCallback(
     (boxLabel: string, eventType: string, isPrimary: boolean) => {

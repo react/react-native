@@ -93,7 +93,7 @@ describe('MessageQueue', function () {
       resultingRemoteInvocations[2][0][0],
       // $FlowFixMe[incompatible-use]
       resultingRemoteInvocations[2][0][1],
-    ]).toEqual(['paloAlto', 'menloPark']);
+    ] as const).toEqual(['paloAlto', 'menloPark']);
     // Callbacks ids are tacked onto the end of the remote arguments.
     // $FlowFixMe[incompatible-use]
     const firstFailCBID = resultingRemoteInvocations[2][0][2];
@@ -108,7 +108,7 @@ describe('MessageQueue', function () {
       resultingRemoteInvocations[2][1][0],
       // $FlowFixMe[incompatible-use]
       resultingRemoteInvocations[2][1][1],
-    ]).toEqual(['mac', 'windows']);
+    ] as const).toEqual(['mac', 'windows']);
     // $FlowFixMe[incompatible-use]
     const secondFailCBID = resultingRemoteInvocations[2][1][2];
     // $FlowFixMe[incompatible-use]
@@ -164,7 +164,7 @@ describe('MessageQueue', function () {
       resultingRemoteInvocations[2][0][0],
       // $FlowFixMe[incompatible-use]
       resultingRemoteInvocations[2][0][1],
-    ]).toEqual(['paloAlto', 'menloPark']);
+    ] as const).toEqual(['paloAlto', 'menloPark']);
     // For promise-returning methods, the order of callbacks is flipped from
     // regular async methods.
     // $FlowFixMe[incompatible-use]
@@ -180,7 +180,7 @@ describe('MessageQueue', function () {
       resultingRemoteInvocations[2][1][0],
       // $FlowFixMe[incompatible-use]
       resultingRemoteInvocations[2][1][1],
-    ]).toEqual(['mac', 'windows']);
+    ] as const).toEqual(['mac', 'windows']);
     // $FlowFixMe[incompatible-use]
     const secondSuccCBID = resultingRemoteInvocations[2][1][2];
     // $FlowFixMe[incompatible-use]

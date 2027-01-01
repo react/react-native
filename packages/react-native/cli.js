@@ -5,6 +5,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -14,6 +15,10 @@
 // $FlowFixMe[untyped-import]
 const {name} = require('./package.json');
 const {styleText} = require('node:util');
+const {major} = require('semver');
+
+const COMMUNITY_CLI_PACKAGE = '@react-native-community/cli';
+const MIN_SUPPORTED_CLI_MAJOR = 21;
 
 const deprecated = () => {
   throw new Error(
@@ -21,17 +26,29 @@ const deprecated = () => {
   );
 };
 
-function findCommunityCli(startDir /*: string */ = process.cwd()) {
+function findCommunityCli(/** @type {string} */ startDir = process.cwd()) {
   // With isolated node_modules (eg pnpm), we won't be able to find
   // `@react-native-community/cli` starting from the `react-native` directory.
   // Instead, we should use the project root, which we assume to be the cwd.
-  const options /*: {paths?: Array<string>, ...} */ = {paths: [startDir]};
-  const rncli = require.resolve('@react-native-community/cli', options);
+  /** @type {{paths?: Array<string>, ...}} */
+  const options = {paths: [startDir]};
+  const rncli = require.resolve(COMMUNITY_CLI_PACKAGE, options);
+  const manifestPath = require.resolve(
+    `${COMMUNITY_CLI_PACKAGE}/package.json`,
+    options,
+  );
+  // $FlowFixMe[unsupported-syntax]
+  const {version} = require(manifestPath);
+  if (major(version) < MIN_SUPPORTED_CLI_MAJOR) {
+    throw new Error(
+      `Refusing to use ${COMMUNITY_CLI_PACKAGE}, as the installed version is incompatible with this version of React Native. Please upgrade ${COMMUNITY_CLI_PACKAGE} dependencies to ${MIN_SUPPORTED_CLI_MAJOR}.x.x.`,
+    );
+  }
   // $FlowFixMe[unsupported-syntax]
   return require(rncli);
 }
 
-function isMissingCliDependency(error /*: Error */) {
+function isMissingCliDependency(/** @type {Error} */ error) {
   return (
     // $FlowFixMe[prop-missing]
     error.code === 'MODULE_NOT_FOUND' &&
@@ -39,17 +56,14 @@ function isMissingCliDependency(error /*: Error */) {
   );
 }
 
-let cli /*: Readonly<{
-  bin: string,
-  loadConfig: $FlowFixMe,
-  run: () => void
-}> */ = {
+/** @type {Readonly<{bin: string, loadConfig: $FlowFixMe, run: () => void}>} */
+let cli = {
   bin: '/dev/null',
   loadConfig: deprecated,
   run: deprecated,
 };
 
-function warnWithExplicitDependency(version /*: string */ = '*') {
+function warnWithExplicitDependency(/** @type {string} */ version = '*') {
   console.warn(`
 ${styleText('yellow', '⚠')}️ ${styleText(['dim'], 'react-native')} depends on ${styleText('dim', '@react-native-community/cli')} for cli commands. To fix update your ${styleText(['dim'], 'package.json')} to include:
 
@@ -70,9 +84,11 @@ function main() {
   } catch (e) {
     if (isMissingCliDependency(e)) {
       warnWithExplicitDependency();
-      process.exit(1);
+    } else {
+      console.error(String(e));
     }
-    throw e;
+    process.exitCode = 1;
+    return;
   }
 }
 

@@ -17,6 +17,7 @@ TEST(ScrollViewStateTest, defaultConstructor) {
   EXPECT_EQ(state.contentOffset.x, 0);
   EXPECT_EQ(state.contentOffset.y, 0);
   EXPECT_EQ(state.scrollAwayPaddingTop, 0);
+  EXPECT_EQ(state.scrollAwayPaddingBottom, 0);
   EXPECT_FALSE(state.disableViewCulling);
 }
 
@@ -90,5 +91,39 @@ TEST(ScrollViewStateTest, zeroSizeContentBoundingRect) {
   EXPECT_EQ(contentSize.width, 0.0f);
   EXPECT_EQ(contentSize.height, 0.0f);
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+TEST(ScrollViewStateTest, serializesScrollAwayPadding) {
+  ScrollViewState state;
+  state.scrollAwayPaddingTop = 12;
+  state.scrollAwayPaddingBottom = 34;
+
+  auto data = state.getDynamic();
+
+  EXPECT_EQ(data["scrollAwayPaddingTop"].asDouble(), 12);
+  EXPECT_EQ(data["scrollAwayPaddingBottom"].asDouble(), 34);
+}
+
+TEST(ScrollViewStateTest, keepsScrollAwayPaddingBottomFromPlatform) {
+  folly::dynamic data = folly::dynamic::object("contentOffsetLeft", 0.0)(
+      "contentOffsetTop", 50.0)("scrollAwayPaddingTop", 12.0)(
+      "scrollAwayPaddingBottom", 34.0);
+
+  ScrollViewState state(ScrollViewState{}, data);
+
+  EXPECT_EQ(state.scrollAwayPaddingTop, 12);
+  EXPECT_EQ(state.scrollAwayPaddingBottom, 34);
+  EXPECT_EQ(state.getDynamic()["scrollAwayPaddingBottom"].asDouble(), 34);
+}
+
+TEST(ScrollViewStateTest, defaultsMissingScrollAwayPaddingBottom) {
+  folly::dynamic data = folly::dynamic::object("contentOffsetLeft", 0.0)(
+      "contentOffsetTop", 0.0)("scrollAwayPaddingTop", 0.0);
+
+  ScrollViewState state(ScrollViewState{}, data);
+
+  EXPECT_EQ(state.scrollAwayPaddingBottom, 0);
+}
+#endif
 
 } // namespace facebook::react

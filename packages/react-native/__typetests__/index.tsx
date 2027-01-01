@@ -26,6 +26,7 @@ import {
   ActionSheetIOS,
   Alert,
   Animated,
+  AppRegistry,
   AppState,
   AppStateStatus,
   Appearance,
@@ -129,6 +130,12 @@ import {
   experimental_LayoutConformance as LayoutConformance,
   ViewProps,
 } from 'react-native';
+
+AppRegistry.registerComponent('WithRootConfig', () => View, {
+  onUncaughtError: () => {},
+  // @ts-expect-error Experimental renderer options are not part of RootConfig.
+  onDefaultTransitionIndicator: () => {},
+});
 
 declare module 'react-native' {
   interface NativeTypedModule {
@@ -444,6 +451,13 @@ class Welcome extends React.Component<
         (x: number, y: number, width: number, height: number) => {},
       );
     }
+  }
+
+  testTextLayout(textRef: React.ComponentRef<typeof Text> | null) {
+    const lines = textRef?.getTextLayout?.().lines ?? [];
+    const texts: ReadonlyArray<string> = lines.map(line => line.text);
+    const widths: ReadonlyArray<number> = lines.map(line => line.width);
+    return [texts, widths];
   }
 
   testFindNodeHandle() {
@@ -1464,6 +1478,12 @@ class AccessibilityTest extends React.Component {
   }
 }
 
+AccessibilityInfo.isShowBordersEnabled().then(isEnabled =>
+  console.log(`AccessibilityInfo.isShowBordersEnabled => ${isEnabled}`),
+);
+AccessibilityInfo.addEventListener('showBordersChanged', isEnabled =>
+  console.log(`AccessibilityInfo.showBordersChanged => ${isEnabled}`),
+);
 AccessibilityInfo.isBoldTextEnabled().then(isEnabled =>
   console.log(`AccessibilityInfo.isBoldTextEnabled => ${isEnabled}`),
 );

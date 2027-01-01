@@ -10,6 +10,7 @@
 #include <react/renderer/uimanager/primitives.h>
 
 #include "AndroidEventBeat.h"
+#include "JFabricUIManager.h"
 
 namespace facebook::react {
 
@@ -38,8 +39,8 @@ void AndroidEventBeat::request() const {
   if (!alreadyRequested) {
     // Notifies java side that an event will be dispatched (e.g. LayoutEvent)
     static auto onRequestEventBeat =
-        jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-            ->getMethod<void()>("onRequestEventBeat");
+        JFabricUIManager::javaClassStatic()->getMethod<void()>(
+            "onRequestEventBeat");
     onRequestEventBeat(javaUIManager_);
   }
 }

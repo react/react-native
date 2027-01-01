@@ -1,0 +1,48 @@
+# Test FlatList maintainVisibleContentPosition with removeClippedSubviews
+appId: ${APP_ID}
+tags:
+  - release-only
+---
+- launchApp
+- setOrientation: portrait
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: 'Components'
+- scrollUntilVisible:
+    element:
+      id: 'FlatList'
+    direction: DOWN
+    speed: 40
+- tapOn:
+    id: 'FlatList'
+- scrollUntilVisible:
+    element:
+      id: 'maintainVisibleContentPosition'
+    direction: DOWN
+    speed: 40
+- tapOn:
+    id: 'maintainVisibleContentPosition'
+- tapOn:
+    text: 'Clip: default'
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    text: 'ScrollToOffset 500'
+- waitForAnimationToEnd:
+    timeout: 2000
+- copyTextFrom:
+    id: 'scroll-offset-display'
+- evalScript: ${output.offsetBefore = parseInt(maestro.copiedText.split(":")[1].trim())}
+# 50 x 44px = 2200px
+- tapOn:
+    text: 'Add 50 items at top'
+- waitForAnimationToEnd:
+    timeout: 3000
+- copyTextFrom:
+    id: 'scroll-offset-display'
+- evalScript: ${output.offsetAfter = parseInt(maestro.copiedText.split(":")[1].trim())}
+- assertTrue: ${output.offsetAfter - output.offsetBefore >= 2190 && output.offsetAfter - output.offsetBefore <= 2210}
+# Not a blank list
+- assertVisible: '12'
+- tapOn:
+    text: 'Reset'

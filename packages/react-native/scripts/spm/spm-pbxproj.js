@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -18,7 +19,8 @@ const crypto = require('node:crypto');
  * security use — the hash only provides stable, collision-unlikely IDs — but
  * sha256 keeps static analysis (CodeQL weak-crypto) quiet.
  */
-function generateUUID(seed /*: string */) /*: string */ {
+/** @type {(seed: string) => string} */
+function generateUUID(seed) {
   return crypto
     .createHash('sha256')
     .update(seed)
@@ -28,13 +30,58 @@ function generateUUID(seed /*: string */) /*: string */ {
 }
 
 /**
- * Escapes a string for OpenStep plist format if needed.
+ * Escapes a string for OpenStep plist format if needed. A literal CR or tab in
+ * a quoted value is legal but Xcode rewrites it to its escape on the next save,
+ * planting a spurious diff in the user's repo — so escape those too (a plugin
+ * `script` with CRLF line endings is how one gets in).
  */
-function quoteIfNeeded(s /*: string */) /*: string */ {
+/** @type {(s: string) => string} */
+function quoteIfNeeded(s) {
   if (/^[a-zA-Z0-9._/]+$/.test(s)) {
     return s;
   }
-  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+  return `"${s
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t')}"`;
+}
+
+/**
+ * Normalize an UNTRUSTED label (a plugin's script-phase name, say) for use
+ * inside a pbxproj `/* … *​/` comment. Such a comment is purely cosmetic — Xcode
+ * regenerates it from the object's own fields — while the text AROUND it is
+ * scanned by delimiter, so every character that could be read as structure (or
+ * split the line) becomes a space, and runs of whitespace collapse:
+ * `findObjectByUuid` takes the first `{` after a UUID as that object's body,
+ * `removeArrayMembersByUuid` identifies a member line by its trailing comma, and
+ * `scanToClose` treats a `"` as opening a string. Stable (same input ⇒ same
+ * output), so re-syncing stays byte-identical. Returns '' when nothing survives;
+ * callers supply the fallback label.
+ *
+ * Comments RN writes to Xcode's OWN convention (`XCLocalSwiftPackageReference
+ * "build/xcframeworks"`, `<file> in Sources`) are NOT run through this: they are
+ * fixed strings, and normalizing them would rewrite bytes Xcode itself produces —
+ * a spurious diff in the user's repo on their next save.
+ */
+/** @type {(s: string) => string} */
+function commentSafe(s) {
+  return s
+    .replace(/[{}(),;="*/\s]/g, ' ')
+    .replace(/ +/g, ' ')
+    .trim();
+}
+
+/**
+ * Format the ` /* … *​/` suffix pbxproj writes after a UUID, omitted entirely for
+ * an empty label (an uncommented UUID is well-formed — Xcode writes those itself
+ * for unnamed groups). Labels that did not originate in this repo must already
+ * have been through `commentSafe`.
+ */
+/** @type {(comment: string | null | undefined) => string} */
+function uuidComment(comment) {
+  return comment != null && comment !== '' ? ` /* ${comment} */` : '';
 }
 
 /**
@@ -44,14 +91,16 @@ function quoteIfNeeded(s /*: string */) /*: string */ {
  * Xcode's own formatting. Used by the in-place injector to splice single
  * entries into an existing project.
  */
-function serializeEntry(
-  entry /*: {readonly uuid: string, readonly comment?: ?string, readonly fields: {readonly [string]: string}, ...} */,
-) /*: string */ {
-  const comment =
-    entry.comment != null && entry.comment !== ''
-      ? ` /* ${entry.comment} */`
-      : '';
-  let out = `\t\t${entry.uuid}${comment} = {`;
+/**
+ * @type {(entry: {
+ *   readonly uuid: string,
+ *   readonly comment?: string | null | undefined,
+ *   readonly fields: {readonly [key: string]: string},
+ *   ...
+ * }) => string}
+ */
+function serializeEntry(entry) {
+  let out = `\t\t${entry.uuid}${uuidComment(entry.comment)} = {`;
   const fieldKeys = Object.keys(entry.fields);
   if (
     fieldKeys.length <= 3 &&
@@ -88,16 +137,20 @@ function serializeEntry(
  * randomly-assigned 24-hex IDs. `salt` lets the caller re-derive on the
  * ~1-in-2^96 collision.
  */
-function namespacedUUID(
-  rootUUID /*: string */,
-  section /*: string */,
-  id /*: string */,
-  salt /*: string */ = '',
-) /*: string */ {
+/**
+ * @type {(
+ *   rootUUID: string,
+ *   section: string,
+ *   id: string,
+ *   salt?: string,
+ * ) => string}
+ */
+function namespacedUUID(rootUUID, section, id, salt = '') {
   return generateUUID(`${rootUUID}:spm${salt}:${section}:${id}`);
 }
 
-function escapeRegExp(s /*: string */) /*: string */ {
+/** @type {(s: string) => string} */
+function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
@@ -105,7 +158,8 @@ function escapeRegExp(s /*: string */) /*: string */ {
  * Given an index pointing at an opening `"`, return the index of the matching
  * closing `"` (honoring backslash escapes).
  */
-function scanString(text /*: string */, openIdx /*: number */) /*: number */ {
+/** @type {(text: string, openIdx: number) => number} */
+function scanString(text, openIdx) {
   for (let i = openIdx + 1; i < text.length; i++) {
     const c = text[i];
     if (c === '\\') {
@@ -124,7 +178,8 @@ function scanString(text /*: string */, openIdx /*: number */) /*: number */ {
  * matching close delimiter. Nesting counts both brace and paren forms; quoted
  * strings are skipped. Well-formed OpenStep never mismatches the two forms.
  */
-function scanToClose(text /*: string */, openIdx /*: number */) /*: number */ {
+/** @type {(text: string, openIdx: number) => number} */
+function scanToClose(text, openIdx) {
   let depth = 0;
   for (let i = openIdx; i < text.length; i++) {
     const c = text[i];
@@ -144,23 +199,17 @@ function scanToClose(text /*: string */, openIdx /*: number */) /*: number */ {
   throw new Error('pbxproj: unbalanced delimiters');
 }
 
-/*::
-type ObjectRange = {uuid: string, bodyOpen: number, bodyClose: number};
-// Any object whose body range is known — field accessors only need the body
-// bounds, so they accept the richer shapes callers carry (e.g. app targets
-// with a name, or buildSettings dicts) inexactly.
-type BodyRange = {bodyOpen: number, bodyClose: number, ...};
-type FieldRange = {matchStart: number, valueStart: number, value: string, tokenEnd: number};
-*/
-
 /**
  * Locate the object with the given 24-hex UUID. Returns the index of the body
  * `{` and its matching `}`. Matches both single-line and multi-line entries.
  */
-function findObjectByUuid(
-  text /*: string */,
-  uuid /*: string */,
-) /*: ObjectRange | null */ {
+/**
+ * @type {(
+ *   text: string,
+ *   uuid: string,
+ * ) => {uuid: string, bodyOpen: number, bodyClose: number} | null}
+ */
+function findObjectByUuid(text, uuid) {
   const m = new RegExp(`\\n\\t*${uuid}\\b[^\\n]*?= \\{`).exec(text);
   if (m == null) {
     return null;
@@ -176,11 +225,19 @@ function findObjectByUuid(
  * the `;`). Containers (`( … )` / `{ … }`) and quoted strings are matched as a
  * whole. Returns null when the key is absent.
  */
-function findField(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-) /*: FieldRange | null */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ * ) => {
+ *   matchStart: number,
+ *   valueStart: number,
+ *   value: string,
+ *   tokenEnd: number,
+ * } | null}
+ */
+function findField(text, obj, key) {
   const body = text.slice(obj.bodyOpen, obj.bodyClose);
   const m = new RegExp(`\\n\\t+${escapeRegExp(key)} = `).exec(body);
   if (m == null) {
@@ -206,10 +263,13 @@ function findField(
 }
 
 /** Locate the `/* Begin X section *​/ … /* End X section *​/` byte range. */
-function findSection(
-  text /*: string */,
-  name /*: string */,
-) /*: {begin: number, contentStart: number, end: number} | null */ {
+/**
+ * @type {(
+ *   text: string,
+ *   name: string,
+ * ) => {begin: number, contentStart: number, end: number} | null}
+ */
+function findSection(text, name) {
   const beginTag = `/* Begin ${name} section */`;
   const endTag = `/* End ${name} section */`;
   const begin = text.indexOf(beginTag);
@@ -221,7 +281,12 @@ function findSection(
 }
 
 /** The PBXProject root object (via the trailing `rootObject = <uuid>;`). */
-function findProjectObject(text /*: string */) /*: ObjectRange | null */ {
+/**
+ * @type {(
+ *   text: string,
+ * ) => {uuid: string, bodyOpen: number, bodyClose: number} | null}
+ */
+function findProjectObject(text) {
   const m = /\n\trootObject = ([0-9A-Fa-f]{24})/.exec(text);
   if (m == null) {
     return null;
@@ -229,19 +294,24 @@ function findProjectObject(text /*: string */) /*: ObjectRange | null */ {
   return findObjectByUuid(text, m[1]);
 }
 
+/** Visit every top-level object of a section, in file order. */
 /**
- * Every PBXNativeTarget whose productType is an application. Returns uuid +
- * name + body range for each. Used to pick the app target to inject into
- * (and to refuse on ambiguity).
+ * @type {(
+ *   text: string,
+ *   name: string,
+ *   fn: (obj: {
+ *     uuid: string,
+ *     comment: string | null | undefined,
+ *     bodyOpen: number,
+ *     bodyClose: number,
+ *   }) => void,
+ * ) => void}
  */
-function findApplicationTargets(
-  text /*: string */,
-) /*: Array<{uuid: string, name: string, bodyOpen: number, bodyClose: number}> */ {
-  const section = findSection(text, 'PBXNativeTarget');
+function forEachObjectInSection(text, name, fn) {
+  const section = findSection(text, name);
   if (section == null) {
-    return [];
+    return;
   }
-  const out = [];
   const re = /\n\t\t([0-9A-Fa-f]{24})(?: \/\* (.*?) \*\/)? = \{/g;
   re.lastIndex = section.contentStart;
   for (;;) {
@@ -249,31 +319,56 @@ function findApplicationTargets(
     if (m == null || m.index >= section.end) {
       break;
     }
-    const uuid = m[1];
-    const comment = m[2];
     const bodyOpen = text.indexOf('{', m.index);
     const bodyClose = scanToClose(text, bodyOpen);
-    const obj = {uuid, bodyOpen, bodyClose};
-    const productType = findField(text, obj, 'productType');
-    if (
-      productType != null &&
-      /com\.apple\.product-type\.application/.test(productType.value)
-    ) {
+    fn({uuid: m[1], comment: m[2], bodyOpen, bodyClose});
+    re.lastIndex = bodyClose;
+  }
+}
+
+/**
+ * Every PBXNativeTarget whose productType is an application. Returns uuid +
+ * name + body range for each. Used to pick the app target to inject into
+ * (and to refuse on ambiguity).
+ */
+/**
+ * @type {(text: string) => Array<{
+ *   uuid: string,
+ *   name: string,
+ *   bodyOpen: number,
+ *   bodyClose: number,
+ * }>}
+ */
+function findApplicationTargets(text) {
+  const out = [];
+  forEachObjectInSection(
+    text,
+    'PBXNativeTarget',
+    ({uuid, comment, bodyOpen, bodyClose}) => {
+      const obj = {uuid, bodyOpen, bodyClose};
+      const productType = findField(text, obj, 'productType');
+      if (
+        productType == null ||
+        !/com\.apple\.product-type\.application/.test(productType.value)
+      ) {
+        return;
+      }
       const nameField = findField(text, obj, 'name');
       const name =
         nameField != null
           ? nameField.value.replace(/^"|"$/g, '')
           : (comment ?? uuid);
       out.push({uuid, name, bodyOpen, bodyClose});
-    }
-    re.lastIndex = bodyClose;
-  }
+    },
+  );
   return out;
 }
 
 /** UUIDs already referenced inside a `( … )` array field value. */
-function uuidsInArray(value /*: string */) /*: Set<string> */ {
-  const found = new Set /*:: <string> */();
+/** @type {(value: string) => Set<string>} */
+function uuidsInArray(value) {
+  /** @type {Set<string>} */
+  const found = new Set();
   const re = /\b([0-9A-Fa-f]{24})\b/g;
   for (;;) {
     const m = re.exec(value);
@@ -290,10 +385,10 @@ function uuidsInArray(value /*: string */) /*: Set<string> */ {
  * top-level object, `\t\t\t\t` for a nested dict like buildSettings). Used so
  * inserted fields/members match the surrounding depth at any nesting level.
  */
-function detectFieldIndent(
-  text /*: string */,
-  obj /*: BodyRange */,
-) /*: string */ {
+/**
+ * @type {(text: string, obj: import('./spm-types').BodyRange) => string}
+ */
+function detectFieldIndent(text, obj) {
   const m = /\n(\t+)\S/.exec(text.slice(obj.bodyOpen, obj.bodyClose));
   return m != null ? m[1] : '\t\t\t';
 }
@@ -303,11 +398,10 @@ function detectFieldIndent(
  * serializeEntry, no surrounding newlines) into the named section — created
  * just before the close of the `objects` dict if the section is absent.
  */
-function insertObjectsIntoSection(
-  text /*: string */,
-  sectionName /*: string */,
-  entriesText /*: string */,
-) /*: string */ {
+/**
+ * @type {(text: string, sectionName: string, entriesText: string) => string}
+ */
+function insertObjectsIntoSection(text, sectionName, entriesText) {
   const section = findSection(text, sectionName);
   if (section != null) {
     return (
@@ -332,19 +426,32 @@ function insertObjectsIntoSection(
  * absent. `members` are `{uuid, comment}`. Indentation is derived from the
  * object so it works for top-level fields and nested dicts alike.
  */
-function addArrayMembers(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-  members /*: ReadonlyArray<{readonly uuid: string, readonly comment?: ?string, ...}> */,
-  options /*: {prepend?: boolean} */ = {},
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ *   members: ReadonlyArray<{
+ *     readonly uuid: string,
+ *     readonly comment?: string | null | undefined,
+ *     ...
+ *   }>,
+ *   options?: {prepend?: boolean},
+ * ) => string}
+ */
+function addArrayMembers(text, obj, key, members, options = {}) {
   const fieldIndent = detectFieldIndent(text, obj);
   const memberIndent = fieldIndent + '\t';
   const line = (
-    m /*: {readonly uuid: string, readonly comment?: ?string, ...} */,
-  ) =>
-    `${memberIndent}${m.uuid}${m.comment != null && m.comment !== '' ? ` /* ${m.comment} */` : ''},\n`;
+    /**
+     * @type {{
+     *   readonly uuid: string,
+     *   readonly comment?: string | null | undefined,
+     *   ...
+     * }}
+     */
+    m,
+  ) => `${memberIndent}${m.uuid}${uuidComment(m.comment)},\n`;
 
   const field = findField(text, obj, key);
   if (field != null) {
@@ -368,48 +475,111 @@ function addArrayMembers(
 }
 
 /**
+ * Indices of the `,` separators at an array's top level — a comma inside a
+ * quoted member (`"$(FOO),weird"`) separates nothing.
+ */
+/** @type {(inner: string) => Array<number>} */
+function topLevelCommas(inner) {
+  const out = [];
+  for (let i = 0; i < inner.length; i++) {
+    if (inner[i] === '"') {
+      i = scanString(inner, i);
+    } else if (inner[i] === ',') {
+      out.push(i);
+    }
+  }
+  return out;
+}
+
+/**
+ * The members of an array's inner text (what sits between its parens), trimmed
+ * and with empty slots — e.g. the one a trailing comma leaves — dropped. A bare
+ * scalar value parses as its own single member.
+ */
+/** @type {(inner: string) => Array<string>} */
+function arrayMembers(inner) {
+  const members = [];
+  let start = 0;
+  for (const comma of topLevelCommas(inner)) {
+    members.push(inner.slice(start, comma));
+    start = comma + 1;
+  }
+  members.push(inner.slice(start));
+  return members.map(m => m.trim()).filter(m => m !== '');
+}
+
+/**
  * Append raw string values to a `( … )` array build-setting (e.g.
  * OTHER_LDFLAGS), deduping by exact token. Creates the setting seeded with
  * `"$(inherited)"` when absent. Values must already be plist-quoted by caller.
  */
-function addArrayStringValues(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-  values /*: Array<string> */,
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ *   values: Array<string>,
+ * ) => string}
+ */
+function addArrayStringValues(text, obj, key, values) {
   const fieldIndent = detectFieldIndent(text, obj);
   const memberIndent = fieldIndent + '\t';
-  const arrayBlock = (members /*: Array<string> */) =>
+  const arrayBlock = (/** @type {Array<string>} */ members) =>
     `(\n${members.map(v => `${memberIndent}${v},\n`).join('')}${fieldIndent})`;
 
   const field = findField(text, obj, key);
   if (field != null) {
+    const isArray = field.value.trimStart().startsWith('(');
+    const openParen = isArray
+      ? field.valueStart + field.value.indexOf('(')
+      : -1;
+    const closeParen = isArray ? scanToClose(text, openParen) : -1;
+    const inner = isArray ? text.slice(openParen + 1, closeParen) : field.value;
     // Dedup by EXACT existing member, not substring — a substring check would
     // treat `"-ObjC"` as already present when only `"-ObjCFoo"` is there (and
-    // vice-versa). Parse the current members (array `( … )` or bare scalar).
-    const existingMembers = new Set(
-      field.value
-        .replace(/^\s*\(/, '')
-        .replace(/\)\s*$/, '')
-        .split(',')
-        .map(s => s.trim())
-        .filter(s => s.length > 0),
-    );
+    // vice-versa).
+    const existingMembers = new Set(arrayMembers(inner));
     const fresh = values.filter(v => !existingMembers.has(v));
     if (fresh.length === 0) {
       return text;
     }
-    if (field.value.trimStart().startsWith('(')) {
-      // Existing array — splice fresh members before the closing `)`.
-      const lineStart = text.lastIndexOf('\n', field.tokenEnd - 1) + 1;
-      const lines = fresh.map(v => `${memberIndent}${v},\n`).join('');
-      return text.slice(0, lineStart) + lines + text.slice(lineStart);
+    if (isArray) {
+      if (inner.includes('\n')) {
+        // Multi-line array — one member per line, before the closing `)`.
+        const lineStart = text.lastIndexOf('\n', closeParen) + 1;
+        const lines = fresh.map(v => `${memberIndent}${v},\n`).join('');
+        return text.slice(0, lineStart) + lines + text.slice(lineStart);
+      }
+      // One-line array (hand-edited projects, XcodeGen, Tuist) — splice the
+      // members in ahead of the `)`, in the separator style already there.
+      // Reformatting it multi-line instead would have to record the old shape
+      // to stay reversible on deinit.
+      const commas = topLevelCommas(inner);
+      const gapMatch =
+        commas.length > 0 ? /^[\t ]*/.exec(inner.slice(commas[0] + 1)) : null;
+      const gap = gapMatch != null ? gapMatch[0] : ' ';
+      const core = inner.replace(/[\t ]+$/, '');
+      const joined = fresh.join(`,${gap}`);
+      const insertion =
+        core === ''
+          ? joined
+          : core.endsWith(',')
+            ? `${gap}${joined},`
+            : `,${gap}${joined}`;
+      const at = openParen + 1 + core.length;
+      return text.slice(0, at) + insertion + text.slice(at);
     }
-    // Existing scalar — promote to an array preserving the prior value.
+    // Existing scalar — promote to an array preserving the prior value. Skip it
+    // when it IS the `"$(inherited)"` the array is seeded with (emitted twice),
+    // or when it is empty (a bare `,` is not a valid plist element). The seed
+    // test unquotes first: pbxproj accepts `$(inherited)` bare, and Xcode's own
+    // quoted form is the same value to the build system.
+    const prior = field.value.trim();
+    const carriesPrior =
+      prior !== '' && prior.replace(/^"(.*)"$/s, '$1') !== '$(inherited)';
     const replacement = arrayBlock([
       '"$(inherited)"',
-      field.value.trim(),
+      ...(carriesPrior ? [prior] : []),
       ...fresh,
     ]);
     return (
@@ -421,21 +591,29 @@ function addArrayStringValues(
 }
 
 /**
- * Add a scalar field after the object's `{` only when ABSENT (never clobbers a
- * value the user already set). Returns text unchanged if the key exists.
+ * Add a scalar field only when ABSENT (never clobbers a value the user already
+ * set). Returns text unchanged if the key exists. Lands right after the field
+ * named `after` when the object has one, else after the object's `{`.
  */
-function ensureScalarField(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-  value /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ *   value: string,
+ *   options?: {after?: string},
+ * ) => string}
+ */
+function ensureScalarField(text, obj, key, value, options = {}) {
   if (findField(text, obj, key) != null) {
     return text;
   }
   const fieldIndent = detectFieldIndent(text, obj);
   const block = `\n${fieldIndent}${key} = ${value};`;
-  return text.slice(0, obj.bodyOpen + 1) + block + text.slice(obj.bodyOpen + 1);
+  const anchor =
+    options.after != null ? findField(text, obj, options.after) : null;
+  const at = anchor != null ? anchor.tokenEnd + 1 : obj.bodyOpen + 1;
+  return text.slice(0, at) + block + text.slice(at);
 }
 
 /**
@@ -449,12 +627,15 @@ function ensureScalarField(
  * byte-identical output. Falls back to `ensureScalarField`'s append-after-`{`
  * behavior when the field is absent.
  */
-function setScalarField(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-  value /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ *   value: string,
+ * ) => string}
+ */
+function setScalarField(text, obj, key, value) {
   const field = findField(text, obj, key);
   if (field != null) {
     return text.slice(0, field.valueStart) + value + text.slice(field.tokenEnd);
@@ -464,17 +645,20 @@ function setScalarField(
 // ---------------------------------------------------------------------------
 // Surgical removal — the inverse of the additive helpers above. `deinit` uses
 // these to undo exactly what injection added, leaving every other byte (incl.
-// user edits made after injection) untouched. All are pure string transforms.
+// user edits made after injection) untouched. The exception is a scalar that
+// injection promoted to an array: reversing that rewrites the whole field (see
+// removeRecordedBuildSettings), so members added to it afterwards are lost.
+// That is not deinit-only — every re-sync reverts from the recorded baseline
+// before re-injecting, so an `spm update` discards them just the same.
+// All are pure string transforms.
 // ---------------------------------------------------------------------------
 
 /**
  * Remove the object whose UUID is `uuid` (its whole `\t\t<uuid> … = { … };`
  * entry, single- or multi-line). No-op when the object is absent.
  */
-function removeObjectByUuid(
-  text /*: string */,
-  uuid /*: string */,
-) /*: string */ {
+/** @type {(text: string, uuid: string) => string} */
+function removeObjectByUuid(text, uuid) {
   const obj = findObjectByUuid(text, uuid);
   if (obj == null) {
     return text;
@@ -495,12 +679,11 @@ function removeObjectByUuid(
  * `uuids` from every `( … )` list in the file (packageReferences,
  * packageProductDependencies, a Frameworks phase's `files`, buildPhases, …).
  * Only matches member lines (trailing comma), never the object-definition line
- * (which ends in `= {`), so it composes safely with removeObjectByUuid.
+ * (which ends in `= {`), so it composes safely with removeObjectByUuid — which
+ * holds because no comment can contain a comma (see commentSafe).
  */
-function removeArrayMembersByUuid(
-  text /*: string */,
-  uuids /*: ReadonlyArray<string> */,
-) /*: string */ {
+/** @type {(text: string, uuids: ReadonlyArray<string>) => string} */
+function removeArrayMembersByUuid(text, uuids) {
   let out = text;
   for (const uuid of uuids) {
     out = out.replace(
@@ -512,11 +695,14 @@ function removeArrayMembersByUuid(
 }
 
 /** Remove a whole `\n\t+key = value;` field from `obj`. No-op when absent. */
-function removeField(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ * ) => string}
+ */
+function removeField(text, obj, key) {
   const f = findField(text, obj, key);
   if (f == null) {
     return text;
@@ -526,23 +712,51 @@ function removeField(
 }
 
 /**
+ * Drop one member from an array field's value text. The patterns mirror the
+ * forms addArrayStringValues inserts, tried in the order that makes the span
+ * removed exactly the span it added: a line of its own (multi-line array), then
+ * after a comma, before a comma, or alone ahead of the `)` (the one-line
+ * shapes). Each is anchored on a delimiter, so a value that is merely a prefix
+ * of a longer member is never mistaken for it.
+ */
+/** @type {(region: string, value: string) => string} */
+function removeArrayMember(region, value) {
+  const v = escapeRegExp(value);
+  for (const pattern of [
+    `\\n[\\t ]*${v},`,
+    `,[\\t ]*${v}(?=[\\t ]*[,)])`,
+    `[\\t ]*${v},[\\t ]*`,
+    `[\\t ]*${v}(?=[\\t ]*\\))`,
+  ]) {
+    const shorter = region.replace(new RegExp(pattern), '');
+    if (shorter !== region) {
+      return shorter;
+    }
+  }
+  return region;
+}
+
+/**
  * Remove specific raw string members from an existing `( … )` array field
  * (inverse of addArrayStringValues' append branch). Leaves the field and any
  * other members in place. No-op when the field or a value is absent.
  */
-function removeArrayStringValues(
-  text /*: string */,
-  obj /*: BodyRange */,
-  key /*: string */,
-  values /*: ReadonlyArray<string> */,
-) /*: string */ {
+/**
+ * @type {(
+ *   text: string,
+ *   obj: import('./spm-types').BodyRange,
+ *   key: string,
+ *   values: ReadonlyArray<string>,
+ * ) => string}
+ */
+function removeArrayStringValues(text, obj, key, values) {
   const f = findField(text, obj, key);
   if (f == null) {
     return text;
   }
   let region = text.slice(f.valueStart, f.tokenEnd);
   for (const val of values) {
-    region = region.replace(new RegExp(`\\n[\\t ]*${escapeRegExp(val)},`), '');
+    region = removeArrayMember(region, val);
   }
   return text.slice(0, f.valueStart) + region + text.slice(f.tokenEnd);
 }
@@ -556,7 +770,8 @@ function removeArrayStringValues(
  * absent. PBXGroup bodies contain no nested braces, so `[^{}]` body matching is
  * safe.
  */
-function removeEmptyPodsGroup(text /*: string */) /*: string */ {
+/** @type {(text: string) => string} */
+function removeEmptyPodsGroup(text) {
   const m = /\n[\t ]*([0-9A-Fa-f]{24}) \/\* Pods \*\/ = \{[^{}]*?\};/.exec(
     text,
   );
@@ -589,7 +804,8 @@ function removeEmptyPodsGroup(text /*: string */) /*: string */ {
  * `removeEmptyPodsGroup`, `deinit` does not restore this removal — git is the
  * safety net.
  */
-function removeDanglingJavaScriptCoreRef(text /*: string */) /*: string */ {
+/** @type {(text: string) => string} */
+function removeDanglingJavaScriptCoreRef(text) {
   const re =
     /\n[\t ]*([0-9A-Fa-f]{24}) \/\* JavaScriptCore\.framework \*\/ = \{[^{}]*?\};/g;
   const uuidsToRemove = [];
@@ -628,6 +844,8 @@ module.exports = {
   namespacedUUID,
   serializeEntry,
   quoteIfNeeded,
+  commentSafe,
+  uuidComment,
   // Surgical-edit toolkit (in-place injection):
   scanString,
   scanToClose,
@@ -636,6 +854,7 @@ module.exports = {
   findSection,
   findProjectObject,
   findApplicationTargets,
+  forEachObjectInSection,
   uuidsInArray,
   detectFieldIndent,
   insertObjectsIntoSection,

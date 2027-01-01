@@ -1,8 +1,8 @@
-@generated SignedSource<<06b58bc7c9ba92605c093ab30f1bcad6>>
-Git revision: 571dc30a5de05c09d6734fd38f6a6c279d5d7ec2
+@generated SignedSource<<24758188e895e996e3c061d87340e736>>
+Git revision: a16b8c836ec15bca3a7c36ee2e2e91545a4e9b33
 Built with --nohooks: false
 Is local checkout: false
-Remote URL: https://github.com/facebook/react-native-devtools-frontend
+Remote URL: https://github.com/react/react-native-devtools-frontend
 Remote branch: main
 GN build args (overrides only): 
   is_official_build = true

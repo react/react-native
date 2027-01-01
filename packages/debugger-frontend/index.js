@@ -4,18 +4,15 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 const path = require('node:path');
 
-let frontEndPath /*:string */ = path.join(
-  __dirname,
-  'dist',
-  'third-party',
-  'front_end',
-);
+/** @type {string} */
+let frontEndPath = path.join(__dirname, 'dist', 'third-party', 'front_end');
 
 if (process.env.REACT_NATIVE_DEBUGGER_FRONTEND_PATH != null) {
   frontEndPath = process.env.REACT_NATIVE_DEBUGGER_FRONTEND_PATH;

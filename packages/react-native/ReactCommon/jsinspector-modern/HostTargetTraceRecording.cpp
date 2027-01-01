@@ -82,7 +82,7 @@ void HostTargetTraceRecording::recordFrameTimings(
       state_.has_value() &&
       "The state for this tracing session has not been initialized.");
 
-  frameTimings_.push(frameTimingSequence);
+  frameTimings_.push(std::move(frameTimingSequence));
 }
 
 } // namespace facebook::react::jsinspector_modern

@@ -32,20 +32,16 @@ template <typename T>
 static inline const T getFieldValue(
     const PropsParserContext& context,
     const RawValue& value,
+    const char* propName,
     const T& defaultValue) {
-  if (value.hasValue()) {
-    T res;
-    fromRawValue(context, value, res);
-    return res;
-  }
-
-  return defaultValue;
+  return convertRawPropValue<T>(context, value, propName, defaultValue);
 }
 
-#define REBUILD_FIELD_SWITCH_CASE2(field, setter, fieldName)             \
-  case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldName): {                        \
-    yogaStyle.setter(getFieldValue(context, value, ygDefaults.field())); \
-    return;                                                              \
+#define REBUILD_FIELD_SWITCH_CASE2(field, setter, fieldName)           \
+  case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldName): {                      \
+    yogaStyle.setter(                                                  \
+        getFieldValue(context, value, fieldName, ygDefaults.field())); \
+    return;                                                            \
   }
 
 #define REBUILD_FIELD_SWITCH_CASE_YSP(field, setter) \
@@ -54,7 +50,8 @@ static inline const T getFieldValue(
 #define REBUILD_YG_FIELD_SWITCH_CASE_INDEXED(field, setter, index, fieldName) \
   case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldName): {                             \
     yogaStyle.setter(                                                         \
-        index, getFieldValue(context, value, ygDefaults.field(index)));       \
+        index,                                                                \
+        getFieldValue(context, value, fieldName, ygDefaults.field(index)));   \
     return;                                                                   \
   }
 
@@ -118,7 +115,7 @@ void YogaStylableProps::setProp(
     RawPropsPropNameHash hash,
     const char* propName,
     const RawValue& value) {
-  static const auto ygDefaults = yoga::Style{};
+  static constinit const auto ygDefaults = yoga::Style{};
   static const auto defaults = YogaStylableProps{};
 
   Props::setProp(context, hash, propName, value);
@@ -173,6 +170,13 @@ void YogaStylableProps::setProp(
       RAW_SET_PROP_SWITCH_CASE(paddingBlock, "paddingBlock");
       RAW_SET_PROP_SWITCH_CASE(paddingBlockStart, "paddingBlockStart");
       RAW_SET_PROP_SWITCH_CASE(paddingBlockEnd, "paddingBlockEnd");
+      RAW_SET_PROP_SWITCH_CASE(borderBlockWidth, "borderBlockWidth");
+      RAW_SET_PROP_SWITCH_CASE(borderBlockStartWidth, "borderBlockStartWidth");
+      RAW_SET_PROP_SWITCH_CASE(borderBlockEndWidth, "borderBlockEndWidth");
+      RAW_SET_PROP_SWITCH_CASE(borderInlineWidth, "borderInlineWidth");
+      RAW_SET_PROP_SWITCH_CASE(
+          borderInlineStartWidth, "borderInlineStartWidth");
+      RAW_SET_PROP_SWITCH_CASE(borderInlineEndWidth, "borderInlineEndWidth");
   }
 }
 
@@ -511,6 +515,43 @@ void YogaStylableProps::convertRawPropAliases(
       rawProps,
       "paddingBlockEnd",
       sourceProps.paddingBlockEnd,
+      yoga::StyleLength::undefined());
+
+  borderBlockWidth = convertRawProp(
+      context,
+      rawProps,
+      "borderBlockWidth",
+      sourceProps.borderBlockWidth,
+      yoga::StyleLength::undefined());
+  borderBlockStartWidth = convertRawProp(
+      context,
+      rawProps,
+      "borderBlockStartWidth",
+      sourceProps.borderBlockStartWidth,
+      yoga::StyleLength::undefined());
+  borderBlockEndWidth = convertRawProp(
+      context,
+      rawProps,
+      "borderBlockEndWidth",
+      sourceProps.borderBlockEndWidth,
+      yoga::StyleLength::undefined());
+  borderInlineWidth = convertRawProp(
+      context,
+      rawProps,
+      "borderInlineWidth",
+      sourceProps.borderInlineWidth,
+      yoga::StyleLength::undefined());
+  borderInlineStartWidth = convertRawProp(
+      context,
+      rawProps,
+      "borderInlineStartWidth",
+      sourceProps.borderInlineStartWidth,
+      yoga::StyleLength::undefined());
+  borderInlineEndWidth = convertRawProp(
+      context,
+      rawProps,
+      "borderInlineEndWidth",
+      sourceProps.borderInlineEndWidth,
       yoga::StyleLength::undefined());
 }
 

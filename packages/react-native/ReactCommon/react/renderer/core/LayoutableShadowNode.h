@@ -7,17 +7,20 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
 #include <array>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <vector>
 
-#include <react/debug/react_native_assert.h>
+#include <React/Debug.h>
+#include <React/Graphics.h>
+#include <React/RendererDebug.h>
 #include <react/renderer/core/LayoutMetrics.h>
 #include <react/renderer/core/ShadowNode.h>
 #include <react/renderer/core/ShadowNodeFragment.h>
-#include <react/renderer/debug/DebugStringConvertible.h>
-#include <react/renderer/graphics/Transform.h>
 
 namespace facebook::react {
 
@@ -37,10 +40,39 @@ class LayoutableShadowNode : public ShadowNode {
 
   LayoutableShadowNode(const ShadowNode &sourceShadowNode, const ShadowNodeFragment &fragment);
 
+  /*
+   * Supplies transforms that take precedence over `getTransform()` when
+   * computing layout metrics or hit-testing. The committed ShadowTree does not
+   * know about transforms that were applied to the mounted views directly
+   * (e.g. by native-driven animations, which skip the commit), so the layout
+   * queries would otherwise disagree with what is on the screen. A provider
+   * returns `std::nullopt` for nodes it has no override for.
+   */
+  class TransformOverrideProvider {
+   public:
+    virtual ~TransformOverrideProvider() = default;
+    virtual std::optional<Transform> getTransformOverride(const LayoutableShadowNode &shadowNode) const = 0;
+  };
+
   struct LayoutInspectingPolicy {
     bool includeTransform{true};
     bool includeViewportOffset{false};
+    // Clip against every node with the FormsContentClip trait on the way up
+    // from the measured node.
     bool enableOverflowClipping{false};
+    // When enableOverflowClipping is true, also clip against the ancestor
+    // passed as the reference node. IntersectionObserver sets this false:
+    // the spec clips ancestors *until* the root, then intersects with the
+    // rootMargin-expanded root intersection rectangle.
+    bool clipSpecifiedAncestor{true};
+    // Optional source of transforms that override `getTransform()` of the
+    // inspected nodes (see `TransformOverrideProvider`). Not owned.
+    const TransformOverrideProvider *transformOverrideProvider{nullptr};
+    // When enableOverflowClipping is true, expand the clip rect of every
+    // scroll container ancestor (FormsScrollContainer) by these margins
+    // before clipping (not the measured node's own clip). Percentages resolve
+    // against each clip rect. This is IntersectionObserver's `scrollMargin`.
+    std::optional<EdgeMargins> clipMargin{};
   };
 
   using UnsharedList = std::vector<LayoutableShadowNode *>;
@@ -110,6 +142,11 @@ class LayoutableShadowNode : public ShadowNode {
    */
   LayoutMetrics getLayoutMetrics() const;
 
+  const LayoutableShadowNode *asLayoutable() const override
+  {
+    return this;
+  }
+
   /*
    * Returns a transform object that represents transformations that will/should
    * be applied on top of regular layout metrics by mounting layer.
@@ -137,7 +174,18 @@ class LayoutableShadowNode : public ShadowNode {
    * Returns the ShadowNode that is rendered at the Point received as a
    * parameter.
    */
-  static std::shared_ptr<const ShadowNode> findNodeAtPoint(const std::shared_ptr<const ShadowNode> &node, Point point);
+  static std::shared_ptr<const ShadowNode> findNodeAtPoint(
+      const std::shared_ptr<const ShadowNode> &node,
+      Point point,
+      const TransformOverrideProvider *transformOverrideProvider = nullptr);
+
+  /*
+   * Returns the transform of `shadowNode`, taking `transformOverrideProvider`
+   * (optional) into account.
+   */
+  static Transform resolveTransform(
+      const LayoutableShadowNode &shadowNode,
+      const TransformOverrideProvider *transformOverrideProvider);
 
   /*
    * Clean or Dirty layout state:
@@ -163,7 +211,7 @@ class LayoutableShadowNode : public ShadowNode {
 #pragma mark - DebugStringConvertible
 
 #if RN_DEBUG_STRING_CONVERTIBLE
-  SharedDebugStringConvertibleList getDebugProps() const;
+  SharedDebugStringConvertibleList getDebugProps() const override;
 #endif
 
   LayoutMetrics layoutMetrics_;

@@ -7,10 +7,17 @@
 
 #import <XCTest/XCTest.h>
 
+#import <chrono>
+#import <condition_variable>
+#import <memory>
+#import <mutex>
+
 #import <OCMock/OCMock.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTBundleManager.h>
+#import <React/RCTDefines.h>
 #import <React/RCTJavaScriptLoader.h>
+#import <React/RCTSurfacePresenter.h>
 #import <ReactCommon/RCTHermesInstance.h>
 #import <ReactCommon/RCTInstance.h>
 #import <ReactCommon/RCTTurboModule.h>
@@ -183,6 +190,11 @@ static void (^sOnInit)(void);
   RCTSource *emptySource = OCMClassMock([RCTSource class]);
   OCMStub([emptySource url]).andReturn([NSURL URLWithString:@"file:///empty.bundle"]);
   OCMStub([emptySource data]).andReturn([NSData data]);
+  OCMStub([_mockDelegate instance:[OCMArg any] resolveBundleURL:[OCMArg any]]).andDo(^(NSInvocation *invocation) {
+    __unsafe_unretained void (^completion)(NSURL *);
+    [invocation getArgument:&completion atIndex:3];
+    completion([NSURL URLWithString:@"file:///empty.bundle"]);
+  });
   OCMStub([_mockDelegate loadBundleAtURL:[OCMArg any] onProgress:[OCMArg any] onComplete:[OCMArg any]])
       .andDo(^(NSInvocation *invocation) {
         __unsafe_unretained RCTSourceLoadBlock onComplete;
@@ -240,5 +252,119 @@ static void (^sOnInit)(void);
       1u,
       @"FakeEagerModule -init must have fully returned before the JS bundle finishes loading");
 }
+
+- (void)testInvalidateDoesNotDeadlockWhenSuspendCallsIntoJS
+{
+  OCMStub([_mockDelegate unstableModulesRequiringMainQueueSetup]).andReturn(@[]);
+
+  RCTInstance *instance = [self makeInstance];
+  __weak RCTInstance *weakInstance = instance;
+
+  // Stands in for a surface observer that calls into JS while suspend stops surfaces.
+  id presenterMock = OCMPartialMock(instance.surfacePresenter);
+  OCMStub([(RCTSurfacePresenter *)presenterMock suspend]).andDo(^(NSInvocation *invocation) {
+    [weakInstance callFunctionOnJSModule:@"RCTLog" method:@"logIfNoNativeHook" args:@[]];
+    BOOL result = YES;
+    [invocation setReturnValue:&result];
+  });
+
+  // Invalidate off-main so a deadlock fails the wait instead of hanging the test runner.
+  XCTestExpectation *invalidated = [self expectationWithDescription:@"invalidate returned"];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    [instance invalidate];
+    [invalidated fulfill];
+  });
+  [self waitForExpectations:@[ invalidated ] timeout:5.0];
+
+  [presenterMock stopMocking];
+}
+
+#if RCT_DEV
+- (void)testOffMainStartDoesNotDeadlockOnDevMenuMainQueueSetup
+{
+  OCMStub([_mockDelegate unstableModulesRequiringMainQueueSetup]).andReturn(@[]);
+
+  _mockTMMDelegate = OCMProtocolMock(@protocol(RCTTurboModuleManagerDelegate));
+  OCMStub([_mockTMMDelegate getModuleClassFromName:nullptr]).ignoringNonObjectArgs().andDo(^(NSInvocation *invocation) {
+    const char *requestedName = nullptr;
+    [invocation getArgument:&requestedName atIndex:2];
+    Class result = (requestedName != nullptr && strcmp(requestedName, "DevMenu") == 0) ? [FakeEagerModule class] : Nil;
+    [invocation setReturnValue:&result];
+  });
+
+  RCTSource *emptySource = OCMClassMock([RCTSource class]);
+  OCMStub([emptySource url]).andReturn([NSURL URLWithString:@"file:///empty.bundle"]);
+  OCMStub([emptySource data]).andReturn([NSData data]);
+  OCMStub([_mockDelegate instance:[OCMArg any] resolveBundleURL:[OCMArg any]]).andDo(^(NSInvocation *invocation) {
+    __unsafe_unretained void (^completion)(NSURL *);
+    [invocation getArgument:&completion atIndex:3];
+    completion([NSURL URLWithString:@"file:///empty.bundle"]);
+  });
+  OCMStub([_mockDelegate loadBundleAtURL:[OCMArg any] onProgress:[OCMArg any] onComplete:[OCMArg any]])
+      .andDo(^(NSInvocation *invocation) {
+        __unsafe_unretained RCTSourceLoadBlock onComplete;
+        [invocation getArgument:&onComplete atIndex:4];
+        onComplete(nil, emptySource);
+      });
+
+  __block BOOL initializedOnMainThread = NO;
+  FakeEagerModule.onInit = ^{
+    initializedOnMainThread = [NSThread isMainThread];
+  };
+
+  XCTestExpectation *bundleLoaded = [self expectationWithDescription:@"RCTInstanceDidLoadBundle"];
+  __block NSUInteger initCountAtBundleLoad = 0;
+  _bundleLoadObserver = [[NSNotificationCenter defaultCenter]
+      addObserverForName:@"RCTInstanceDidLoadBundle"
+                  object:nil
+                   queue:nil
+              usingBlock:^(NSNotification *_) {
+                initCountAtBundleLoad = [FakeEagerModule.initCounts countForObject:FakeEagerModule.moduleName];
+                [bundleLoaded fulfill];
+              }];
+
+  // Block the main thread waiting for off-main instance construction to return,
+  // reproducing a host that holds a mutex across start while main waits on it.
+  struct WaitState {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done{false};
+  };
+  auto waitState = std::make_shared<WaitState>();
+  __block RCTInstance *instance = nil;
+  dispatch_queue_t offMainQueue = dispatch_queue_create(
+      "com.facebook.react.RCTInstanceTests.offMain",
+      dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+  dispatch_async(offMainQueue, ^{
+    instance = [self makeInstance];
+    {
+      std::lock_guard<std::mutex> lock(waitState->mutex);
+      waitState->done = true;
+    }
+    waitState->cv.notify_one();
+  });
+
+  bool createdInTime = false;
+  {
+    std::unique_lock<std::mutex> lock(waitState->mutex);
+    createdInTime = waitState->cv.wait_for(lock, std::chrono::seconds(5), [&] { return waitState->done; });
+  }
+  // XCTest assertion macros expand to C varargs calls and catch-by-value handlers.
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,misc-throw-by-value-catch-by-reference)
+  XCTAssertTrue(createdInTime, @"Off-main RCTInstance init deadlocked waiting for main-queue RCTDevMenu setup");
+
+  if (!createdInTime) {
+    return;
+  }
+
+  [self waitForExpectations:@[ bundleLoaded ] timeout:10.0];
+  [instance invalidate];
+
+  XCTAssertTrue(initializedOnMainThread, @"RCTDevMenu must still be initialized on the main thread");
+  XCTAssertEqual(
+      initCountAtBundleLoad, 1u, @"RCTDevMenu must finish initializing before the JS bundle finishes loading");
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg,misc-throw-by-value-catch-by-reference)
+}
+#endif // RCT_DEV
 
 @end

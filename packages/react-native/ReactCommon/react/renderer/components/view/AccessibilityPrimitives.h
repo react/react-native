@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
 #include <cinttypes>
 #include <optional>
 #include <string>
@@ -58,11 +60,16 @@ inline static bool operator==(const AccessibilityAction &lhs, const Accessibilit
 
 struct AccessibilityState {
   bool disabled{false};
-  bool selected{false};
+  std::optional<bool> selected{std::nullopt};
   bool busy{false};
   std::optional<bool> expanded{std::nullopt};
   enum CheckedState { Unchecked, Checked, Mixed, None };
   CheckedState checked{CheckedState::None};
+
+  bool isMeaningful() const
+  {
+    return disabled || selected.has_value() || expanded.has_value() || checked == Checked || checked == Unchecked;
+  }
 };
 
 constexpr bool operator==(const AccessibilityState &lhs, const AccessibilityState &rhs)

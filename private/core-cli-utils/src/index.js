@@ -4,13 +4,15 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
-/*::
-export type {Task} from './private/types';
-*/
+/**
+ * @template [R=unknown]
+ * @typedef {import('./private/types').Task<R>} Task
+ */
 
 const {tasks: android} = require('./private/android.js');
 const {tasks: app} = require('./private/app.js');

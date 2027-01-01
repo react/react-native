@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -18,7 +19,8 @@ const {
   readPkgJsonInDirectory,
 } = require('./utils');
 
-function generateFBReactNativeSpecIOS(projectRoot /*: string */) /*: void*/ {
+/** @type {(projectRoot: string) => void} */
+function generateFBReactNativeSpecIOS(projectRoot) {
   const platform = 'ios';
   buildCodegenIfNeeded();
   const pkgJson = readPkgJsonInDirectory(projectRoot);

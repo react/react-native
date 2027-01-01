@@ -21,7 +21,7 @@ function getClassSignature(ossReleaseStage: OSSReleaseStageValue): string {
   if (ossReleaseStage === 'experimental') {
     return 'ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android : ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android()';
   } else if (ossReleaseStage === 'canary') {
-    return 'ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android : ReactNativeFeatureFlagsDefaults()';
+    return 'ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android : ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android()';
   }
 
   return 'ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android : ReactNativeFeatureFlagsProvider';

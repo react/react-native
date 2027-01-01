@@ -330,6 +330,95 @@ describe('LogBox', () => {
     expect(LogBoxData.addException).not.toHaveBeenCalled();
   });
 
+  it('does not prevent default on exception listener after uninstalling and registers once across reinstalls', () => {
+    const previousRegister = global.RN$registerExceptionListener;
+    const previousIsRuntimeReady = global.RN$isRuntimeReady;
+    const listeners: Array<(error: $FlowFixMe) => void> = [];
+    global.RN$registerExceptionListener = jest.fn(listener => {
+      listeners.push(listener);
+    });
+    global.RN$isRuntimeReady = () => true;
+
+    try {
+      jest.isolateModules(() => {
+        const IsolatedLogBoxData = require('../Data/LogBoxData');
+        const IsolatedLogBox = require('../LogBox').default;
+        jest.spyOn(IsolatedLogBoxData, 'addException');
+
+        IsolatedLogBox.install();
+        expect(global.RN$registerExceptionListener).toHaveBeenCalledTimes(1);
+
+        const errorWhileInstalled = {
+          message: 'Installed error',
+          originalMessage: null,
+          name: 'Error',
+          componentStack: null,
+          stack: [],
+          id: 1,
+          isFatal: true,
+          isComponentError: false,
+          preventDefault: jest.fn(),
+        };
+        listeners.forEach(listener => listener(errorWhileInstalled));
+        expect(errorWhileInstalled.preventDefault).toHaveBeenCalledTimes(1);
+        expect(IsolatedLogBoxData.addException).toHaveBeenCalledTimes(1);
+
+        IsolatedLogBox.uninstall();
+
+        const errorWhileUninstalled = {
+          ...errorWhileInstalled,
+          id: 2,
+          preventDefault: jest.fn(),
+        };
+        listeners.forEach(listener => listener(errorWhileUninstalled));
+        expect(errorWhileUninstalled.preventDefault).not.toHaveBeenCalled();
+        expect(IsolatedLogBoxData.addException).toHaveBeenCalledTimes(1);
+
+        IsolatedLogBox.install();
+        expect(global.RN$registerExceptionListener).toHaveBeenCalledTimes(1);
+
+        const errorAfterReinstall = {
+          ...errorWhileInstalled,
+          id: 3,
+          preventDefault: jest.fn(),
+        };
+        listeners.forEach(listener => listener(errorAfterReinstall));
+        expect(errorAfterReinstall.preventDefault).toHaveBeenCalledTimes(1);
+        expect(IsolatedLogBoxData.addException).toHaveBeenCalledTimes(2);
+
+        IsolatedLogBox.uninstall();
+      });
+    } finally {
+      global.RN$registerExceptionListener = previousRegister;
+      global.RN$isRuntimeReady = previousIsRuntimeReady;
+    }
+  });
+
+  it('forwards RCTLog warnings to console.warn without adding logs after uninstalling', () => {
+    const previousNativeLoggingHook = global.nativeLoggingHook;
+    const consoleWarn = console.warn;
+    global.nativeLoggingHook = jest.fn();
+
+    try {
+      jest.isolateModules(() => {
+        const IsolatedLogBoxData = require('../Data/LogBoxData');
+        const IsolatedLogBox = require('../LogBox').default;
+        const IsolatedRCTLog = require('../../Utilities/RCTLog').default;
+        jest.spyOn(IsolatedLogBoxData, 'addLog');
+
+        IsolatedLogBox.install();
+        IsolatedLogBox.uninstall();
+
+        IsolatedRCTLog.logIfNoNativeHook('warn', 'Native warning');
+
+        expect(IsolatedLogBoxData.addLog).not.toHaveBeenCalled();
+        expect(consoleWarn).toHaveBeenCalledWith('Native warning');
+      });
+    } finally {
+      global.nativeLoggingHook = previousNativeLoggingHook;
+    }
+  });
+
   it('preserves decorations of console.error after installing/uninstalling', () => {
     const consoleError = console.error;
 

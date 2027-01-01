@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -20,49 +21,59 @@ const execFile = require('node:util').promisify(
 );
 const signedsource = require('signedsource');
 
-/*::
-export type DotSlashHttpProvider = {
-  type?: 'http',
-  url: string,
-};
+/**
+ * @typedef {{
+ *   type?: 'http',
+ *   url: string,
+ * }} DotSlashHttpProvider
+ */
+/**
+ * @typedef {DotSlashHttpProvider | {
+ *   type: 'github-release',
+ *   repo: string,
+ *   tag: string,
+ *   name: string,
+ * }} DotSlashProvider
+ */
+/**
+ * @typedef {{
+ *   providers: DotSlashProvider[],
+ *   hash: 'blake3' | 'sha256',
+ *   digest: string,
+ *   size: number,
+ *   format?: string,
+ *   ...
+ * }} DotSlashPlatformSpec
+ */
+/**
+ * @typedef {Readonly<{
+ *   size: number,
+ *   hash: 'blake3' | 'sha256',
+ *   digest: string,
+ *   ...
+ * }>} DotSlashArtifactInfo
+ */
+/**
+ * @typedef {{
+ *   tabSize?: number,
+ *   insertSpaces?: boolean,
+ *   eol?: string,
+ * }} JSONCFormattingOptions
+ */
+/**
+ * @typedef {(
+ *   providers: ReadonlyArray<DotSlashProvider>,
+ *   suggestedFilename: string,
+ *   artifactInfo: DotSlashArtifactInfo,
+ * ) =>
+ *   | ReadonlyArray<DotSlashProvider>
+ *   | null
+ *   | void
+ *   | Promise<ReadonlyArray<DotSlashProvider> | null | void>} DotSlashProvidersTransformFn
+ */
 
-export type DotSlashProvider = DotSlashHttpProvider | {
-  type: 'github-release',
-  repo: string,
-  tag: string,
-  name: string,
-};
-
-type DotSlashPlatformSpec = {
-  providers: DotSlashProvider[],
-  hash: 'blake3' | 'sha256',
-  digest: string,
-  size: number,
-  format?: string,
-  ...
-};
-
-export type DotSlashArtifactInfo = Readonly<{
-  size: number,
-  hash: 'blake3' | 'sha256',
-  digest: string,
-  ...
-}>;
-
-type JSONCFormattingOptions = {
-  tabSize?: number,
-  insertSpaces?: boolean,
-  eol?: string,
-};
-
-type DotSlashProvidersTransformFn = (
-  providers: ReadonlyArray<DotSlashProvider>,
-  suggestedFilename: string,
-  artifactInfo: DotSlashArtifactInfo,
-) => ?ReadonlyArray<DotSlashProvider> | Promise<?ReadonlyArray<DotSlashProvider>>;
-*/
-
-const DEFAULT_FORMATTING_OPTIONS /*: Readonly<JSONCFormattingOptions> */ = {
+/** @type {Readonly<{tabSize?: number, insertSpaces?: boolean, eol?: string}>} */
+const DEFAULT_FORMATTING_OPTIONS = {
   tabSize: 4,
   insertSpaces: true,
   eol: '\n',
@@ -73,12 +84,18 @@ const DEFAULT_FORMATTING_OPTIONS /*: Readonly<JSONCFormattingOptions> */ = {
  * The callback can return a new providers array to update the file.
  * The function will preserve formatting and comments in the file (except any comments
  * that are within the providers array).
+ *
+ * @type {(
+ *   filename: string,
+ *   transformProviders: DotSlashProvidersTransformFn,
+ *   formattingOptions?: Readonly<JSONCFormattingOptions>,
+ * ) => Promise<void>}
  */
 async function processDotSlashFileInPlace(
-  filename /*: string */,
-  transformProviders /*: DotSlashProvidersTransformFn */,
-  formattingOptions /*: Readonly<JSONCFormattingOptions> */ = DEFAULT_FORMATTING_OPTIONS,
-) /*: Promise<void> */ {
+  filename,
+  transformProviders,
+  formattingOptions = DEFAULT_FORMATTING_OPTIONS,
+) {
   // Validate the file using `dotslash` itself so we can be reasonably sure that it conforms
   // to the expected format.
   await validateAndParseDotSlashFile(filename);
@@ -88,9 +105,9 @@ async function processDotSlashFileInPlace(
     splitShebangFromContents(originalContents);
   const json = parse(originalContentsJson);
   let intermediateContentsJson = originalContentsJson;
-  for (const [platform, platformSpec] of Object.entries(json.platforms) /*::
-   as ReadonlyArray<[string, DotSlashPlatformSpec]>
-  */) {
+  /** @type {ReadonlyArray<[string, DotSlashPlatformSpec]>} */
+  const platformEntries = Object.entries(json.platforms);
+  for (const [platform, platformSpec] of platformEntries) {
     const providers = platformSpec.providers;
     const suggestedFilename =
       `${sanitizeFileNameComponent(json.name)}-${platform}` +
@@ -121,15 +138,13 @@ async function processDotSlashFileInPlace(
   }
 }
 
-function sanitizeFileNameComponent(
-  fileNameComponent /*: string */,
-) /*: string */ {
+/** @type {(fileNameComponent: string) => string} */
+function sanitizeFileNameComponent(fileNameComponent) {
   return fileNameComponent.replace(/[^a-zA-Z0-9.]/g, '.');
 }
 
-function splitShebangFromContents(
-  contents /*: string */,
-) /*: [string, string] */ {
+/** @type {(contents: string) => [string, string]} */
+function splitShebangFromContents(contents) {
   const shebangMatch = contents.match(/^#!.*\n/);
   const shebang = shebangMatch ? shebangMatch[0] : '';
   const contentsWithoutShebang = shebang
@@ -143,20 +158,20 @@ function splitShebangFromContents(
  * Throws an error if the file is not valid.
  *
  * See https://dotslash-cli.com/docs/dotslash-file/
+ *
+ * @type {(filename: string) => unknown}
  */
-async function validateAndParseDotSlashFile(
-  filename /*: string */,
-) /*: unknown */ {
+async function validateAndParseDotSlashFile(filename) {
   const {stdout} = await execFile(dotslash, ['--', 'parse', filename]);
   return JSON.parse(stdout);
 }
 
 /**
  * Re-sign a file previously signed with `signedsource`. Use with caution.
+ *
+ * @type {(filename: string) => Promise<void>}
  */
-async function dangerouslyResignGeneratedFile(
-  filename /*: string */,
-) /*: Promise<void> */ {
+async function dangerouslyResignGeneratedFile(filename) {
   const GENERATED = '@' + 'generated';
   const PATTERN = new RegExp(`${GENERATED} (?:SignedSource<<([a-f0-9]{32})>>)`);
   const originalContents = await fs.readFile(filename, 'utf-8');
@@ -171,11 +186,10 @@ async function dangerouslyResignGeneratedFile(
  * Checks that the given buffer matches the given hash and size. This is
  * equivalent to the validation that DotSlash performs after fetching a blob
  * and before extracting/executing it.
+ *
+ * @type {(data: Buffer, artifactInfo: DotSlashArtifactInfo) => Promise<void>}
  */
-async function validateDotSlashArtifactData(
-  data /*: Buffer */,
-  artifactInfo /*: DotSlashArtifactInfo */,
-) /*: Promise<void> */ {
+async function validateDotSlashArtifactData(data, artifactInfo) {
   const {digest: expectedDigest, hash, size} = artifactInfo;
   if (data.length !== size) {
     throw new Error(`size mismatch: expected ${size}, got ${data.length}`);
@@ -200,9 +214,8 @@ async function validateDotSlashArtifactData(
   }
 }
 
-function isHttpProvider(
-  provider /*: DotSlashProvider */,
-) /*: implies provider is DotSlashHttpProvider */ {
+/** @type {(provider: DotSlashProvider) => implies provider is DotSlashHttpProvider} */
+function isHttpProvider(provider) {
   return provider.type === 'http' || provider.type == null;
 }
 

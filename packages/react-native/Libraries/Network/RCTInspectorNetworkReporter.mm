@@ -13,6 +13,8 @@
 #import <React/RCTUtils.h>
 #import <react/networking/NetworkReporter.h>
 
+#include <mutex>
+
 using namespace facebook::react;
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
@@ -22,7 +24,7 @@ Headers convertNSDictionaryToHeaders(const NSDictionary<NSString *, NSString *> 
 {
   Headers responseHeaders;
   for (NSString *key in headers) {
-    responseHeaders[[key UTF8String]] = [headers[key] UTF8String];
+    responseHeaders[RCTStringFromNSString(key)] = RCTStringFromNSString(headers[key]);
   }
   return responseHeaders;
 }
@@ -55,7 +57,7 @@ std::string convertRequestBodyToStringTruncated(NSURLRequest *request)
     return "[Preview unavailable]";
   }
 
-  auto body = std::string([bodyString UTF8String]);
+  auto body = RCTStringFromNSString(bodyString);
 
   if (bytesToRead < bodyLength) {
     body +=
@@ -72,6 +74,8 @@ std::string convertRequestBodyToStringTruncated(NSURLRequest *request)
 
 // Dictionary to buffer incremental response bodies (CDP debugging active only)
 static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers = nil;
+// Reporters can call from different threads, so every access to responseBuffers holds this
+static std::mutex responseBuffersMutex;
 
 #endif
 
@@ -82,16 +86,42 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
                    request:(NSURLRequest *)request
          encodedDataLength:(int)encodedDataLength
 {
+  [self reportRequestStart:requestId request:request encodedDataLength:encodedDataLength redirectResponse:nil];
+}
+
++ (void)reportRequestStart:(NSString *)requestId
+                   request:(NSURLRequest *)request
+         encodedDataLength:(int)encodedDataLength
+          redirectResponse:(NSHTTPURLResponse *)redirectResponse
+{
   RequestInfo requestInfo;
-  requestInfo.url = [request.URL absoluteString].UTF8String;
-  requestInfo.httpMethod = [request.HTTPMethod UTF8String];
+  requestInfo.url = RCTStringFromNSString(request.URL.absoluteString);
+  requestInfo.httpMethod = RCTStringFromNSString(request.HTTPMethod);
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
   // Debug build: Process additional request info for CDP reporting
   requestInfo.headers = convertNSDictionaryToHeaders(request.allHTTPHeaderFields);
   requestInfo.httpBody = convertRequestBodyToStringTruncated(request);
 #endif
 
-  NetworkReporter::getInstance().reportRequestStart(requestId.UTF8String, requestInfo, encodedDataLength, std::nullopt);
+  std::optional<ResponseInfo> redirectResponseInfo;
+  if (redirectResponse != nil) {
+    ResponseInfo responseInfo;
+    responseInfo.url = RCTStringFromNSString(redirectResponse.URL.absoluteString);
+    responseInfo.statusCode = static_cast<uint16_t>(redirectResponse.statusCode);
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
+    responseInfo.headers =
+        convertNSDictionaryToHeaders((NSDictionary<NSString *, NSString *> *)redirectResponse.allHeaderFields);
+#endif
+    redirectResponseInfo = std::move(responseInfo);
+  }
+
+  NetworkReporter::getInstance().reportRequestStart(
+      RCTStringFromNSString(requestId), requestInfo, encodedDataLength, redirectResponseInfo);
+}
+
++ (void)reportServedFromCache:(NSString *)requestId
+{
+  NetworkReporter::getInstance().reportServedFromCache(RCTStringFromNSString(requestId));
 }
 
 + (void)reportConnectionTiming:(NSString *)requestId request:(NSURLRequest *)request
@@ -103,7 +133,7 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
   headersMap = convertNSDictionaryToHeaders(request.allHTTPHeaderFields);
 #endif
 
-  NetworkReporter::getInstance().reportConnectionTiming(requestId.UTF8String, headersMap);
+  NetworkReporter::getInstance().reportConnectionTiming(RCTStringFromNSString(requestId), headersMap);
 }
 
 + (void)reportResponseStart:(NSString *)requestId
@@ -112,7 +142,7 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
                     headers:(NSDictionary<NSString *, NSString *> *)headers
 {
   ResponseInfo responseInfo;
-  responseInfo.url = response.URL.absoluteString.UTF8String;
+  responseInfo.url = RCTStringFromNSString(response.URL.absoluteString);
   responseInfo.statusCode = statusCode;
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
@@ -121,39 +151,42 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
 #endif
 
   NetworkReporter::getInstance().reportResponseStart(
-      requestId.UTF8String, responseInfo, response.expectedContentLength);
+      RCTStringFromNSString(requestId), responseInfo, response.expectedContentLength);
 }
 
 + (void)reportDataReceived:(NSString *)requestId data:(NSData *)data
 {
-  NetworkReporter::getInstance().reportDataReceived(requestId.UTF8String, (int)data.length, std::nullopt);
+  NetworkReporter::getInstance().reportDataReceived(RCTStringFromNSString(requestId), (int)data.length, std::nullopt);
 }
 
 + (void)reportResponseEnd:(NSString *)requestId encodedDataLength:(int)encodedDataLength
 {
-  NetworkReporter::getInstance().reportResponseEnd(requestId.UTF8String, encodedDataLength);
+  NetworkReporter::getInstance().reportResponseEnd(RCTStringFromNSString(requestId), encodedDataLength);
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
   // Debug build: Check for buffered response body and flush to NetworkReporter
-  if (responseBuffers != nullptr) {
-    NSMutableString *buffer = responseBuffers[requestId];
-    if (buffer != nullptr) {
-      if (buffer.length > 0) {
-        NetworkReporter::getInstance().storeResponseBody(
-            requestId.UTF8String, RCTStringViewFromNSString(buffer), false);
-      }
+  NSMutableString *buffer = nil;
+  {
+    std::lock_guard<std::mutex> lock(responseBuffersMutex);
+    if (responseBuffers != nullptr) {
+      buffer = responseBuffers[requestId];
       [responseBuffers removeObjectForKey:requestId];
     }
+  }
+  if (buffer.length > 0) {
+    NetworkReporter::getInstance().storeResponseBody(
+        RCTStringFromNSString(requestId), RCTStringViewFromNSString(buffer), false);
   }
 #endif
 }
 
-+ (void)reportRequestFailed:(NSString *)requestId cancelled:(bool)cancelled
++ (void)reportRequestFailed:(NSString *)requestId cancelled:(BOOL)cancelled
 {
-  NetworkReporter::getInstance().reportRequestFailed(requestId.UTF8String, cancelled);
+  NetworkReporter::getInstance().reportRequestFailed(RCTStringFromNSString(requestId), cancelled);
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED
   // Debug build: Clear buffer for request
+  std::lock_guard<std::mutex> lock(responseBuffersMutex);
   if (responseBuffers != nullptr) {
     [responseBuffers removeObjectForKey:requestId];
   }
@@ -174,7 +207,7 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
       NSString *encodedString = [(NSData *)data base64EncodedStringWithOptions:0];
       if (encodedString != nullptr) {
         networkReporter.storeResponseBody(
-            requestId.UTF8String, RCTStringViewFromNSString(encodedString), base64Encoded);
+            RCTStringFromNSString(requestId), RCTStringViewFromNSString(encodedString), base64Encoded);
       } else {
         RCTLogWarn(@"Failed to encode response data for request %@", requestId);
       }
@@ -182,8 +215,21 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
       RCTLogWarn(@"Exception while encoding response data: %@", exception.reason);
     }
   } else if ([data isKindOfClass:[NSString class]] && [(NSString *)data length] > 0) {
-    networkReporter.storeResponseBody(requestId.UTF8String, RCTStringViewFromNSString((NSString *)data), base64Encoded);
+    networkReporter.storeResponseBody(
+        RCTStringFromNSString(requestId), RCTStringViewFromNSString((NSString *)data), base64Encoded);
   }
+#endif
+}
+
++ (void)maybeStoreResponseBody:(NSString *)requestId body:(NSString *)body
+{
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
+  auto &networkReporter = NetworkReporter::getInstance();
+  if (!networkReporter.isDebuggingEnabled() || body.length == 0) {
+    return;
+  }
+
+  networkReporter.storeResponseBody(RCTStringFromNSString(requestId), RCTStringViewFromNSString(body), false);
 #endif
 }
 
@@ -196,6 +242,7 @@ static const NSMutableDictionary<NSString *, NSMutableString *> *responseBuffers
     return;
   }
 
+  std::lock_guard<std::mutex> lock(responseBuffersMutex);
   if (responseBuffers == nullptr) {
     responseBuffers = [NSMutableDictionary dictionary];
   }

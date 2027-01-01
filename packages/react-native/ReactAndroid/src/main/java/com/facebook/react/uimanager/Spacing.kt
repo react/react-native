@@ -71,7 +71,10 @@ public class Spacing(private val defaultValue: Float, private val spacing: Float
                 spacingType == END ||
                 spacingType == BLOCK ||
                 spacingType == BLOCK_END ||
-                spacingType == BLOCK_START
+                spacingType == BLOCK_START ||
+                spacingType == INLINE ||
+                spacingType == INLINE_END ||
+                spacingType == INLINE_START
         ) {
           YogaConstants.UNDEFINED
         } else {
@@ -169,23 +172,39 @@ public class Spacing(private val defaultValue: Float, private val spacing: Float
     /** Spacing type that represents the block start direction (top). E.g. `marginBlockStart`. */
     public const val BLOCK_START: Int = 11
 
-    private val flagsMap = intArrayOf(
-        1, /*LEFT*/
-        2, /*TOP*/
-        4, /*RIGHT*/
-        8, /*BOTTOM*/
-        16, /*START*/
-        32, /*END*/
-        64, /*HORIZONTAL*/
-        128, /*VERTICAL*/
-        256, /*ALL*/
-        512, /*BLOCK*/
-        1024, /*BLOCK_END*/
-        2048,
-    )
+    /** Spacing type that represents inline directions (start, end). E.g. `marginInline`. */
+    public const val INLINE: Int = 12
+
+    /** Spacing type that represents the inline end direction. E.g. `marginInlineEnd`. */
+    public const val INLINE_END: Int = 13
+
+    /** Spacing type that represents the inline start direction. E.g. `marginInlineStart`. */
+    public const val INLINE_START: Int = 14
+
+    private val flagsMap =
+        intArrayOf(
+            1, /*LEFT*/
+            2, /*TOP*/
+            4, /*RIGHT*/
+            8, /*BOTTOM*/
+            16, /*START*/
+            32, /*END*/
+            64, /*HORIZONTAL*/
+            128, /*VERTICAL*/
+            256, /*ALL*/
+            512, /*BLOCK*/
+            1024, /*BLOCK_END*/
+            2048,
+            4096, /*INLINE*/
+            8192, /*INLINE_END*/
+            16384, /*INLINE_START*/
+        )
 
     private fun newFullSpacingArray(): FloatArray {
       return floatArrayOf(
+          YogaConstants.UNDEFINED,
+          YogaConstants.UNDEFINED,
+          YogaConstants.UNDEFINED,
           YogaConstants.UNDEFINED,
           YogaConstants.UNDEFINED,
           YogaConstants.UNDEFINED,

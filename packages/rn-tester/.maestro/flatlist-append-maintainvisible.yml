@@ -1,6 +1,8 @@
 # Test FlatList maintainVisibleContentPosition with append (baseline)
 # Appending items should NOT affect scroll offset (delta ~0)
 appId: ${APP_ID}
+tags:
+  - release-only
 ---
 - launchApp
 # Change to portrait

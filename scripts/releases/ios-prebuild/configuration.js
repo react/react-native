@@ -4,15 +4,13 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-/*::
-import type { Dependency, Platform } from './types';
-*/
-
-const platforms /*: ReadonlyArray<Platform> */ = [
+/** @type {ReadonlyArray<import('./types').Platform>} */
+const platforms = [
   'ios',
   'ios-simulator',
   'macos',
@@ -25,7 +23,8 @@ const platforms /*: ReadonlyArray<Platform> */ = [
 
 const CPP_STANDARD = 'c++20';
 
-const dependencies /*: ReadonlyArray<Dependency> */ = [
+/** @type {ReadonlyArray<import('./types').Dependency>} */
+const dependencies = [
   {
     name: 'glog',
     version: '0.3.5',
@@ -53,8 +52,13 @@ const dependencies /*: ReadonlyArray<Dependency> */ = [
     settings: {
       publicHeaderFiles: './headers',
       headerSearchPaths: ['src'],
-      cCompilerFlags: ['-Wno-shorten-64-to-32'],
-      cxxCompilerFlags: ['-Wno-shorten-64-to-32', `-std=${CPP_STANDARD}`],
+      // Android builds glog at -O2 in every build type, Debug included, so match it.
+      cCompilerFlags: ['-Wno-shorten-64-to-32', '-O2'],
+      cxxCompilerFlags: [
+        '-Wno-shorten-64-to-32',
+        `-std=${CPP_STANDARD}`,
+        '-O2',
+      ],
       defines: [
         {name: 'DEFINES_MODULE', value: 'YES'},
         {name: 'USE_HEADERMAP', value: 'NO'},

@@ -8,19 +8,19 @@
  * @format
  */
 
-import type {____ViewStyle_Internal} from './StyleSheetTypes';
+import type {ViewStyle} from './StyleSheetTypes';
 
-export default function splitLayoutProps(props: ?____ViewStyle_Internal): {
-  outer: ?____ViewStyle_Internal,
-  inner: ?____ViewStyle_Internal,
+type MutableViewStyle = {-readonly [K in keyof ViewStyle]: ViewStyle[K]};
+
+export default function splitLayoutProps(props: ?ViewStyle): {
+  outer: ?ViewStyle,
+  inner: ?ViewStyle,
 } {
-  let outer: ?____ViewStyle_Internal = null;
-  let inner: ?____ViewStyle_Internal = null;
+  let outer: ?MutableViewStyle = null;
+  let inner: ?MutableViewStyle = null;
 
   if (props != null) {
-    // $FlowFixMe[incompatible-exact] Will contain a subset of keys from `props`.
     outer = {};
-    // $FlowFixMe[incompatible-exact] Will contain a subset of keys from `props`.
     inner = {};
 
     for (const prop of Object.keys(props)) {
@@ -53,13 +53,11 @@ export default function splitLayoutProps(props: ?____ViewStyle_Internal): {
         case 'rowGap':
         case 'columnGap':
         case 'gap':
-          // $FlowFixMe[cannot-write]
           // $FlowFixMe[incompatible-use]
           // $FlowFixMe[prop-missing]
           outer[prop] = props[prop];
           break;
         default:
-          // $FlowFixMe[cannot-write]
           // $FlowFixMe[incompatible-use]
           // $FlowFixMe[prop-missing]
           inner[prop] = props[prop];

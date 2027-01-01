@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -16,6 +16,10 @@ import RCTActionSheetManager from './NativeActionSheetManager';
 const processColor = require('../StyleSheet/processColor').default;
 const invariant = require('invariant');
 
+/**
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ * @deprecated
+ */
 export type ActionSheetIOSOptions = Readonly<{
   title?: ?string,
   message?: ?string,
@@ -30,6 +34,10 @@ export type ActionSheetIOSOptions = Readonly<{
   disabledButtonIndices?: Array<number>,
 }>;
 
+/**
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ * @deprecated
+ */
 export type ShareActionSheetIOSOptions = Readonly<{
   message?: ?string,
   url?: ?string,
@@ -46,6 +54,10 @@ export type ShareActionSheetIOSOptions = Readonly<{
   userInterfaceStyle?: ?string,
 }>;
 
+/**
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ * @deprecated
+ */
 export type ShareActionSheetError = Readonly<{
   domain: string,
   code: string,
@@ -56,8 +68,11 @@ export type ShareActionSheetError = Readonly<{
 /**
  * Displays native iOS action sheets and share sheets.
  *
+ * ActionSheetIOS is deprecated and will be removed in a future release.
+ *
  * @see https://reactnative.dev/docs/actionsheetios
  * @platform ios
+ * @deprecated
  */
 const ActionSheetIOS = {
   /**
@@ -126,11 +141,8 @@ const ActionSheetIOS = {
     RCTActionSheetManager.showActionSheetWithOptions(
       {
         ...remainingOptions,
-        // $FlowFixMe[incompatible-type]
         tintColor: processedTintColor,
-        // $FlowFixMe[incompatible-type]
         cancelButtonTintColor: processedCancelButtonTintColor,
-        // $FlowFixMe[incompatible-type]
         disabledButtonTintColor: processedDisabledButtonTintColor,
         destructiveButtonIndices,
       },

@@ -4,15 +4,15 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-/*:: import type {BuildFlavor} from './types'; */
-
 const {
   generateFBReactNativeSpecIOS,
 } = require('../codegen/generate-artifacts-executor/generateFBReactNativeSpecIOS');
+const {stripLocalSymbols} = require('./strip-symbols');
 const utils = require('./utils');
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
@@ -23,10 +23,8 @@ const {createLogger, findFirst} = utils;
 
 const frameworkLog = createLogger('XCFramework');
 
-function resolveHermesHeaders(
-  buildFolder /*: string */,
-  required /*: boolean */,
-) /*: ?string */ {
+/** @type {(buildFolder: string, required: boolean) => string | null | undefined} */
+function resolveHermesHeaders(buildFolder, required) {
   const hermesArtifacts = path.join(buildFolder, 'artifacts', 'hermes');
   const baseInclude = path.join(hermesArtifacts, 'destroot', 'include');
   if (fs.existsSync(path.join(baseInclude, 'hermes', 'hermes.h'))) {
@@ -52,12 +50,12 @@ function resolveHermesHeaders(
 }
 
 function buildXCFrameworks(
-  rootFolder /*: string */,
-  buildFolder /*: string */,
-  frameworkFolders /*: Array<string> */,
-  buildType /*: BuildFlavor */,
-  identity /*: ?string */,
-  requireHermes /*: boolean */ = false,
+  /** @type {string} */ rootFolder,
+  /** @type {string} */ buildFolder,
+  /** @type {Array<string>} */ frameworkFolders,
+  /** @type {import('./types').BuildFlavor} */ buildType,
+  /** @type {string | null | undefined} */ identity,
+  /** @type {boolean} */ requireHermes = false,
 ) {
   // Let's run codegen for FBReactNativeSpec otherwise some headers will be missing
   generateFBReactNativeSpecIOS('.');
@@ -104,7 +102,7 @@ function buildXCFrameworks(
   }
 
   // Copy Symbols to symbols folder
-  copySymbols(outputPath, frameworkFolders);
+  const symbolicatedSlices = copySymbols(outputPath, frameworkFolders);
 
   // Emit the headers-spec layout into every slice's React.framework and build
   // the ReactNativeHeaders headers-only xcframework beside it. This is the only
@@ -143,6 +141,19 @@ function buildXCFrameworks(
     hermesHeaders,
     overlayDir,
   );
+
+  // Strip only slices whose dSYM was copied (it is made from the unstripped
+  // binary), and only after the headers are emitted: the re-sign seals the
+  // framework's final contents.
+  if (buildType === 'Release') {
+    symbolicatedSlices.forEach(slice =>
+      stripLocalSymbols(
+        path.join(slice, 'React.framework'),
+        'React',
+        frameworkLog,
+      ),
+    );
+  }
 
   if (identity) {
     signXCFramework(identity, outputPath);
@@ -211,10 +222,8 @@ function buildXCFrameworks(
   }
 }
 
-function copySymbols(
-  outputPath /*:string*/,
-  frameworkFolders /*:Array<string>*/,
-) {
+/** @type {(outputPath: string, frameworkFolders: Array<string>) => Array<string>} */
+function copySymbols(outputPath, frameworkFolders) {
   frameworkLog('Copying symbols to symbols folder...');
   const targetArchFolders = fs
     .readdirSync(outputPath)
@@ -228,6 +237,7 @@ function copySymbols(
     });
 
   const symbolOutput = path.join(outputPath, '..', 'Symbols');
+  const symbolicatedSlices = [];
   frameworkFolders.forEach(frameworkFolder => {
     // Get archs for current symbol slice
     const frameworkPlatforms = getArchsFromFramework(
@@ -257,16 +267,21 @@ function copySymbols(
         '..',
         'React.framework.dSYM',
       );
+      if (!fs.existsSync(sourceSymbolPath)) {
+        throw new Error(`dSYM folder ${sourceSymbolPath} not found`);
+      }
       console.log(
         `  ${path.relative(outputPath, sourceSymbolPath)} → ${path.basename(targetFolder)}`,
       );
       fs.mkdirSync(targetSymbolPath, {recursive: true});
       execSync(`cp -r ${sourceSymbolPath} ${targetSymbolPath}`);
+      symbolicatedSlices.push(targetFolder);
     }
   });
+  return symbolicatedSlices;
 }
 
-function getArchsFromFramework(frameworkPath /*:string*/) {
+function getArchsFromFramework(/** @type {string} */ frameworkPath) {
   try {
     return execSync(`vtool -show-build ${frameworkPath}|grep platform`)
       .toString()
@@ -280,8 +295,8 @@ function getArchsFromFramework(frameworkPath /*:string*/) {
 }
 
 function signXCFramework(
-  identity /*: string */,
-  xcframeworkPath /*: string */,
+  /** @type {string} */ identity,
+  /** @type {string} */ xcframeworkPath,
 ) {
   frameworkLog('Signing XCFramework...');
   const command = `codesign --timestamp --sign "${identity}" ${xcframeworkPath}`;

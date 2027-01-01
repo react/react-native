@@ -7,11 +7,19 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <folly/dynamic.h>
 #include "AnimatedProps.h"
+
+namespace facebook::react {
+struct PropsSnapshot;
+} // namespace facebook::react
 
 namespace facebook::react::animationbackend {
 
 folly::dynamic packAnimatedProps(const AnimatedProps &animatedProps);
+folly::dynamic packAnimatedPropsForClone(const AnimatedProps &animatedProps);
+folly::dynamic packPropsSnapshotForClone(const PropsSnapshot &snapshot);
 
 } // namespace facebook::react::animationbackend

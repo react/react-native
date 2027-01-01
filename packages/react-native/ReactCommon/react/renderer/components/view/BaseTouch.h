@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
 #include <jsi/jsi.h>
 #include <react/renderer/core/ReactPrimitives.h>
 #include <react/renderer/debug/DebugStringConvertible.h>
@@ -62,6 +64,13 @@ struct BaseTouch {
    * The time when the touch occurred.
    */
   HighResTimeStamp timeStamp{};
+
+  /*
+   * Adds platform-specific fields to the touch's JS payload, after the shared
+   * fields are set. A platform's `HostPlatformTouch` declares its own
+   * `setPlatformPayloadOnObject` to add its fields; this one adds none.
+   */
+  void setPlatformPayloadOnObject(jsi::Object & /*object*/, jsi::Runtime & /*runtime*/) const {}
 
   /*
    * The particular implementation of `Hasher` and (especially) `Comparator`

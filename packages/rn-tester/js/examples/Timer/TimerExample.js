@@ -33,7 +33,7 @@ class RequestIdleCallbackTester extends React.Component<
     message: '-',
   };
 
-  _idleTimer: ?IdleCallbackID = null;
+  _idleTimer: ?number = null;
   _iters = 0;
 
   componentWillUnmount() {
@@ -46,14 +46,10 @@ class RequestIdleCallbackTester extends React.Component<
   render(): React.Node {
     return (
       <View>
-        {/* $FlowFixMe[method-unbinding] added when improving typing for this
-         * parameters */}
         <RNTesterButton onPress={this._run.bind(this, false)}>
           Run requestIdleCallback
         </RNTesterButton>
 
-        {/* $FlowFixMe[method-unbinding] added when improving typing for this
-         * parameters */}
         <RNTesterButton onPress={this._run.bind(this, true)}>
           Burn CPU inside of requestIdleCallback
         </RNTesterButton>
@@ -155,9 +151,9 @@ class TimerTester extends React.Component<TimerTesterProps> {
   _ii = 0;
   _iters = 0;
   _start = 0;
-  _timerId: ?TimeoutID = null;
-  _rafId: ?AnimationFrameID = null;
-  _intervalId: ?IntervalID = null;
+  _timerId: ?ReturnType<typeof setTimeout> = null;
+  _rafId: ?number = null;
+  _intervalId: ?ReturnType<typeof setInterval> = null;
   _immediateId: ?Object = null;
   _timerFn: ?() => any = null;
 
@@ -297,7 +293,9 @@ class IntervalExample extends React.Component<
     return (
       <View>
         <TimerTester
-          ref={ref => (this._timerTester = ref)}
+          ref={ref => {
+            this._timerTester = ref;
+          }}
           dt={25}
           type="setInterval"
         />

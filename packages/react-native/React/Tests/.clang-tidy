@@ -1,0 +1,8 @@
+# XCTest's own assertion macros take variable arguments and catch by value, so in an Objective-C++
+# test these two checks report every XCTAssert.
+---
+InheritParentConfig: true
+Checks: '
+-cppcoreguidelines-pro-type-vararg,
+-misc-throw-by-value-catch-by-reference,
+'

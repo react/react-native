@@ -1,6 +1,8 @@
 # Test FlatList maintainVisibleContentPosition with scroll event throttle
 # Throttle affects timing but not final delta: should be ~44px
 appId: ${APP_ID}
+tags:
+  - release-only
 ---
 - launchApp
 # Change to portrait

@@ -27,6 +27,7 @@ const {
   UnsupportedArrayElementTypeAnnotationParserError,
   UnsupportedFunctionParamTypeAnnotationParserError,
   UnsupportedFunctionReturnTypeAnnotationParserError,
+  UnsupportedModuleEventEmitterPayloadTypeParserError,
   UnsupportedModuleEventEmitterPropertyParserError,
   UnsupportedModuleEventEmitterTypePropertyParserError,
   UnsupportedModulePropertyParserError,
@@ -34,6 +35,7 @@ const {
   UntypedModuleRegistryCallParserError,
   UnusedModuleInterfaceParserError,
 } = require('./errors');
+const {getTypeArguments} = require('./utils');
 
 function throwIfModuleInterfaceIsMisnamed(
   nativeModuleName: string,
@@ -196,6 +198,25 @@ function throwIfEventEmitterEventTypeIsUnsupported(
   }
 }
 
+// ArrayBuffer is not emittable on any platform: Android emitters always carry a
+// folly::dynamic payload, which cannot hold raw bytes, and neither the ObjC nor
+// the C++ emitter contract can hand out a buffer that outlives the emit call.
+function throwIfEventEmitterPayloadTypeIsUnsupported(
+  nativeModuleName: string,
+  propertyValue: $FlowFixMe,
+  propertyName: string,
+  payloadTypeAnnotation: NativeModuleTypeAnnotation,
+) {
+  if (payloadTypeAnnotation.type === 'ArrayBufferTypeAnnotation') {
+    throw new UnsupportedModuleEventEmitterPayloadTypeParserError(
+      nativeModuleName,
+      propertyValue,
+      propertyName,
+      'ArrayBuffer',
+    );
+  }
+}
+
 function throwIfModuleTypeIsUnsupported(
   nativeModuleName: string,
   propertyValue: $FlowFixMe,
@@ -340,7 +361,7 @@ function throwIfPartialNotAnnotatingTypeParameter(
 }
 
 function throwIfPartialWithMoreParameter(typeAnnotation: $FlowFixMe) {
-  if (typeAnnotation.typeParameters.params.length !== 1) {
+  if (getTypeArguments(typeAnnotation).params.length !== 1) {
     throw new Error('Partials only support annotating exactly one parameter.');
   }
 }
@@ -353,13 +374,15 @@ function throwIfMoreThanOneCodegenNativecommands(
   }
 }
 
-function throwIfConfigNotfound(foundConfigs: Array<{[string]: string}>) {
+function throwIfConfigNotfound(foundConfigs: Array<{[key: string]: string}>) {
   if (foundConfigs.length === 0) {
     throw new Error('Could not find component config for native component');
   }
 }
 
-function throwIfMoreThanOneConfig(foundConfigs: Array<{[string]: string}>) {
+function throwIfMoreThanOneConfig(
+  foundConfigs: Array<{[key: string]: string}>,
+) {
   if (foundConfigs.length > 1) {
     throw new Error('Only one component is supported per file');
   }
@@ -418,6 +441,7 @@ module.exports = {
   throwIfUntypedModule,
   throwIfEventEmitterTypeIsUnsupported,
   throwIfEventEmitterEventTypeIsUnsupported,
+  throwIfEventEmitterPayloadTypeIsUnsupported,
   throwIfModuleTypeIsUnsupported,
   throwIfMoreThanOneModuleInterfaceParserError,
   throwIfUnsupportedFunctionParamTypeAnnotationParserError,

@@ -11,7 +11,7 @@
 
 #include "SchedulerPriorityUtils.h"
 
-#include <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
+#include <ReactCommon/RuntimeExecutorSyncUtils.h>
 #include <cxxreact/TraceSection.h>
 #include <react/renderer/consistency/ScopedShadowTreeRevisionLock.h>
 #include <utility>
@@ -133,7 +133,7 @@ void RuntimeScheduler_Legacy::executeNowOnTheSameThread(
     RawCallback&& callback) {
   TraceSection s("RuntimeScheduler::executeNowOnTheSameThread");
 
-  static thread_local jsi::Runtime* runtimePtr = nullptr;
+  static constinit thread_local jsi::Runtime* runtimePtr = nullptr;
 
   if (runtimePtr == nullptr) {
     runtimeAccessRequests_ += 1;
@@ -219,6 +219,11 @@ void RuntimeScheduler_Legacy::setEventTimingDelegate(
 void RuntimeScheduler_Legacy::setIntersectionObserverDelegate(
     RuntimeSchedulerIntersectionObserverDelegate*
     /*intersectionObserverDelegate*/) {
+  // No-op in the legacy scheduler
+}
+
+void RuntimeScheduler_Legacy::setResizeObserverDelegate(
+    RuntimeSchedulerResizeObserverDelegate* /*resizeObserverDelegate*/) {
   // No-op in the legacy scheduler
 }
 

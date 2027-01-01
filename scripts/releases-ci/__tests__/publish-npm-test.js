@@ -23,9 +23,18 @@ const getPackagesMock = jest.fn();
 const updateHermesVersionsToPrebuiltMock = jest.fn();
 const getBranchName = jest.fn();
 
+import type {BuildType} from '../../releases/utils/version-utils';
+
 const {REPO_ROOT} = require('../../shared/consts');
-const {publishNpm} = require('../publish-npm');
 const path = require('node:path');
+
+// Required on each call, so that publish-npm picks up the mocks and module
+// registry that each test sets up after this file loads.
+const publishNpm = (
+  buildType: BuildType,
+  hermesVersion?: string,
+): Promise<void> =>
+  require('../publish-npm').publishNpm(buildType, hermesVersion);
 
 let consoleLog;
 
@@ -101,6 +110,27 @@ describe('publish-npm', () => {
           .mockResolvedValue({version: '1000.0.0'}),
       }));
     });
+
+    it.each(['input', 'environment'])(
+      'uses the prebuild Hermes version exactly once via %s',
+      async source => {
+        getNpmInfoMock.mockReturnValue({version: '0.83.1', tag: 'nightly'});
+        publishPackageMock.mockReturnValue({code: 0});
+        getPackagesMock.mockResolvedValue({});
+        getBranchName.mockReturnValue('main');
+        if (source === 'environment') {
+          process.env = {
+            ...process.env,
+            REACT_NATIVE_CI_HERMES_VERSION: '1.2.3',
+          };
+        }
+        await publishNpm('dry-run', source === 'input' ? '1.2.3' : undefined);
+        expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledTimes(1);
+        expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledWith(
+          '1.2.3',
+        );
+      },
+    );
 
     it('should set version, hermes version, and not publish', async () => {
       const version = '1000.0.0-currentco';
@@ -206,6 +236,27 @@ describe('publish-npm', () => {
     afterAll(() => {
       jest.unmock('../../shared/monorepoUtils');
     });
+
+    it.each(['input', 'environment'])(
+      'uses the prebuild Hermes version exactly once via %s',
+      async source => {
+        getNpmInfoMock.mockReturnValue({version: '0.83.1', tag: 'nightly'});
+        publishPackageMock.mockReturnValue({code: 0});
+        getPackagesMock.mockResolvedValue({});
+        getBranchName.mockReturnValue('main');
+        if (source === 'environment') {
+          process.env = {
+            ...process.env,
+            REACT_NATIVE_CI_HERMES_VERSION: '1.2.3',
+          };
+        }
+        await publishNpm('nightly', source === 'input' ? '1.2.3' : undefined);
+        expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledTimes(1);
+        expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledWith(
+          '1.2.3',
+        );
+      },
+    );
 
     it('should publish', async () => {
       const expectedVersion = '0.82.0-nightly-20230420-currentco';
@@ -354,6 +405,27 @@ describe('publish-npm', () => {
   });
 
   describe('release', () => {
+    it.each(['input', 'environment'])(
+      'uses the prebuild Hermes version exactly once via %s',
+      async source => {
+        getNpmInfoMock.mockReturnValue({version: '0.83.1', tag: 'nightly'});
+        publishPackageMock.mockReturnValue({code: 0});
+        getPackagesMock.mockResolvedValue({});
+        getBranchName.mockReturnValue('main');
+        if (source === 'environment') {
+          process.env = {
+            ...process.env,
+            REACT_NATIVE_CI_HERMES_VERSION: '1.2.3',
+          };
+        }
+        await publishNpm('release', source === 'input' ? '1.2.3' : undefined);
+        expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledTimes(1);
+        expect(updateHermesVersionsToPrebuiltMock).toHaveBeenCalledWith(
+          '1.2.3',
+        );
+      },
+    );
+
     it('should publish non-latest', async () => {
       const expectedVersion = '0.81.1';
       getNpmInfoMock.mockImplementation(() => ({

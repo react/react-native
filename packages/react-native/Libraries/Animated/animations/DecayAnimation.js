@@ -36,13 +36,17 @@ export type DecayAnimationConfigSingle = Readonly<{
 }>;
 
 export default class DecayAnimation extends Animation {
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _startTime: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _lastValue: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _fromValue: number;
   _deceleration: number;
   _velocity: number;
+  // $FlowFixMe[uninitialized-property] See https://fburl.com/flow-strict-property-init
   _onUpdate: (value: number) => void;
-  _animationFrame: ?AnimationFrameID;
+  _animationFrame: ?number;
   _platformConfig: ?PlatformConfig;
 
   constructor(config: DecayAnimationConfigSingle) {
@@ -109,7 +113,7 @@ export default class DecayAnimation extends Animation {
 
     this._lastValue = value;
     if (this.__active) {
-      // $FlowFixMe[method-unbinding] added when improving typing for this parameters
+      // $FlowFixMe[invalid-tuple-arity]
       this._animationFrame = requestAnimationFrame(this.onUpdate.bind(this));
     }
   }

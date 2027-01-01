@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
 #include <react/renderer/components/view/BaseViewProps.h>
 #include <react/renderer/components/view/NativeDrawable.h>
 #include <react/renderer/components/view/primitives.h>
@@ -39,10 +41,9 @@ class HostPlatformViewProps : public BaseViewProps {
   std::optional<NativeDrawable> nativeBackground{};
   std::optional<NativeDrawable> nativeForeground{};
 
-  bool focusable{false};
-  bool hasTVPreferredFocus{false};
   bool needsOffscreenAlphaCompositing{false};
   bool renderToHardwareTextureAndroid{false};
+  Float removeClippedSubviewsMargin{0};
   bool screenReaderFocusable{false};
 
   std::optional<int> nextFocusDown{};

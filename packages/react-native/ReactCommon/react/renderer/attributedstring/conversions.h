@@ -7,28 +7,23 @@
 
 #pragma once
 
-#include <react/debug/react_native_expect.h>
-#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/Debug.h>
+#include <React/RendererCore.h>
+#include <React/View.h>
+#include <react/featureflags/ReactNativePublicFeatureFlags.h>
 #include <react/renderer/attributedstring/AttributedString.h>
 #include <react/renderer/attributedstring/ParagraphAttributes.h>
 #include <react/renderer/attributedstring/TextAttributes.h>
-#include <react/renderer/attributedstring/conversions.h>
 #include <react/renderer/attributedstring/primitives.h>
-#include <react/renderer/components/view/accessibilityPropsConversions.h>
-#include <react/renderer/core/LayoutableShadowNode.h>
-#include <react/renderer/core/PropsParserContext.h>
-#include <react/renderer/core/ShadowNode.h>
-#include <react/renderer/core/conversions.h>
-#include <react/renderer/core/graphicsConversions.h>
-#include <react/renderer/core/propsConversions.h>
 #include <react/renderer/css/CSSFontVariant.h>
 #include <react/renderer/css/CSSValueParser.h>
 #include <unordered_map>
 
 #ifdef RN_SERIALIZABLE_STATE
+#include <React/MapBuffer.h>
 #include <folly/json.h>
-#include <react/renderer/mapbuffer/MapBuffer.h>
-#include <react/renderer/mapbuffer/MapBufferBuilder.h>
 #endif
 
 #include <glog/logging.h>
@@ -200,6 +195,42 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
   LOG(ERROR) << "Unsupported TextBreakStrategy type";
   react_native_expect(false);
   result = TextBreakStrategy::HighQuality;
+}
+
+inline std::string toString(const TextWidthMode &textWidthMode)
+{
+  switch (textWidthMode) {
+    case TextWidthMode::Auto:
+      return "auto";
+    case TextWidthMode::LongestLine:
+      return "longest-line";
+  }
+
+  LOG(ERROR) << "Unsupported TextWidthMode value";
+  react_native_expect(false);
+  return "auto";
+}
+
+inline void fromRawValue(const PropsParserContext & /*context*/, const RawValue &value, TextWidthMode &result)
+{
+  react_native_expect(value.hasType<std::string>());
+  if (value.hasType<std::string>()) {
+    auto string = (std::string)value;
+    if (string == "auto") {
+      result = TextWidthMode::Auto;
+    } else if (string == "longest-line") {
+      result = TextWidthMode::LongestLine;
+    } else {
+      LOG(ERROR) << "Unsupported TextWidthMode value: " << string;
+      react_native_expect(false);
+      result = TextWidthMode::Auto;
+    }
+    return;
+  }
+
+  LOG(ERROR) << "Unsupported TextWidthMode type";
+  react_native_expect(false);
+  result = TextWidthMode::Auto;
 }
 
 inline void fromRawValue(const PropsParserContext &context, const RawValue &value, FontWeight &result)
@@ -479,7 +510,7 @@ inline void parseUnprocessedFontVariant(const PropsParserContext &context, const
 
 inline void fromRawValue(const PropsParserContext &context, const RawValue &value, FontVariant &result)
 {
-  if (ReactNativeFeatureFlags::enableNativeCSSParsing()) {
+  if (ReactNativeFeatureFlags_DO_NOT_USE::enableNativeCSSParsing()) {
     parseUnprocessedFontVariant(context, value, result);
   } else {
     parseProcessedFontVariant(context, value, result);
@@ -1003,6 +1034,88 @@ inline void fromRawValue(const PropsParserContext &context, const RawValue &valu
   result = HyphenationFrequency::None;
 }
 
+inline std::string toString(const LineBreak &lineBreak)
+{
+  switch (lineBreak) {
+    case LineBreak::Auto:
+      return "auto";
+    case LineBreak::Loose:
+      return "loose";
+    case LineBreak::Normal:
+      return "normal";
+    case LineBreak::Strict:
+      return "strict";
+  }
+
+  LOG(ERROR) << "Unsupported LineBreak value";
+  react_native_expect(false);
+  return "auto";
+}
+
+inline void fromRawValue(const PropsParserContext &context, const RawValue &value, LineBreak &result)
+{
+  react_native_expect(value.hasType<std::string>());
+  if (value.hasType<std::string>()) {
+    auto string = (std::string)value;
+    if (string == "auto") {
+      result = LineBreak::Auto;
+    } else if (string == "loose") {
+      result = LineBreak::Loose;
+    } else if (string == "normal") {
+      result = LineBreak::Normal;
+    } else if (string == "strict") {
+      result = LineBreak::Strict;
+    } else {
+      // sane default
+      LOG(ERROR) << "Unsupported LineBreak value: " << string;
+      react_native_expect(false);
+      result = LineBreak::Auto;
+    }
+    return;
+  }
+
+  LOG(ERROR) << "Unsupported LineBreak type";
+  react_native_expect(false);
+  result = LineBreak::Auto;
+}
+
+inline std::string toString(const WordBreak &wordBreak)
+{
+  switch (wordBreak) {
+    case WordBreak::Normal:
+      return "normal";
+    case WordBreak::AutoPhrase:
+      return "auto-phrase";
+  }
+
+  LOG(ERROR) << "Unsupported WordBreak value";
+  react_native_expect(false);
+  return "normal";
+}
+
+inline void fromRawValue(const PropsParserContext &context, const RawValue &value, WordBreak &result)
+{
+  react_native_expect(value.hasType<std::string>());
+  if (value.hasType<std::string>()) {
+    auto string = (std::string)value;
+    if (string == "normal") {
+      result = WordBreak::Normal;
+    } else if (string == "auto-phrase") {
+      result = WordBreak::AutoPhrase;
+    } else {
+      // sane default
+      LOG(ERROR) << "Unsupported WordBreak value: " << string;
+      react_native_expect(false);
+      result = WordBreak::Normal;
+    }
+    return;
+  }
+
+  LOG(ERROR) << "Unsupported WordBreak type";
+  react_native_expect(false);
+  result = WordBreak::Normal;
+}
+
 inline ParagraphAttributes convertRawProp(
     const PropsParserContext &context,
     const RawProps &rawProps,
@@ -1029,6 +1142,12 @@ inline ParagraphAttributes convertRawProp(
       "textBreakStrategy",
       sourceParagraphAttributes.textBreakStrategy,
       defaultParagraphAttributes.textBreakStrategy);
+  paragraphAttributes.textWidthMode = convertRawProp(
+      context,
+      rawProps,
+      "experimental_textWidthMode",
+      sourceParagraphAttributes.textWidthMode,
+      defaultParagraphAttributes.textWidthMode);
   paragraphAttributes.adjustsFontSizeToFit = convertRawProp(
       context,
       rawProps,
@@ -1047,12 +1166,6 @@ inline ParagraphAttributes convertRawProp(
       "minimumFontSize",
       sourceParagraphAttributes.minimumFontSize,
       defaultParagraphAttributes.minimumFontSize);
-  paragraphAttributes.maximumFontSize = convertRawProp(
-      context,
-      rawProps,
-      "maximumFontSize",
-      sourceParagraphAttributes.maximumFontSize,
-      defaultParagraphAttributes.maximumFontSize);
   paragraphAttributes.includeFontPadding = convertRawProp(
       context,
       rawProps,
@@ -1065,6 +1178,10 @@ inline ParagraphAttributes convertRawProp(
       "android_hyphenationFrequency",
       sourceParagraphAttributes.android_hyphenationFrequency,
       defaultParagraphAttributes.android_hyphenationFrequency);
+  paragraphAttributes.lineBreak = convertRawProp(
+      context, rawProps, "lineBreak", sourceParagraphAttributes.lineBreak, defaultParagraphAttributes.lineBreak);
+  paragraphAttributes.wordBreak = convertRawProp(
+      context, rawProps, "wordBreak", sourceParagraphAttributes.wordBreak, defaultParagraphAttributes.wordBreak);
   paragraphAttributes.textAlignVertical = convertRawProp(
       context,
       rawProps,
@@ -1142,6 +1259,7 @@ constexpr static MapBuffer::Key TA_KEY_TEXT_TRANSFORM = 27;
 constexpr static MapBuffer::Key TA_KEY_ALIGNMENT_VERTICAL = 28;
 constexpr static MapBuffer::Key TA_KEY_MAX_FONT_SIZE_MULTIPLIER = 29;
 constexpr static MapBuffer::Key TA_KEY_TEXT_EFFECTS = 30;
+constexpr static MapBuffer::Key TA_KEY_FONT_VARIATION_SETTINGS = 31;
 
 // Keys within each text effect entry MapBuffer
 constexpr static MapBuffer::Key TE_KEY_NAME = 0;
@@ -1155,8 +1273,11 @@ constexpr static MapBuffer::Key PA_KEY_ADJUST_FONT_SIZE_TO_FIT = 3;
 constexpr static MapBuffer::Key PA_KEY_INCLUDE_FONT_PADDING = 4;
 constexpr static MapBuffer::Key PA_KEY_HYPHENATION_FREQUENCY = 5;
 constexpr static MapBuffer::Key PA_KEY_MINIMUM_FONT_SIZE = 6;
-constexpr static MapBuffer::Key PA_KEY_MAXIMUM_FONT_SIZE = 7;
 constexpr static MapBuffer::Key PA_KEY_TEXT_ALIGN_VERTICAL = 8;
+constexpr static MapBuffer::Key PA_KEY_TEXT_WIDTH_MODE = 9;
+constexpr static MapBuffer::Key PA_KEY_MINIMUM_FONT_SCALE = 10;
+constexpr static MapBuffer::Key PA_KEY_LINE_BREAK = 11;
+constexpr static MapBuffer::Key PA_KEY_WORD_BREAK = 12;
 
 inline MapBuffer toMapBuffer(const ParagraphAttributes &paragraphAttributes)
 {
@@ -1164,14 +1285,17 @@ inline MapBuffer toMapBuffer(const ParagraphAttributes &paragraphAttributes)
   builder.putInt(PA_KEY_MAX_NUMBER_OF_LINES, paragraphAttributes.maximumNumberOfLines);
   builder.putString(PA_KEY_ELLIPSIZE_MODE, toString(paragraphAttributes.ellipsizeMode));
   builder.putString(PA_KEY_TEXT_BREAK_STRATEGY, toString(paragraphAttributes.textBreakStrategy));
+  builder.putString(PA_KEY_TEXT_WIDTH_MODE, toString(paragraphAttributes.textWidthMode));
   builder.putBool(PA_KEY_ADJUST_FONT_SIZE_TO_FIT, paragraphAttributes.adjustsFontSizeToFit);
   builder.putBool(PA_KEY_INCLUDE_FONT_PADDING, paragraphAttributes.includeFontPadding);
   builder.putString(PA_KEY_HYPHENATION_FREQUENCY, toString(paragraphAttributes.android_hyphenationFrequency));
+  builder.putString(PA_KEY_LINE_BREAK, toString(paragraphAttributes.lineBreak));
+  builder.putString(PA_KEY_WORD_BREAK, toString(paragraphAttributes.wordBreak));
   if (paragraphAttributes.textAlignVertical.has_value()) {
     builder.putString(PA_KEY_TEXT_ALIGN_VERTICAL, toString(*paragraphAttributes.textAlignVertical));
   }
   builder.putDouble(PA_KEY_MINIMUM_FONT_SIZE, paragraphAttributes.minimumFontSize);
-  builder.putDouble(PA_KEY_MAXIMUM_FONT_SIZE, paragraphAttributes.maximumFontSize);
+  builder.putDouble(PA_KEY_MINIMUM_FONT_SCALE, paragraphAttributes.minimumFontScale);
 
   return builder.build();
 }
@@ -1290,6 +1414,9 @@ inline MapBuffer toMapBuffer(const TextAttributes &textAttributes)
     auto fontVariantMap = toMapBuffer(*textAttributes.fontVariant);
     builder.putMapBuffer(TA_KEY_FONT_VARIANT, fontVariantMap);
   }
+  if (textAttributes.fontVariationSettings.has_value()) {
+    builder.putString(TA_KEY_FONT_VARIATION_SETTINGS, *textAttributes.fontVariationSettings);
+  }
   if (textAttributes.allowFontScaling.has_value()) {
     builder.putBool(TA_KEY_ALLOW_FONT_SCALING, *textAttributes.allowFontScaling);
   }
@@ -1387,7 +1514,7 @@ inline MapBuffer toMapBuffer(const AttributedString &attributedString)
   auto fragmentsBuilder = MapBufferBuilder();
 
   int index = 0;
-  for (auto fragment : attributedString.getFragments()) {
+  for (const auto &fragment : attributedString.getFragments()) {
     fragmentsBuilder.putMapBuffer(index++, toMapBuffer(fragment));
   }
 

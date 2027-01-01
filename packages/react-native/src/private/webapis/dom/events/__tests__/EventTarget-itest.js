@@ -11,9 +11,13 @@
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
 import createEventTargetHierarchyWithDepth from './createEventTargetHierarchyWithDepth';
-import Event from 'react-native/src/private/webapis/dom/events/Event';
-import EventTarget from 'react-native/src/private/webapis/dom/events/EventTarget';
-import {dispatchTrustedEvent} from 'react-native/src/private/webapis/dom/events/internals/EventTargetInternals';
+import {
+  ReactNativeViewConfigRegistry,
+  dispatchNativeEvent,
+} from 'react-native/react-private-interface';
+
+const NATIVE_CUSTOM_EVENT_TYPE = 'topEventTargetTest';
+const CUSTOM_EVENT_TYPE = 'eventtargettest';
 
 let listenerCallOrder = 0;
 
@@ -33,7 +37,7 @@ type EventRecordingListener = JestMockFn<[Event], void> & {
 };
 
 function createListener(
-  implementation?: Event => void,
+  implementation?: (v: Event) => void,
 ): EventRecordingListener {
   // $FlowExpectedError[incompatible-type]
   const listener: EventRecordingListener = jest.fn((event: Event) => {
@@ -54,6 +58,18 @@ function createListener(
 }
 
 describe('EventTarget', () => {
+  beforeAll(() => {
+    ReactNativeViewConfigRegistry.customDirectEventTypes[
+      NATIVE_CUSTOM_EVENT_TYPE
+    ] = {registrationName: 'onEventTargetTest'};
+  });
+
+  afterAll(() => {
+    delete ReactNativeViewConfigRegistry.customDirectEventTypes[
+      NATIVE_CUSTOM_EVENT_TYPE
+    ];
+  });
+
   it('should have 3 enumerable methods', () => {
     const methods = new Set([
       'addEventListener',
@@ -65,6 +81,32 @@ describe('EventTarget', () => {
       methods.delete(key);
     }
     expect(methods.size).toBe(0);
+  });
+
+  it('resets dispatch state so an Event can be reused', () => {
+    const event = new Event('custom');
+    const target = new EventTarget();
+    let calls = 0;
+
+    target.addEventListener('custom', received => {
+      calls++;
+      expect(received).toBe(event);
+      expect(received.eventPhase).toBe(Event.AT_TARGET);
+      expect(received.currentTarget).toBe(target);
+      expect(received.composedPath()).toEqual([target]);
+      expect(received.composedPath()).not.toBe(received.composedPath());
+    });
+
+    expect(target.dispatchEvent(event)).toBe(true);
+    expect(event.eventPhase).toBe(Event.NONE);
+    expect(event.currentTarget).toBeNull();
+    expect(event.composedPath()).toEqual([]);
+
+    expect(target.dispatchEvent(event)).toBe(true);
+    expect(event.eventPhase).toBe(Event.NONE);
+    expect(event.currentTarget).toBeNull();
+    expect(event.composedPath()).toEqual([]);
+    expect(calls).toBe(2);
   });
 
   describe('addEventListener', () => {
@@ -261,18 +303,17 @@ describe('EventTarget', () => {
     });
   });
 
-  describe('internal `dispatchTrustedEvent`', () => {
+  describe('internal `dispatchNativeEvent`', () => {
     it('should set the `isTrusted` flag to `true`', () => {
       const eventTarget = new EventTarget();
 
       const listener = createListener();
 
-      eventTarget.addEventListener('custom', listener);
+      eventTarget.addEventListener(CUSTOM_EVENT_TYPE, listener);
 
-      const event = new Event('custom');
+      dispatchNativeEvent(eventTarget, NATIVE_CUSTOM_EVENT_TYPE, {});
 
-      dispatchTrustedEvent(eventTarget, event);
-
+      const event = listener.mock.lastCall[0];
       expect(event.isTrusted).toBe(true);
     });
   });
@@ -321,6 +362,7 @@ describe('EventTarget', () => {
       };
 
       eventTarget.addEventListener('custom', listenerFunction);
+      // $FlowFixMe[incompatible-type] This test intentionally uses an object listener.
       eventTarget.addEventListener('custom', listenerObject);
 
       const event = new Event('custom');
@@ -399,14 +441,11 @@ describe('EventTarget', () => {
 
       const listener = createListener();
 
-      eventTarget.addEventListener('custom', listener);
+      eventTarget.addEventListener(CUSTOM_EVENT_TYPE, listener);
 
-      const event = new Event('custom');
+      dispatchNativeEvent(eventTarget, NATIVE_CUSTOM_EVENT_TYPE, {});
 
-      expect(event.isTrusted).toBe(false);
-
-      dispatchTrustedEvent(eventTarget, event);
-
+      const event = listener.mock.lastCall[0];
       expect(event.isTrusted).toBe(true);
 
       eventTarget.dispatchEvent(event);

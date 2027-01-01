@@ -11,20 +11,24 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <algorithm>
 #import <ranges>
 #import <string_view>
 #import <unordered_set>
 
 #import <RCTSwiftUIWrapper/RCTSwiftUIContainerViewWrapper.h>
 #import <React/RCTAssert.h>
+#import <React/RCTBackgroundImageURLLoader.h>
 #import <React/RCTBackgroundImageUtils.h>
 #import <React/RCTBorderDrawing.h>
 #import <React/RCTBoxShadow.h>
+#import <React/RCTConicGradient.h>
 #import <React/RCTConversions.h>
 #import <React/RCTLinearGradient.h>
 #import <React/RCTLocalizedString.h>
 #import <React/RCTLog.h>
 #import <React/RCTRadialGradient.h>
+#import <React/RCTUtils.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/components/view/ViewComponentDescriptor.h>
 #import <react/renderer/components/view/ViewEventEmitter.h>
@@ -39,6 +43,72 @@
 using namespace facebook::react;
 
 const CGFloat BACKGROUND_COLOR_ZPOSITION = -1024.0f;
+
+// The corner radius and masksToBounds an image view had before it was rounded to clip it to its
+// container's shape, kept to restore them.
+static char kRCTImageViewCornerRadiusKey;
+
+static void RCTRoundImageView(UIView *imageView, CGFloat cornerRadius)
+{
+  if (objc_getAssociatedObject(imageView, &kRCTImageViewCornerRadiusKey) == nil) {
+    objc_setAssociatedObject(
+        imageView,
+        &kRCTImageViewCornerRadiusKey,
+        @[ @(imageView.layer.cornerRadius), @(imageView.layer.masksToBounds), imageView.layer.cornerCurve ],
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+  imageView.layer.mask = nil;
+  imageView.layer.cornerRadius = cornerRadius;
+  imageView.layer.cornerCurve = kCACornerCurveCircular;
+  imageView.layer.masksToBounds = YES;
+}
+
+static void RCTRestoreImageViewCornerRadius(UIView *imageView)
+{
+  NSArray *previous = objc_getAssociatedObject(imageView, &kRCTImageViewCornerRadiusKey);
+  if (previous != nil) {
+    imageView.layer.cornerRadius = [previous[0] doubleValue];
+    imageView.layer.masksToBounds = [previous[1] boolValue];
+    imageView.layer.cornerCurve = previous[2];
+    objc_setAssociatedObject(imageView, &kRCTImageViewCornerRadiusKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+}
+
+static const CACornerMask kRCTAllCorners =
+    kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+
+// Whether Core Animation can draw these corners: each rounded corner is circular with one shared
+// radius, the others are square, and the radius fits, so Core Animation doesn't shrink it.
+static BOOL RCTGetMaskedCorners(const BorderRadii &radii, CGSize size, CGFloat *radius, CACornerMask *corners)
+{
+  const std::array<std::pair<CornerRadii, CACornerMask>, 4> all{{
+      {radii.topLeft, kCALayerMinXMinYCorner},
+      {radii.topRight, kCALayerMaxXMinYCorner},
+      {radii.bottomLeft, kCALayerMinXMaxYCorner},
+      {radii.bottomRight, kCALayerMaxXMaxYCorner},
+  }};
+  CGFloat r = 0;
+  CACornerMask mask = 0;
+  for (const auto &[corner, bit] : all) {
+    if (corner.horizontal != corner.vertical) {
+      return NO;
+    }
+    if (corner.horizontal == 0) {
+      continue;
+    }
+    if (r != 0 && corner.horizontal != r) {
+      return NO;
+    }
+    r = corner.horizontal;
+    mask |= bit;
+  }
+  if (r == 0 || 2 * r > MIN(size.width, size.height) + 0.01) {
+    return NO;
+  }
+  *radius = r;
+  *corners = mask;
+  return YES;
+}
 
 #if !TARGET_OS_TV
 // iOS Full Keyboard Access only focuses a view when it is an accessibility
@@ -66,7 +136,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 
   // `role` wins over the legacy `accessibilityRole` when both are set, matching
   // how the traits themselves are resolved.
-  if (props.role != Role::None) {
+  if (props.role.value_or(Role::None) != Role::None) {
     static const std::unordered_set<Role> interactiveRoles{
         Role::Button,
         Role::Checkbox,
@@ -81,7 +151,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
         Role::Switch,
         Role::Tab,
         Role::Treeitem};
-    return interactiveRoles.contains(props.role);
+    return interactiveRoles.contains(*props.role);
   }
 
   static const std::unordered_set<std::string_view> interactiveAccessibilityRoles{
@@ -104,11 +174,68 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 }
 #endif
 
+// What the outline, box shadow and background image layers were last built from. When none of it
+// changes, invalidateLayer keeps those layers instead of building them again, e.g. when only the
+// border color changes.
+namespace {
+struct RCTOutlineLayerInputs {
+  Float width;
+  Float offset;
+  OutlineStyle style;
+  SharedColor color;
+  BorderRadii borderRadii;
+  facebook::react::Size size;
+  bool operator==(const RCTOutlineLayerInputs &other) const = default;
+};
+
+struct RCTBoxShadowLayerInputs {
+  std::vector<BoxShadow> boxShadow;
+  BorderRadii borderRadii;
+  BorderWidths borderWidths;
+  BorderCurves borderCurves;
+  bool circularCorners;
+  facebook::react::Size size;
+  bool operator==(const RCTBoxShadowLayerInputs &other) const = default;
+};
+
+struct RCTBackgroundImageLayerInputs {
+  std::vector<BackgroundImage> backgroundImage;
+  std::vector<BackgroundSize> backgroundSize;
+  std::vector<BackgroundPosition> backgroundPosition;
+  std::vector<BackgroundRepeat> backgroundRepeat;
+  BorderRadii borderRadii;
+  BorderCurves borderCurves;
+  facebook::react::Rect paddingFrame;
+  facebook::react::Size size;
+  bool operator==(const RCTBackgroundImageLayerInputs &other) const = default;
+};
+
+// Allocated only for views that have an outline, box shadow or background image.
+struct RCTLayerInputs {
+  std::optional<RCTOutlineLayerInputs> outline;
+  std::optional<RCTBoxShadowLayerInputs> boxShadow;
+  std::optional<RCTBackgroundImageLayerInputs> backgroundImage;
+  // Layers drawn with dynamic colors have to be built again when the color appearance changes.
+  UITraitCollection *traitCollection;
+};
+} // namespace
+
+static BOOL RCTLayersAreSublayersOf(NSArray<CALayer *> *layers, CALayer *superlayer)
+{
+  for (CALayer *sublayer in layers) {
+    if (sublayer.superlayer != superlayer) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 @implementation RCTViewComponentView {
   UIColor *_backgroundColor;
   CALayer *_backgroundColorLayer;
-  __weak CALayer *_borderLayer;
-  CALayer *_outlineLayer;
+  // Shape layers, so that they can stroke dashed and dotted contours; see RCTAddContourEffectToLayer.
+  __weak CAShapeLayer *_borderLayer;
+  CAShapeLayer *_outlineLayer;
   NSMutableArray<CALayer *> *_boxShadowLayers;
   CALayer *_filterLayer;
   NSMutableArray<CALayer *> *_backgroundImageLayers;
@@ -121,7 +248,13 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   BOOL _useCustomContainerView;
   NSMutableSet<NSString *> *_accessibilityOrderNativeIDs;
   RCTSwiftUIContainerViewWrapper *_swiftUIWrapper;
+  BOOL _useSwiftUIWrapper;
+  // Whether an image view subview was rounded to clip it to this view's shape.
+  BOOL _hasRoundedImageViews;
   BOOL _focusable;
+  std::shared_ptr<ImageManager> _imageManager;
+  RCTBackgroundImageURLLoader *_backgroundImageURLLoader;
+  std::unique_ptr<RCTLayerInputs> _layerInputs;
 }
 
 #ifdef RCT_DYNAMIC_FRAMEWORKS
@@ -135,11 +268,11 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
 {
   if (self = [super initWithFrame:frame]) {
     _props = ViewShadowNode::defaultSharedProps();
-    _reactSubviews = [NSMutableArray new];
 #if !TARGET_OS_TV
     self.multipleTouchEnabled = YES;
 #endif
     _useCustomContainerView = NO;
+    _useSwiftUIWrapper = NO;
     _removeClippedSubviews = NO;
   }
   return self;
@@ -204,9 +337,98 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 {
   [super traitCollectionDidChange:previousTraitCollection];
 
-  if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+  // `previousTraitCollection` is nullable, and resolving a system color against nil throws.
+  if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection] &&
+      (previousTraitCollection == nil ||
+       [self layerColorsDifferBetweenTraitCollection:previousTraitCollection
+                                  andTraitCollection:self.traitCollection])) {
     [self invalidateLayer];
   }
+}
+
+static BOOL RCTUIColorDiffers(UIColor *color, UITraitCollection *previous, UITraitCollection *current)
+{
+  // A static color resolves to itself under any traits, so it never differs.
+  return color != nil &&
+      ![[color resolvedColorWithTraitCollection:previous] isEqual:[color resolvedColorWithTraitCollection:current]];
+}
+
+static BOOL RCTSharedColorDiffers(const SharedColor &color, UITraitCollection *previous, UITraitCollection *current)
+{
+  return color && RCTUIColorDiffers(RCTUIColorFromSharedColor(color), previous, current);
+}
+
+static BOOL
+RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection *previous, UITraitCollection *current)
+{
+  for (const auto &colorStop : colorStops) {
+    if (RCTSharedColorDiffers(colorStop.color, previous, current)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+// Whether any color drawn by `invalidateLayer` resolves differently under the
+// two trait collections. On iOS 26+, a new view gets a trait change when it
+// first joins the window that leaves every public trait alone (a private
+// vibrancy trait). Redrawing the layer for it only matters when a color it
+// uses actually changes.
+- (BOOL)layerColorsDifferBetweenTraitCollection:(UITraitCollection *)previous
+                             andTraitCollection:(UITraitCollection *)current
+{
+  if (RCTUIColorDiffers(_backgroundColor, previous, current)) {
+    return YES;
+  }
+
+  const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+  const auto &borderColors = borderMetrics.borderColors;
+  if (RCTSharedColorDiffers(borderColors.left, previous, current) ||
+      RCTSharedColorDiffers(borderColors.top, previous, current) ||
+      RCTSharedColorDiffers(borderColors.right, previous, current) ||
+      RCTSharedColorDiffers(borderColors.bottom, previous, current)) {
+    return YES;
+  }
+
+  if (RCTSharedColorDiffers(_props->shadowColor, previous, current)) {
+    return YES;
+  }
+
+  if (_props->outlineWidth != 0 && RCTSharedColorDiffers(_props->outlineColor, previous, current)) {
+    return YES;
+  }
+
+  for (const auto &boxShadow : _props->boxShadow) {
+    if (RCTSharedColorDiffers(boxShadow.color, previous, current)) {
+      return YES;
+    }
+  }
+
+  for (const auto &primitive : _props->filter) {
+    if (const auto *dropShadowParams = std::get_if<DropShadowParams>(&primitive.parameters)) {
+      if (RCTSharedColorDiffers(dropShadowParams->color, previous, current)) {
+        return YES;
+      }
+    }
+  }
+
+  for (const auto &backgroundImage : _props->backgroundImage) {
+    if (const auto *linearGradient = std::get_if<LinearGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(linearGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    } else if (const auto *radialGradient = std::get_if<RadialGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(radialGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    } else if (const auto *conicGradient = std::get_if<ConicGradient>(&backgroundImage)) {
+      if (RCTColorStopsDiffer(conicGradient->colorStops, previous, current)) {
+        return YES;
+      }
+    }
+  }
+
+  return NO;
 }
 
 #pragma mark - RCTComponentViewProtocol
@@ -231,6 +453,9 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
       @([childComponentView.superview tag]));
 
   if (_removeClippedSubviews) {
+    if (!_reactSubviews) {
+      _reactSubviews = [NSMutableArray new];
+    }
     [_reactSubviews insertObject:childComponentView atIndex:index];
   } else {
     [self.currentContainerView insertSubview:childComponentView atIndex:index];
@@ -242,6 +467,9 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   if (_removeClippedSubviews) {
     [_reactSubviews removeObjectAtIndex:index];
   } else {
+    // This getter can migrate children from a recycled clipping container.
+    // Reconcile before reading superview, even when assertions are disabled.
+    [[maybe_unused]] UIView *containerView = self.currentContainerView;
     RCTAssert(
         childComponentView.superview != nil,
         @"Attempt to unmount a view which is not mounted. (parent: %@, child: %@, index: %@)",
@@ -249,21 +477,24 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
         childComponentView,
         @(index));
     RCTAssert(
-        childComponentView.superview == self.currentContainerView,
+        childComponentView.superview == containerView,
         @"Attempt to unmount a view which is mounted inside a different view. (parent: %@, child: %@, index: %@, existing parent: %@)",
         self,
         childComponentView,
         @(index),
         @([childComponentView.superview tag]));
+#ifndef NS_BLOCK_ASSERTIONS
+    NSArray<UIView *> *containerSubviews = containerView.subviews;
+    BOOL isIndexInBounds = index >= 0 && (NSUInteger)index < containerSubviews.count;
     RCTAssert(
-        (self.currentContainerView.subviews.count > index) &&
-            [self.currentContainerView.subviews objectAtIndex:index] == childComponentView,
+        isIndexInBounds && [containerSubviews objectAtIndex:index] == childComponentView,
         @"Attempt to unmount a view which has a different index. (parent: %@, child: %@, index: %@, actual index: %@, tag at index: %@)",
         self,
         childComponentView,
         @(index),
-        @([self.currentContainerView.subviews indexOfObject:childComponentView]),
-        @([[self.currentContainerView.subviews objectAtIndex:index] tag]));
+        @([containerSubviews indexOfObject:childComponentView]),
+        isIndexInBounds ? @([[containerSubviews objectAtIndex:index] tag]) : @"out of bounds");
+#endif
   }
 
   [childComponentView removeFromSuperview];
@@ -351,12 +582,17 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   if (oldViewProps.opacity != newViewProps.opacity &&
       ![_propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN containsObject:@"opacity"]) {
     self.layer.opacity = (float)newViewProps.opacity;
-    needsInvalidateLayer = YES;
+    // `invalidateLayer` only reads the opacity to combine it with `filter`.
+    if (!newViewProps.filter.empty()) {
+      needsInvalidateLayer = YES;
+    }
   }
 
   // Disable `removeClippedSubviews` when Fabric View Culling is enabled.
   if (!ReactNativeFeatureFlags::enableViewCulling()) {
-    if (oldViewProps.removeClippedSubviews != newViewProps.removeClippedSubviews) {
+    // Compare against the current state, not `_props`: `prepareForRecycle` resets
+    // `_removeClippedSubviews` but keeps `_props`.
+    if (_removeClippedSubviews != newViewProps.removeClippedSubviews) {
       _removeClippedSubviews = newViewProps.removeClippedSubviews;
       [self _updateRemoveClippedSubviewsState];
     }
@@ -435,6 +671,15 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
         -newViewProps.hitSlop.right};
   }
 
+  // `onSafeAreaInsetsChange`. Re-armed whenever the prop is set rather than on
+  // its transition: `oldViewProps` comes from `_props`, which a recycled view
+  // keeps from its previous occupant, so `!old && new` would miss a reuse.
+  if (newViewProps.onSafeAreaInsetsChange) {
+    [self setNeedsLayout];
+  } else if (oldViewProps.onSafeAreaInsetsChange) {
+    [self _setLastSentSafeAreaInsets:nil];
+  }
+
   // `overflow`
   if (oldViewProps.getClipsContentToBounds() != newViewProps.getClipsContentToBounds()) {
     self.currentContainerView.clipsToBounds = newViewProps.getClipsContentToBounds();
@@ -443,7 +688,8 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 
   // `border`
   if (oldViewProps.borderStyles != newViewProps.borderStyles || oldViewProps.borderRadii != newViewProps.borderRadii ||
-      oldViewProps.borderColors != newViewProps.borderColors) {
+      oldViewProps.borderColors != newViewProps.borderColors ||
+      oldViewProps.borderCurves != newViewProps.borderCurves) {
     needsInvalidateLayer = YES;
   }
 
@@ -539,18 +785,6 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
         RCTUIAccessibilityTraitsFromAccessibilityTraits(newViewProps.accessibilityTraits);
   }
 
-  // `accessibilityState`
-  if (oldViewProps.accessibilityState != newViewProps.accessibilityState) {
-    self.accessibilityTraits &= ~(UIAccessibilityTraitNotEnabled | UIAccessibilityTraitSelected);
-    const auto accessibilityState = newViewProps.accessibilityState.value_or(AccessibilityState{});
-    if (accessibilityState.selected) {
-      self.accessibilityTraits |= UIAccessibilityTraitSelected;
-    }
-    if (accessibilityState.disabled) {
-      self.accessibilityTraits |= UIAccessibilityTraitNotEnabled;
-    }
-  }
-
   // `accessibilityIgnoresInvertColors`
   if (oldViewProps.accessibilityIgnoresInvertColors != newViewProps.accessibilityIgnoresInvertColors) {
     self.accessibilityIgnoresInvertColors = newViewProps.accessibilityIgnoresInvertColors;
@@ -564,11 +798,16 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     } else if (
         newViewProps.accessibilityValue.now.has_value() && newViewProps.accessibilityValue.min.has_value() &&
         newViewProps.accessibilityValue.max.has_value()) {
-      CGFloat val = (CGFloat)(newViewProps.accessibilityValue.now.value()) /
-          (newViewProps.accessibilityValue.max.value() - newViewProps.accessibilityValue.min.value());
-      self.accessibilityElement.accessibilityValue =
-          [NSNumberFormatter localizedStringFromNumber:@(val) numberStyle:NSNumberFormatterPercentStyle];
-      ;
+      CGFloat min = newViewProps.accessibilityValue.min.value();
+      CGFloat max = newViewProps.accessibilityValue.max.value();
+      CGFloat now = newViewProps.accessibilityValue.now.value();
+      if (min < max && min <= now && now <= max) {
+        self.accessibilityElement.accessibilityValue =
+            [NSNumberFormatter localizedStringFromNumber:@((now - min) / (max - min))
+                                             numberStyle:NSNumberFormatterPercentStyle];
+      } else {
+        self.accessibilityElement.accessibilityValue = nil;
+      }
     } else {
       self.accessibilityElement.accessibilityValue = nil;
     }
@@ -697,8 +936,16 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   // the oldLayoutMetrics parameter (which comes from the shadow tree).
   auto previousFrameSize = _layoutMetrics.frame.size;
 
+  // A relayout that only moves the view leaves everything `invalidateLayer`
+  // derives unchanged, since it works in the view's own coordinates. The hover
+  // shape is the exception: iOS evaluates it in the superview's space.
+  auto movedLayoutMetrics = layoutMetrics;
+  movedLayoutMetrics.frame.origin = _layoutMetrics.frame.origin;
+  BOOL const onlyMoved = movedLayoutMetrics == _layoutMetrics;
   _layoutMetrics = layoutMetrics;
-  _needsInvalidateLayer = YES;
+  if (!onlyMoved || _props->cursor == Cursor::Pointer) {
+    _needsInvalidateLayer = YES;
+  }
 
   _borderLayer.frame = self.layer.bounds;
 
@@ -724,8 +971,92 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     self.layer.transform = RCTCATransform3DFromTransformMatrix(newTransform);
   }
 
-  if (_swiftUIWrapper != nullptr) {
+  if (_swiftUIWrapper != nullptr && _swiftUIWrapper.hostingView.superview != nil) {
     [_swiftUIWrapper updateLayoutWithBounds:self.bounds];
+  }
+}
+
+#pragma mark - Safe area insets
+
+- (NSValue *_Nullable)_lastSentSafeAreaInsets
+{
+  return objc_getAssociatedObject(self, _cmd);
+}
+
+- (void)_setLastSentSafeAreaInsets:(NSValue *_Nullable)lastSentSafeAreaInsets
+{
+  objc_setAssociatedObject(
+      self, @selector(_lastSentSafeAreaInsets), lastSentSafeAreaInsets, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, CGFloat threshold)
+{
+  return ABS(lhs.left - rhs.left) <= threshold && ABS(lhs.top - rhs.top) <= threshold &&
+      ABS(lhs.right - rhs.right) <= threshold && ABS(lhs.bottom - rhs.bottom) <= threshold;
+}
+
+// The event is only ever emitted from `layoutSubviews`; everything that might
+// have changed the insets merely marks the view as needing layout. This defers
+// the emit out of arbitrary call contexts — in particular out of
+// `updateProps`, which runs inside the mounting transaction where
+// synchronously re-entering React is not safe — while keeping it in the same
+// frame: the layout pass runs before the frame is displayed.
+- (void)_safeAreaInsetsMayHaveChanged
+{
+  if (!_eventEmitter) {
+    return;
+  }
+
+  if (self.window == nil || CGSizeEqualToSize(self.bounds.size, CGSizeZero)) {
+    return;
+  }
+
+  UIEdgeInsets insets = self.safeAreaInsets;
+  NSValue *lastSentSafeAreaInsets = [self _lastSentSafeAreaInsets];
+  if (lastSentSafeAreaInsets != nil &&
+      RCTEdgeInsetsEqualWithThreshold(insets, lastSentSafeAreaInsets.UIEdgeInsetsValue, 1.0 / RCTScreenScale())) {
+    return;
+  }
+
+  [self _setLastSentSafeAreaInsets:[NSValue valueWithUIEdgeInsets:insets]];
+
+  static_cast<const ViewEventEmitter &>(*_eventEmitter)
+      .onSafeAreaInsetsChange(
+          EdgeInsets{
+              .left = (Float)insets.left,
+              .top = (Float)insets.top,
+              .right = (Float)insets.right,
+              .bottom = (Float)insets.bottom});
+}
+
+- (BOOL)_observesSafeAreaInsets
+{
+  return static_cast<const ViewProps &>(*_props).onSafeAreaInsetsChange;
+}
+
+- (void)safeAreaInsetsDidChange
+{
+  [super safeAreaInsetsDidChange];
+  if ([self _observesSafeAreaInsets]) {
+    [self setNeedsLayout];
+  }
+}
+
+- (void)didMoveToWindow
+{
+  [super didMoveToWindow];
+  if ([self _observesSafeAreaInsets]) {
+    [self setNeedsLayout];
+  }
+}
+
+- (void)layoutSubviews
+{
+  [super layoutSubviews];
+  // Moving or resizing the view changes its insets without
+  // `safeAreaInsetsDidChange` firing; that only reports window-level changes.
+  if ([self _observesSafeAreaInsets]) {
+    [self _safeAreaInsetsMayHaveChanged];
   }
 }
 
@@ -742,7 +1073,15 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
+  _useSwiftUIWrapper = [self styleNeedsSwiftUIContainer];
   _useCustomContainerView = [self styleWouldClipOverflowInk];
+  if (!_useSwiftUIWrapper && _swiftUIWrapper != nullptr) {
+    [self _detachSwiftUIWrapper];
+    _swiftUIWrapper = nil;
+  }
+  if ((updateMask & RNComponentViewUpdateMaskProps) != 0) {
+    [self updateBackgroundImageURLRequests];
+  }
   if (!_needsInvalidateLayer) {
     return;
   }
@@ -766,12 +1105,13 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
 
   // Clean up box shadow layers to prevent cross-component contamination
   if (_boxShadowLayers != nullptr) {
-    for (CALayer *boxShadowLayer = nullptr in _boxShadowLayers) {
+    for (CALayer *boxShadowLayer in _boxShadowLayers) {
       [boxShadowLayer removeFromSuperlayer];
     }
     [_boxShadowLayers removeAllObjects];
     _boxShadowLayers = nil;
   }
+  _layerInputs.reset();
 
   // Clean up other visual layers
   [_backgroundColorLayer removeFromSuperlayer];
@@ -783,12 +1123,29 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   [self clearExistingBackgroundImageLayers];
+  _backgroundImageURLLoader = nil;
 
+  // Drop the clipping container and detach the SwiftUI filter wrapper of the
+  // previous owner. Fabric mounts a view's children before it applies that
+  // view's props, so an attached wrapper would receive the next owner's
+  // children. Keep `_swiftUIWrapper` alive until `finalizeUpdates:` so a
+  // recycled view reused with a filter can reattach it without rebuilding the
+  // `UIHostingController`.
+  _useCustomContainerView = NO;
+  [self currentContainerView];
+  _useSwiftUIWrapper = NO;
+  if (_swiftUIWrapper != nullptr && _swiftUIWrapper.hostingView.superview != nil) {
+    [self _detachSwiftUIWrapper];
+    [_swiftUIWrapper resetStyles];
+    _needsInvalidateLayer = YES;
+  }
+
+  [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
   _eventEmitter.reset();
   _isJSResponder = NO;
   _removeClippedSubviews = NO;
-  _reactSubviews = [NSMutableArray new];
+  _reactSubviews = nil;
   _layoutMetrics = EmptyLayoutMetrics;
 }
 
@@ -826,7 +1183,7 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
     return nil;
   }
 
-  for (UIView *subview = nullptr in [currentContainerView.subviews reverseObjectEnumerator]) {
+  for (UIView *subview in [currentContainerView.subviews reverseObjectEnumerator]) {
     UIView *hitView = [subview hitTest:[subview convertPoint:point fromView:currentContainerView] withEvent:event];
     if (hitView) {
       return hitView;
@@ -878,14 +1235,53 @@ RCTCreateOutlineCornerRadiiFromBorderRadii(const BorderRadii &borderRadii, CGFlo
       borderRadii.bottomRight.vertical != 0 ? borderRadii.bottomRight.vertical + outlineWidth + outlineOffset : 0};
 }
 
-// To be used for CSS properties like `border` and `outline`.
-static void RCTAddContourEffectToLayer(
-    CALayer *layer,
+// A dashed or dotted contour of one width and one color is a single stroked path, the one
+// RCTGetBorderImage strokes, so a shape layer can draw it without a view-sized image.
+static BOOL RCTSetDashedContourPathOnLayer(
+    CAShapeLayer *layer,
     const RCTCornerRadii &cornerRadii,
     const RCTBorderColors &contourColors,
     const UIEdgeInsets &contourInsets,
     const RCTBorderStyle &contourStyle)
 {
+  if ((contourStyle != RCTBorderStyleDashed && contourStyle != RCTBorderStyleDotted) ||
+      !RCTBorderColorsAreEqual(contourColors) || !RCTBorderInsetsAreEqual(contourInsets) || contourInsets.top <= 0) {
+    return NO;
+  }
+
+  const CGFloat lineWidth = contourInsets.top;
+  // Stroked along the middle of the contour, so it reaches the edge of the layer. A layer narrower
+  // than the contour (an empty view, an outline with a large negative offset) keeps the image.
+  const CGRect pathRect = CGRectInset(layer.bounds, lineWidth / 2.0, lineWidth / 2.0);
+  if (CGRectIsNull(pathRect) || CGRectIsEmpty(pathRect)) {
+    return NO;
+  }
+  const CGFloat dashLength = (contourStyle == RCTBorderStyleDashed ? 3 : 1) * lineWidth;
+  CGPathRef path = RCTPathCreateWithRoundedRect(pathRect, RCTGetCornerInsets(cornerRadii, UIEdgeInsetsZero), NULL, NO);
+  layer.contents = nil;
+  layer.path = path;
+  CGPathRelease(path);
+  layer.fillColor = nil;
+  layer.strokeColor = contourColors.top.CGColor;
+  layer.lineWidth = lineWidth;
+  layer.lineDashPattern = @[ @(dashLength), @(dashLength) ];
+  return YES;
+}
+
+// To be used for CSS properties like `border` and `outline`.
+static void RCTAddContourEffectToLayer(
+    CAShapeLayer *layer,
+    const RCTCornerRadii &cornerRadii,
+    const RCTBorderColors &contourColors,
+    const UIEdgeInsets &contourInsets,
+    const RCTBorderStyle &contourStyle)
+{
+  if (RCTSetDashedContourPathOnLayer(layer, cornerRadii, contourColors, contourInsets, contourStyle)) {
+    [layer removeAllAnimations];
+    return;
+  }
+  layer.path = nil;
+
   UIImage *image = RCTGetBorderImage(
       contourStyle, layer.bounds.size, cornerRadii, contourInsets, contourColors, [UIColor clearColor], NO);
 
@@ -967,6 +1363,28 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       ((!_props->boxShadow.empty() || (clipToPaddingBox && nonZeroBorderWidth)) || _props->outlineWidth != 0);
 }
 
+- (void)_detachSwiftUIWrapper
+{
+  if (_swiftUIWrapper == nullptr || _swiftUIWrapper.hostingView.superview == nil) {
+    return;
+  }
+
+  UIView *swiftUIContentView = _swiftUIWrapper.contentView;
+  NSArray<UIView *> *subviews = swiftUIContentView.subviews;
+  for (NSUInteger index = 0; index < subviews.count; index++) {
+    [self insertSubview:subviews[index] atIndex:static_cast<NSInteger>(index)];
+  }
+  self.clipsToBounds = swiftUIContentView.clipsToBounds;
+  swiftUIContentView.clipsToBounds = NO;
+  CALayer *mask = swiftUIContentView.layer.mask;
+  swiftUIContentView.layer.mask = nil;
+  self.layer.mask = mask;
+
+  [self transferVisualPropertiesFromView:swiftUIContentView toView:self];
+
+  [_swiftUIWrapper.hostingView removeFromSuperview];
+}
+
 // The view that is used as the receiver for all styling (borders, background,
 // etc.). Most of the time, this is just `self`. When a view has a filter like
 // `blur` applied, we need to wrap it in a SwiftUI view to render the effect.
@@ -980,39 +1398,32 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   UIView *effectiveContentView = self;
 
-  if (self.styleNeedsSwiftUIContainer) {
+  if (_useSwiftUIWrapper) {
     if (_swiftUIWrapper == nullptr) {
       _swiftUIWrapper = [RCTSwiftUIContainerViewWrapper new];
-      UIView *swiftUIContentView = [[UIView alloc] init];
-      for (UIView *subview = nullptr in self.subviews) {
+      UIView *swiftUIContentView = [[UIView alloc] initWithFrame:self.bounds];
+      [_swiftUIWrapper updateContentView:swiftUIContentView];
+    }
+
+    UIView *swiftUIContentView = _swiftUIWrapper.contentView;
+    if (_swiftUIWrapper.hostingView.superview == nil) {
+      [_swiftUIWrapper updateLayoutWithBounds:self.bounds];
+      for (UIView *subview in self.subviews) {
         [swiftUIContentView addSubview:subview];
       }
       swiftUIContentView.clipsToBounds = self.clipsToBounds;
       self.clipsToBounds = NO;
-      swiftUIContentView.layer.mask = self.layer.mask;
+      CALayer *mask = self.layer.mask;
       self.layer.mask = nil;
-      [_swiftUIWrapper updateContentView:swiftUIContentView];
-      [_swiftUIWrapper updateLayoutWithBounds:self.bounds];
+      swiftUIContentView.layer.mask = mask;
       [self addSubview:_swiftUIWrapper.hostingView];
 
       [self transferVisualPropertiesFromView:self toView:swiftUIContentView];
     }
 
-    effectiveContentView = _swiftUIWrapper.contentView;
+    effectiveContentView = swiftUIContentView;
   } else {
-    if (_swiftUIWrapper != nullptr) {
-      UIView *swiftUIContentView = _swiftUIWrapper.contentView;
-      for (UIView *subview = nullptr in swiftUIContentView.subviews) {
-        [self addSubview:subview];
-      }
-      self.clipsToBounds = swiftUIContentView.clipsToBounds;
-      self.layer.mask = swiftUIContentView.layer.mask;
-
-      [self transferVisualPropertiesFromView:swiftUIContentView toView:self];
-
-      [_swiftUIWrapper.hostingView removeFromSuperview];
-      _swiftUIWrapper = nil;
-    }
+    [self _detachSwiftUIWrapper];
   }
 
   return effectiveContentView;
@@ -1028,7 +1439,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   if (_useCustomContainerView) {
     if (!_containerView) {
       _containerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.bounds.size.width, self.bounds.size.height)];
-      for (UIView *subview = nullptr in effectiveContentView.subviews) {
+      for (UIView *subview in effectiveContentView.subviews) {
         [_containerView addSubview:subview];
       }
       _containerView.clipsToBounds = effectiveContentView.clipsToBounds;
@@ -1041,8 +1452,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     effectiveContentView = _containerView;
   } else {
     if (_containerView) {
-      for (UIView *subview in _containerView.subviews) {
-        [effectiveContentView addSubview:subview];
+      // Put the children back below the layers this view draws itself (box
+      // shadows, outlines), where they sit when no container is used.
+      // `insertSubview:atIndex:` counts sublayers, so appending them after
+      // those layers would shift every later mount by one.
+      NSArray<UIView *> *subviews = _containerView.subviews;
+      for (NSUInteger index = 0; index < subviews.count; index++) {
+        [effectiveContentView insertSubview:subviews[index] atIndex:index];
       }
       effectiveContentView.clipsToBounds = _containerView.clipsToBounds;
       effectiveContentView.layer.mask = _containerView.layer.mask;
@@ -1053,15 +1469,48 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   return effectiveContentView;
 }
 
+// Keep `layerColorsDifferBetweenTraitCollection:andTraitCollection:` in sync with the colors used here.
 - (void)invalidateLayer
+{
+  // Mounting can run outside UIKit callbacks, where the current traits may
+  // differ from the view's. Converting dynamic colors to CGColor uses the
+  // current traits, including in helpers that draw gradients and box shadows.
+  [self.traitCollection performAsCurrentTraitCollection:^{
+    [self _invalidateLayer];
+  }];
+}
+
+- (void)_invalidateLayer
 {
   CALayer *layer = self.effectiveContentView.layer;
 
   if (CGSizeEqualToSize(layer.bounds.size, CGSizeZero)) {
+    // Unlike a background color, a filled path isn't clipped to the layer's bounds.
+    if ([_backgroundColorLayer isKindOfClass:[CAShapeLayer class]]) {
+      ((CAShapeLayer *)_backgroundColorLayer).path = nil;
+    }
     return;
   }
 
   const auto borderMetrics = _props->resolveBorderMetrics(_layoutMetrics);
+  const bool hasLayersToKeep =
+      _props->outlineWidth != 0 || !_props->boxShadow.empty() || !_props->backgroundImage.empty();
+  BOOL canKeepLayers = NO;
+  if (hasLayersToKeep) {
+    if (_layerInputs) {
+      // A trait change that doesn't change any layer color (such as the private vibrancy trait on
+      // iOS 26+ when the View joins a window) doesn't need new layers.
+      canKeepLayers = _layerInputs->traitCollection != nil &&
+          (![self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:_layerInputs->traitCollection] ||
+           ![self layerColorsDifferBetweenTraitCollection:_layerInputs->traitCollection
+                                       andTraitCollection:self.traitCollection]);
+    } else {
+      _layerInputs = std::make_unique<RCTLayerInputs>();
+    }
+    _layerInputs->traitCollection = self.traitCollection;
+  } else {
+    _layerInputs.reset();
+  }
 
   // Stage 1. Shadow Path
   BOOL const layerHasShadow = layer.shadowOpacity > 0 && CGColorGetAlpha(layer.shadowColor) > 0;
@@ -1115,10 +1564,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [self setHoverStyle:hoverStyle];
   }
 #endif
-  const bool useCoreAnimationBorderRendering =
-      borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
+  // A border Core Animation can draw: one width, one color, solid, equal circular corners.
+  const bool isSimpleBorder = borderMetrics.borderColors.isUniform() && borderMetrics.borderWidths.isUniform() &&
       borderMetrics.borderStyles.isUniform() && borderMetrics.borderStyles.left == BorderStyle::Solid &&
-      areBorderRadiiCircular(borderMetrics.borderRadii) &&
+      areBorderRadiiCircular(borderMetrics.borderRadii);
+  const bool useCoreAnimationBorderRendering =
+      isSimpleBorder &&
       (
           // iOS draws borders in front of the content whereas CSS draws them behind
           // the content. For this reason, only use iOS border drawing when clipping
@@ -1126,6 +1577,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           borderMetrics.borderWidths.left == 0 || self.currentContainerView.clipsToBounds ||
           (colorComponentsFromColor(borderMetrics.borderColors.left).alpha == 0 &&
            (*borderMetrics.borderColors.left).getUIColor() != nullptr));
+  // Otherwise a simple border is drawn by `_borderLayer` itself, which sits behind the
+  // children. Only borders Core Animation can't draw need a border image.
+  const bool useBorderLayerBorder =
+      isSimpleBorder && !useCoreAnimationBorderRendering && ReactNativeFeatureFlags::enableIOSViewNativeUniformBorder();
 
   // background color
   UIColor *backgroundColor = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
@@ -1141,14 +1596,49 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.backgroundColor = backgroundColor.CGColor;
   } else {
     layer.backgroundColor = nil;
-    if (!_backgroundColorLayer) {
-      _backgroundColorLayer = [CALayer layer];
-      _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
-      [layer addSublayer:_backgroundColorLayer];
+    if (backgroundColor == nil || CGColorGetAlpha(backgroundColor.CGColor) == 0) {
+      // Nothing to paint, so no layer (and no mask for uneven corners) is needed.
+      [_backgroundColorLayer removeFromSuperlayer];
+      _backgroundColorLayer = nil;
+    } else {
+      if (!_backgroundColorLayer) {
+        _backgroundColorLayer = [CALayer layer];
+        _backgroundColorLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
+        CALayer *keptBackgroundImageLayer = _backgroundImageLayers.firstObject;
+        if (keptBackgroundImageLayer.superlayer == layer) {
+          // Background image layers kept from an earlier pass share its zPosition, so it goes below them.
+          [layer insertSublayer:_backgroundColorLayer below:keptBackgroundImageLayer];
+        } else {
+          [layer addSublayer:_backgroundColorLayer];
+        }
+      }
+      [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
+      CALayer *mask = _backgroundColorLayer.mask;
+      if ([mask isKindOfClass:[CAShapeLayer class]]) {
+        // Fill the mask's shape instead of masking a filled layer to it: a mask makes Core Animation
+        // render the layer offscreen, in its own render pass. Only these Views get a shape layer.
+        if (![_backgroundColorLayer isKindOfClass:[CAShapeLayer class]]) {
+          CAShapeLayer *shapeLayer = [CAShapeLayer layer];
+          shapeLayer.zPosition = _backgroundColorLayer.zPosition;
+          shapeLayer.frame = _backgroundColorLayer.frame;
+          [_backgroundColorLayer.superlayer replaceSublayer:_backgroundColorLayer with:shapeLayer];
+          _backgroundColorLayer = shapeLayer;
+        }
+        CAShapeLayer *shapeLayer = (CAShapeLayer *)_backgroundColorLayer;
+        shapeLayer.path = ((CAShapeLayer *)mask).path;
+        shapeLayer.mask = nil;
+        shapeLayer.cornerRadius = 0;
+        shapeLayer.backgroundColor = nil;
+        shapeLayer.fillColor = backgroundColor.CGColor;
+      } else {
+        if ([_backgroundColorLayer isKindOfClass:[CAShapeLayer class]]) {
+          ((CAShapeLayer *)_backgroundColorLayer).path = nil;
+          ((CAShapeLayer *)_backgroundColorLayer).fillColor = nil;
+        }
+        _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
+      }
+      [_backgroundColorLayer removeAllAnimations];
     }
-    [self shapeLayerToMatchView:_backgroundColorLayer borderMetrics:borderMetrics];
-    _backgroundColorLayer.backgroundColor = backgroundColor.CGColor;
-    [_backgroundColorLayer removeAllAnimations];
   }
 
   // borders
@@ -1160,10 +1650,11 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     UIColor *borderColor = RCTUIColorFromSharedColor(borderMetrics.borderColors.left);
     layer.borderColor = borderColor.CGColor;
     layer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
+    layer.maskedCorners = kRCTAllCorners;
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
   } else {
     if (!_borderLayer) {
-      CALayer *borderLayer = [CALayer new];
+      CAShapeLayer *borderLayer = [CAShapeLayer new];
       borderLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 1;
       borderLayer.frame = layer.bounds;
       borderLayer.magnificationFilter = kCAFilterNearest;
@@ -1174,46 +1665,92 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     layer.borderWidth = 0;
     layer.borderColor = nil;
     layer.cornerRadius = 0;
+    layer.maskedCorners = kRCTAllCorners;
 
-    RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
+    if (useBorderLayerBorder) {
+      _borderLayer.contents = nil;
+      _borderLayer.path = nil;
+      // Rounded to the pixel grid, like the border image.
+      _borderLayer.borderWidth = RCTRoundPixelValue((CGFloat)borderMetrics.borderWidths.left);
+      _borderLayer.borderColor = RCTUIColorFromSharedColor(borderMetrics.borderColors.left).CGColor;
+      _borderLayer.cornerRadius = (CGFloat)borderMetrics.borderRadii.topLeft.horizontal;
+      _borderLayer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+      // `_borderLayer` isn't a view's layer, so these changes would animate implicitly.
+      [_borderLayer removeAllAnimations];
+    } else {
+      _borderLayer.borderWidth = 0;
+      _borderLayer.borderColor = nil;
+      _borderLayer.cornerRadius = 0;
 
-    RCTAddContourEffectToLayer(
-        _borderLayer,
-        RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-        borderColors,
-        RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-        RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+      RCTBorderColors borderColors = RCTCreateRCTBorderColorsFromBorderColors(borderMetrics.borderColors);
+
+      RCTAddContourEffectToLayer(
+          _borderLayer,
+          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+          borderColors,
+          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+          RCTBorderStyleFromBorderStyle(borderMetrics.borderStyles.left));
+    }
   }
 
   // outline
-  [_outlineLayer removeFromSuperlayer];
-  _outlineLayer = nil;
-  if (_props->outlineWidth != 0) {
-    if (!_outlineLayer) {
-      CALayer *outlineLayer = [CALayer new];
-      outlineLayer.magnificationFilter = kCAFilterNearest;
-      outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
-
-      [layer addSublayer:outlineLayer];
-      _outlineLayer = outlineLayer;
+  const RCTOutlineLayerInputs outlineInputs{
+      .width = _props->outlineWidth,
+      .offset = _props->outlineOffset,
+      .style = _props->outlineStyle,
+      .color = _props->outlineColor,
+      .borderRadii = borderMetrics.borderRadii,
+      .size = RCTSizeFromCGSize(layer.bounds.size),
+  };
+  if (canKeepLayers && _props->outlineWidth != 0 && _outlineLayer.superlayer == layer &&
+      _layerInputs->outline == outlineInputs) {
+    // The outline layer is up to date.
+  } else {
+    if (_layerInputs) {
+      _layerInputs->outline = outlineInputs;
     }
-    _outlineLayer.frame = CGRectInset(
-        layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
+    [_outlineLayer removeFromSuperlayer];
+    _outlineLayer = nil;
+    if (_props->outlineWidth != 0) {
+      if (!_outlineLayer) {
+        CAShapeLayer *outlineLayer = [CAShapeLayer new];
+        outlineLayer.magnificationFilter = kCAFilterNearest;
+        outlineLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 2;
 
-    if (areBorderRadiiCircular(borderMetrics.borderRadii) && borderMetrics.borderRadii.topLeft.horizontal == 0) {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
-      _outlineLayer.borderWidth = _props->outlineWidth;
-      _outlineLayer.borderColor = outlineColor.CGColor;
-    } else {
-      UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+        [layer addSublayer:outlineLayer];
+        _outlineLayer = outlineLayer;
+      }
+      _outlineLayer.frame = CGRectInset(
+          layer.bounds, -_props->outlineOffset - _props->outlineWidth, -_props->outlineOffset - _props->outlineWidth);
 
-      RCTAddContourEffectToLayer(
-          _outlineLayer,
-          RCTCreateOutlineCornerRadiiFromBorderRadii(
-              borderMetrics.borderRadii, _props->outlineWidth, _props->outlineOffset),
-          RCTBorderColors{outlineColor, outlineColor, outlineColor, outlineColor},
-          UIEdgeInsets{_props->outlineWidth, _props->outlineWidth, _props->outlineWidth, _props->outlineWidth},
-          RCTBorderStyleFromOutlineStyle(_props->outlineStyle));
+      // Core Animation borders can only draw solid contours with one radius, so dotted and dashed
+      // outlines and uneven corners go through RCTAddContourEffectToLayer, the same way such borders
+      // do. So does a rounded outline off the pixel grid, since the image snaps its edges to pixels.
+      const Float borderRadius = borderMetrics.borderRadii.topLeft.horizontal;
+      if (_props->outlineStyle == OutlineStyle::Solid && areBorderRadiiCircular(borderMetrics.borderRadii) &&
+          (borderRadius == 0 ||
+           (RCTRoundPixelValue(_props->outlineWidth) == _props->outlineWidth &&
+            RCTRoundPixelValue(_props->outlineOffset) == _props->outlineOffset))) {
+        UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+        _outlineLayer.borderWidth = _props->outlineWidth;
+        _outlineLayer.borderColor = outlineColor.CGColor;
+        // The outer radius of the outline image (RCTCreateOutlineCornerRadiiFromBorderRadii), with its
+        // circular corners.
+        _outlineLayer.cornerRadius =
+            borderRadius == 0 ? 0 : MAX(0, borderRadius + _props->outlineWidth + _props->outlineOffset);
+        _outlineLayer.cornerCurve = kCACornerCurveCircular;
+        [_outlineLayer removeAllAnimations];
+      } else {
+        UIColor *outlineColor = RCTUIColorFromSharedColor(_props->outlineColor);
+
+        RCTAddContourEffectToLayer(
+            _outlineLayer,
+            RCTCreateOutlineCornerRadiiFromBorderRadii(
+                borderMetrics.borderRadii, _props->outlineWidth, _props->outlineOffset),
+            RCTBorderColors{outlineColor, outlineColor, outlineColor, outlineColor},
+            UIEdgeInsets{_props->outlineWidth, _props->outlineWidth, _props->outlineWidth, _props->outlineWidth},
+            RCTBorderStyleFromOutlineStyle(_props->outlineStyle));
+      }
     }
   }
 
@@ -1221,6 +1758,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper beginFilterUpdates];
     [_swiftUIWrapper resetStyles];
   }
   self.layer.opacity = (float)_props->opacity;
@@ -1232,10 +1770,10 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         if (_swiftUIWrapper != nullptr && std::holds_alternative<DropShadowParams>(primitive.parameters)) {
           const auto &dropShadowParams = std::get<DropShadowParams>(primitive.parameters);
           UIColor *shadowColor = RCTUIColorFromSharedColor(dropShadowParams.color);
-          [_swiftUIWrapper updateDropShadow:@(dropShadowParams.standardDeviation)
-                                          x:@(dropShadowParams.offsetX)
-                                          y:@(dropShadowParams.offsetY)
-                                      color:shadowColor];
+          [_swiftUIWrapper addDropShadow:@(dropShadowParams.standardDeviation)
+                                       x:@(dropShadowParams.offsetX)
+                                       y:@(dropShadowParams.offsetY)
+                                   color:shadowColor];
         }
       } else if (std::holds_alternative<Float>(primitive.parameters)) {
         if (primitive.type == FilterType::Brightness) {
@@ -1246,27 +1784,27 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         } else if (primitive.type == FilterType::Blur) {
           if (_swiftUIWrapper != nullptr) {
             Float blurRadius = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateBlurRadius:@(blurRadius)];
+            [_swiftUIWrapper addBlurRadius:@(blurRadius)];
           }
         } else if (primitive.type == FilterType::Grayscale) {
           if (_swiftUIWrapper != nullptr) {
             Float grayscale = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateGrayscale:@(grayscale)];
+            [_swiftUIWrapper addGrayscale:@(grayscale)];
           }
         } else if (primitive.type == FilterType::Saturate) {
           if (_swiftUIWrapper != nullptr) {
             Float saturation = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateSaturation:@(saturation)];
+            [_swiftUIWrapper addSaturation:@(saturation)];
           }
         } else if (primitive.type == FilterType::Contrast) {
           if (_swiftUIWrapper != nullptr) {
             Float contrast = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateContrast:@(contrast)];
+            [_swiftUIWrapper addContrast:@(contrast)];
           }
         } else if (primitive.type == FilterType::HueRotate) {
           if (_swiftUIWrapper != nullptr) {
             Float hueRotateDegrees = std::get<Float>(primitive.parameters);
-            [_swiftUIWrapper updateHueRotate:@(hueRotateDegrees)];
+            [_swiftUIWrapper addHueRotate:@(hueRotateDegrees)];
           }
         }
       }
@@ -1287,107 +1825,234 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       [layer addSublayer:_filterLayer];
     }
   }
+  if (_swiftUIWrapper != nullptr) {
+    [_swiftUIWrapper commitFilterUpdates];
+  }
 
   // background image
-  [self clearExistingBackgroundImageLayers];
-  if (!_props->backgroundImage.empty()) {
-    const auto borderMetricsBI = _props->resolveBorderMetrics(_layoutMetrics);
+  const RCTBackgroundImageLayerInputs backgroundImageInputs{
+      .backgroundImage = _props->backgroundImage,
+      .backgroundSize = _props->backgroundSize,
+      .backgroundPosition = _props->backgroundPosition,
+      .backgroundRepeat = _props->backgroundRepeat,
+      .borderRadii = borderMetrics.borderRadii,
+      .borderCurves = borderMetrics.borderCurves,
+      .paddingFrame = _layoutMetrics.getPaddingFrame(),
+      .size = RCTSizeFromCGSize(self.layer.bounds.size),
+  };
+  // A url image may finish loading later, so layers for url images are always built again.
+  const bool hasURLBackgroundImage = std::ranges::any_of(_props->backgroundImage, [](const auto &backgroundImage) {
+    return std::holds_alternative<URLBackgroundImage>(backgroundImage);
+  });
+  if (canKeepLayers && !hasURLBackgroundImage && !_props->backgroundImage.empty() && _backgroundImageLayers.count > 0 &&
+      RCTLayersAreSublayersOf(_backgroundImageLayers, layer) &&
+      _layerInputs->backgroundImage == backgroundImageInputs) {
+    // The background image layers are up to date.
+  } else {
+    if (_layerInputs) {
+      _layerInputs->backgroundImage = backgroundImageInputs;
+    }
+    [self clearExistingBackgroundImageLayers];
+    if (!_props->backgroundImage.empty()) {
+      const auto borderMetricsBI = _props->resolveBorderMetrics(_layoutMetrics);
 
-    // background-origin: padding-box
-    CGRect backgroundPositioningArea = RCTCGRectFromRect(_layoutMetrics.getPaddingFrame());
-    // background-clip: border-box
-    CGRect backgroundPaintingArea = self.layer.bounds;
+      // background-origin: padding-box
+      CGRect backgroundPositioningArea = RCTCGRectFromRect(_layoutMetrics.getPaddingFrame());
+      // background-clip: border-box
+      CGRect backgroundPaintingArea = self.layer.bounds;
 
-    size_t imageIndex = _props->backgroundImage.size() - 1;
-    // iterate in reverse to match CSS specification
-    for (const auto &backgroundImage : std::ranges::reverse_view(_props->backgroundImage)) {
-      BackgroundSize backgroundSize = BackgroundSizeLengthPercentage{};
-      if (!_props->backgroundSize.empty()) {
-        backgroundSize = _props->backgroundSize[imageIndex % _props->backgroundSize.size()];
+      size_t imageIndex = _props->backgroundImage.size() - 1;
+      // iterate in reverse to match CSS specification
+      for (const auto &backgroundImage : std::ranges::reverse_view(_props->backgroundImage)) {
+        BackgroundSize backgroundSize = BackgroundSizeLengthPercentage{};
+        if (!_props->backgroundSize.empty()) {
+          backgroundSize = _props->backgroundSize[imageIndex % _props->backgroundSize.size()];
+        }
+
+        BackgroundPosition backgroundPosition;
+        if (!_props->backgroundPosition.empty()) {
+          backgroundPosition = _props->backgroundPosition[imageIndex % _props->backgroundPosition.size()];
+        }
+
+        BackgroundRepeat backgroundRepeat;
+        if (!_props->backgroundRepeat.empty()) {
+          backgroundRepeat = _props->backgroundRepeat[imageIndex % _props->backgroundRepeat.size()];
+        }
+
+        CGSize itemIntrinsicSize = backgroundPositioningArea.size;
+        BOOL itemHasIntrinsicRatio = NO;
+        UIImage *urlImage = nil;
+        if (const auto *urlBackgroundImage = std::get_if<URLBackgroundImage>(&backgroundImage)) {
+          urlImage = [_backgroundImageURLLoader imageForURI:urlBackgroundImage->uri];
+          // Bundled assets send their natural size in layout units. A plain url
+          // has none, so use the size of the decoded image.
+          if (urlBackgroundImage->intrinsicWidth > 0 && urlBackgroundImage->intrinsicHeight > 0) {
+            itemIntrinsicSize = CGSizeMake(urlBackgroundImage->intrinsicWidth, urlBackgroundImage->intrinsicHeight);
+            itemHasIntrinsicRatio = YES;
+          } else if (urlImage != nil) {
+            itemIntrinsicSize = urlImage.size;
+            itemHasIntrinsicRatio = YES;
+          }
+        }
+
+        CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
+                                                                         itemIntrinsicSize:itemIntrinsicSize
+                                                                     itemHasIntrinsicRatio:itemHasIntrinsicRatio
+                                                                            backgroundSize:backgroundSize
+                                                                          backgroundRepeat:backgroundRepeat];
+
+        CALayer *itemLayer = nil;
+
+        if (std::holds_alternative<ConicGradient>(backgroundImage)) {
+          const auto &conicGradient = std::get<ConicGradient>(backgroundImage);
+          itemLayer = [RCTConicGradient gradientLayerWithSize:backgroundImageSize gradient:conicGradient];
+        } else if (std::holds_alternative<LinearGradient>(backgroundImage)) {
+          const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
+          itemLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
+        } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
+          const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
+          itemLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
+        } else if (urlImage != nil) {
+          itemLayer = [RCTBackgroundImageUtils createURLImageLayerWithImage:urlImage size:backgroundImageSize];
+        }
+
+        if (itemLayer != nil) {
+          CALayer *backgroundImageLayer =
+              [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
+                                                             paintingArea:backgroundPaintingArea
+                                                                 itemSize:backgroundImageSize
+                                                       backgroundPosition:backgroundPosition
+                                                         backgroundRepeat:backgroundRepeat
+                                                                itemLayer:itemLayer];
+          [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
+          backgroundImageLayer.masksToBounds = YES;
+          backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
+          [layer addSublayer:backgroundImageLayer];
+          [_backgroundImageLayers addObject:backgroundImageLayer];
+        }
+
+        imageIndex--;
       }
-
-      BackgroundPosition backgroundPosition;
-      if (!_props->backgroundPosition.empty()) {
-        backgroundPosition = _props->backgroundPosition[imageIndex % _props->backgroundPosition.size()];
-      }
-
-      BackgroundRepeat backgroundRepeat;
-      if (!_props->backgroundRepeat.empty()) {
-        backgroundRepeat = _props->backgroundRepeat[imageIndex % _props->backgroundRepeat.size()];
-      }
-
-      CGSize backgroundImageSize = [RCTBackgroundImageUtils calculateBackgroundImageSize:backgroundPositioningArea
-                                                                       itemIntrinsicSize:backgroundPositioningArea.size
-                                                                          backgroundSize:backgroundSize
-                                                                        backgroundRepeat:backgroundRepeat];
-
-      CALayer *gradientLayer;
-
-      if (std::holds_alternative<LinearGradient>(backgroundImage)) {
-        const auto &linearGradient = std::get<LinearGradient>(backgroundImage);
-        gradientLayer = [RCTLinearGradient gradientLayerWithSize:backgroundImageSize gradient:linearGradient];
-      } else if (std::holds_alternative<RadialGradient>(backgroundImage)) {
-        const auto &radialGradient = std::get<RadialGradient>(backgroundImage);
-        gradientLayer = [RCTRadialGradient gradientLayerWithSize:backgroundImageSize gradient:radialGradient];
-      }
-
-      if (gradientLayer != nil) {
-        CALayer *backgroundImageLayer =
-            [RCTBackgroundImageUtils createBackgroundImageLayerWithSize:backgroundPositioningArea
-                                                           paintingArea:backgroundPaintingArea
-                                                               itemSize:backgroundImageSize
-                                                     backgroundPosition:backgroundPosition
-                                                       backgroundRepeat:backgroundRepeat
-                                                              itemLayer:gradientLayer];
-        [self shapeLayerToMatchView:backgroundImageLayer borderMetrics:borderMetricsBI];
-        backgroundImageLayer.masksToBounds = YES;
-        backgroundImageLayer.zPosition = BACKGROUND_COLOR_ZPOSITION;
-        [layer addSublayer:backgroundImageLayer];
-        [_backgroundImageLayers addObject:backgroundImageLayer];
-      }
-
-      imageIndex--;
     }
   }
 
   // box shadow
-  for (CALayer *boxShadowLayer in _boxShadowLayers) {
-    [boxShadowLayer removeFromSuperlayer];
-  }
-  [_boxShadowLayers removeAllObjects];
-  if (!_props->boxShadow.empty()) {
-    if (!_boxShadowLayers) {
-      _boxShadowLayers = [NSMutableArray new];
+  // A border drawn by RCTAddContourEffectToLayer, as an image or a dashed path, has circular
+  // corners whatever the border curve. A ring touching it has to be circular too: a continuous
+  // inset ring leaves a gap where the background shows, and a continuous outset ring covers part
+  // of the border.
+  const bool hasCircularCornerBorder = !useCoreAnimationBorderRendering && !useBorderLayerBorder &&
+      !(borderMetrics.borderWidths.isUniform() && borderMetrics.borderWidths.left == 0);
+  const RCTBoxShadowLayerInputs boxShadowInputs{
+      .boxShadow = _props->boxShadow,
+      .borderRadii = borderMetrics.borderRadii,
+      .borderWidths = borderMetrics.borderWidths,
+      .borderCurves = borderMetrics.borderCurves,
+      .circularCorners = hasCircularCornerBorder,
+      .size = RCTSizeFromCGSize(self.layer.bounds.size),
+  };
+  if (canKeepLayers && !_props->boxShadow.empty() && _boxShadowLayers.count > 0 &&
+      RCTLayersAreSublayersOf(_boxShadowLayers, layer) && _layerInputs->boxShadow == boxShadowInputs) {
+    // The box shadow layers are up to date.
+  } else {
+    if (_layerInputs) {
+      _layerInputs->boxShadow = boxShadowInputs;
     }
-    for (auto it = _props->boxShadow.rbegin(); it != _props->boxShadow.rend(); ++it) {
-      CALayer *shadowLayer = RCTGetBoxShadowLayer(
-          *it,
-          RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-          RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
-          self.layer.bounds.size);
-      shadowLayer.zPosition = _borderLayer.zPosition;
-      [layer addSublayer:shadowLayer];
-      [_boxShadowLayers addObject:shadowLayer];
+    for (CALayer *boxShadowLayer in _boxShadowLayers) {
+      [boxShadowLayer removeFromSuperlayer];
+    }
+    [_boxShadowLayers removeAllObjects];
+    if (!_props->boxShadow.empty()) {
+      if (!_boxShadowLayers) {
+        _boxShadowLayers = [NSMutableArray new];
+      }
+      const CALayerCornerCurve shadowCornerCurve = hasCircularCornerBorder
+          ? kCACornerCurveCircular
+          : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+      for (CALayer *shadowLayer in RCTGetBoxShadowLayers(
+               _props->boxShadow,
+               RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+               RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths),
+               self.layer.bounds.size,
+               shadowCornerCurve)) {
+        // Below the border and the children, as CSS paints box shadows
+        // (https://drafts.csswg.org/css-backgrounds-3/#shadow-layers). Outset shadows sit above the
+        // background, unlike CSS, but are masked to outside the border box.
+        shadowLayer.zPosition = BACKGROUND_COLOR_ZPOSITION + 0.5;
+        [layer addSublayer:shadowLayer];
+        [_boxShadowLayers addObject:shadowLayer];
+      }
     }
   }
 
   // clipping
   self.currentContainerView.layer.mask = nil;
+  if (_hasRoundedImageViews && !self.currentContainerView.clipsToBounds) {
+    for (UIView *subview in self.currentContainerView.subviews) {
+      if ([subview isKindOfClass:[UIImageView class]]) {
+        subview.layer.mask = nil;
+        RCTRestoreImageViewCornerRadius(subview);
+      }
+    }
+    _hasRoundedImageViews = NO;
+  }
   if (self.currentContainerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+    // Matches the curve of a border drawn as an image, which is always circular.
+    const CALayerCornerCurve clipCornerCurve = hasCircularCornerBorder
+        ? kCACornerCurveCircular
+        : CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+    CGFloat maskedRadius = 0;
+    CACornerMask maskedCorners = kRCTAllCorners;
     if (!clipToPaddingBox) {
       if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
         self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+        self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
+        self.currentContainerView.layer.cornerCurve = clipCornerCurve;
+      } else if (RCTGetMaskedCorners(borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+        self.currentContainerView.layer.cornerRadius = maskedRadius;
+        self.currentContainerView.layer.maskedCorners = maskedCorners;
+        self.currentContainerView.layer.cornerCurve = kCACornerCurveCircular;
       } else {
         CALayer *maskLayer =
             [self createMaskLayer:self.bounds
                      cornerInsets:RCTGetCornerInsets(
                                       RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero)];
         self.currentContainerView.layer.mask = maskLayer;
+        self.currentContainerView.layer.cornerRadius = 0;
+        self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
       }
 
+      BOOL hasBorder = !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0;
+      // With one border width and four equal circular corners, the image's shape is a rounded rect
+      // with the radius less the border width. A corner radius clips the image view's contents
+      // without the offscreen render pass a mask takes.
+      BOOL clipsImagesWithCornerRadius =
+          borderMetrics.borderWidths.isUniform() && areBorderRadiiCircular(borderMetrics.borderRadii);
+      CGFloat imageCornerRadius =
+          MAX(0, (CGFloat)borderMetrics.borderRadii.topLeft.horizontal - (CGFloat)borderMetrics.borderWidths.left);
       for (UIView *subview in self.currentContainerView.subviews) {
         if ([subview isKindOfClass:[UIImageView class]]) {
+          // Without a border, the container already clips an image view that covers it to this shape.
+          // A mask would only make Core Animation render the image offscreen.
+          // The outset allows for rounding errors in the frame.
+          CGRect imageFrame = CGRectInset(subview.frame, -0.01, -0.01);
+          if (!hasBorder && CGRectContainsRect(imageFrame, self.currentContainerView.bounds)) {
+            subview.layer.mask = nil;
+            RCTRestoreImageViewCornerRadius(subview);
+            continue;
+          }
+
+          // Core Animation limits a corner radius to half the shorter side, where the mask keeps it,
+          // so a larger one would draw a different shape.
+          CGSize imageSize = subview.bounds.size;
+          if (clipsImagesWithCornerRadius && 2 * imageCornerRadius <= MIN(imageSize.width, imageSize.height) + 0.01) {
+            RCTRoundImageView(subview, imageCornerRadius);
+            _hasRoundedImageViews = YES;
+            continue;
+          }
+          RCTRestoreImageViewCornerRadius(subview);
+
           RCTCornerInsets cornerInsets = RCTGetCornerInsets(
               RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
               RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths));
@@ -1398,6 +2063,14 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         }
       }
     } else if (
+        !areBorderRadiiCircular(borderMetrics.borderRadii) && borderMetrics.borderWidths.isUniform() &&
+        borderMetrics.borderWidths.left == 0 &&
+        RCTGetMaskedCorners(borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+      // Without a border, the padding box is the border box.
+      self.currentContainerView.layer.cornerRadius = maskedRadius;
+      self.currentContainerView.layer.maskedCorners = maskedCorners;
+      self.currentContainerView.layer.cornerCurve = kCACornerCurveCircular;
+    } else if (
         !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0 ||
         !areBorderRadiiCircular(borderMetrics.borderRadii)) {
       CALayer *maskLayer = [self createMaskLayer:RCTCGRectFromRect(_layoutMetrics.getPaddingFrame())
@@ -1405,8 +2078,12 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
                                                      RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
                                                      RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths))];
       self.currentContainerView.layer.mask = maskLayer;
+      self.currentContainerView.layer.cornerRadius = 0;
+      self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
     } else {
       self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+      self.currentContainerView.layer.maskedCorners = kRCTAllCorners;
+      self.currentContainerView.layer.cornerCurve = clipCornerCurve;
     }
   }
 }
@@ -1418,10 +2095,19 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   // Bounds is needed here to account for scaling transforms properly and ensure
   // we do not scale twice
   layer.frame = CGRectMake(0, 0, self.layer.bounds.size.width, self.layer.bounds.size.height);
+  CGFloat maskedRadius = 0;
+  CACornerMask maskedCorners = kRCTAllCorners;
   if (areBorderRadiiCircular(borderMetrics.borderRadii)) {
     layer.mask = nil;
     layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+    layer.maskedCorners = kRCTAllCorners;
     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
+  } else if (RCTGetMaskedCorners(borderMetrics.borderRadii, self.bounds.size, &maskedRadius, &maskedCorners)) {
+    // Same shape as the mask path below, without the offscreen pass a mask costs.
+    layer.mask = nil;
+    layer.cornerRadius = maskedRadius;
+    layer.maskedCorners = maskedCorners;
+    layer.cornerCurve = kCACornerCurveCircular;
   } else {
     CAShapeLayer *maskLayer = [self
         createMaskLayer:self.bounds
@@ -1438,6 +2124,35 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
   maskLayer.path = path;
   CGPathRelease(path);
   return maskLayer;
+}
+
+- (void)setBackgroundImageManager:(std::shared_ptr<ImageManager>)imageManager
+{
+  _imageManager = std::move(imageManager);
+}
+
+- (void)updateBackgroundImageURLRequests
+{
+  bool hasURLBackgroundImage = std::ranges::any_of(_props->backgroundImage, [](const auto &backgroundImage) {
+    return std::holds_alternative<URLBackgroundImage>(backgroundImage);
+  });
+  if (!hasURLBackgroundImage || !_imageManager) {
+    // Releasing it cancels all loads
+    _backgroundImageURLLoader = nil;
+    return;
+  }
+
+  if (_backgroundImageURLLoader == nil) {
+    __weak RCTViewComponentView *weakSelf = self;
+    _backgroundImageURLLoader = [[RCTBackgroundImageURLLoader alloc] initWithImageManager:_imageManager
+                                                                                   onLoad:^{
+                                                                                     [weakSelf invalidateLayer];
+                                                                                   }];
+  }
+
+  const auto &eventTarget = _eventEmitter ? _eventEmitter->getEventTarget() : nullptr;
+  [_backgroundImageURLLoader loadBackgroundImages:_props->backgroundImage
+                                        surfaceId:eventTarget ? eventTarget->getSurfaceId() : -1];
 }
 
 - (void)clearExistingBackgroundImageLayers
@@ -1587,8 +2302,9 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   }
 
   NSMutableArray *valueComponents = [NSMutableArray new];
-  NSString *roleString = (props.role != Role::None) ? [NSString stringWithUTF8String:toString(props.role).c_str()]
-                                                    : [NSString stringWithUTF8String:props.accessibilityRole.c_str()];
+  NSString *roleString = (props.role.value_or(Role::None) != Role::None)
+      ? [NSString stringWithUTF8String:toString(*props.role).c_str()]
+      : [NSString stringWithUTF8String:props.accessibilityRole.c_str()];
 
   // In iOS, checkbox and radio buttons aren't recognized as traits. However,
   // because our apps use checkbox and radio buttons often, we should announce
@@ -1620,9 +2336,15 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
         addObject:RCTLocalizedString(
                       "mixed", "a checkbox, radio button, or other widget which is both checked and unchecked")];
   }
-  if (accessibilityState.expanded.value_or(false)) {
-    [valueComponents
-        addObject:RCTLocalizedString("expanded", "a menu, dialog, accordian panel, or other widget which is expanded")];
+  if (const auto expanded = accessibilityState.expanded; expanded.has_value()) {
+    if (expanded.value()) {
+      [valueComponents addObject:RCTLocalizedString(
+                                     "expanded", "a menu, dialog, accordian panel, or other widget which is expanded")];
+    } else {
+      [valueComponents
+          addObject:RCTLocalizedString(
+                        "collapsed", "a menu, dialog, accordian panel, or other widget which is collapsed")];
+    }
   }
 
   if (accessibilityState.busy) {
@@ -1752,7 +2474,13 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 
 - (BOOL)styleNeedsSwiftUIContainer
 {
-  if (!_props->filter.empty()) {
+  if (_props->filter.empty()) {
+    return NO;
+  }
+
+  // A filter must not affect layout, but UIHostingController insets its content by the safe area.
+  // To disable the insets we use `safeAreaRegions` which is only available in iOS 16.4 and tvOS 16.4.
+  if (@available(iOS 16.4, tvOS 16.4, *)) {
     for (const auto &primitive : _props->filter) {
       if (primitive.type == FilterType::Blur || primitive.type == FilterType::Grayscale ||
           primitive.type == FilterType::DropShadow || primitive.type == FilterType::Saturate ||
@@ -1761,6 +2489,7 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
       }
     }
   }
+
   return NO;
 }
 
@@ -1791,6 +2520,7 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 
   // corner
   destinationView.layer.cornerRadius = sourceView.layer.cornerRadius;
+  destinationView.layer.maskedCorners = sourceView.layer.maskedCorners;
   sourceView.layer.cornerRadius = 0;
   destinationView.layer.cornerCurve = sourceView.layer.cornerCurve;
 
@@ -1804,10 +2534,10 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   if (_filterLayer != nullptr) {
     [destinationView.layer addSublayer:_filterLayer];
   }
-  for (CALayer *layer = nullptr in _backgroundImageLayers) {
+  for (CALayer *layer in _backgroundImageLayers) {
     [destinationView.layer addSublayer:layer];
   }
-  for (CALayer *layer = nullptr in _boxShadowLayers) {
+  for (CALayer *layer in _boxShadowLayers) {
     [destinationView.layer addSublayer:layer];
   }
 }
@@ -1856,7 +2586,6 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
 - (void)focus
 {
   UIView *viewToFocus = [self viewToFocus];
-  [viewToFocus becomeFirstResponder];
 
 #if TARGET_OS_TV
   RCTSurfaceHostingProxyRootView *rootView = [self containingRootView];
@@ -1867,6 +2596,8 @@ static NSString *RCTRecursiveAccessibilityLabel(UIView *view)
   rootView.reactPreferredFocusedView = viewToFocus;
   [rootView setNeedsFocusUpdate];
   [rootView updateFocusIfNeeded];
+#else
+  [viewToFocus becomeFirstResponder];
 #endif
 }
 

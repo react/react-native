@@ -24,10 +24,6 @@ void Config::setUseWebDefaults(bool useWebDefaults) {
   useWebDefaults_ = useWebDefaults;
 }
 
-bool Config::useWebDefaults() const {
-  return useWebDefaults_;
-}
-
 void Config::setExperimentalFeatureEnabled(
     ExperimentalFeature feature,
     bool enabled) {
@@ -35,10 +31,6 @@ void Config::setExperimentalFeatureEnabled(
     experimentalFeatures_.set(static_cast<size_t>(feature), enabled);
     version_++;
   }
-}
-
-bool Config::isExperimentalFeatureEnabled(ExperimentalFeature feature) const {
-  return experimentalFeatures_.test(static_cast<size_t>(feature));
 }
 
 ExperimentalFeatureSet Config::getEnabledExperiments() const {
@@ -66,23 +58,11 @@ void Config::removeErrata(Errata errata) {
   }
 }
 
-Errata Config::getErrata() const {
-  return errata_;
-}
-
-bool Config::hasErrata(Errata errata) const {
-  return (errata_ & errata) != Errata::None;
-}
-
 void Config::setPointScaleFactor(float pointScaleFactor) {
   if (pointScaleFactor_ != pointScaleFactor) {
     pointScaleFactor_ = pointScaleFactor;
     version_++;
   }
-}
-
-float Config::getPointScaleFactor() const {
-  return pointScaleFactor_;
 }
 
 void Config::setContext(void* context) {
@@ -91,10 +71,6 @@ void Config::setContext(void* context) {
 
 void* Config::getContext() const {
   return context_;
-}
-
-uint32_t Config::getVersion() const noexcept {
-  return version_;
 }
 
 void Config::setLogger(YGLogger logger) {
@@ -106,7 +82,8 @@ void Config::log(
     LogLevel logLevel,
     const char* format,
     va_list args) const {
-  logger_(this, node, unscopedEnum(logLevel), format, args);
+  const auto logger = logger_ != nullptr ? logger_ : getDefaultLogger();
+  logger(this, node, unscopedEnum(logLevel), format, args);
 }
 
 void Config::setCloneNodeCallback(YGCloneNodeFunc cloneNode) {
@@ -127,9 +104,11 @@ YGNodeRef Config::cloneNode(
   return clone;
 }
 
+#if defined(_WIN32)
 /*static*/ const Config& Config::getDefault() {
-  static Config config{getDefaultLogger()};
+  static constexpr Config config{nullptr};
   return config;
 }
+#endif
 
 } // namespace facebook::yoga

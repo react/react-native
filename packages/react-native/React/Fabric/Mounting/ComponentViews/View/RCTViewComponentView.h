@@ -10,12 +10,15 @@
 #import <React/RCTComponentViewProtocol.h>
 #import <React/RCTConstants.h>
 #import <React/RCTTouchableComponentViewProtocol.h>
+#import <React/RendererCore.h>
 #import <React/UIView+ComponentViewProtocol.h>
-#import <react/renderer/components/view/ViewEventEmitter.h>
-#import <react/renderer/components/view/ViewProps.h>
-#import <react/renderer/core/EventEmitter.h>
-#import <react/renderer/core/LayoutMetrics.h>
-#import <react/renderer/core/Props.h>
+#import <React/View.h>
+
+#include <memory>
+
+namespace facebook::react {
+class ImageManager;
+} // namespace facebook::react
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -62,6 +65,12 @@ NS_ASSUME_NONNULL_BEGIN
  * Insets used when hit testing inside this view.
  */
 @property (nonatomic, assign) UIEdgeInsets hitTestEdgeInsets;
+
+/**
+ * Used to load the `url()` entries of `backgroundImage`.
+ * Set by `RCTComponentViewRegistry` when it creates the view.
+ */
+- (void)setBackgroundImageManager:(std::shared_ptr<facebook::react::ImageManager>)imageManager;
 
 /**
  * Enforcing `call super` semantic for overridden methods from `RCTComponentViewProtocol`.

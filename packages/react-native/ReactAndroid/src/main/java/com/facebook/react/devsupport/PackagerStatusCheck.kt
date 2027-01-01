@@ -20,6 +20,7 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 
 /** Use this class to check if the JavaScript packager is running on the provided host. */
 internal class PackagerStatusCheck(private val client: OkHttpClient) {
@@ -51,7 +52,7 @@ internal class PackagerStatusCheck(private val client: OkHttpClient) {
                   callback.onPackagerStatusFetched(false)
                   return
                 }
-                val body = response.body()
+                val body: ResponseBody? = response.body() // Nullable before OkHttp 5
                 if (body == null) {
                   FLog.e(
                       ReactConstants.TAG,

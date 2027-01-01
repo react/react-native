@@ -64,6 +64,10 @@ public abstract class YogaNode : YogaProps {
 
   abstract override var justifyContent: YogaJustify
 
+  abstract override var justifyItems: YogaJustify
+
+  abstract override var justifySelf: YogaJustify
+
   abstract override var alignItems: YogaAlign
 
   abstract override var alignSelf: YogaAlign
@@ -85,6 +89,8 @@ public abstract class YogaNode : YogaProps {
   abstract override var flexGrow: Float
 
   abstract override var flexShrink: Float
+
+  public abstract var order: Int
 
   abstract override val flexBasis: YogaValue
 
@@ -210,6 +216,30 @@ public abstract class YogaNode : YogaProps {
 
   public abstract fun setGapPercent(gutter: YogaGutter, gapLength: Float)
 
+  public abstract fun setGridTemplateColumns(trackList: YogaGridTrackList)
+
+  public abstract fun setGridTemplateRows(trackList: YogaGridTrackList)
+
+  public abstract fun setGridAutoColumns(trackList: YogaGridTrackList)
+
+  public abstract fun setGridAutoRows(trackList: YogaGridTrackList)
+
+  public abstract fun setGridColumnStart(value: Int)
+
+  public abstract fun setGridColumnStartSpan(span: Int)
+
+  public abstract fun setGridColumnEnd(value: Int)
+
+  public abstract fun setGridColumnEndSpan(span: Int)
+
+  public abstract fun setGridRowStart(value: Int)
+
+  public abstract fun setGridRowStartSpan(span: Int)
+
+  public abstract fun setGridRowEnd(value: Int)
+
+  public abstract fun setGridRowEndSpan(span: Int)
+
   public abstract val layoutX: Float
 
   public abstract val layoutY: Float
@@ -227,6 +257,17 @@ public abstract class YogaNode : YogaProps {
   public abstract val layoutDirection: YogaDirection
 
   abstract override fun setMeasureFunction(measureFunction: YogaMeasureFunction?)
+
+  /**
+   * Sets the node type, which selects how layout is rounded to the pixel grid: a
+   * [YogaNodeType.TEXT] node's fractional size is rounded up and its position down, so its content
+   * is not truncated. [setMeasureFunction] sets it ([YogaNodeType.TEXT] for a function,
+   * [YogaNodeType.DEFAULT] for null), so call this after it.
+   *
+   * Does nothing by default, so a subclass built against an earlier [YogaNode] keeps working, with
+   * the rounding [setMeasureFunction] selected.
+   */
+  public open fun setNodeType(nodeType: YogaNodeType) {}
 
   abstract override fun setMinContentMeasureFunction(measureFunction: YogaMeasureFunction?)
 

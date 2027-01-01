@@ -15,12 +15,38 @@
 
 namespace facebook::react {
 
+static std::shared_ptr<const folly::dynamic> convertConversationContext(
+    const RawProps& rawProps,
+    const std::shared_ptr<const folly::dynamic>& source) {
+  const auto* value = rawProps.at("conversationContext");
+  if (!value) {
+    return source;
+  }
+  if (!value->hasValue()) {
+    return nullptr;
+  }
+  auto parsed = static_cast<folly::dynamic>(*value);
+  if (source && *source == parsed) {
+    return source;
+  }
+  return std::make_shared<const folly::dynamic>(std::move(parsed));
+}
+
 TextInputProps::TextInputProps(
     const PropsParserContext& context,
     const TextInputProps& sourceProps,
     const RawProps& rawProps)
     : BaseTextInputProps(context, sourceProps, rawProps),
       traits(convertRawProp(context, rawProps, sourceProps.traits, {})),
+      conversationContext(convertConversationContext(
+          rawProps,
+          sourceProps.conversationContext)),
+      onInsertInputSuggestion(convertRawProp(
+          context,
+          rawProps,
+          "onInsertInputSuggestion",
+          sourceProps.onInsertInputSuggestion,
+          {})),
       selection(convertRawProp(
           context,
           rawProps,

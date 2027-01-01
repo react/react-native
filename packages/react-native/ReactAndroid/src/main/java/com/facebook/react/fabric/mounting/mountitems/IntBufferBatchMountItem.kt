@@ -24,8 +24,9 @@ import java.util.Locale
  * need for actual MountItem instances.
  *
  * An IntBufferBatchMountItem batch contains an array of ints, indicating the mount actions that
- * should be taken, and a size; as well as an array of Objects, and a corresponding array size, for
- * any data that cannot be passed as a raw int.
+ * should be taken, and a size; an array of Objects, and a corresponding array size, for any data
+ * that cannot be passed as a raw int; and a snapshot of the component name table indexed by Create
+ * instructions.
  *
  * The purpose of encapsulating the array of MountItems this way, is to reduce the amount of
  * allocations in C++ and JNI round-trips.
@@ -36,6 +37,7 @@ internal class IntBufferBatchMountItem(
     private val surfaceId: Int,
     private val intBuffer: IntArray,
     private val objBuffer: Array<Any?>,
+    private val componentNames: Array<String>,
     private val commitNumber: Int,
 ) : BatchMountItem {
   private val intBufferLen = intBuffer.size
@@ -103,9 +105,7 @@ internal class IntBufferBatchMountItem(
       for (k in 0 until numInstructions) {
         when (type) {
           INSTRUCTION_CREATE -> {
-            val componentName = (objBuffer[j++] as String?).orEmpty()
-            val fabricComponentName =
-                FabricNameComponentMapping.getFabricComponentName(componentName)
+            val fabricComponentName = componentNames[intBuffer[i++]]
             surfaceMountingManager.createView(
                 fabricComponentName,
                 intBuffer[i++],
@@ -206,9 +206,7 @@ internal class IntBufferBatchMountItem(
         for (k in 0 until numInstructions) {
           when (type) {
             INSTRUCTION_CREATE -> {
-              val componentName = (objBuffer[j++] as String?).orEmpty()
-              val fabricComponentName =
-                  FabricNameComponentMapping.getFabricComponentName(componentName)
+              val fabricComponentName = componentNames[intBuffer[i++]]
 
               j += 3
               s.append(
@@ -345,6 +343,8 @@ internal class IntBufferBatchMountItem(
         FLog.e(TAG, if (objBuffer[jj] != null) objBuffer[jj].toString() else "null")
         jj++
       }
+
+      FLog.e(TAG, "componentNames: ${componentNames.joinToString()}")
 
       return ""
     }

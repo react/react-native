@@ -35,7 +35,8 @@ void Props::setProp(
     const RawValue& value) {
   switch (hash) {
     case CONSTEXPR_RAW_PROPS_KEY_HASH("nativeID"):
-      fromRawValue(context, value, nativeId, {});
+      nativeId =
+          convertRawPropValue<std::string>(context, value, "nativeID", {});
       return;
   }
 }

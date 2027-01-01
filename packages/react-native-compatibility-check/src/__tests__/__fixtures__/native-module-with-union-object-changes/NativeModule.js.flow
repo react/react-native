@@ -8,20 +8,20 @@
  * @format
  */
 
-import type {TurboModule} from 'react-native/Libraries/TurboModule/RCTExport';
+import type {TurboModule} from 'react-native';
 
-import * as TurboModuleRegistry from 'react-native/Libraries/TurboModule/TurboModuleRegistry';
+import {TurboModuleRegistry} from 'react-native';
 
-type ObjectA = {|
+type ObjectA = {
   kind: 'a',
   value: number,
   newField: string, // Added new required field
-|};
+};
 
-type ObjectB = {|
+type ObjectB = {
   kind: 'b',
   name: string,
-|};
+};
 
 type ObjectUnion = ObjectA | ObjectB;
 

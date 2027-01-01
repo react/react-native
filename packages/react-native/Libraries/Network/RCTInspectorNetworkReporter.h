@@ -10,13 +10,16 @@
 #import <Foundation/Foundation.h>
 
 /**
- * [Experimental] An interface for reporting network events to the modern
- * debugger server and Web Performance APIs.
+ * An interface for reporting network events to the modern debugger server and
+ * Web Performance APIs.
  *
  * In a production (non dev or profiling) build, CDP reporting is disabled.
  *
- * This is a helper class wrapping
- * `facebook::react::jsinspector_modern::NetworkReporter`.
+ * This is a helper class wrapping `facebook::react::NetworkReporter`, and is
+ * the integration point for third-party networking stacks that replace React
+ * Native's networking modules.
+ *
+ * This is an unstable API. Its exact location and shape may change over time.
  */
 @interface RCTInspectorNetworkReporter : NSObject
 
@@ -30,6 +33,26 @@
 + (void)reportRequestStart:(NSString *)requestId
                    request:(NSURLRequest *)request
          encodedDataLength:(int)encodedDataLength;
+
+/**
+ * Report a network request that is about to be sent after following a
+ * redirect, under the same `requestId` as the request that was redirected.
+ * `encodedDataLength` is the size of `redirectResponse`.
+ *
+ * - Corresponds to `Network.requestWillBeSent` with `redirectResponse` in CDP.
+ */
++ (void)reportRequestStart:(NSString *)requestId
+                   request:(NSURLRequest *)request
+         encodedDataLength:(int)encodedDataLength
+          redirectResponse:(NSHTTPURLResponse *)redirectResponse;
+
+/**
+ * Report that a network request is served from a local cache, with no network
+ * load. Call between `reportRequestStart` and `reportResponseEnd`.
+ *
+ * - Corresponds to `Network.requestServedFromCache` in CDP.
+ */
++ (void)reportServedFromCache:(NSString *)requestId;
 
 /**
  * Report timestamp for sending the network request, and (in a debug build)
@@ -82,6 +105,13 @@
  * no-op if CDP debugging is disabled.
  */
 + (void)maybeStoreResponseBody:(NSString *)requestId data:(NSData *)data base64Encoded:(bool)base64Encoded;
+
+/**
+ * Store a decoded text response body preview. Prefer this over
+ * `maybeStoreResponseBody:data:base64Encoded:` for text, since it skips base64
+ * encoding. As with that method, this is a no-op if CDP debugging is disabled.
+ */
++ (void)maybeStoreResponseBody:(NSString *)requestId body:(NSString *)body;
 
 /**
  * Incrementally store a response body preview, when a string response is

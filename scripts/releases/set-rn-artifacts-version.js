@@ -4,13 +4,13 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
 
-/*::
-import type {BuildType, Version} from './utils/version-utils';
-*/
+/** @typedef {import('./utils/version-utils').BuildType} BuildType */
+/** @typedef {import('./utils/version-utils').Version} Version */
 
 const {getNpmInfo} = require('../releases/utils/npm-utils');
 const {REPO_ROOT} = require('../shared/consts');
@@ -73,10 +73,8 @@ async function main() {
   );
 }
 
-async function updateReactNativeArtifacts(
-  version /*: string */,
-  buildType /*: ?BuildType */,
-) {
+/** @type {(version: string, buildType?: BuildType | null | void) => Promise<void>} */
+async function updateReactNativeArtifacts(version, buildType) {
   const versionInfo = parseVersion(version, buildType);
 
   await updateSourceFiles(versionInfo);
@@ -84,9 +82,8 @@ async function updateReactNativeArtifacts(
   await updateGradleFile(versionInfo.version);
 }
 
-function updateSourceFiles(
-  versionInfo /*: Version */,
-) /*: Promise<Array<void>>*/ {
+/** @type {(versionInfo: Version) => Promise<Array<void>>} */
+function updateSourceFiles(versionInfo) {
   const templateData = {version: versionInfo};
 
   return Promise.all([
@@ -104,7 +101,7 @@ function updateSourceFiles(
     fs.writeFile(
       path.join(
         REPO_ROOT,
-        'packages/react-native/ReactCommon/cxxreact/ReactNativeVersion.h',
+        'packages/react-native/ReactCommon/react/utils/ReactNativeVersion.h',
       ),
       require('./templates/ReactNativeVersion.h-template')(templateData),
     ),
@@ -118,9 +115,8 @@ function updateSourceFiles(
   ]);
 }
 
-function updateTestFiles(
-  versionInfo /*: Version */,
-) /*: Promise<Array<void>>*/ {
+/** @type {(versionInfo: Version) => Promise<Array<void>>} */
+function updateTestFiles(versionInfo) {
   const oldVersion = /"\d+\.\d+\.\d+(-rc\.\d+)?\\/g;
   const newVersion = `"${versionInfo.version}\\`;
 
@@ -137,7 +133,8 @@ function updateTestFiles(
     'generate-artifacts-executor-test.js.snap',
   );
 
-  const promise /*: Promise<void> */ = new Promise(async (resolve, reject) => {
+  /** @type {Promise<void>} */
+  const promise = new Promise(async (resolve, reject) => {
     try {
       let snapshot = String(await fs.readFile(snapshotTestPath, 'utf8')).trim();
       // Replace all occurrences of the old version pattern with the new version
@@ -152,7 +149,8 @@ function updateTestFiles(
   return Promise.all([promise]);
 }
 
-async function updateGradleFile(version /*: string */) /*: Promise<void> */ {
+/** @type {(version: string) => Promise<void>} */
+async function updateGradleFile(version) {
   const contents = await fs.readFile(GRADLE_FILE_PATH, 'utf-8');
 
   return fs.writeFile(

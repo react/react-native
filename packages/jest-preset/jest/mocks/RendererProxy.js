@@ -10,12 +10,14 @@
 
 // In tests, we can use the default version without dependency injection.
 
+// $FlowFixMe[cannot-resolve-module]
 import typeof * as TRendererImplementation from 'react-native/Libraries/ReactNative/RendererImplementation';
 
 const {
   dispatchCommand,
   findHostInstance_DEPRECATED,
   findNodeHandle,
+  flushSync,
   getNodeFromInternalInstanceHandle,
   getPublicInstanceFromInternalInstanceHandle,
   getPublicInstanceFromRootTag,
@@ -31,6 +33,7 @@ export {
   dispatchCommand,
   findHostInstance_DEPRECATED,
   findNodeHandle,
+  flushSync,
   getNodeFromInternalInstanceHandle,
   getPublicInstanceFromInternalInstanceHandle,
   getPublicInstanceFromRootTag,

@@ -2,6 +2,7 @@ name: Fantom Tests
 
 permissions:
   contents: read
+  actions: read
 
 on:
   workflow_call:
@@ -12,43 +13,45 @@ on:
     outputs:
       status:
         description: 'The result of the Fantom tests (success or failure)'
-        value: ${{ jobs.report.outputs.status }}
+        value: ${{ jobs.test.outputs.status == 'success' && 'success' || 'failure' }}
 
 jobs:
   test:
     runs-on: 8-core-ubuntu
     outputs:
       status: ${{ steps.report-status.outputs.status }}
+      failure: ${{ steps.report-status.outputs.failure }}
     container:
-      image: reactnativecommunity/react-native-android:latest
+      image: reactnativecommunity/react-native-android@sha256:e817ea1959719c97c05adbc55348ebe21d286cec2caed1f18ad3c4b88c08cbf7
       env:
         TERM: 'dumb'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Run Fantom Tests
         id: run-tests
         continue-on-error: true
         uses: ./.github/actions/run-fantom-tests
       - name: Report status
         id: report-status
-        if: ${{ always() && steps.run-tests.outcome == 'failure' }}
-        run: echo "status=failure" >> $GITHUB_OUTPUT
-
-  report:
-    needs: test
-    if: always()
-    runs-on: ubuntu-latest
-    outputs:
-      status: ${{ steps.check.outputs.status }}
-    steps:
-      - id: check
-        run: |
-          if [[ "${{ needs.test.outputs.status }}" == "failure" ]]; then
-            echo "status=failure" >> $GITHUB_OUTPUT
-          else
-            echo "status=success" >> $GITHUB_OUTPUT
-          fi
-      - name: Fail if needed
-        if: ${{ inputs.fail-on-error && steps.check.outputs.status == 'failure' }}
-        run: exit 1
+        if: always()
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          TEST_OUTCOME: ${{ steps.run-tests.outcome }}
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          # Keep step outputs out of the reporting environment.
+          STEP_RESULTS: >-
+            {
+              "run-tests": {"outcome": "${{ steps.run-tests.outcome }}", "conclusion": "${{ steps.run-tests.conclusion }}"}
+            }
+          JOB_STATUS: ${{ job.status }}
+        with:
+          script: |
+            const {reportJobResult} = require('./.github/workflow-scripts/report-test-results');
+            await reportJobResult({github, context, core,
+              passed: process.env.TEST_OUTCOME === 'success',
+              failOnError: process.env.FAIL_ON_ERROR === 'true',
+              steps: JSON.parse(process.env.STEP_RESULTS),
+              runnerName: process.env.RUNNER_NAME,
+              jobStatus: process.env.JOB_STATUS,
+              attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});

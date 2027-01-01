@@ -23,31 +23,15 @@ const ReactNativeVersionCheck = require('../ReactNativeVersionCheck');
 // identical; the cases are run once here to avoid mutating the runtime's
 // `__DEV__` value.
 describe('checkVersions', () => {
-  const originalJsVersion = {...ReactNativeVersion.version};
-  const originalConstants = Platform.constants;
-  const originalConsoleError = console.error;
-
   let mockConsoleError: JestMockFn<Array<unknown>, unknown>;
 
   beforeEach(() => {
-    mockConsoleError = jest.fn();
-    // $FlowFixMe[cannot-write]
-    console.error = mockConsoleError;
+    mockConsoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
   });
 
-  afterEach(() => {
-    _mockJsVersion(
-      originalJsVersion.major,
-      originalJsVersion.minor,
-      originalJsVersion.patch,
-      originalJsVersion.prerelease,
-    );
-    // $FlowFixMe[incompatible-type]
-    // $FlowFixMe[prop-missing]
-    Platform.__constants = originalConstants;
-    // $FlowFixMe[cannot-write]
-    console.error = originalConsoleError;
-  });
+  afterEach(() => jest.restoreAllMocks());
 
   it('passes when all the versions are zero', () => {
     _mockJsVersion(0, 0, 0);
@@ -114,10 +98,10 @@ function _mockJsVersion(
   patch: number = 0,
   prerelease: string | null = null,
 ) {
-  ReactNativeVersion.version.major = major;
-  ReactNativeVersion.version.minor = minor;
-  ReactNativeVersion.version.patch = patch;
-  ReactNativeVersion.version.prerelease = prerelease;
+  jest.replaceProperty(ReactNativeVersion.version, 'major', major);
+  jest.replaceProperty(ReactNativeVersion.version, 'minor', minor);
+  jest.replaceProperty(ReactNativeVersion.version, 'patch', patch);
+  jest.replaceProperty(ReactNativeVersion.version, 'prerelease', prerelease);
 }
 
 function _mockNativeVersion(
@@ -126,10 +110,9 @@ function _mockNativeVersion(
   patch: number = 0,
   prerelease: string | null = null,
 ) {
-  // $FlowFixMe[incompatible-type]
-  // $FlowFixMe[prop-missing]
-  Platform.__constants = {
-    ...Platform.constants,
+  const constants = Platform.constants;
+  jest.spyOn(Platform, 'constants', 'get').mockReturnValue({
+    ...constants,
     reactNativeVersion: {major, minor, patch, prerelease},
-  };
+  });
 }

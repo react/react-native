@@ -13,10 +13,8 @@ import type {ViewProps} from '../Components/View/ViewPropTypes';
 import type {RootTag} from '../ReactNative/RootTag';
 import type {DirectEventHandler} from '../Types/CodegenTypes';
 
-import NativeEventEmitter from '../EventEmitter/NativeEventEmitter';
 import {type ColorValue} from '../StyleSheet/StyleSheet';
-import {type EventSubscription} from '../vendor/emitter/EventEmitter';
-import NativeModalManager from './NativeModalManager';
+import Platform from '../Utilities/Platform';
 import RCTModalHostView from './RCTModalHostViewNativeComponent';
 import VirtualizedLists from '@react-native/virtualized-lists';
 import * as React from 'react';
@@ -27,25 +25,11 @@ const AppContainer = require('../ReactNative/AppContainer').default;
 const I18nManager = require('../ReactNative/I18nManager').default;
 const {RootTagContext} = require('../ReactNative/RootTag');
 const StyleSheet = require('../StyleSheet/StyleSheet').default;
-const Platform = require('../Utilities/Platform').default;
 
 const VirtualizedListContextResetter =
   VirtualizedLists.VirtualizedListContextResetter;
 
-type ModalEventDefinitions = {
-  modalDismissed: [{modalID: number}],
-};
-
 export type ModalInstance = HostInstance;
-
-const ModalEventEmitter =
-  Platform.OS === 'ios' && NativeModalManager != null
-    ? new NativeEventEmitter<ModalEventDefinitions>(
-        // T88715063: NativeEventEmitter only used this parameter on iOS. Now it uses it on all platforms, so this code was modified automatically to preserve its behavior
-        // If you want to use the native module on other platforms, please remove this condition and test its behavior
-        Platform.OS !== 'ios' ? null : NativeModalManager,
-      )
-    : null;
 
 // In order to route onDismiss callbacks, we need to uniquely identifier each
 // <Modal> on screen. There can be different ones, either nested or as siblings.
@@ -57,8 +41,7 @@ type OrientationChangeEvent = Readonly<{
   orientation: 'portrait' | 'landscape',
 }>;
 
-/** @build-types emit-as-interface Uniwind compatibility */
-export type ModalBaseProps = {
+type ModalBasePropsCore = {
   /**
    * Controls how the modal animates. `'slide'` slides in from the bottom,
    * `'fade'` fades into view, `'none'` appears without animation.
@@ -99,6 +82,8 @@ export type ModalBaseProps = {
   /**
    * The backdrop color of the modal's container. Defaults to `white` if
    * `transparent` is `false`. Ignored if `transparent` is `true`.
+   *
+   * @deprecated Prefer `style={{backgroundColor: ...}}` for the container color.
    */
   backdropColor?: ColorValue,
 
@@ -107,6 +92,9 @@ export type ModalBaseProps = {
    */
   modalRef?: React.RefSetter<ModalInstance>,
 };
+
+/** @build-types emit-as-interface Uniwind compatibility */
+export type ModalBaseProps = ModalBasePropsCore;
 
 export type ModalPropsIOS = {
   /**
@@ -169,6 +157,26 @@ export type ModalPropsIOS = {
 };
 
 export type ModalPropsAndroid = {
+  /**
+   * Size the native window to its content instead of filling the parent.
+   * The window is not shown and `onShow` does not fire until the content
+   * measures to a positive width and height.
+   *
+   * @default `false`
+   * @platform android
+   */
+  contentSized?: ?boolean,
+
+  /**
+   * Request closing when Android detects an outside press on a content-sized window.
+   * The callback must update `visible` to dismiss the modal. Outside presses
+   * do not reach the presenting screen, even when dismissal is disabled.
+   *
+   * @default `false`
+   * @platform android
+   */
+  allowOutsidePressDismissal?: ?boolean,
+
   /**
    * Controls whether to force hardware acceleration for the underlying window.
    *
@@ -257,7 +265,6 @@ class Modal extends React.Component<ModalProps, ModalState> {
   static contextType: React.Context<RootTag> = RootTagContext;
 
   _identifier: number;
-  _eventSubscription: ?EventSubscription;
 
   constructor(props: ModalProps) {
     super(props);
@@ -270,28 +277,9 @@ class Modal extends React.Component<ModalProps, ModalState> {
     };
   }
 
-  componentDidMount() {
-    // 'modalDismissed' is for the old renderer in iOS only
-    if (ModalEventEmitter) {
-      this._eventSubscription = ModalEventEmitter.addListener(
-        'modalDismissed',
-        event => {
-          this.setState({isRendered: false}, () => {
-            if (event.modalID === this._identifier && this.props.onDismiss) {
-              this.props.onDismiss();
-            }
-          });
-        },
-      );
-    }
-  }
-
   componentWillUnmount() {
     if (Platform.OS === 'ios') {
       this.setState({isRendered: false});
-    }
-    if (this._eventSubscription) {
-      this._eventSubscription.remove();
     }
   }
 
@@ -340,8 +328,23 @@ class Modal extends React.Component<ModalProps, ModalState> {
       }
     }
 
+    const isContentSized =
+      Platform.OS === 'android' && this.props.contentSized === true;
+    const contentHeight = isContentSized
+      ? StyleSheet.flatten(this.props.style)?.height
+      : null;
     const innerChildren = __DEV__ ? (
-      <AppContainer rootTag={this.context}>{this.props.children}</AppContainer>
+      <AppContainer
+        rootTag={this.context}
+        rootViewStyle={
+          isContentSized
+            ? contentHeight != null && contentHeight !== 'auto'
+              ? styles.contentSizedAppContainerFill
+              : styles.contentSizedContainer
+            : undefined
+        }>
+        {this.props.children}
+      </AppContainer>
     ) : (
       this.props.children
     );
@@ -364,6 +367,8 @@ class Modal extends React.Component<ModalProps, ModalState> {
         animationType={animationType}
         presentationStyle={presentationStyle}
         transparent={this.props.transparent}
+        contentSized={Platform.OS === 'android' && this.props.contentSized}
+        allowOutsidePressDismissal={this.props.allowOutsidePressDismissal}
         hardwareAccelerated={this.props.hardwareAccelerated}
         onRequestClose={this.props.onRequestClose}
         onShow={this.props.onShow}
@@ -374,17 +379,30 @@ class Modal extends React.Component<ModalProps, ModalState> {
         navigationBarTranslucent={this.props.navigationBarTranslucent}
         identifier={this._identifier}
         style={styles.modal}
-        // $FlowFixMe[method-unbinding] added when improving typing for this parameters
+        /* $FlowFixMe[incompatible-type] Error exposed after fixing this typing
+         * unsoundness in flow */
         onStartShouldSetResponder={this._shouldSetResponder}
         supportedOrientations={this.props.supportedOrientations}
         onOrientationChange={this.props.onOrientationChange}
         allowSwipeDismissal={this.props.allowSwipeDismissal}
+        accessibilityLabel={
+          Platform.OS === 'android'
+            ? (this.props['aria-label'] ?? this.props.accessibilityLabel)
+            : undefined
+        }
         testID={this.props.testID}>
         <VirtualizedListContextResetter>
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
-              style={[styles.container, this.props.style, containerStyles]}
+              style={[
+                isContentSized
+                  ? styles.contentSizedWindowBounds
+                  : styles.container,
+                this.props.style,
+                containerStyles,
+                isContentSized ? styles.contentSizedWindow : null,
+              ]}
               collapsable={false}>
               {innerChildren}
             </View>
@@ -405,12 +423,27 @@ const styles = StyleSheet.create({
   modal: {
     position: 'absolute',
   },
+  // Let the debug wrappers fill explicit bounds without expanding an intrinsic modal.
+  contentSizedAppContainerFill: {
+    flexGrow: 1,
+  },
+  // Measure against the Modal host, not the declaring view's flex bounds.
+  contentSizedWindow: {
+    position: 'absolute',
+  },
+  contentSizedWindowBounds: {
+    maxWidth: '100%',
+    maxHeight: '100%',
+  },
+  contentSizedContainer: {
+    alignSelf: 'flex-start',
+    flexShrink: 1,
+    maxWidth: '100%',
+    maxHeight: '100%',
+  },
   /* $FlowFixMe[incompatible-type] Natural Inference rollout. See
    * https://fburl.com/workplace/6291gfvu */
   container: {
-    /* $FlowFixMe[invalid-computed-prop] (>=0.111.0 site=react_native_fb) This
-     * comment suppresses an error found when Flow v0.111 was deployed. To see
-     * the error, delete this comment and run Flow. */
     // $FlowFixMe[incompatible-type]
     [side]: 0,
     top: 0,
@@ -437,7 +470,6 @@ function Wrapper({
 }
 
 Wrapper.displayName = 'Modal';
-// $FlowExpectedError[prop-missing]
 Wrapper.Context = VirtualizedListContextResetter;
 
 export default Wrapper;

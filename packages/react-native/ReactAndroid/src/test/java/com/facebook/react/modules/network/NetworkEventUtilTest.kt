@@ -9,10 +9,12 @@
 
 package com.facebook.react.modules.network
 
+import android.util.Base64
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
+import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.testutils.shadows.ShadowArguments
 import com.facebook.testutils.shadows.ShadowInspectorNetworkReporter
 import com.facebook.testutils.shadows.ShadowSoLoader
@@ -20,12 +22,16 @@ import java.io.ByteArrayInputStream
 import java.net.SocketTimeoutException
 import okhttp3.MediaType
 import okhttp3.MultipartBody
+import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentCaptor
+import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -174,6 +180,41 @@ class NetworkEventUtilTest {
   }
 
   @Test
+  fun testOnDataReceivedMapDoesNotEncodeBodyWithoutDebugger() {
+    mockStatic(Base64::class.java).use { base64 ->
+      NetworkEventUtil.onDataReceived(
+          reactContext,
+          1,
+          "devToolsRequestId",
+          Arguments.createMap(),
+          byteArrayOf(1, 2, 3),
+      )
+
+      base64.verifyNoInteractions()
+    }
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  @Test
+  fun testOnDataReceivedMapStoresEncodedBodyWithDebugger() {
+    mockStatic(InspectorNetworkReporter::class.java).use { reporter ->
+      reporter.`when`<Boolean> { InspectorNetworkReporter.isDebuggingEnabled() }.thenReturn(true)
+
+      NetworkEventUtil.onDataReceived(
+          reactContext,
+          1,
+          "devToolsRequestId",
+          Arguments.createMap(),
+          byteArrayOf(1, 2, 3),
+      )
+
+      reporter.verify {
+        InspectorNetworkReporter.maybeStoreResponseBody("devToolsRequestId", "AQID", true)
+      }
+    }
+  }
+
+  @Test
   fun testOnRequestError() {
     val requestId = 1
     val error = "An error occurred"
@@ -287,6 +328,53 @@ class NetworkEventUtilTest {
     assertThat(args.getString(3)).isEqualTo(url)
   }
 
+  @OptIn(UnstableReactNativeAPI::class)
+  @Test
+  fun testOnResponseReceivedFromDiskCache() {
+    mockStatic(InspectorNetworkReporter::class.java).use { reporter ->
+      NetworkEventUtil.onResponseReceived(
+          reactContext,
+          1,
+          "devToolsRequestId",
+          "http://example.com",
+          200,
+          emptyMap(),
+          0L,
+          true,
+      )
+
+      reporter.verify {
+        InspectorNetworkReporter.reportResponseStart(
+            "devToolsRequestId",
+            "http://example.com",
+            200,
+            emptyMap(),
+            0L,
+            true,
+        )
+      }
+    }
+  }
+
+  private fun response(): Response.Builder =
+      Response.Builder()
+          .request(Request.Builder().url("http://example.com").build())
+          .protocol(Protocol.HTTP_1_1)
+          .code(200)
+          .message("")
+
+  @Test
+  fun testIsServedFromCache() {
+    val servedFromCache = response().cacheResponse(response().build()).build()
+    val revalidated =
+        response().cacheResponse(response().build()).networkResponse(response().build()).build()
+    val loaded = response().networkResponse(response().build()).build()
+
+    assertThat(NetworkEventUtil.isServedFromCache(servedFromCache)).isTrue()
+    assertThat(NetworkEventUtil.isServedFromCache(revalidated)).isFalse()
+    assertThat(NetworkEventUtil.isServedFromCache(loaded)).isFalse()
+  }
+
   @Test
   fun testGetRequestBodyPreviewReturnsNullForNullBody() {
     assertThat(NetworkEventUtil.getRequestBodyPreview(null)).isNull()
@@ -355,6 +443,9 @@ class NetworkEventUtilTest {
     assertThat(preview).contains("filename=\"photo.jpg\"")
     assertThat(preview).contains("[Binary data, 2048 bytes]")
     assertThat(preview).doesNotContain("[Preview unavailable]")
+    // NetworkingModule sends every upload wrapped in a ProgressRequestBody
+    assertThat(NetworkEventUtil.getRequestBodyPreview(ProgressRequestBody(body) { _, _, _ -> }))
+        .isEqualTo(preview)
   }
 
   @Test

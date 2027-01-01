@@ -41,6 +41,21 @@ TEST_F(ReactNativeFeatureFlagsDynamicProviderTest, providesDynamicOverrides) {
 
 TEST_F(
     ReactNativeFeatureFlagsDynamicProviderTest,
+    acceptsWholeNumbersForNumberFlags) {
+  folly::dynamic values = folly::dynamic::object();
+
+  values["preparedTextCacheSize"] = 2000;
+  values["virtualViewPrerenderRatio"] = 2.5;
+
+  ReactNativeFeatureFlags::override(
+      std::make_unique<ReactNativeFeatureFlagsDynamicProvider>(values));
+
+  EXPECT_EQ(ReactNativeFeatureFlags::preparedTextCacheSize(), 2000.0);
+  EXPECT_EQ(ReactNativeFeatureFlags::virtualViewPrerenderRatio(), 2.5);
+}
+
+TEST_F(
+    ReactNativeFeatureFlagsDynamicProviderTest,
     throwsWithIncorrectFlagTypes) {
   folly::dynamic values = folly::dynamic::object();
 

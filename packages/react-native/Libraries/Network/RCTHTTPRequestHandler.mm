@@ -183,6 +183,25 @@ RCT_EXPORT_MODULE()
   [delegate URLRequest:task didReceiveData:data];
 }
 
+#ifdef REACT_NATIVE_DEBUGGER_ENABLED
+- (void)URLSession:(NSURLSession *)session
+                          task:(NSURLSessionTask *)task
+    didFinishCollectingMetrics:(NSURLSessionTaskMetrics *)metrics
+{
+  if (metrics.transactionMetrics.lastObject.resourceFetchType != NSURLSessionTaskMetricsResourceFetchTypeLocalCache) {
+    return;
+  }
+  id<RCTURLRequestDelegate> delegate;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    delegate = [_delegates objectForKey:task];
+  }
+  if ([delegate respondsToSelector:@selector(URLRequestWasServedFromCache:)]) {
+    [delegate URLRequestWasServedFromCache:task];
+  }
+}
+#endif
+
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error
 {
   id<RCTURLRequestDelegate> delegate;

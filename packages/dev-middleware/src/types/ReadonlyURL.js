@@ -11,7 +11,7 @@
 /**
  * A readonly view of URLSearchParams that only exposes read operations.
  */
-export interface ReadonlyURLSearchParams {
+export interface ReadonlyURLSearchParams extends Iterable<[string, string]> {
   get(name: string): string | null;
   getAll(name: string): Array<string>;
   has(name: string, value?: string): boolean;
@@ -19,17 +19,12 @@ export interface ReadonlyURLSearchParams {
   entries(): Iterator<[string, string]>;
   keys(): Iterator<string>;
   values(): Iterator<string>;
-  forEach<This>(
-    callback: (
-      this: This,
-      value: string,
-      name: string,
-      params: URLSearchParams,
-    ) => unknown,
-    thisArg: This,
+  forEach(
+    callbackfn: (value: string, key: string, parent: URLSearchParams) => void,
+    // $FlowExpectedError[unclear-type]
+    thisArg?: any,
   ): void;
   toString(): string;
-  @@iterator(): Iterator<[string, string]>;
 }
 
 /**

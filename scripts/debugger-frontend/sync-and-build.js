@@ -4,11 +4,13 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
-const {PACKAGES_DIR} = require('../shared/consts');
+const {PACKAGES_DIR, REPO_ROOT} = require('../shared/consts');
+const {resolveCommitBackend} = require('./commit-backend');
 // $FlowFixMe[untyped-import]: TODO type ansi-styles
 const ansiStyles = require('ansi-styles');
 const {execSync, spawnSync} = require('node:child_process');
@@ -39,17 +41,7 @@ const config = {
   },
 };
 
-/*::
-type DiffBaseInfo = {
-  packagePath: string,
-  baseGitRevision: string,
-};
-
-type ParsedBuildInfo = {
-  gitRevision: string,
-  isLocalCheckout: boolean,
-};
-*/
+/** @typedef {import('./commit-backend').CommitBackend} CommitBackend */
 
 async function main() {
   const {
@@ -95,10 +87,12 @@ async function main() {
 
   await checkRequiredTools();
   const packagePath = path.join(PACKAGES_DIR, 'debugger-frontend');
-  let diffBaseInfo;
-  if (createDiff) {
-    diffBaseInfo = await checkCanCreateDiff(packagePath);
-  }
+  const commitBackend = await resolveCommitBackend({
+    createDiff: createDiff === true,
+    noBuild,
+  });
+  await checkCanCommit(packagePath, commitBackend);
+  const baseGitRevision = await readGitRevision(packagePath);
   const {checkoutPath} = await buildDebuggerFrontend(
     packagePath,
     scratchPath,
@@ -109,14 +103,19 @@ async function main() {
       noBuild,
     },
   );
-  if (createDiff && diffBaseInfo) {
-    await createSyncDiff(diffBaseInfo, scratchPath, {checkoutPath, noBuild});
-  }
+  await commitSync({
+    baseGitRevision,
+    checkoutPath,
+    commitBackend,
+    noBuild,
+    packagePath,
+    scratchPath,
+  });
   await cleanup(scratchPath, keepScratch === true);
   if (!noBuild) {
     process.stdout.write(
       styleText('green', 'Sync done.') +
-        ' Check in any updated files under packages/debugger-frontend.\n',
+        ' Committed updated files under packages/debugger-frontend.\n',
     );
   }
 }
@@ -128,15 +127,16 @@ function showHelp() {
   Sync and build the debugger frontend into @react-native/debugger-frontend.
 
   By default, checks out the currently pinned revision of the DevTools frontend.
-  If an existing checkout path is provided, builds it instead.
+  If an existing checkout path is provided, builds it instead. The updated files
+  are committed on completion.
 
   Options:
     --branch           The DevTools frontend branch to use. Ignored when
                        providing a local checkout path.
+    --create-diff      Submit the commit as a draft diff (Meta-internal).
     --nohooks          Don't run gclient hooks in the devtools checkout (useful
                        for existing checkouts).
     --keep-scratch     Don't clean up temporary files.
-    --create-diff      Create a diff with the updated files.
     --no-build         Skip actually building and updating the frontend.
 `);
 }
@@ -159,16 +159,22 @@ async function checkRequiredTools() {
   process.stdout.write('\n');
 }
 
+/** @type {(
+ *   packagePath: string,
+ *   scratchPath: string,
+ *   localCheckoutPath: string | null | undefined,
+ *   options: Readonly<{
+ *     branch: string,
+ *     gclientSyncOptions: Readonly<{nohooks: boolean}>,
+ *     noBuild: boolean,
+ *   }>,
+ * ) => Promise<{checkoutPath: string}>} */
 async function buildDebuggerFrontend(
-  packagePath /*: string */,
-  scratchPath /*: string */,
-  localCheckoutPath /*: ?string */,
-  {branch, gclientSyncOptions, noBuild} /*: Readonly<{
-    branch: string,
-    gclientSyncOptions: Readonly<{nohooks: boolean}>,
-    noBuild: boolean,
-  }>*/,
-) /*: Promise<{checkoutPath: string}> */ {
+  packagePath,
+  scratchPath,
+  localCheckoutPath,
+  {branch, gclientSyncOptions, noBuild},
+) {
   let checkoutPath;
   if (localCheckoutPath == null) {
     const scratchCheckoutPath = path.join(scratchPath, 'devtools-frontend');
@@ -209,8 +215,8 @@ async function buildDebuggerFrontend(
 }
 
 async function checkoutDevToolsFrontend(
-  checkoutPath /*: string */,
-  branch /*: string */,
+  /** @type {string} */ checkoutPath,
+  /** @type {string} */ branch,
 ) {
   process.stdout.write('Checking out devtools-frontend\n');
   await fs.mkdir(checkoutPath, {recursive: true});
@@ -242,9 +248,9 @@ async function checkoutDevToolsFrontend(
 }
 
 async function setupGclientWorkspace(
-  scratchPath /*: string */,
-  checkoutPath /*: string */,
-  {nohooks} /*: Readonly<{nohooks: boolean}> */,
+  /** @type {string} */ scratchPath,
+  /** @type {string} */ checkoutPath,
+  /** @type {Readonly<{nohooks: boolean}>} */ {nohooks},
 ) {
   process.stdout.write('Setting up gclient workspace' + '\n');
   await spawnSafe(
@@ -268,9 +274,10 @@ async function setupGclientWorkspace(
   process.stdout.write('\n');
 }
 
-async function performReleaseBuild(
-  checkoutPath /*: string */,
-) /*: Promise<{buildPath: string, gnArgsSummary: string}> */ {
+/** @type {(
+ *   checkoutPath: string,
+ * ) => Promise<{buildPath: string, gnArgsSummary: string}>} */
+async function performReleaseBuild(checkoutPath) {
   process.stdout.write('Performing release build of devtools-frontend' + '\n');
   const buildPath = path.join(checkoutPath, 'out/Release');
   await fs.mkdir(buildPath, {recursive: true});
@@ -298,7 +305,7 @@ async function performReleaseBuild(
   return {gnArgsSummary, buildPath};
 }
 
-async function cleanPackageFiles(destPathInPackage /*: string */) {
+async function cleanPackageFiles(/** @type {string} */ destPathInPackage) {
   process.stdout.write(
     'Cleaning stale generated files in debugger-frontend' + '\n',
   );
@@ -307,8 +314,8 @@ async function cleanPackageFiles(destPathInPackage /*: string */) {
 }
 
 async function copyFrontendFilesToPackage(
-  buildPath /*: string */,
-  destPathInPackage /*: string */,
+  /** @type {string} */ buildPath,
+  /** @type {string} */ destPathInPackage,
 ) {
   process.stdout.write(
     'Copying built devtools-frontend files to debugger-frontend' + '\n\n',
@@ -332,8 +339,8 @@ async function copyFrontendFilesToPackage(
 }
 
 async function copyLicenseToPackage(
-  checkoutPath /*: string */,
-  destPathInPackage /*: string */,
+  /** @type {string} */ checkoutPath,
+  /** @type {string} */ destPathInPackage,
 ) {
   process.stdout.write(
     'Copying LICENSE from devtools-frontend to debugger-frontend package\n\n',
@@ -345,15 +352,16 @@ async function copyLicenseToPackage(
 }
 
 async function generateBuildInfo(
-  info /*: Readonly<{
-  checkoutPath: string,
-  isLocalCheckout: boolean,
-  branch: string,
-  packagePath: string,
-  gclientSyncOptions: Readonly<{nohooks: boolean}>,
-  gnArgsSummary: string,
-  noBuild: boolean,
-}> */,
+  /** @type {Readonly<{
+   *   checkoutPath: string,
+   *   isLocalCheckout: boolean,
+   *   branch: string,
+   *   packagePath: string,
+   *   gclientSyncOptions: Readonly<{nohooks: boolean}>,
+   *   gnArgsSummary: string,
+   *   noBuild: boolean,
+   * }>} */
+  info,
 ) {
   process.stdout.write('Generating BUILD_INFO for debugger-frontend\n\n');
   const gitStatusLines = execSync('git status --porcelain', {
@@ -403,7 +411,10 @@ async function generateBuildInfo(
     SignedSource.signFile(contents),
   );
 }
-async function cleanup(scratchPath /*: string */, keepScratch /*: boolean */) {
+async function cleanup(
+  /** @type {string} */ scratchPath,
+  /** @type {boolean} */ keepScratch,
+) {
   if (!keepScratch) {
     process.stdout.write('Cleaning up temporary files\n\n');
     await rimraf.sync(scratchPath);
@@ -413,14 +424,15 @@ async function cleanup(scratchPath /*: string */, keepScratch /*: boolean */) {
     );
   }
 }
-async function spawnSafe(
-  cmd /*: string */,
-  args /*: Array<string> */ = [],
-  opts /*: child_process$spawnSyncOpts */ = {},
-) /*: Promise<{
-  stdout: string | Buffer,
-  stderr: string | Buffer,
-}> */ {
+/** @type {(
+ *   cmd: string,
+ *   args?: Array<string>,
+ *   opts?: child_process$spawnSyncOpts,
+ * ) => Promise<{
+ *   stdout: string | Buffer,
+ *   stderr: string | Buffer,
+ * }>} */
+async function spawnSafe(cmd, args = [], opts = {}) {
   process.stdout.write(` > ${cmd} ${args.join(' ')}\n`);
   if (supportsColor.stdout) {
     process.stdout.write(ansiStyles.dim.open);
@@ -453,77 +465,41 @@ async function spawnSafe(
   }
 }
 
-async function checkCanCreateDiff(
-  packagePath /*: string */,
-) /*: Promise<DiffBaseInfo> */ {
-  process.stdout.write('Checking that we can create a diff' + '\n');
-  try {
-    const {stdout: hgRootStdout} = await spawnSafe('hg', ['root'], {
-      cwd: packagePath,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    });
-    const repoRoot = hgRootStdout.toString().trim();
-    const projectid = (
-      await fs.readFile(path.join(repoRoot, '.projectid'), 'utf8')
-    ).trim();
-    if (projectid !== 'fbsource') {
-      throw new Error(
-        'Expected .projectid to contain "fbsource" but found: ' + projectid,
-      );
-    }
-    await spawnSafe('jf', ['-v'], {cwd: packagePath, stdio: 'ignore'});
-  } catch (e) {
-    process.stderr.write(
-      'Must be in an fbsource checkout (Meta-only) to create a diff\n',
+/** @type {(packagePath: string, commitBackend: CommitBackend) => Promise<void>} */
+async function checkCanCommit(packagePath, commitBackend) {
+  process.stdout.write('Checking that we can commit' + '\n');
+  const [statusCmd, statusArgs] = commitBackend.status;
+  const {stdout} = await spawnSafe(statusCmd, statusArgs, {
+    cwd: packagePath,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const pendingChanges = stdout.toString().trim();
+  if (pendingChanges !== '') {
+    throw new Error(
+      `Must have a clean working copy under ${path.relative(REPO_ROOT, packagePath)} to commit:\n${pendingChanges}`,
     );
-    throw e;
-  }
-  try {
-    const {stdout: hgStatusStdout} = await spawnSafe(
-      'hg',
-      ['status', 'BUILD_INFO'],
-      {cwd: packagePath, stdio: ['ignore', 'pipe', 'inherit']},
-    );
-    if (hgStatusStdout.toString().trim() !== '') {
-      throw new Error(
-        'Must have a clean base BUILD_INFO file to create a diff',
-      );
-    }
-    const {gitRevision: baseGitRevision} = await readBuildInfo(packagePath);
-    return {
-      packagePath,
-      baseGitRevision,
-    };
-  } catch (e) {
-    process.stderr.write('Must have a BUILD_INFO file to create a diff\n');
-    throw e;
   }
 }
 
-async function readBuildInfo(
-  packagePath /*: string*/,
-) /*: Promise<ParsedBuildInfo> */ {
+/** @type {(packagePath: string) => Promise<string>} */
+async function readGitRevision(packagePath) {
   const buildInfo = await fs.readFile(
     path.join(packagePath, 'BUILD_INFO'),
     'utf8',
   );
   const GIT_REV_RE = /^Git revision: ([0-9a-f]{40})/m;
-  const gitRevision = nullthrows(
+  return nullthrows(
     GIT_REV_RE.exec(buildInfo),
     'Could not extract git revision from BUILD_INFO',
   )[1];
-  const isLocalCheckout = !/^Is local checkout: false$/m.test(buildInfo);
-  return {
-    isLocalCheckout,
-    gitRevision,
-  };
 }
 
-function generateChangelogTable(
-  checkoutPath /*: string */,
-  baseRevision /*: string */,
-  newRevision /*: string */,
-) /*: string */ {
+/** @type {(
+ *   checkoutPath: string,
+ *   baseRevision: string,
+ *   newRevision: string,
+ * ) => string} */
+function generateChangelogTable(checkoutPath, baseRevision, newRevision) {
   process.stdout.write('Generating changelog table\n');
   let changelogTable = '';
   // Get commits between base and new revision, excluding commits brought in by merges
@@ -542,7 +518,6 @@ function generateChangelogTable(
     const limitedCommits = commits.slice(0, maxCommits);
 
     const tableRows = [
-      '',
       '### Changelog',
       '',
       '| Commit | Author | Date/Time | Subject |',
@@ -582,19 +557,27 @@ function generateChangelogTable(
   return changelogTable;
 }
 
-async function createSyncDiff(
-  diffBaseInfo /*: DiffBaseInfo */,
-  scratchPath /*: string */,
-  {
-    checkoutPath,
-    noBuild,
-  } /*: Readonly<{checkoutPath: string, noBuild: boolean}> */,
-) {
-  process.stdout.write('Creating a sync diff\n');
-  const {packagePath, baseGitRevision} = diffBaseInfo;
+/**
+ * @type {(options: Readonly<{
+ *   baseGitRevision: string,
+ *   checkoutPath: string,
+ *   commitBackend: CommitBackend,
+ *   noBuild: boolean,
+ *   packagePath: string,
+ *   scratchPath: string,
+ * }>) => Promise<void>}
+ */
+async function commitSync({
+  baseGitRevision,
+  checkoutPath,
+  commitBackend,
+  noBuild,
+  packagePath,
+  scratchPath,
+}) {
+  process.stdout.write('Committing updated files\n');
   const baseGitRevisionShort = baseGitRevision.slice(0, 7);
-  const {gitRevision: newGitRevision, isLocalCheckout} =
-    await readBuildInfo(packagePath);
+  const newGitRevision = await readGitRevision(packagePath);
   const newGitRevisionShort = newGitRevision.slice(0, 7);
 
   // Generate the changelog table
@@ -604,39 +587,30 @@ async function createSyncDiff(
     newGitRevision,
   );
 
-  const commitMessage = [
-    (isLocalCheckout || noBuild ? 'DO NOT LAND ' : '') +
-      `[RN] Update debugger-frontend from ${baseGitRevisionShort}...${newGitRevisionShort}`,
-    '',
-    'Summary:',
-    `Changelog: [Internal] - Update \`@react-native/debugger-frontend\` from ${baseGitRevisionShort}...${newGitRevisionShort}`,
-    '',
-    `Resyncs \`@react-native/debugger-frontend\` from GitHub - see \`rn-chrome-devtools-frontend\` [changelog](${DEVTOOLS_FRONTEND_REPO_URL}/compare/${baseGitRevision}...${newGitRevision}).`,
-    '',
-    changelogTable,
-    '',
-    'Test Plan: CI',
-    '',
-    'Reviewers: #rn-debugging',
-    '',
-    'Tags: msdkland[metro]',
-    '',
-  ].join('\n');
+  const revisionRange = `${baseGitRevisionShort}...${newGitRevisionShort}`;
+  const title =
+    (noBuild ? 'DO NOT LAND ' : '') +
+    `[RN] Update debugger-frontend from ${revisionRange}`;
+  const changelogEntry = `[Internal] - Update \`@react-native/debugger-frontend\` from ${revisionRange}`;
+  const compareUrl = `${DEVTOOLS_FRONTEND_REPO_URL}/compare/${baseGitRevision}...${newGitRevision}`;
+  const summary =
+    'Resyncs `@react-native/debugger-frontend` from GitHub - see ' +
+    '`rn-chrome-devtools-frontend` ' +
+    `[changelog](${compareUrl}).`;
+
+  const commitMessage =
+    commitBackend
+      .messageBlocks({title, summary, changelogTable, changelogEntry})
+      .filter(block => block !== '')
+      .join('\n\n') + '\n';
 
   const commitMessageFile = path.join(scratchPath, 'commit-msg');
   await fs.writeFile(commitMessageFile, commitMessage);
-  await spawnSafe(
-    'hg',
-    ['commit', packagePath, '--addremove', '-l', commitMessageFile],
-    {cwd: packagePath},
-  );
-  await spawnSafe('jf', ['submit', '--draft'], {
-    cwd: packagePath,
-  });
-  if (noBuild) {
-    await spawnSafe('jf', ['action', '--abandon'], {
-      cwd: packagePath,
-    });
+  for (const [cmd, args] of commitBackend.commit(
+    packagePath,
+    commitMessageFile,
+  )) {
+    await spawnSafe(cmd, args, {cwd: packagePath});
   }
 }
 

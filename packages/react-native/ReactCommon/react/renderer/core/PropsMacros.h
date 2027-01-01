@@ -7,9 +7,12 @@
 
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
+#include <React/Utils.h>
 #include <react/renderer/core/RawPropsPrimitives.h>
-#include <react/utils/fnv1a.h>
 #include <functional>
+#include <type_traits>
 
 // We need to use clang pragmas inside of a macro below,
 // so we need to pull out the "if" statement here.
@@ -31,11 +34,13 @@
 #define RAW_PROPS_KEY_HASH(s) facebook::react::fnv1a(s)
 
 // Convenience for building setProps switch statements.
-// This injects `fromRawValue` into source; each file that uses
-// this macro must import the proper, respective headers required.
-#define RAW_SET_PROP_SWITCH_CASE(field, jsPropName)      \
-  case CONSTEXPR_RAW_PROPS_KEY_HASH(jsPropName):         \
-    fromRawValue(context, value, field, defaults.field); \
+// This injects `convertRawPropValue` into source; each file that uses
+// this macro must import the proper, respective headers required. Like the
+// constructors' `convertRawProp`, a value that fails to convert logs an error
+// and gives the default instead of throwing.
+#define RAW_SET_PROP_SWITCH_CASE(field, jsPropName)                                                         \
+  case CONSTEXPR_RAW_PROPS_KEY_HASH(jsPropName):                                                            \
+    field = convertRawPropValue<std::decay_t<decltype(field)>>(context, value, jsPropName, defaults.field); \
     return;
 
 // Convenience for building setProps switch statements where the field name is
@@ -44,12 +49,9 @@
 
 #define CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, field, fieldNameString, value) \
   case CONSTEXPR_RAW_PROPS_KEY_HASH(fieldNameString): {                               \
-    if (!value.hasValue()) {                                                          \
-      decltype(struct) defaultValues{};                                               \
-      struct.field = defaultValues.field;                                             \
-      return;                                                                         \
-    }                                                                                 \
-    fromRawValue(context, value, struct.field);                                       \
+    static const std::decay_t<decltype(struct)> defaultValues{};                      \
+    struct.field = convertRawPropValue<std::decay_t<decltype(struct.field)>>(         \
+        context, value, fieldNameString, defaultValues.field);                        \
     return;                                                                           \
   }
 
@@ -80,7 +82,10 @@
   CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, all, prefix "" suffix, rawValue)                  \
   CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, block, prefix "Block" suffix, rawValue)           \
   CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, blockEnd, prefix "BlockEnd" suffix, rawValue)     \
-  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, blockStart, prefix "BlockStart" suffix, rawValue)
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, blockStart, prefix "BlockStart" suffix, rawValue) \
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, inline_, prefix "Inline" suffix, rawValue)        \
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, inlineEnd, prefix "InlineEnd" suffix, rawValue)   \
+  CASE_STATEMENT_SET_FIELD_VALUE_INDEXED(struct, inlineStart, prefix "InlineStart" suffix, rawValue)
 
 // Rebuild a type that contains multiple fields from a single field value
 #define REBUILD_FIELD_SWITCH_CASE(defaults, rawValue, property, field, fieldName)        \

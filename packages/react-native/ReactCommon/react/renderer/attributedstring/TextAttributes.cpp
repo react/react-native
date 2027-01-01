@@ -7,6 +7,7 @@
 
 #include "TextAttributes.h"
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/attributedstring/conversions.h>
 #include <react/renderer/core/conversions.h>
 #include <react/renderer/core/graphicsConversions.h>
@@ -43,6 +44,9 @@ void TextAttributes::apply(TextAttributes textAttributes) {
   fontVariant = textAttributes.fontVariant.has_value()
       ? textAttributes.fontVariant
       : fontVariant;
+  fontVariationSettings = textAttributes.fontVariationSettings.has_value()
+      ? textAttributes.fontVariationSettings
+      : fontVariationSettings;
   allowFontScaling = textAttributes.allowFontScaling.has_value()
       ? textAttributes.allowFontScaling
       : allowFontScaling;
@@ -110,10 +114,18 @@ void TextAttributes::apply(TextAttributes textAttributes) {
   layoutDirection = textAttributes.layoutDirection.has_value()
       ? textAttributes.layoutDirection
       : layoutDirection;
-  accessibilityRole = textAttributes.accessibilityRole.has_value()
-      ? textAttributes.accessibilityRole
-      : accessibilityRole;
-  role = textAttributes.role.has_value() ? textAttributes.role : role;
+  if (ReactNativeFeatureFlags::enableAliasedTextRoleInheritance()) {
+    if (textAttributes.role.has_value() ||
+        textAttributes.accessibilityRole.has_value()) {
+      role = textAttributes.role;
+      accessibilityRole = textAttributes.accessibilityRole;
+    }
+  } else {
+    accessibilityRole = textAttributes.accessibilityRole.has_value()
+        ? textAttributes.accessibilityRole
+        : accessibilityRole;
+    role = textAttributes.role.has_value() ? textAttributes.role : role;
+  }
   textEffects = !textAttributes.textEffects.empty() ? textAttributes.textEffects
                                                     : textEffects;
 }
@@ -121,6 +133,32 @@ void TextAttributes::apply(TextAttributes textAttributes) {
 #pragma mark - Operators
 
 bool TextAttributes::operator==(const TextAttributes& rhs) const {
+  return textShadowOffset == rhs.textShadowOffset && equals<false>(rhs);
+}
+
+bool TextAttributes::equalsForTextCache(const TextAttributes& rhs) const {
+  if (textShadowOffset.has_value() != rhs.textShadowOffset.has_value()) {
+    return false;
+  }
+  if (textShadowOffset &&
+      (!exactFloatEquality(
+           textShadowOffset->width, rhs.textShadowOffset->width) ||
+       !exactFloatEquality(
+           textShadowOffset->height, rhs.textShadowOffset->height))) {
+    return false;
+  }
+  return equals<true>(rhs);
+}
+
+template <bool Exact>
+bool TextAttributes::equals(const TextAttributes& rhs) const {
+  const auto equal = [](Float lhs, Float rhs) {
+    if constexpr (Exact) {
+      return exactFloatEquality(lhs, rhs);
+    }
+    return floatEquality(lhs, rhs);
+  };
+
   return std::tie(
              foregroundColor,
              backgroundColor,
@@ -128,15 +166,16 @@ bool TextAttributes::operator==(const TextAttributes& rhs) const {
              fontWeight,
              fontStyle,
              fontVariant,
+             fontVariationSettings,
              allowFontScaling,
              dynamicTypeRamp,
              alignment,
              baseWritingDirection,
              lineBreakStrategy,
+             lineBreakMode,
              textDecorationColor,
              textDecorationLineType,
              textDecorationStyle,
-             textShadowOffset,
              textShadowColor,
              isHighlighted,
              isPressable,
@@ -152,15 +191,16 @@ bool TextAttributes::operator==(const TextAttributes& rhs) const {
              rhs.fontWeight,
              rhs.fontStyle,
              rhs.fontVariant,
+             rhs.fontVariationSettings,
              rhs.allowFontScaling,
              rhs.dynamicTypeRamp,
              rhs.alignment,
              rhs.baseWritingDirection,
              rhs.lineBreakStrategy,
+             rhs.lineBreakMode,
              rhs.textDecorationColor,
              rhs.textDecorationLineType,
              rhs.textDecorationStyle,
-             rhs.textShadowOffset,
              rhs.textShadowColor,
              rhs.isHighlighted,
              rhs.isPressable,
@@ -169,13 +209,12 @@ bool TextAttributes::operator==(const TextAttributes& rhs) const {
              rhs.role,
              rhs.textTransform,
              rhs.textEffects) &&
-      floatEquality(maxFontSizeMultiplier, rhs.maxFontSizeMultiplier) &&
-      floatEquality(opacity, rhs.opacity) &&
-      floatEquality(fontSize, rhs.fontSize) &&
-      floatEquality(fontSizeMultiplier, rhs.fontSizeMultiplier) &&
-      floatEquality(letterSpacing, rhs.letterSpacing) &&
-      floatEquality(lineHeight, rhs.lineHeight) &&
-      floatEquality(textShadowRadius, rhs.textShadowRadius);
+      equal(maxFontSizeMultiplier, rhs.maxFontSizeMultiplier) &&
+      equal(opacity, rhs.opacity) && equal(fontSize, rhs.fontSize) &&
+      equal(fontSizeMultiplier, rhs.fontSizeMultiplier) &&
+      equal(letterSpacing, rhs.letterSpacing) &&
+      equal(lineHeight, rhs.lineHeight) &&
+      equal(textShadowRadius, rhs.textShadowRadius);
 }
 
 TextAttributes TextAttributes::defaultTextAttributes() {
@@ -218,6 +257,10 @@ SharedDebugStringConvertibleList TextAttributes::getDebugProps() const {
           "fontStyle", fontStyle, textAttributes.fontStyle),
       debugStringConvertibleItem(
           "fontVariant", fontVariant, textAttributes.fontVariant),
+      debugStringConvertibleItem(
+          "fontVariationSettings",
+          fontVariationSettings,
+          textAttributes.fontVariationSettings),
       debugStringConvertibleItem(
           "allowFontScaling",
           allowFontScaling,

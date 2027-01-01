@@ -46,7 +46,8 @@ LayoutMetrics LayoutableShadowNode::computeLayoutMetricsFromRoot(
       return EmptyLayoutMetrics;
     }
     if (policy.includeTransform) {
-      layoutMetrics.frame = layoutMetrics.frame * rootNode.getTransform();
+      layoutMetrics.frame = layoutMetrics.frame *
+          resolveTransform(rootNode, policy.transformOverrideProvider);
     }
     return layoutMetrics;
   }
@@ -69,7 +70,8 @@ LayoutMetrics LayoutableShadowNode::computeRelativeLayoutMetrics(
       return EmptyLayoutMetrics;
     }
     if (policy.includeTransform) {
-      layoutMetrics.frame = layoutMetrics.frame * ancestorNode.getTransform();
+      layoutMetrics.frame = layoutMetrics.frame *
+          resolveTransform(ancestorNode, policy.transformOverrideProvider);
     }
     layoutMetrics.frame.origin = {.x = 0, .y = 0};
     return layoutMetrics;
@@ -169,8 +171,9 @@ LayoutMetrics LayoutableShadowNode::computeRelativeLayoutMetrics(
       // If a node has a transform, we need to use the center of that node as
       // the origin of the transform when transforming its children (which
       // affects the result of transforms like `scale` and `rotate`).
-      resultFrame = currentShadowNode->getTransform().applyWithCenter(
-          resultFrame, currentFrame.getCenter());
+      resultFrame =
+          resolveTransform(*currentShadowNode, policy.transformOverrideProvider)
+              .applyWithCenter(resultFrame, currentFrame.getCenter());
     }
 
     if (i != 0 && policy.includeTransform) {
@@ -181,10 +184,26 @@ LayoutMetrics LayoutableShadowNode::computeRelativeLayoutMetrics(
       resultFrame.origin += currentShadowNode->getContentOriginOffset(true);
     }
 
-    if (policy.enableOverflowClipping) {
-      auto overflowInset = currentShadowNode->getLayoutMetrics().overflowInset;
-      auto overflowRect = insetBy(
-          currentFrame * currentShadowNode->getTransform(), overflowInset);
+    // Only nodes with a content clip clip their content. Clipping
+    // `overflow: visible` nodes to their content bounds would cut off content
+    // that a dilated (clipMargin) scroll container below them has revealed.
+    if (policy.enableOverflowClipping &&
+        (i != size - 1 || policy.clipSpecifiedAncestor) &&
+        currentShadowNode->getTraits().check(
+            ShadowNodeTraits::Trait::FormsContentClip)) {
+      auto overflowRect = currentFrame;
+      // Only scroll containers are dilated, and the measured node is not its
+      // own container, so its clip is never dilated.
+      if (policy.clipMargin.has_value() && i != 0 &&
+          currentShadowNode->getTraits().check(
+              ShadowNodeTraits::Trait::FormsScrollContainer)) {
+        overflowRect = outsetBy(
+            overflowRect,
+            resolveEdgeMargins(*policy.clipMargin, currentFrame.size));
+      }
+      overflowRect =
+          resolveTransform(*currentShadowNode, policy.transformOverrideProvider)
+              .applyWithCenter(overflowRect, currentFrame.getCenter());
       resultFrame = Rect::intersect(resultFrame, overflowRect);
       if (resultFrame.size.width == 0 && resultFrame.size.height == 0) {
         return EmptyLayoutMetrics;
@@ -202,17 +221,32 @@ LayoutMetrics LayoutableShadowNode::getLayoutMetrics() const {
 }
 
 void LayoutableShadowNode::setLayoutMetrics(LayoutMetrics layoutMetrics) {
-  ensureUnsealed();
-
   if (layoutMetrics_ == layoutMetrics) {
     return;
   }
+
+  // Sealed nodes are immutable, but writing back identical metrics changes
+  // nothing: check first so that propagating an unchanged layout to a node
+  // shared with a sealed tree does not trip the seal.
+  ensureUnsealed();
 
   layoutMetrics_ = layoutMetrics;
 }
 
 Transform LayoutableShadowNode::getTransform() const {
   return Transform::Identity();
+}
+
+Transform LayoutableShadowNode::resolveTransform(
+    const LayoutableShadowNode& shadowNode,
+    const TransformOverrideProvider* transformOverrideProvider) {
+  if (transformOverrideProvider != nullptr) {
+    if (auto transformOverride =
+            transformOverrideProvider->getTransformOverride(shadowNode)) {
+      return *transformOverride;
+    }
+  }
+  return shadowNode.getTransform();
 }
 
 Point LayoutableShadowNode::getContentOriginOffset(
@@ -271,7 +305,8 @@ Float LayoutableShadowNode::baseline(
 
 std::shared_ptr<const ShadowNode> LayoutableShadowNode::findNodeAtPoint(
     const std::shared_ptr<const ShadowNode>& node,
-    Point point) {
+    Point point,
+    const TransformOverrideProvider* transformOverrideProvider) {
   auto layoutableShadowNode =
       dynamic_cast<const LayoutableShadowNode*>(node.get());
 
@@ -285,7 +320,8 @@ std::shared_ptr<const ShadowNode> LayoutableShadowNode::findNodeAtPoint(
   }
 
   auto layoutMetrics = layoutableShadowNode->getLayoutMetrics();
-  auto transform = layoutableShadowNode->getTransform();
+  auto transform =
+      resolveTransform(*layoutableShadowNode, transformOverrideProvider);
   auto transformedFrame = layoutMetrics.frame * transform;
   auto isPointInside = transformedFrame.containsPoint(point);
 
@@ -336,7 +372,8 @@ std::shared_ptr<const ShadowNode> LayoutableShadowNode::findNodeAtPoint(
 
   for (auto it = sortedChildren.rbegin(); it != sortedChildren.rend(); it++) {
     const auto& childShadowNode = *it;
-    auto hitView = findNodeAtPoint(childShadowNode, newPoint);
+    auto hitView =
+        findNodeAtPoint(childShadowNode, newPoint, transformOverrideProvider);
     if (hitView) {
       return hitView;
     }

@@ -11,6 +11,8 @@
 #include <react/renderer/dom/DOM.h>
 #include <react/renderer/uimanager/PointerEventsProcessor.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
+#include <react/renderer/uimanager/consistency/ShadowTreeRevisionProvider.h>
+#include <react/utils/OnScopeExit.h>
 
 #ifdef RN_DISABLE_OSS_PLUGIN_HEADER
 #include "Plugins.h"
@@ -38,11 +40,17 @@ UIManager& getUIManagerFromRuntime(facebook::jsi::Runtime& runtime) {
 }
 
 RootShadowNode::Shared getCurrentShadowTreeRevision(
+    UIManager& uiManager,
+    SurfaceId surfaceId) {
+  return uiManager.getShadowTreeRevisionProvider()->getCurrentRevision(
+      surfaceId);
+}
+
+RootShadowNode::Shared getCurrentShadowTreeRevision(
     facebook::jsi::Runtime& runtime,
     SurfaceId surfaceId) {
-  auto shadowTreeRevisionProvider =
-      getUIManagerFromRuntime(runtime).getShadowTreeRevisionProvider();
-  return shadowTreeRevisionProvider->getCurrentRevision(surfaceId);
+  return getCurrentShadowTreeRevision(
+      getUIManagerFromRuntime(runtime), surfaceId);
 }
 
 RootShadowNode::Shared getCurrentShadowTreeRevision(
@@ -83,6 +91,31 @@ std::vector<facebook::jsi::Value> getArrayOfInstanceHandlesFromShadowNodes(
 
 bool isRootShadowNode(const ShadowNode& shadowNode) {
   return shadowNode.getTraits().check(ShadowNodeTraits::Trait::RootNodeKind);
+}
+
+// The shape of the `textLayout` event's payload: an object with a `lines`
+// array.
+jsi::Object textLayoutToJSI(
+    jsi::Runtime& rt,
+    const LinesMeasurements& linesMeasurements) {
+  auto lines = jsi::Array(rt, linesMeasurements.size());
+  for (size_t i = 0; i < linesMeasurements.size(); ++i) {
+    const auto& lineMeasurement = linesMeasurements[i];
+    auto line = jsi::Object(rt);
+    line.setProperty(rt, "text", lineMeasurement.text);
+    line.setProperty(rt, "x", lineMeasurement.frame.origin.x);
+    line.setProperty(rt, "y", lineMeasurement.frame.origin.y);
+    line.setProperty(rt, "width", lineMeasurement.frame.size.width);
+    line.setProperty(rt, "height", lineMeasurement.frame.size.height);
+    line.setProperty(rt, "descender", lineMeasurement.descender);
+    line.setProperty(rt, "capHeight", lineMeasurement.capHeight);
+    line.setProperty(rt, "ascender", lineMeasurement.ascender);
+    line.setProperty(rt, "xHeight", lineMeasurement.xHeight);
+    lines.setValueAtIndex(rt, i, line);
+  }
+  auto textLayout = jsi::Object(rt);
+  textLayout.setProperty(rt, "lines", lines);
+  return textLayout;
 }
 
 } // namespace
@@ -268,14 +301,18 @@ NativeDOM::getBoundingClientRect(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
     bool includeTransform) {
+  auto& uiManager = getUIManagerFromRuntime(rt);
   auto currentRevision =
-      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+      getCurrentShadowTreeRevision(uiManager, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     return {0, 0, 0, 0};
   }
 
   auto domRect = dom::getBoundingClientRect(
-      currentRevision, *shadowNode, includeTransform);
+      currentRevision,
+      *shadowNode,
+      includeTransform,
+      uiManager.getTransformOverrideProvider());
 
   return std::tuple{domRect.x, domRect.y, domRect.width, domRect.height};
 }
@@ -337,6 +374,22 @@ std::string NativeDOM::getTextContent(
   }
 
   return dom::getTextContent(currentRevision, *shadowNode);
+}
+
+jsi::Value NativeDOM::getTextLayout(
+    jsi::Runtime& rt,
+    std::shared_ptr<const ShadowNode> shadowNode) {
+  auto currentRevision =
+      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+  if (currentRevision == nullptr) {
+    return textLayoutToJSI(rt, {});
+  }
+  auto linesMeasurements =
+      dom::getTextLayoutLines(currentRevision, *shadowNode);
+  if (linesMeasurements == nullptr) {
+    return textLayoutToJSI(rt, {});
+  }
+  return textLayoutToJSI(rt, *linesMeasurements);
 }
 
 bool NativeDOM::hasPointerCapture(
@@ -412,15 +465,18 @@ jsi::Value NativeDOM::linkRootNode(
 void NativeDOM::measure(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
-    const MeasureOnSuccessCallback& callback) {
+    MeasureOnSuccessCallback callback) {
+  OnScopeExit releaseCallback([&] { callback.reset(rt); });
+  auto& uiManager = getUIManagerFromRuntime(rt);
   auto currentRevision =
-      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+      getCurrentShadowTreeRevision(uiManager, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     callback(0, 0, 0, 0, 0, 0);
     return;
   }
 
-  auto measureRect = dom::measure(currentRevision, *shadowNode);
+  auto measureRect = dom::measure(
+      currentRevision, *shadowNode, uiManager.getTransformOverrideProvider());
 
   callback(
       measureRect.x,
@@ -434,15 +490,18 @@ void NativeDOM::measure(
 void NativeDOM::measureInWindow(
     jsi::Runtime& rt,
     std::shared_ptr<const ShadowNode> shadowNode,
-    const MeasureInWindowOnSuccessCallback& callback) {
+    MeasureInWindowOnSuccessCallback callback) {
+  OnScopeExit releaseCallback([&] { callback.reset(rt); });
+  auto& uiManager = getUIManagerFromRuntime(rt);
   auto currentRevision =
-      getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
+      getCurrentShadowTreeRevision(uiManager, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {
     callback(0, 0, 0, 0);
     return;
   }
 
-  auto rect = dom::measureInWindow(currentRevision, *shadowNode);
+  auto rect = dom::measureInWindow(
+      currentRevision, *shadowNode, uiManager.getTransformOverrideProvider());
   callback(rect.x, rect.y, rect.width, rect.height);
 }
 
@@ -451,7 +510,8 @@ void NativeDOM::measureLayout(
     std::shared_ptr<const ShadowNode> shadowNode,
     std::shared_ptr<const ShadowNode> relativeToShadowNode,
     jsi::Function onFail,
-    const MeasureLayoutOnSuccessCallback& onSuccess) {
+    MeasureLayoutOnSuccessCallback onSuccess) {
+  OnScopeExit releaseCallback([&] { onSuccess.reset(rt); });
   auto currentRevision =
       getCurrentShadowTreeRevision(rt, shadowNode->getSurfaceId());
   if (currentRevision == nullptr) {

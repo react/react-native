@@ -4,13 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*:: import type {DownloadArgs, ResolvedArtifact, ProcessResult, ArtifactResultEntry} from './spm-types'; */
 
 /**
  * download-spm-artifacts.js
@@ -75,7 +74,8 @@ const yargs = require('yargs');
 
 const {log, warn, die} = makeLogger('download-spm-artifacts');
 
-function parseArgs(argv /*: Array<string> */) /*: DownloadArgs */ {
+/** @type {(argv: Array<string>) => import('./spm-types').DownloadArgs} */
+function parseArgs(argv) {
   const parsed = yargs(argv)
     .version(false)
     .option('version', {
@@ -141,14 +141,30 @@ function parseArgs(argv /*: Array<string> */) /*: DownloadArgs */ {
 const MAVEN_CENTRAL_REPOSITORY = 'https://repo1.maven.org/maven2';
 const REACT_NATIVE_MAVEN_MIRROR_REPOSITORY =
   'https://repo.reactnative.dev/maven2';
+const UNPUBLISHED_MAVEN_VERSION = '1000.0.0';
 const MAVEN_SNAPSHOT =
   'https://central.sonatype.com/repository/maven-snapshots';
+
+/** @type {(version: string) => boolean} */
+function isMavenArtifactVersionPublished(version) {
+  // 1000.0.0 identifies a source checkout on main and is never published to Maven.
+  return version !== UNPUBLISHED_MAVEN_VERSION;
+}
+
+/** @type {(url: string) => boolean} */
+function isMavenArtifactUrlPublished(url) {
+  return (
+    !url.includes(`/${UNPUBLISHED_MAVEN_VERSION}/`) &&
+    !url.includes(`/${UNPUBLISHED_MAVEN_VERSION}-SNAPSHOT/`)
+  );
+}
 
 /**
  * The mirror is ON unless RCT_REACT_NATIVE_MAVEN_MIRROR_ENABLED is
  * explicitly "false"/"0".
  */
-function reactNativeMavenMirrorEnabled() /*: boolean */ {
+/** @type {() => boolean} */
+function reactNativeMavenMirrorEnabled() {
   const value = process.env.RCT_REACT_NATIVE_MAVEN_MIRROR_ENABLED;
   if (value == null || value === '') {
     return true;
@@ -163,7 +179,8 @@ function reactNativeMavenMirrorEnabled() /*: boolean */ {
  * Otherwise the React Native Maven mirror is kept before Maven Central so
  * cached artifacts are tried first and Maven Central remains the fallback.
  */
-function mavenRepositoryUrls() /*: Array<string> */ {
+/** @type {() => Array<string>} */
+function mavenRepositoryUrls() {
   const enterpriseRepository = process.env.ENTERPRISE_REPOSITORY?.trim();
   if (enterpriseRepository != null && enterpriseRepository !== '') {
     return [enterpriseRepository.replace(/\/+$/, '')];
@@ -173,30 +190,24 @@ function mavenRepositoryUrls() /*: Array<string> */ {
     : [MAVEN_CENTRAL_REPOSITORY];
 }
 
-function rnCoreReleaseUrls(
-  version /*: string */,
-  flavor /*: string */,
-) /*: Array<string> */ {
+/** @type {(version: string, flavor: string) => Array<string>} */
+function rnCoreReleaseUrls(version, flavor) {
   return mavenRepositoryUrls().map(
     repository =>
       `${repository}/com/facebook/react/react-native-artifacts/${version}/` +
       `react-native-artifacts-${version}-reactnative-core-${flavor}.tar.gz`,
   );
 }
-function rnDepsReleaseUrls(
-  version /*: string */,
-  flavor /*: string */,
-) /*: Array<string> */ {
+/** @type {(version: string, flavor: string) => Array<string>} */
+function rnDepsReleaseUrls(version, flavor) {
   return mavenRepositoryUrls().map(
     repository =>
       `${repository}/com/facebook/react/react-native-artifacts/${version}/` +
       `react-native-artifacts-${version}-reactnative-dependencies-${flavor}.tar.gz`,
   );
 }
-function hermesReleaseUrls(
-  version /*: string */,
-  flavor /*: string */,
-) /*: Array<string> */ {
+/** @type {(version: string, flavor: string) => Array<string>} */
+function hermesReleaseUrls(version, flavor) {
   return mavenRepositoryUrls().map(
     repository =>
       `${repository}/com/facebook/hermes/hermes-ios/${version}/` +
@@ -213,18 +224,27 @@ function hermesReleaseUrls(
  * @param {string} coordinate Maven artifact coordinate (e.g. "react-native-artifacts")
  * @param {string} artifactName  Classifier part of the filename (e.g. "reactnative-core-debug.tar.gz")
  */
-async function resolveSnapshotUrl(
-  version /*: string */,
-  subGroup /*: string */,
-  coordinate /*: string */,
-  artifactName /*: string */,
-) /*: Promise<string> */ {
+/**
+ * @type {(
+ *   version: string,
+ *   subGroup: string,
+ *   coordinate: string,
+ *   artifactName: string,
+ * ) => Promise<string>}
+ */
+async function resolveSnapshotUrl(version, subGroup, coordinate, artifactName) {
+  if (!isMavenArtifactVersionPublished(version)) {
+    throw new Error(
+      `Maven artifacts are not published for the development version ${version}`,
+    );
+  }
+
   const metadataUrl =
     `${MAVEN_SNAPSHOT}/com/facebook/${subGroup}/${coordinate}/` +
     `${version}-SNAPSHOT/maven-metadata.xml`;
 
   log(`  Fetching snapshot metadata: ${metadataUrl}`);
-  const res = await fetch(metadataUrl);
+  const res = await fetchWithRetry(metadataUrl);
   if (!res.ok) {
     throw new Error(
       `Failed to fetch snapshot metadata (${res.status}): ${metadataUrl}`,
@@ -247,10 +267,8 @@ async function resolveSnapshotUrl(
   );
 }
 
-async function rnCoreSnapshotUrl(
-  version /*: string */,
-  flavor /*: string */,
-) /*: Promise<string> */ {
+/** @type {(version: string, flavor: string) => Promise<string>} */
+async function rnCoreSnapshotUrl(version, flavor) {
   return resolveSnapshotUrl(
     version,
     'react',
@@ -258,10 +276,8 @@ async function rnCoreSnapshotUrl(
     `reactnative-core-${flavor}.tar.gz`,
   );
 }
-async function rnDepsSnapshotUrl(
-  version /*: string */,
-  flavor /*: string */,
-) /*: Promise<string> */ {
+/** @type {(version: string, flavor: string) => Promise<string>} */
+async function rnDepsSnapshotUrl(version, flavor) {
   return resolveSnapshotUrl(
     version,
     'react',
@@ -269,10 +285,8 @@ async function rnDepsSnapshotUrl(
     `reactnative-dependencies-${flavor}.tar.gz`,
   );
 }
-async function hermesSnapshotUrl(
-  version /*: string */,
-  flavor /*: string */,
-) /*: Promise<string> */ {
+/** @type {(version: string, flavor: string) => Promise<string>} */
+async function hermesSnapshotUrl(version, flavor) {
   return resolveSnapshotUrl(
     version,
     'hermes',
@@ -281,12 +295,13 @@ async function hermesSnapshotUrl(
   );
 }
 
-async function resolveNightlyVersion(
-  npmPackage /*: string */,
-) /*: Promise<string> */ {
+/** @type {(npmPackage: string) => Promise<string>} */
+async function resolveNightlyVersion(npmPackage) {
   log(`  Resolving nightly version from npm: ${npmPackage}`);
 
-  const res = await fetch(`https://registry.npmjs.org/${npmPackage}/nightly`);
+  const res = await fetchWithRetry(
+    `https://registry.npmjs.org/${npmPackage}/nightly`,
+  );
   if (!res.ok) {
     throw new Error(`npm lookup failed for ${npmPackage}: ${res.status}`);
   }
@@ -300,10 +315,8 @@ async function resolveNightlyVersion(
 // then passed to tar/cp via execFileSync). Constrain it to a safe charset so a
 // malformed/hostile registry response can't produce a surprising path or a
 // confusing 404 — and so static analysis sees an explicit sanitizer.
-function assertSafeVersion(
-  ver /*: unknown */,
-  source /*: string */,
-) /*: void */ {
+/** @type {(ver: unknown, source: string) => void} */
+function assertSafeVersion(ver, source) {
   if (typeof ver !== 'string' || !/^[A-Za-z0-9._-]+$/.test(ver)) {
     throw new Error(
       `npm response for ${source} has no usable "version" field (got: ${String(ver)})`,
@@ -324,9 +337,8 @@ function assertSafeVersion(
  * to the raw label so a previously-cached slot under that label can still
  * be used. A subsequent download attempt would surface the real error.
  */
-async function resolveCacheSlotVersion(
-  rawVersion /*: string */,
-) /*: Promise<string> */ {
+/** @type {(rawVersion: string) => Promise<string>} */
+async function resolveCacheSlotVersion(rawVersion) {
   if (rawVersion !== '1000.0.0' && rawVersion !== 'nightly') {
     return rawVersion;
   }
@@ -337,10 +349,10 @@ async function resolveCacheSlotVersion(
   }
 }
 
-async function resolveLatestV1Version() /*: Promise<string> */ {
+/** @type {() => Promise<string>} */
+async function resolveLatestV1Version() {
   log('  Resolving latest-v1 Hermes from npm...');
-  // $FlowFixMe[incompatible-call] global fetch not in Flow stubs
-  const res = await fetch(
+  const res = await fetchWithRetry(
     'https://registry.npmjs.org/hermes-compiler/latest-v1',
   );
   if (!res.ok) {
@@ -352,9 +364,13 @@ async function resolveLatestV1Version() /*: Promise<string> */ {
   return ver;
 }
 
-async function exists(url /*: string */) /*: Promise<boolean> */ {
+/** @type {(url: string) => Promise<boolean>} */
+async function exists(url) {
+  if (!isMavenArtifactUrlPublished(url)) {
+    return false;
+  }
+
   try {
-    // $FlowFixMe[incompatible-call] global fetch not in Flow stubs
     const res = await fetch(url, {method: 'HEAD'});
     return res.status === 200;
   } catch {
@@ -366,9 +382,8 @@ async function exists(url /*: string */) /*: Promise<boolean> */ {
  * Probes candidate URLs in order and returns the first one that exists
  * (HTTP 200 on HEAD), or null when none do.
  */
-async function firstExistingUrl(
-  candidates /*: Array<string> */,
-) /*: Promise<string | null> */ {
+/** @type {(candidates: Array<string>) => Promise<string | null>} */
+async function firstExistingUrl(candidates) {
   for (const url of candidates) {
     if (await exists(url)) {
       return url;
@@ -384,11 +399,14 @@ async function firstExistingUrl(
  *   2. Stable release on Maven Central
  *   3. Snapshot build on Sonatype
  */
-async function resolveRNCoreArtifact(
-  version /*: string */,
-  flavor /*: string */,
-  localTarball /*: ?string */,
-) /*: Promise<ResolvedArtifact> */ {
+/**
+ * @type {(
+ *   version: string,
+ *   flavor: string,
+ *   localTarball: string | null | undefined,
+ * ) => Promise<import('./spm-types').ResolvedArtifact>}
+ */
+async function resolveRNCoreArtifact(version, flavor, localTarball) {
   // Local-tarball override (--core-tarball / RN_CORE_TARBALL_PATH): use a
   // locally built core tarball (e.g. the prebuild's output) instead of
   // downloading. processArtifact() treats an existing local path as "already
@@ -417,11 +435,14 @@ async function resolveRNCoreArtifact(
  * Returns {url, version} for ReactNativeDependencies.
  * Respects RN_DEP_VERSION env var.
  */
-async function resolveRNDepsArtifact(
-  rnVersion /*: string */,
-  flavor /*: string */,
-  localTarball /*: ?string */,
-) /*: Promise<ResolvedArtifact> */ {
+/**
+ * @type {(
+ *   rnVersion: string,
+ *   flavor: string,
+ *   localTarball: string | null | undefined,
+ * ) => Promise<import('./spm-types').ResolvedArtifact>}
+ */
+async function resolveRNDepsArtifact(rnVersion, flavor, localTarball) {
   // Local-tarball override (--deps-tarball / RN_DEPS_TARBALL_PATH): use a
   // locally built deps tarball (the deps prebuild output) instead of
   // downloading. It carries ReactNativeDependenciesHeaders.xcframework beside
@@ -453,14 +474,58 @@ async function resolveRNDepsArtifact(
 }
 
 /**
+ * Resolves the `hermes-compiler` npm package's version from THIS project's own
+ * node_modules — the same lookup react-native-xcode.sh falls back to for
+ * SwiftPM builds to find the hermesc binary that compiles the JS bundle.
+ * Returns null when the package isn't resolvable (e.g.
+ * USE_HERMES=false apps that never installed it) so the caller can fall back
+ * to the npm dist-tag lookup.
+ */
+/** @type {(rnRoot: string) => string | null} */
+function resolveLocalHermesCompilerVersion(rnRoot) {
+  try {
+    const pkgPath = require.resolve('hermes-compiler/package.json', {
+      paths: [rnRoot],
+    });
+    /** @type {{version: string}} */
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    assertSafeVersion(pkg.version, 'local hermes-compiler/package.json');
+    return pkg.version;
+  } catch (error) {
+    // A MODULE_NOT_FOUND resolution failure is the expected case (e.g.
+    // USE_HERMES=false apps that never installed hermes-compiler) — fall back
+    // silently. Any other failure means hermes-compiler IS installed but its
+    // package.json is unreadable/malformed or carries an unsafe version; warn
+    // loudly rather than silently regressing to the live latest-v1 dist-tag,
+    // which would re-introduce the version-skew crash this resolves (#57917).
+    if (error.code !== 'MODULE_NOT_FOUND') {
+      log(
+        `  WARNING: hermes-compiler is installed but its version could not be resolved (${error.message}); falling back to the latest-v1 dist-tag, which may not match the pinned hermesc and can crash at launch with "Wrong bytecode version".`,
+      );
+    }
+    return null;
+  }
+}
+
+/**
  * Returns {url, version} for Hermes. Hermes uses its own version space
  * decoupled from React Native's nightly cadence — RN's `hermes-compiler`
  * npm package publishes a `latest-v1` dist-tag that always resolves to a
- * binary that's been built and uploaded to Maven. Our default mirrors RN's
- * CocoaPods prebuild path (see scripts/ios-prebuild/hermes.js):
+ * binary that's been built and uploaded to Maven.
  *
- *   HERMES_VERSION unset       → 'latest-v1' dist-tag
- *   HERMES_VERSION=latest-v1   → same (explicit)
+ *   HERMES_VERSION unset       → version pinned by the locally installed
+ *                                hermes-compiler package (node_modules).
+ *                                This is the SAME source
+ *                                react-native-xcode.sh resolves hermesc
+ *                                from, so the downloaded VM and
+ *                                the hermesc that compiles the JS bundle
+ *                                always agree — a mismatched pair crashes at
+ *                                launch with "Wrong bytecode version" (#57917).
+ *                                Falls back to the 'latest-v1' npm dist-tag
+ *                                (RN's CocoaPods prebuild default; see
+ *                                scripts/ios-prebuild/hermes.js) only when
+ *                                hermes-compiler isn't locally resolvable.
+ *   HERMES_VERSION=latest-v1   → 'latest-v1' dist-tag (explicit)
  *   HERMES_VERSION=nightly     → hermes-compiler@nightly dist-tag
  *   HERMES_VERSION=<literal>   → use that version verbatim
  *
@@ -468,12 +533,24 @@ async function resolveRNDepsArtifact(
  * guarantee a hermes-ios artifact exists for any given RN nightly hash —
  * tying them together produces 404s like #(repro case from spikes/MyApp).
  */
-async function resolveHermesArtifact(
-  rnVersion /*: string */,
-  flavor /*: string */,
-  rawVersion /*: string | null */,
-) /*: Promise<ResolvedArtifact> */ {
-  let version = process.env.HERMES_VERSION ?? 'latest-v1';
+/**
+ * @type {(
+ *   rnVersion: string,
+ *   flavor: string,
+ *   rawVersion: string | null,
+ *   rnRoot: string,
+ * ) => Promise<import('./spm-types').ResolvedArtifact>}
+ */
+async function resolveHermesArtifact(rnVersion, flavor, rawVersion, rnRoot) {
+  let version = process.env.HERMES_VERSION;
+
+  if (version == null) {
+    const localVersion = resolveLocalHermesCompilerVersion(rnRoot);
+    if (localVersion != null) {
+      log(`  Using locally pinned hermes-compiler: ${localVersion}`);
+    }
+    version = localVersion ?? 'latest-v1';
+  }
 
   if (version === 'nightly') {
     version = await resolveNightlyVersion('hermes-compiler');
@@ -491,14 +568,16 @@ async function resolveHermesArtifact(
   return {url: snapshotUrl, version};
 }
 
-function formatBytes(bytes /*: number */) /*: string */ {
+/** @type {(bytes: number) => string} */
+function formatBytes(bytes) {
   if (bytes < 1024 * 1024) {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function formatSpeed(bytesPerSec /*: number */) /*: string */ {
+/** @type {(bytesPerSec: number) => string} */
+function formatSpeed(bytesPerSec) {
   if (bytesPerSec < 1024 * 1024) {
     return `${(bytesPerSec / 1024).toFixed(0)} KB/s`;
   }
@@ -512,13 +591,17 @@ function formatSpeed(bytesPerSec /*: number */) /*: string */ {
  * carrying a URL) wraps to a second row and `\x1b[2K` only clears the first,
  * leaving stray fragments after the next update.
  */
-function createProgressDisplay(
-  lineCount /*: number */,
-  prefix /*: string */ = '',
-) /*: {update: (index: number, text: string) => void} */ {
+/**
+ * @type {(
+ *   lineCount: number,
+ *   prefix?: string,
+ * ) => {update: (index: number, text: string) => void}}
+ */
+function createProgressDisplay(lineCount, prefix = '') {
   let initialized = false;
 
-  function truncateToWidth(s /*: string */) /*: string */ {
+  /** @type {(s: string) => string} */
+  function truncateToWidth(s) {
     // $FlowFixMe[prop-missing] columns lives on tty$WriteStream not stream$Writable
     const cols = process.stdout.columns ?? 120;
     const budget = Math.max(10, cols - 1);
@@ -542,7 +625,7 @@ function createProgressDisplay(
     return out;
   }
 
-  function update(index /*: number */, text /*: string */) {
+  function update(/** @type {number} */ index, /** @type {string} */ text) {
     if (!initialized) {
       for (let i = 0; i < lineCount; i++) {
         process.stdout.write('\n');
@@ -557,23 +640,36 @@ function createProgressDisplay(
   return {update};
 }
 
-/*::
-type ProgressCallback = (label: string, downloaded: number, total: number, speed: number, done: boolean, elapsed: number) => void;
-*/
+const DOWNLOAD_MAX_ATTEMPTS = 3;
+const DOWNLOAD_RETRY_BASE_DELAY_MS = 1000;
+const DOWNLOAD_IDLE_TIMEOUT_MS = 60_000;
 
-async function download(
-  url /*: string */,
-  destPath /*: string */,
-  onProgress /*:: ?: ProgressCallback */,
-) /*: Promise<void> */ {
-  if (fs.existsSync(destPath)) {
-    log(`  Already cached: ${path.basename(destPath)}`);
-    return;
+/** @type {(error: Error) => boolean} */
+function isRetryableDownloadError(error) {
+  // Client errors are deterministic except for request timeout / rate limiting.
+  // Network and stream errors do not carry an HTTP prefix and are safe to retry.
+  const httpStatus = /^HTTP (\d{3})\b/.exec(error.message)?.[1];
+  if (httpStatus == null) {
+    return true;
   }
+  return isRetryableHttpStatus(Number(httpStatus));
+}
 
+/** @type {(status: number) => boolean} */
+function isRetryableHttpStatus(status) {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+/**
+ * @type {(
+ *   url: string,
+ *   destPath: string,
+ *   onProgress?: import('./spm-types').ProgressCallback,
+ * ) => Promise<void>}
+ */
+async function downloadOnce(url, destPath, onProgress) {
   const tmpPath = destPath + '.download';
   try {
-    // $FlowFixMe[incompatible-call] global fetch not in Flow stubs
     const res = await fetch(url);
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} ${res.statusText}: ${url}`);
@@ -583,11 +679,12 @@ async function download(
     let downloadedBytes = 0;
     let lastPrintTime = Date.now();
     let lastPrintBytes = 0;
+    let lastDataTime = Date.now();
     const startTime = Date.now();
 
     const fileStream = fs.createWriteStream(tmpPath);
 
-    const reportProgress = (final /*: boolean */ = false) => {
+    const reportProgress = (/** @type {boolean} */ final = false) => {
       const now = Date.now();
       const elapsed = (now - startTime) / 1000;
       const intervalMs = now - lastPrintTime;
@@ -634,20 +731,30 @@ async function download(
     if (res.body) {
       // fetch() returns a Web ReadableStream, not a Node.js Readable.
       // Convert it so we can pipe to a file stream and track progress.
-      // $FlowFixMe[prop-missing] stream.Readable.fromWeb not in Flow stubs
       const nodeReadable = stream.Readable.fromWeb(res.body);
 
       await new Promise((resolve, reject) => {
         let progressInterval;
         try {
-          progressInterval = setInterval(() => reportProgress(), 500);
+          progressInterval = setInterval(() => {
+            reportProgress();
+            if (Date.now() - lastDataTime >= DOWNLOAD_IDLE_TIMEOUT_MS) {
+              nodeReadable.destroy(
+                new Error(
+                  `Download made no progress for ${DOWNLOAD_IDLE_TIMEOUT_MS / 1000}s: ${url}`,
+                ),
+              );
+            }
+          }, 500);
 
           nodeReadable
             .on('data', chunk => {
               downloadedBytes += chunk.length;
+              lastDataTime = Date.now();
             })
             .on('error', err => {
               clearInterval(progressInterval);
+              fileStream.destroy();
               reject(err);
             })
             .pipe(fileStream)
@@ -658,10 +765,13 @@ async function download(
             })
             .on('error', err => {
               clearInterval(progressInterval);
+              nodeReadable.destroy();
               reject(err);
             });
         } catch (err) {
           if (progressInterval != null) clearInterval(progressInterval);
+          nodeReadable.destroy();
+          fileStream.destroy();
           reject(err);
         }
       });
@@ -674,7 +784,7 @@ async function download(
 
     fs.renameSync(tmpPath, destPath);
   } catch (err) {
-    // Clean up partial .download temp file on failure
+    // Clean up partial .download temp file on failure.
     try {
       fs.unlinkSync(tmpPath);
     } catch {
@@ -685,12 +795,67 @@ async function download(
 }
 
 /**
+ * @type {(
+ *   url: string,
+ *   destPath: string,
+ *   onProgress?: import('./spm-types').ProgressCallback,
+ * ) => Promise<void>}
+ */
+async function download(url, destPath, onProgress) {
+  if (fs.existsSync(destPath)) {
+    log(`  Already cached: ${path.basename(destPath)}`);
+    return;
+  }
+
+  for (let attempt = 1; attempt <= DOWNLOAD_MAX_ATTEMPTS; attempt++) {
+    try {
+      await downloadOnce(url, destPath, onProgress);
+      return;
+    } catch (error) {
+      if (
+        attempt === DOWNLOAD_MAX_ATTEMPTS ||
+        !isRetryableDownloadError(error)
+      ) {
+        throw error;
+      }
+      const delayMs = DOWNLOAD_RETRY_BASE_DELAY_MS * attempt;
+      warn(
+        `  Download failed (${error.message}); retrying in ${delayMs}ms ` +
+          `(attempt ${attempt + 1}/${DOWNLOAD_MAX_ATTEMPTS})`,
+      );
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
+/** @type {(url: string) => Promise<Response>} */
+async function fetchWithRetry(url) {
+  for (let attempt = 1; attempt < DOWNLOAD_MAX_ATTEMPTS; attempt++) {
+    let reason;
+    try {
+      const res = await fetch(url);
+      if (!isRetryableHttpStatus(res.status)) {
+        return res;
+      }
+      reason = `HTTP ${res.status}`;
+    } catch (error) {
+      reason = error.message;
+    }
+    const delayMs = DOWNLOAD_RETRY_BASE_DELAY_MS * attempt;
+    warn(
+      `  Request failed (${reason}); retrying in ${delayMs}ms ` +
+        `(attempt ${attempt + 1}/${DOWNLOAD_MAX_ATTEMPTS})`,
+    );
+    await new Promise(resolve => setTimeout(resolve, delayMs));
+  }
+  return fetch(url);
+}
+
+/**
  * Extracts a .tar.gz and returns the path to the first .xcframework found.
  */
-function extractXCFramework(
-  tarPath /*: string */,
-  extractDir /*: string */,
-) /*: string */ {
+/** @type {(tarPath: string, extractDir: string) => string} */
+function extractXCFramework(tarPath, extractDir) {
   fs.mkdirSync(extractDir, {recursive: true});
   log(`  Extracting ${path.basename(tarPath)}...`);
   execFileSync('tar', ['-xzf', tarPath, '-C', extractDir], {stdio: 'pipe'});
@@ -703,17 +868,21 @@ function extractXCFramework(
   return found;
 }
 
-function findFirst(
-  dir /*: string */,
-  predicate /*: (name: string) => boolean */,
-  depth /*: number */,
-) /*: string | null */ {
+/**
+ * @type {(
+ *   dir: string,
+ *   predicate: (name: string) => boolean,
+ *   depth: number,
+ * ) => string | null}
+ */
+function findFirst(dir, predicate, depth) {
   if (depth <= 0 || !fs.existsSync(dir)) {
     return null;
   }
   for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    /** @type {string} */
     // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in Flow but always string here
-    const full /*: string */ = path.join(dir, entry.name);
+    const full = path.join(dir, entry.name);
     // $FlowFixMe[incompatible-type] Dirent.name is string|Buffer in Flow but always string here
     if (predicate(entry.name)) {
       return full;
@@ -737,10 +906,8 @@ function findFirst(
  * target). Only `hermes/` is staged — `jsi/` is already vended elsewhere.
  * Best-effort: a tarball without these headers just leaves hermes unavailable.
  */
-function stageHermesHeaders(
-  extractDir /*: string */,
-  outputDir /*: string */,
-) /*: void */ {
+/** @type {(extractDir: string, outputDir: string) => void} */
+function stageHermesHeaders(extractDir, outputDir) {
   let includeDir = path.join(extractDir, 'destroot', 'include');
   if (!fs.existsSync(path.join(includeDir, 'hermes', 'hermes.h'))) {
     // Fall back to locating the include dir wherever it landed in the tarball.
@@ -773,7 +940,8 @@ const DEPS_HEADERS_NAME = 'ReactNativeDependenciesHeaders';
 // pure-RN). extractXCFramework keeps only the first xcframework, so
 // companions are staged separately into their own
 // `<outputDir>/<name>.xcframework`.
-const COMPANION_XCFRAMEWORKS /*: {[label: string]: string} */ = {
+/** @type {{[label: string]: string}} */
+const COMPANION_XCFRAMEWORKS = {
   'react-core': 'ReactNativeHeaders',
   rndeps: DEPS_HEADERS_NAME,
 };
@@ -782,11 +950,10 @@ const COMPANION_XCFRAMEWORKS /*: {[label: string]: string} */ = {
  * Stages a companion xcframework out of an extract dir. Returns true when
  * staged; false when the tarball predates the companion.
  */
-function stageCompanionXcframework(
-  extractDir /*: string */,
-  outputDir /*: string */,
-  name /*: string */,
-) /*: boolean */ {
+/**
+ * @type {(extractDir: string, outputDir: string, name: string) => boolean}
+ */
+function stageCompanionXcframework(extractDir, outputDir, name) {
   const src = findFirst(extractDir, n => n === `${name}.xcframework`, 8);
   if (src == null) {
     return false;
@@ -803,13 +970,22 @@ function stageCompanionXcframework(
  * (the fast path skips extraction, so the companion was never staged).
  * Prefers a CACHED tarball (no network); downloads only as a last resort.
  */
+/**
+ * @type {(
+ *   url: string,
+ *   downloadDir: string,
+ *   sharedTarballName: string | null | undefined,
+ *   outputDir: string,
+ *   name: string,
+ * ) => Promise<void>}
+ */
 async function ensureCompanionStaged(
-  url /*: string */,
-  downloadDir /*: string */,
-  sharedTarballName /*: ?string */,
-  outputDir /*: string */,
-  name /*: string */,
-) /*: Promise<void> */ {
+  url,
+  downloadDir,
+  sharedTarballName,
+  outputDir,
+  name,
+) {
   const candidates = [
     !/^https?:\/\//.test(url) ? url : null, // local-tarball override
     path.join(downloadDir, url.split('/').pop() ?? ''),
@@ -817,9 +993,8 @@ async function ensureCompanionStaged(
       ? path.join(sharedCacheDir(), sharedTarballName)
       : null,
   ].filter(Boolean);
-  let tarPath /*: ?string */ = candidates.find(
-    p => p != null && fs.existsSync(p),
-  );
+  /** @type {string | null | undefined} */
+  let tarPath = candidates.find(p => p != null && fs.existsSync(p));
   if (tarPath == null) {
     if (!/^https?:\/\//.test(url)) {
       return; // local override missing — nothing to recover from
@@ -850,12 +1025,20 @@ async function ensureCompanionStaged(
  * can't get stuck "incomplete" forever. No-op only when the headers can't be
  * obtained at all (e.g. a missing local-tarball override).
  */
+/**
+ * @type {(
+ *   url: string,
+ *   downloadDir: string,
+ *   sharedTarballName: string | null | undefined,
+ *   outputDir: string,
+ * ) => Promise<void>}
+ */
 async function ensureHermesHeadersStaged(
-  url /*: string */,
-  downloadDir /*: string */,
-  sharedTarballName /*: ?string */,
-  outputDir /*: string */,
-) /*: Promise<void> */ {
+  url,
+  downloadDir,
+  sharedTarballName,
+  outputDir,
+) {
   const candidates = [
     !/^https?:\/\//.test(url) ? url : null, // local-tarball override
     path.join(downloadDir, url.split('/').pop() ?? ''),
@@ -863,9 +1046,8 @@ async function ensureHermesHeadersStaged(
       ? path.join(sharedCacheDir(), sharedTarballName)
       : null,
   ].filter(Boolean);
-  let tarPath /*: ?string */ = candidates.find(
-    p => p != null && fs.existsSync(p),
-  );
+  /** @type {string | null | undefined} */
+  let tarPath = candidates.find(p => p != null && fs.existsSync(p));
   if (tarPath == null) {
     if (!/^https?:\/\//.test(url)) {
       return; // local override missing — nothing to recover from
@@ -904,15 +1086,26 @@ async function ensureHermesHeadersStaged(
  * @param sharedTarballName        Filename in the flat shared cache to reuse/populate
  *                                 (matches CocoaPods' convention), or null to not share.
  */
+/**
+ * @type {(
+ *   label: string,
+ *   xcframeworkName: string,
+ *   resolvedArtifact: import('./spm-types').ResolvedArtifact,
+ *   downloadDir: string,
+ *   outputDir: string,
+ *   onProgress?: import('./spm-types').ProgressCallback,
+ *   sharedTarballName?: string | null | undefined,
+ * ) => Promise<import('./spm-types').ProcessResult>}
+ */
 async function processArtifact(
-  label /*: string */,
-  xcframeworkName /*: string */,
-  resolvedArtifact /*: ResolvedArtifact */,
-  downloadDir /*: string */,
-  outputDir /*: string */,
-  onProgress /*:: ?: ProgressCallback */,
-  sharedTarballName /*:: ?: ?string */,
-) /*: Promise<ProcessResult> */ {
+  label,
+  xcframeworkName,
+  resolvedArtifact,
+  downloadDir,
+  outputDir,
+  onProgress,
+  sharedTarballName,
+) {
   const {url, version} = resolvedArtifact;
 
   const destXcfwPath = path.join(outputDir, `${xcframeworkName}.xcframework`);
@@ -979,7 +1172,8 @@ async function processArtifact(
       ? path.join(sharedCacheDir(), sharedTarballName)
       : null;
 
-  const downloadAndCache = async () /*: Promise<string> */ => {
+  /** @type {() => Promise<string>} */
+  const downloadAndCache = async () => {
     const tarName = url.split('/').pop() ?? '';
     const localPath = path.join(downloadDir, tarName);
     await download(
@@ -1002,7 +1196,8 @@ async function processArtifact(
     return localPath;
   };
 
-  let tarPath /*: string */ = '';
+  /** @type {string} */
+  let tarPath = '';
   let fromShared = false;
   if (isLocalTarball) {
     tarPath = url;
@@ -1029,7 +1224,8 @@ async function processArtifact(
     onProgress(xcframeworkName, 0, 0, 0, false, 0);
   }
   const tmpExtractDir = path.join(outputDir, '.extract-tmp', label);
-  let xcfwPath /*: string */ = '';
+  /** @type {string} */
+  let xcfwPath = '';
   try {
     xcfwPath = extractXCFramework(tarPath, tmpExtractDir);
   } catch (e) {
@@ -1084,7 +1280,8 @@ async function processArtifact(
   return {label, version, xcframeworkPath: destXcfwPath, url};
 }
 
-async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
+/** @type {(argv?: Array<string>) => Promise<void>} */
+async function main(argv) {
   const args = parseArgs(argv ?? process.argv.slice(2));
   const rnRoot = path.resolve(__dirname, '../..');
   const flavor = args.flavor;
@@ -1095,8 +1292,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
   let rawVersion = args.version;
   let rnVersion = args.version;
   if (rnVersion == null) {
-    // $FlowFixMe[incompatible-type] JSON.parse returns any
-    const rnPkg /*: {version: string} */ = JSON.parse(
+    /** @type {{version: string}} */
+    const rnPkg = JSON.parse(
       fs.readFileSync(path.join(rnRoot, 'package.json'), 'utf8'),
     );
     rnVersion = rnPkg.version;
@@ -1113,7 +1310,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
   }
   // Re-bind to const so Flow keeps the non-null narrowing across the closures
   // below (let-bound vars are widened across function boundaries).
-  const resolvedRnVersion /*: string */ = rnVersion;
+  /** @type {string} */
+  const resolvedRnVersion = rnVersion;
 
   // Cache key: stable versions slot under their own number. Dev / nightly
   // labels use the resolved nightly hash (e.g. "0.85.0-nightly-20260515-abc")
@@ -1159,7 +1357,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
       sharedName:
         args.coreTarball != null
           ? null
-          : (v /*: string */) => `reactnative-core-${v}-${flavor}.tar.gz`,
+          : (/** @type {string} */ v) =>
+              `reactnative-core-${v}-${flavor}.tar.gz`,
     },
     {
       label: 'rndeps',
@@ -1171,15 +1370,16 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
       sharedName:
         args.depsTarball != null
           ? null
-          : (v /*: string */) =>
+          : (/** @type {string} */ v) =>
               `reactnative-dependencies-${v}-${flavor}.tar.gz`,
     },
     {
       label: 'hermes',
       name: 'hermes-engine',
       resolve: () =>
-        resolveHermesArtifact(resolvedRnVersion, flavor, rawVersion),
-      sharedName: (v /*: string */) => `hermes-ios-${v}-${flavor}.tar.gz`,
+        resolveHermesArtifact(resolvedRnVersion, flavor, rawVersion, rnRoot),
+      sharedName: (/** @type {string} */ v) =>
+        `hermes-ios-${v}-${flavor}.tar.gz`,
     },
   ];
 
@@ -1235,8 +1435,9 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
     '\x1b[32m[download-spm-artifacts]\x1b[0m ',
   );
 
-  const makeCallback = (index /*: number */) /*: ProgressCallback */ =>
-    (name, downloaded, total, speed, done, elapsed) => {
+  /** @type {(index: number) => import('./spm-types').ProgressCallback} */
+  const makeCallback =
+    index => (name, downloaded, total, speed, done, elapsed) => {
       if (done && downloaded === 0 && total === 0) {
         progress.update(index, `  ${name}: already cached`);
       } else if (done) {
@@ -1256,7 +1457,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
       }
     };
 
-  const results /*: Array<ArtifactResultEntry> */ = await Promise.all(
+  /** @type {Array<import('./spm-types').ArtifactResultEntry>} */
+  const results = await Promise.all(
     artifactSpecs.map(async (spec, index) => {
       try {
         const artifact = await spec.resolve();
@@ -1272,7 +1474,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
           makeCallback(index),
           sharedTarballName,
         );
-        const ok /*: ArtifactResultEntry */ = {
+        /** @type {import('./spm-types').ArtifactResultEntry} */
+        const ok = {
           name: spec.name,
           error: undefined,
           ...r,
@@ -1280,7 +1483,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
         return ok;
       } catch (e) {
         progress.update(index, `  ${spec.name}: FAILED - ${e.message}`);
-        const failed /*: ArtifactResultEntry */ = {
+        /** @type {import('./spm-types').ArtifactResultEntry} */
+        const failed = {
           name: spec.name,
           error: e.message,
         };
@@ -1324,8 +1528,8 @@ async function main(argv /*:: ?: Array<string> */) /*: Promise<void> */ {
   }
 
   // Write artifacts.json only on full success.
-  const artifactsJson /*: {[string]: {xcframeworkPath: string, url: string}} */ =
-    {};
+  /** @type {{[key: string]: {xcframeworkPath: string, url: string}}} */
+  const artifactsJson = {};
   for (const r of succeeded) {
     if (r.error == null) {
       artifactsJson[r.name] = {xcframeworkPath: r.xcframeworkPath, url: r.url};
@@ -1401,19 +1605,18 @@ const REQUIRED_ARTIFACTS = [
  * "needs re-download". Catches stale partial-write states from older runs
  * that didn't fail loudly on download errors.
  */
-function validateArtifactsCache(
-  artifactsDir /*: string */,
-) /*: string | null */ {
+/** @type {(artifactsDir: string) => string | null} */
+function validateArtifactsCache(artifactsDir) {
   const artifactsJsonPath = path.join(artifactsDir, 'artifacts.json');
   if (!fs.existsSync(artifactsJsonPath)) {
     return `artifacts.json missing in ${artifactsDir}`;
   }
-  let json /*: {[string]: {xcframeworkPath: string, url: string}} */ = {};
+  /** @type {{[key: string]: {xcframeworkPath: string, url: string}}} */
+  let json = {};
   try {
     // $FlowFixMe[unclear-type] JSON.parse returns any
-    const parsed /*: any */ = JSON.parse(
-      fs.readFileSync(artifactsJsonPath, 'utf8'),
-    );
+    /** @type {any} */
+    const parsed = JSON.parse(fs.readFileSync(artifactsJsonPath, 'utf8'));
     json = parsed;
   } catch (e) {
     return `artifacts.json is unreadable: ${e.message}`;
@@ -1449,10 +1652,12 @@ module.exports = {
   main,
   resolveCacheSlotVersion,
   resolveHermesArtifact,
+  resolveLocalHermesCompilerVersion,
   REQUIRED_ARTIFACTS,
   validateArtifactsCache,
   // Exposed for unit tests (pure / fetch-stubbable helpers).
   mavenRepositoryUrls,
+  isMavenArtifactVersionPublished,
   reactNativeMavenMirrorEnabled,
   rnCoreReleaseUrls,
   rnDepsReleaseUrls,
@@ -1463,6 +1668,7 @@ module.exports = {
   resolveLatestV1Version,
   resolveRNCoreArtifact,
   resolveRNDepsArtifact,
+  download,
   exists,
   formatBytes,
   formatSpeed,

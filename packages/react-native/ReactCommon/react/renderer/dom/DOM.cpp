@@ -7,6 +7,7 @@
 
 #include "DOM.h"
 #include <react/renderer/components/text/RawTextShadowNode.h>
+#include <react/renderer/components/text/TextLayoutLinesProvider.h>
 #include <react/renderer/core/LayoutMetrics.h>
 #include <react/renderer/graphics/Point.h>
 #include <react/renderer/graphics/Rect.h>
@@ -270,10 +271,23 @@ std::string getTextContent(
   return result;
 }
 
+std::shared_ptr<const LinesMeasurements> getTextLayoutLines(
+    const RootShadowNode::Shared& currentRevision,
+    const ShadowNode& shadowNode) {
+  auto provider = std::dynamic_pointer_cast<const TextLayoutLinesProvider>(
+      getShadowNodeInRevision(currentRevision, shadowNode));
+  if (provider == nullptr) {
+    return nullptr;
+  }
+  return provider->getLinesMeasurements();
+}
+
 DOMRect getBoundingClientRect(
     const RootShadowNode::Shared& currentRevision,
     const ShadowNode& shadowNode,
-    bool includeTransform) {
+    bool includeTransform,
+    const LayoutableShadowNode::TransformOverrideProvider*
+        transformOverrideProvider) {
   auto shadowNodeInCurrentRevision =
       getShadowNodeInRevision(currentRevision, shadowNode);
   if (shadowNodeInCurrentRevision == nullptr) {
@@ -283,7 +297,9 @@ DOMRect getBoundingClientRect(
   auto layoutMetrics = getLayoutMetricsFromRoot(
       *currentRevision,
       shadowNode,
-      {.includeTransform = includeTransform, .includeViewportOffset = true});
+      {.includeTransform = includeTransform,
+       .includeViewportOffset = true,
+       .transformOverrideProvider = transformOverrideProvider});
 
   if (layoutMetrics == EmptyLayoutMetrics) {
     return DOMRect{};
@@ -491,7 +507,9 @@ std::string getTagName(const ShadowNode& shadowNode) {
 
 RNMeasureRect measure(
     const RootShadowNode::Shared& currentRevision,
-    const ShadowNode& shadowNode) {
+    const ShadowNode& shadowNode,
+    const LayoutableShadowNode::TransformOverrideProvider*
+        transformOverrideProvider) {
   auto shadowNodeInCurrentRevision =
       getShadowNodeInRevision(currentRevision, shadowNode);
   if (shadowNodeInCurrentRevision == nullptr) {
@@ -501,7 +519,9 @@ RNMeasureRect measure(
   auto layoutMetrics = getLayoutMetricsFromRoot(
       *currentRevision,
       *shadowNodeInCurrentRevision,
-      {.includeTransform = true, .includeViewportOffset = false});
+      {.includeTransform = true,
+       .includeViewportOffset = false,
+       .transformOverrideProvider = transformOverrideProvider});
 
   if (layoutMetrics == EmptyLayoutMetrics) {
     return RNMeasureRect{};
@@ -526,7 +546,9 @@ RNMeasureRect measure(
 
 DOMRect measureInWindow(
     const RootShadowNode::Shared& currentRevision,
-    const ShadowNode& shadowNode) {
+    const ShadowNode& shadowNode,
+    const LayoutableShadowNode::TransformOverrideProvider*
+        transformOverrideProvider) {
   auto shadowNodeInCurrentRevision =
       getShadowNodeInRevision(currentRevision, shadowNode);
   if (shadowNodeInCurrentRevision == nullptr) {
@@ -536,7 +558,9 @@ DOMRect measureInWindow(
   auto layoutMetrics = getLayoutMetricsFromRoot(
       *currentRevision,
       *shadowNodeInCurrentRevision,
-      {.includeTransform = true, .includeViewportOffset = true});
+      {.includeTransform = true,
+       .includeViewportOffset = true,
+       .transformOverrideProvider = transformOverrideProvider});
 
   if (layoutMetrics == EmptyLayoutMetrics) {
     return DOMRect{};

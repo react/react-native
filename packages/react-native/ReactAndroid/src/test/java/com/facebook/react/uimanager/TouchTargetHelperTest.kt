@@ -8,6 +8,7 @@
 package com.facebook.react.uimanager
 
 import android.content.Context
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
@@ -158,6 +159,23 @@ class TouchTargetHelperTest {
 
     val ids: List<Int> = path.map(TouchTargetHelper.ViewTarget::getViewId)
     assertThat(ids).doesNotContain(CHILD_TAG)
+  }
+
+  @Test
+  fun nonReactChild_isDroppedFromTouchPath() {
+    val child = ReactViewGroup(context)
+    child.id = CHILD_TAG
+    root.addView(child)
+    child.layout(0, 0, 200, 200)
+    val nonReactChild = View(context)
+    child.addView(nonReactChild)
+    nonReactChild.layout(0, 0, 200, 200)
+
+    val eventCoords = FloatArray(2)
+    val path = TouchTargetHelper.findTargetPathAndCoordinatesForTouch(100f, 100f, root, eventCoords)
+
+    val ids: List<Int> = path.map(TouchTargetHelper.ViewTarget::getViewId)
+    assertThat(ids).containsExactly(CHILD_TAG, ROOT_TAG)
   }
 
   private companion object {

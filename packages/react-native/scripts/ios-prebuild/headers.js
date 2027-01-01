@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -16,15 +17,10 @@ const {globSync} = require('tinyglobby');
 const {createLogger} = utils;
 const headersLog = createLogger('headers');
 
-/*::
-import type {PodSpecConfiguration} from './headers-config';
-type HeaderMap = { headerDir: string, specName: string, headers: {source: string, target: string}[]};
-*/
-
-function getHeaderFilesFromPodspecs(
-  rootFolder /*:string*/,
-) /*: { [key: string]: HeaderMap[] }*/ {
-  const result /*: { [key: string]: HeaderMap[] }*/ = {};
+/** @type {(rootFolder: string) => {[key: string]: import('./types').HeaderMap[]}} */
+function getHeaderFilesFromPodspecs(rootFolder) {
+  /** @type {{[key: string]: import('./types').HeaderMap[]}} */
+  const result = {};
 
   // 1. Find all podspec files in the rootFolder
   const podspecFiles = globSync('**/*.podspec', {
@@ -179,11 +175,9 @@ function getHeaderFilesFromPodspecs(
  * @param {PodSpecConfiguration} podSpecConfig The podspec configuration object
  * @param {string} podSpecDirectory Directory where the podspec is located
  * @returns {HeaderMap[] | null} Array of header maps or null if configuration is invalid
+ * @type {(podSpecConfig: import('./types').PodSpecConfiguration, podSpecDirectory: string) => import('./types').HeaderMap[] | null}
  */
-function getHeaderFilesFromPodspec(
-  podSpecConfig /*: PodSpecConfiguration*/,
-  podSpecDirectory /*:string*/,
-) /*: HeaderMap[] | null*/ {
+function getHeaderFilesFromPodspec(podSpecConfig, podSpecDirectory) {
   if (
     !podSpecConfig ||
     'name' in podSpecConfig === false ||
@@ -193,12 +187,13 @@ function getHeaderFilesFromPodspec(
     return null;
   }
 
-  const headerMaps /*: HeaderMap[] */ = [];
+  /** @type {import('./types').HeaderMap[]} */
+  const headerMaps = [];
 
   // Now we can start collecting header files
   const processConfig = (
-    config /*: PodSpecConfiguration */,
-    parents /*: Array<PodSpecConfiguration>*/,
+    /** @type {import('./types').PodSpecConfiguration} */ config,
+    /** @type {Array<import('./types').PodSpecConfiguration>} */ parents,
   ) => {
     if (config.disabled === true) {
       return;
@@ -217,7 +212,8 @@ function getHeaderFilesFromPodspec(
       )
       .flat();
 
-    let resolvedHeaderDir /*:string */ = headerDir || '';
+    /** @type {string} */
+    let resolvedHeaderDir = headerDir || '';
 
     // If headerDir is not set, we need to resolve it against parent specs
     if (parents.length > 0 && !headerDir) {

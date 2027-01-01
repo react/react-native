@@ -8,13 +8,19 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
 import type {
   PerformanceEntryInit,
   PerformanceEntryJSON,
 } from './PerformanceEntry';
 
-import {PerformanceEntry} from './PerformanceEntry';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor, {
+  getInternalConstructor,
+} from '../webidl/withIllegalConstructor';
+import PerformanceEntry from './PerformanceEntry';
+
+const PerformanceEntryBase: typeof PerformanceEntry =
+  getInternalConstructor(PerformanceEntry);
 
 export type PerformanceLongTaskTimingJSON = {
   ...PerformanceEntryJSON,
@@ -22,30 +28,29 @@ export type PerformanceLongTaskTimingJSON = {
   ...
 };
 
-export class TaskAttributionTiming extends PerformanceEntry {}
+class TaskAttributionTiming extends PerformanceEntryBase {}
 
-export const TaskAttributionTiming_public: typeof TaskAttributionTiming =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function TaskAttributionTiming() {
-    throw new TypeError(
-      "Failed to construct 'TaskAttributionTiming': Illegal constructor",
-    );
-  };
+export function createTaskAttributionTiming(
+  init: PerformanceEntryInit,
+): TaskAttributionTiming {
+  return new TaskAttributionTiming('longtask', init);
+}
 
-// $FlowExpectedError[prop-missing]
-TaskAttributionTiming_public.prototype = TaskAttributionTiming.prototype;
+const PublicTaskAttributionTiming: typeof TaskAttributionTiming =
+  withIllegalConstructor(TaskAttributionTiming);
+export {PublicTaskAttributionTiming as TaskAttributionTiming};
 
 const EMPTY_ATTRIBUTION: ReadonlyArray<TaskAttributionTiming> =
   Object.preventExtensions([]);
 
 export interface PerformanceLongTaskTimingInit extends PerformanceEntryInit {}
 
-export class PerformanceLongTaskTiming extends PerformanceEntry {
+class PerformanceLongTaskTiming extends PerformanceEntryBase {
   constructor(init: PerformanceEntryInit) {
     super('longtask', init);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get attribution(): ReadonlyArray<TaskAttributionTiming> {
     return EMPTY_ATTRIBUTION;
   }
@@ -58,15 +63,21 @@ export class PerformanceLongTaskTiming extends PerformanceEntry {
   }
 }
 
-export const PerformanceLongTaskTiming_public: typeof PerformanceLongTaskTiming =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function PerformanceLongTaskTiming() {
-    throw new TypeError(
-      "Failed to construct 'PerformanceLongTaskTiming': Illegal constructor",
-    );
-  };
+export function createPerformanceLongTaskTiming(
+  init: PerformanceEntryInit,
+): PerformanceLongTaskTiming {
+  return new PerformanceLongTaskTiming(init);
+}
 
-// $FlowExpectedError[prop-missing]
-PerformanceLongTaskTiming_public.prototype =
-  PerformanceLongTaskTiming.prototype;
+const PublicPerformanceLongTaskTiming: typeof PerformanceLongTaskTiming =
+  withIllegalConstructor(PerformanceLongTaskTiming);
+export {PublicPerformanceLongTaskTiming as PerformanceLongTaskTiming};
+
+setWebInterfaceToStringTag(
+  TaskAttributionTiming.prototype,
+  'TaskAttributionTiming',
+);
+setWebInterfaceToStringTag(
+  PerformanceLongTaskTiming.prototype,
+  'PerformanceLongTaskTiming',
+);

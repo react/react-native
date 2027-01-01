@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -15,33 +16,23 @@ const DEFAULT_PORTAL_API_URL = 'https://central.sonatype.com/';
 const DEFAULT_PORTAL_POLL_INTERVAL_MS = 10_000;
 const DEFAULT_PORTAL_STATUS_ATTEMPTS = 60;
 
-/*::
-type Credentials = {
-  password: string,
-  username: string,
-};
+/**
+ * @typedef {{
+ *   password: string,
+ *   username: string,
+ * }} Credentials
+ */
 
-type StagingRepository = {
-  description?: ?string,
-  key: string,
-  portal_deployment_id?: ?string,
-};
-*/
-
-function createAuthorizationHeader(
-  credentials /*: Credentials */,
-) /*: string */ {
+/** @type {(credentials: Credentials) => string} */
+function createAuthorizationHeader(credentials) {
   const token = Buffer.from(
     `${credentials.username}:${credentials.password}`,
   ).toString('base64');
   return `Bearer ${token}`;
 }
 
-async function request(
-  url /*: URL */,
-  credentials /*: Credentials */,
-  method /*: string */ = 'GET',
-) /*: Promise<Response> */ {
+/** @type {(url: URL, credentials: Credentials, method?: string) => Promise<Response>} */
+async function request(url, credentials, method = 'GET') {
   const response = await fetch(url, {
     method,
     headers: {
@@ -59,21 +50,32 @@ async function request(
   return response;
 }
 
-function sleep(milliseconds /*: number */) /*: Promise<void> */ {
+/** @type {(milliseconds: number) => Promise<void>} */
+function sleep(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
+/**
+ * @type {(
+ *   deploymentId: string,
+ *   credentials: Credentials,
+ *   portalApiUrl: string,
+ *   pollIntervalMs: number,
+ *   maxStatusAttempts: number,
+ * ) => Promise<void>}
+ */
 async function cleanupPortalDeployment(
-  deploymentId /*: string */,
-  credentials /*: Credentials */,
-  portalApiUrl /*: string */,
-  pollIntervalMs /*: number */,
-  maxStatusAttempts /*: number */,
-) /*: Promise<void> */ {
+  deploymentId,
+  credentials,
+  portalApiUrl,
+  pollIntervalMs,
+  maxStatusAttempts,
+) {
   const statusUrl = new URL('api/v1/publisher/status', portalApiUrl);
   statusUrl.searchParams.set('id', deploymentId);
 
-  let deploymentState /*: string */ = '';
+  /** @type {string} */
+  let deploymentState = '';
   for (let attempt = 1; attempt <= maxStatusAttempts; attempt++) {
     const statusResponse = await request(statusUrl, credentials, 'POST');
     const statusResult = await statusResponse.json();
@@ -118,14 +120,24 @@ async function cleanupPortalDeployment(
   }
 }
 
+/**
+ * @type {(
+ *   repositoryDescription: string,
+ *   credentials: Credentials,
+ *   stagingApiUrl?: string,
+ *   portalApiUrl?: string,
+ *   portalPollIntervalMs?: number,
+ *   maxPortalStatusAttempts?: number,
+ * ) => Promise<number>}
+ */
 async function cleanupMavenStagingRepositories(
-  repositoryDescription /*: string */,
-  credentials /*: Credentials */,
-  stagingApiUrl /*: string */ = DEFAULT_API_URL,
-  portalApiUrl /*: string */ = DEFAULT_PORTAL_API_URL,
-  portalPollIntervalMs /*: number */ = DEFAULT_PORTAL_POLL_INTERVAL_MS,
-  maxPortalStatusAttempts /*: number */ = DEFAULT_PORTAL_STATUS_ATTEMPTS,
-) /*: Promise<number> */ {
+  repositoryDescription,
+  credentials,
+  stagingApiUrl = DEFAULT_API_URL,
+  portalApiUrl = DEFAULT_PORTAL_API_URL,
+  portalPollIntervalMs = DEFAULT_PORTAL_POLL_INTERVAL_MS,
+  maxPortalStatusAttempts = DEFAULT_PORTAL_STATUS_ATTEMPTS,
+) {
   if (repositoryDescription === '') {
     throw new Error('A Maven staging repository description is required.');
   }
@@ -139,10 +151,14 @@ async function cleanupMavenStagingRepositories(
     throw new Error('Sonatype returned an invalid repository search response.');
   }
 
-  const matchingRepositories /*: Array<StagingRepository> */ =
-    searchResult.repositories.filter(
-      repository => repository.description === repositoryDescription,
-    );
+  /** @type {Array<{
+   *   description?: string | null | undefined,
+   *   key: string,
+   *   portal_deployment_id?: string | null | undefined,
+   * }>} */
+  const matchingRepositories = searchResult.repositories.filter(
+    repository => repository.description === repositoryDescription,
+  );
 
   for (const repository of matchingRepositories) {
     if (repository.portal_deployment_id != null) {

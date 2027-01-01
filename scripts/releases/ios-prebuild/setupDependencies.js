@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -21,20 +22,18 @@ const path = require('node:path');
 const util = require('node:util');
 const {globSync} = require('tinyglobby');
 
-/*::
-import type {Dependency} from './types';
-*/
-
 const exec = util.promisify(require('node:child_process').exec);
 
 /**
  * This function downloads, prepares and creates the structure for the dependencies
  * according to the configuration provided.
+ *
+ * @type {(
+ *   dependencies: ReadonlyArray<import('./types').Dependency>,
+ *   rootFolder: string,
+ * ) => Promise<void>}
  */
-async function setupDependencies(
-  dependencies /*: ReadonlyArray<Dependency> */,
-  rootFolder /*: string */,
-) {
+async function setupDependencies(dependencies, rootFolder) {
   console.log('✅ Setting up dependencies...');
 
   // Setup dependencies
@@ -44,11 +43,10 @@ async function setupDependencies(
 /**
  * Sets up a single dependency. This function will download the dependency, run the
  * prepare script (if any), create the build structure and copy the headers and any resources
+ *
+ * @type {(dependency: import('./types').Dependency, rootFolder: string) => Promise<void>}
  */
-async function setupDepenency(
-  dependency /*: Dependency */,
-  rootFolder /*: string */,
-) {
+async function setupDepenency(dependency, rootFolder) {
   await downloadDependency(dependency, rootFolder);
   await runPrepareDependencyScript(dependency, rootFolder);
   await createBuildStructure(dependency, rootFolder);
@@ -58,11 +56,10 @@ async function setupDepenency(
 
 /**
  * Downloads a dependency from a URL and extracts it to a destination folder.
+ *
+ * @type {(dependency: import('./types').Dependency, rootFolder: string) => Promise<void>}
  */
-async function downloadDependency(
-  dependency /*: Dependency */,
-  rootFolder /*: string */,
-) {
+async function downloadDependency(dependency, rootFolder) {
   const filename = `${dependency.name}.tgz`;
   const archiveDestination = `/tmp/${filename}`;
   const command = `curl -L ${dependency.url.toString()} --output ${archiveDestination}`;
@@ -82,11 +79,10 @@ async function downloadDependency(
 
 /**
  * Runs a prepare script for a dependency if it exists
+ *
+ * @type {(dependency: import('./types').Dependency, rootFolder: string) => Promise<void>}
  */
-async function runPrepareDependencyScript(
-  dependency /*: Dependency */,
-  rootFolder /*: string */,
-) {
+async function runPrepareDependencyScript(dependency, rootFolder) {
   if (dependency.prepareScript == null) {
     return;
   }
@@ -122,11 +118,10 @@ async function runPrepareDependencyScript(
 
 /**
  * Creates the structure for the build
+ *
+ * @type {(dependency: import('./types').Dependency, rootFolder: string) => Promise<void>}
  */
-async function createBuildStructure(
-  dependency /*: Dependency */,
-  rootFolder /*: string */,
-) {
+async function createBuildStructure(dependency, rootFolder) {
   const targetFolder = path.join(rootFolder, dependency.name, TARGET_FOLDER);
   const sourceFolder = path.join(rootFolder, dependency.name, SOURCE_FOLDER);
   console.log(
@@ -162,11 +157,10 @@ async function createBuildStructure(
 /**
  * Creates the correct header structure for the dependency. This structure will be copied
  * into the final frameworks under the Headers folder.
+ *
+ * @type {(dependency: import('./types').Dependency, rootFolder: string) => Promise<void>}
  */
-async function createHeaderStructure(
-  dependency /*  :Dependency */,
-  rootFolder /*: string */,
-) {
+async function createHeaderStructure(dependency, rootFolder) {
   // Get the target for header files if necessary
   const headerTarget = dependency.files.headerTargetFolder ?? '';
   const targetFolder = path.join(
@@ -216,11 +210,10 @@ async function createHeaderStructure(
 /**
  * Copies the resources for the dependency into the final framework. A resource is a file
  * that should be bundled with the final framewwork.
+ *
+ * @type {(dependency: import('./types').Dependency, rootFolder: string) => Promise<void>}
  */
-async function copyResources(
-  dependency /*  :Dependency */,
-  rootFolder /*: string */,
-) {
+async function copyResources(dependency, rootFolder) {
   const resources = dependency.files.resources ?? [];
   if (resources.length === 0) {
     return;

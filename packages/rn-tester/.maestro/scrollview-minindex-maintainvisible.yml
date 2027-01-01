@@ -3,21 +3,19 @@
 appId: ${APP_ID}
 ---
 - launchApp
-# Change to portrait
-- setOrientation: portrait
-- waitForAnimationToEnd:
-    timeout: 3000
-# Find test
-- assertVisible: 'Components'
-- scrollUntilVisible:
-    element:
-      id: 'ScrollViewMaintainVisibleContentPositionExample'
-    direction: DOWN
-    speed: 80
-- tapOn:
-    id: 'ScrollViewMaintainVisibleContentPositionExample'
-- waitForAnimationToEnd:
-    timeout: 2000
+- stopApp
+- retry:
+    maxRetries: 1
+    commands:
+      - openLink: rntester://example/ScrollViewMaintainVisibleContentPositionExample
+      - runFlow: ./helpers/confirm-open-link.yml
+      - setOrientation: portrait
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - extendedWaitUntil:
+          visible:
+            id: 'scroll-offset-display'
+          timeout: 120000
 # Set minIndexForVisible to 0
 - tapOn:
     text: 'minIndex: 0'

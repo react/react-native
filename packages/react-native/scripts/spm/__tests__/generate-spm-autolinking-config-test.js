@@ -173,7 +173,7 @@ describe('generateAutolinkingConfig', () => {
   it('uses a no-install npx fallback when the local CLI cannot be resolved', () => {
     const {projectRoot, iosDir} = makeTmpProject();
     const raw = JSON.stringify(fakeCliConfig(iosDir));
-    let receivedCommand /*: ?Array<string> */ = null;
+    let receivedCommand: ?Array<string> = null;
 
     generateAutolinkingConfig({
       projectRoot,
@@ -216,7 +216,7 @@ describe('generateAutolinkingConfig', () => {
   it('passes projectRoot as the CWD to the cliRunner', () => {
     const {projectRoot, iosDir} = makeTmpProject();
     const raw = JSON.stringify(fakeCliConfig(iosDir));
-    let receivedCwd /*: ?string */ = null;
+    let receivedCwd: ?string = null;
 
     generateAutolinkingConfig({
       projectRoot,

@@ -9,8 +9,78 @@
 
 #include <react/debug/react_native_assert.h>
 #include <react/utils/Base64.h>
+#include <atomic>
 
 namespace facebook::react {
+
+namespace {
+
+bool isNullish(const jsi::Value& value) {
+  return value.isNull() || value.isUndefined();
+}
+
+http::Headers readAppleHeaders(jsi::Runtime& rt, jsi::Value value) {
+  if (!value.isObject()) {
+    return {};
+  }
+
+  http::Headers result;
+  auto headers = std::move(value).asObject(rt);
+  auto names = headers.getPropertyNames(rt);
+  const auto count = names.size(rt);
+  result.reserve(count);
+  for (size_t index = 0; index < count; ++index) {
+    auto name = names.getValueAtIndex(rt, index).asString(rt);
+    auto header = headers.getProperty(rt, name);
+    if (!isNullish(header)) {
+      result.emplace_back(name.utf8(rt), header.toString(rt).utf8(rt));
+    }
+  }
+  return result;
+}
+
+http::Body readAppleBody(
+    jsi::Runtime& rt,
+    jsi::Value value,
+    const std::shared_ptr<CallInvoker>& jsInvoker) {
+  if (!value.isObject()) {
+    return {};
+  }
+
+  auto data = std::move(value).asObject(rt);
+  auto readString = [&](const jsi::Object& object, const char* key) {
+    return bridging::fromJs<std::optional<std::string>>(
+        rt, object.getProperty(rt, key), jsInvoker);
+  };
+  http::Body body{
+      .string = readString(data, "string"),
+      .blob = readString(data, "blob"),
+      .formData = std::nullopt,
+      .base64 = readString(data, "base64"),
+  };
+  auto formData = data.getProperty(rt, "formData");
+  if (formData.isObject()) {
+    auto object = std::move(formData).asObject(rt);
+    if (!object.isArray(rt)) {
+      return body;
+    }
+    auto fields = std::move(object).asArray(rt);
+    const auto count = fields.size(rt);
+    body.formData.emplace().reserve(count);
+    for (size_t index = 0; index < count; ++index) {
+      auto field = fields.getValueAtIndex(rt, index).asObject(rt);
+      body.formData->push_back({
+          .fieldName = field.getProperty(rt, "fieldName").asString(rt).utf8(rt),
+          .headers = readAppleHeaders(rt, field.getProperty(rt, "headers")),
+          .string = readString(field, "string"),
+          .uri = readString(field, "uri"),
+      });
+    }
+  }
+  return body;
+}
+
+} // namespace
 
 // The requests abstraction is here to deal with a family of race conditions
 // which can happen due to the async nature of this code:
@@ -109,9 +179,50 @@ bool Requests::isStopped() {
 
 NetworkingModule::NetworkingModule(
     std::shared_ptr<CallInvoker> jsInvoker,
-    const HttpClientFactory& httpClientFactory)
-    : NativeNetworkingAndroidCxxSpec(jsInvoker) {
+    const HttpClientFactory& httpClientFactory,
+    std::shared_ptr<INetworkingResponseHandler> responseHandler)
+    : NativeNetworkingAndroidCxxSpec(jsInvoker),
+      responseHandler_(std::move(responseHandler)) {
   httpClient_ = httpClientFactory();
+#if defined(__APPLE__)
+  // Apple hosts can also load Android-resolved bundles.
+  static const auto sendAndroidRequest = methodMap_.at("sendRequest").invoker;
+  methodMap_.at("sendRequest").invoker = [](jsi::Runtime& rt,
+                                            TurboModule& module,
+                                            const jsi::Value* args,
+                                            size_t count) -> jsi::Value {
+    if (count != 2) {
+      return sendAndroidRequest(rt, module, args, count);
+    }
+
+    static_cast<NetworkingModule&>(module).sendAppleRequest(
+        rt, args[0].asObject(rt), args[1].asObject(rt).asFunction(rt));
+    return jsi::Value::undefined();
+  };
+#endif
+}
+
+void NetworkingModule::sendAppleRequest(
+    jsi::Runtime& rt,
+    const jsi::Object& query,
+    const jsi::Function& callback) {
+  static std::atomic<uint32_t> nextRequestId{1};
+  const auto requestId = nextRequestId.fetch_add(1, std::memory_order_relaxed);
+  sendRequest(
+      rt,
+      query.getProperty(rt, "method").asString(rt).utf8(rt),
+      query.getProperty(rt, "url").asString(rt).utf8(rt),
+      requestId,
+      readAppleHeaders(rt, query.getProperty(rt, "headers")),
+      readAppleBody(rt, query.getProperty(rt, "data"), jsInvoker_),
+      query.getProperty(rt, "responseType").asString(rt).utf8(rt),
+      query.getProperty(rt, "incrementalUpdates").getBool(),
+      bridging::fromJs<uint32_t>(
+          rt, query.getProperty(rt, "timeout"), jsInvoker_),
+      query.getProperty(rt, "withCredentials").getBool());
+  // Network events are queued on the JS invoker, so the callback sees the ID
+  // first.
+  callback.call(rt, static_cast<double>(requestId));
 }
 
 NetworkingModule::~NetworkingModule() {
@@ -296,6 +407,23 @@ void NetworkingModule::didReceiveNetworkData(
     const std::string& responseType,
     std::unique_ptr<folly::IOBuf> buf) {
   if (requests_.isStopped()) {
+    return;
+  }
+
+  if (responseHandler_ != nullptr && responseHandler_->supports(responseType)) {
+    emitDeviceEvent(
+        "didReceiveNetworkData",
+        [requestId,
+         body = buf->to<std::vector<uint8_t>>(),
+         responseHandler = responseHandler_](
+            jsi::Runtime& rt, std::vector<jsi::Value>& args) mutable {
+          args.emplace_back(
+              rt,
+              jsi::Array::createWithElements(
+                  rt,
+                  static_cast<double>(requestId),
+                  responseHandler->toResponseData(rt, std::move(body))));
+        });
     return;
   }
 

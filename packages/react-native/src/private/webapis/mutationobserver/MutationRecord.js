@@ -8,14 +8,14 @@
  * @format
  */
 
-// flowlint unsafe-getters-setters:off
-
 import type ReactNativeElement from '../dom/nodes/ReactNativeElement';
 import type ReadOnlyNode from '../dom/nodes/ReadOnlyNode';
 import type {NativeMutationRecord} from './specs/NativeMutationObserver';
 
 import NodeList, {createNodeList} from '../dom/oldstylecollections/NodeList';
 import {setPlatformObject} from '../webidl/PlatformObjects';
+import setWebInterfaceToStringTag from '../webidl/setWebInterfaceToStringTag';
+import withIllegalConstructor from '../webidl/withIllegalConstructor';
 
 export type MutationType = 'attributes' | 'characterData' | 'childList';
 
@@ -25,7 +25,7 @@ export type MutationType = 'attributes' | 'characterData' | 'childList';
  *
  * It is the object inside the array passed to the callback of a `MutationObserver`.
  */
-export default class MutationRecord {
+class MutationRecord {
   _target: ReactNativeElement;
   _addedNodes: NodeList<ReadOnlyNode>;
   _removedNodes: NodeList<ReadOnlyNode>;
@@ -43,34 +43,42 @@ export default class MutationRecord {
     this._removedNodes = createNodeList(removedNodes);
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get addedNodes(): NodeList<ReadOnlyNode> {
     return this._addedNodes;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get attributeName(): string | null {
     return null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get nextSibling(): ReadOnlyNode | null {
     return null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get oldValue(): unknown | null {
     return null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get previousSibling(): ReadOnlyNode | null {
     return null;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get removedNodes(): NodeList<ReadOnlyNode> {
     return this._removedNodes;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get target(): ReactNativeElement {
     return this._target;
   }
 
+  // $FlowFixMe[unsafe-getters-setters]
   get type(): MutationType {
     return 'childList';
   }
@@ -84,14 +92,6 @@ export function createMutationRecord(
   return new MutationRecord(entry);
 }
 
-export const MutationRecord_public: typeof MutationRecord =
-  /* eslint-disable no-shadow */
-  // $FlowExpectedError[incompatible-type]
-  function MutationRecord() {
-    throw new TypeError(
-      "Failed to construct 'MutationRecord': Illegal constructor",
-    );
-  };
+export default withIllegalConstructor(MutationRecord) as typeof MutationRecord;
 
-// $FlowExpectedError[prop-missing]
-MutationRecord_public.prototype = MutationRecord.prototype;
+setWebInterfaceToStringTag(MutationRecord.prototype, 'MutationRecord');

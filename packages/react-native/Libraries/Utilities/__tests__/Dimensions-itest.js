@@ -13,6 +13,8 @@ import Dimensions from '../Dimensions';
 import Platform from '../Platform';
 
 describe('Dimensions', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('should set window dimensions', () => {
     Dimensions.set({
       windowPhysicalPixels: {
@@ -31,8 +33,7 @@ describe('Dimensions', () => {
   });
 
   it('should set screen dimensions on Android', () => {
-    // $FlowFixMe[incompatible-type] - `Platform.OS` needs to be read-only.
-    Platform.OS = 'android';
+    jest.replaceProperty(Platform, 'OS', 'android');
     const dimensions = {
       width: 400,
       height: 800,
@@ -52,8 +53,7 @@ describe('Dimensions', () => {
   });
 
   it('should set screen dimensions on iOS', () => {
-    // $FlowFixMe[incompatible-type] - `Platform.OS` needs to be read-only.
-    Platform.OS = 'ios';
+    jest.replaceProperty(Platform, 'OS', 'ios');
     const dimensions = {
       width: 400,
       height: 800,

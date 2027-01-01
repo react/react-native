@@ -7,7 +7,7 @@
  * @noformat
  * @nolint
  * @flow strict
- * @generated SignedSource<<92e869744dd405a4d74b1b6f50fa8d52>>
+ * @generated SignedSource<<192fe0bdcdf24c517a60ca607d75054d>>
  */
 
 import type {
@@ -84,7 +84,7 @@ type InspectorDataProps = Readonly<{
 }>;
 
 type InspectorDataGetter = (
-  <TElementType extends React.ElementType>(
+  f: <TElementType extends React.ElementType>(
     componentOrHandle: React.ElementRef<TElementType> | number,
   ) => ?number,
 ) => Readonly<{
@@ -103,21 +103,21 @@ export type InspectorData = Readonly<{
   componentStack: string,
 }>;
 
-export type TouchedViewDataAtPoint = Readonly<
-  {
-    pointerY: number,
-    touchedViewTag?: number,
-    frame: Readonly<{
-      top: number,
-      left: number,
-      width: number,
-      height: number,
-    }>,
-    closestPublicInstance?: PublicInstance,
-  } & InspectorData,
->;
+export type TouchedViewDataAtPoint = Readonly<{
+  ...InspectorData,
+  pointerY: number,
+  touchedViewTag?: number,
+  frame: Readonly<{
+    top: number,
+    left: number,
+    width: number,
+    height: number,
+  }>,
+  closestPublicInstance?: PublicInstance,
+}>;
 
 export type RenderRootOptions = {
+  identifierPrefix?: string,
   onUncaughtError?: (
     error: unknown,
     errorInfo: {readonly componentStack?: ?string},
@@ -136,6 +136,7 @@ export type RenderRootOptions = {
     errorInfo: {readonly componentStack?: ?string},
   ) => void,
   onDefaultTransitionIndicator?: () => void | (() => void),
+  unstable_suspenseThrottle?: number,
 };
 
 export opaque type Node = unknown;
@@ -163,6 +164,7 @@ export type ReactFabricType = {
     options: ?RenderRootOptions,
   ): ?React.ElementRef<React.ElementType>,
   unmountComponentAtNode(containerTag: number): void,
+  readonly flushSync: (<R>(fn: () => R) => R) & ((fn: void) => void),
   getNodeFromInternalInstanceHandle(
     internalInstanceHandle: InternalInstanceHandle,
   ): ?Node,

@@ -64,7 +64,7 @@ internal fun updateEdgeToEdgeFeatureFlag(activity: Activity) {
   }
 
   if (isEdgeToEdgeFeatureFlagOn) {
-    activity.window.enableEdgeToEdge()
+    activity.window?.enableEdgeToEdge()
   }
 }
 

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -31,8 +32,8 @@ const THIRD_PARTY_COMPONENTS_MM_TEMPLATE_PATH = path.join(
 );
 
 function generateRCTThirdPartyComponents(
-  libraries /*: ReadonlyArray<$FlowFixMe> */,
-  outputDir /*: string */,
+  /** @type {ReadonlyArray<$FlowFixMe>} */ libraries,
+  /** @type {string} */ outputDir,
 ) {
   fs.mkdirSync(outputDir, {recursive: true});
   // Generate Header File
@@ -46,7 +47,8 @@ function generateRCTThirdPartyComponents(
   codegenLog(`Generated artifact: ${finalPathH}`);
 
   codegenLog('Generating RCTThirdPartyComponentsProvider.mm');
-  let componentsInLibraries /*: {[string]: Array<$FlowFixMe>} */ = {};
+  /** @type {{[key: string]: Array<$FlowFixMe>}} */
+  let componentsInLibraries = {};
 
   const componentLibraries = libraries.filter(({config, libraryPath}) => {
     if (isReactNativeCoreLibrary(config.name) || config.type === 'modules') {
@@ -55,7 +57,8 @@ function generateRCTThirdPartyComponents(
     return true;
   });
 
-  const librariesToCrawl /*: {[string]: $FlowFixMe} */ = {};
+  /** @type {{[key: string]: $FlowFixMe}} */
+  const librariesToCrawl = {};
 
   // Using new API explicitly or not using any config field to define components.
   const componentLibrariesUsingNewApi = [];
@@ -139,7 +142,7 @@ function generateRCTThirdPartyComponents(
     .flatMap(library => {
       const components = componentsInLibraries[library];
       return components.map(({componentName, className}) => {
-        return `\t\t@"${componentName}": NSClassFromString(@"${className}"), // ${library}`;
+        return `\t\t@"${componentName}": @"${className}", // ${library}`;
       });
     })
     .join('\n');
@@ -157,10 +160,8 @@ function generateRCTThirdPartyComponents(
 
 // Given a path, return the paths of all the files with extension .mm in
 // the path dir and all its subdirectories.
-function findFilesWithExtension(
-  filePath /*: string */,
-  extension /*: string */,
-) /*: Array<string> */ {
+/** @type {(filePath: string, extension: string) => Array<string>} */
+function findFilesWithExtension(filePath, extension) {
   const files = [];
   const dir = fs.readdirSync(filePath);
   dir.forEach(file => {
@@ -177,10 +178,24 @@ function findFilesWithExtension(
       return null;
     }
 
-    if (
-      fs.existsSync(absolutePath) &&
-      fs.statSync(absolutePath).isDirectory()
-    ) {
+    // A library's own sources never live in its dependencies, and crawling them
+    // is what makes this walk explode on large projects.
+    if (file === 'node_modules') {
+      return null;
+    }
+
+    if (!fs.existsSync(absolutePath)) {
+      return null;
+    }
+
+    // `lstatSync` does not resolve symlinks: following them can loop forever,
+    // e.g. workspace packages that link into each other under pnpm.
+    const stats = fs.lstatSync(absolutePath);
+    if (stats.isSymbolicLink()) {
+      return null;
+    }
+
+    if (stats.isDirectory()) {
       files.push(...findFilesWithExtension(absolutePath, extension));
     } else if (file.endsWith(extension)) {
       files.push(absolutePath);
@@ -191,7 +206,7 @@ function findFilesWithExtension(
 
 // Given a filepath, read the file and look for a string that starts with 'Class<RCTComponentViewProtocol> '
 // and ends with 'Cls(void)'. Return the string between the two.
-function findRCTComponentViewProtocolClass(filepath /*: string */) {
+function findRCTComponentViewProtocolClass(/** @type {string} */ filepath) {
   const fileContent = fs.readFileSync(filepath, 'utf8');
   const regex = /Class<RCTComponentViewProtocol> (.*)Cls\(/;
   const match = fileContent.match(regex);

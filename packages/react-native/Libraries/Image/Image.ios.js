@@ -23,7 +23,10 @@ import {
   unstable_getImageComponentDecorator,
   useWrapRefWithImageAttachedCallbacks,
 } from './ImageInjection';
-import {getImageSourcesFromImageProps} from './ImageSourceUtils';
+import {
+  getImageSourcesFromImageProps,
+  recordImageRequestInitiator,
+} from './ImageSourceUtils';
 import {convertObjectFitToResizeMode} from './ImageUtils';
 import ImageViewNativeComponent from './ImageViewNativeComponent';
 import NativeImageLoaderIOS from './NativeImageLoaderIOS';
@@ -38,6 +41,7 @@ function getSize(
   success?: (width: number, height: number) => void,
   failure?: (error: unknown) => void,
 ): void | Promise<ImageSize> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(uri, 1);
   const promise = NativeImageLoaderIOS.getSize(uri).then(([width, height]) => ({
     width,
     height,
@@ -57,10 +61,11 @@ function getSize(
 
 function getSizeWithHeaders(
   uri: string,
-  headers: {[string]: string, ...},
+  headers: {[key: string]: string, ...},
   success?: (width: number, height: number) => void,
   failure?: (error: unknown) => void,
 ): void | Promise<ImageSize> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(uri, 1);
   const promise = NativeImageLoaderIOS.getSizeWithHeaders(uri, headers);
   if (typeof success !== 'function') {
     return promise;
@@ -80,6 +85,7 @@ function prefetchWithMetadata(
   queryRootName: string,
   rootTag?: ?RootTag,
 ): Promise<boolean> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(url, 1);
   if (NativeImageLoaderIOS.prefetchImageWithMetadata) {
     // number params like rootTag cannot be nullable before TurboModules is available
     return NativeImageLoaderIOS.prefetchImageWithMetadata(
@@ -94,12 +100,13 @@ function prefetchWithMetadata(
 }
 
 function prefetch(url: string): Promise<boolean> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(url, 1);
   return NativeImageLoaderIOS.prefetchImage(url);
 }
 
 async function queryCache(
   urls: Array<string>,
-): Promise<{[string]: 'memory' | 'disk' | 'disk/memory', ...}> {
+): Promise<{[key: string]: 'memory' | 'disk' | 'disk/memory', ...}> {
   return NativeImageLoaderIOS.queryCache(urls);
 }
 
@@ -188,6 +195,7 @@ let BaseImage: AbstractImageIOS = ({
 
   nativeProps.style = resolvedStyle;
   nativeProps.source = sources;
+  recordImageRequestInitiator(sources);
 
   const flattenedStyle = flattenStyle<ImageStyleProp>(resolvedStyle);
   const objectFit = convertObjectFitToResizeMode(flattenedStyle?.objectFit);

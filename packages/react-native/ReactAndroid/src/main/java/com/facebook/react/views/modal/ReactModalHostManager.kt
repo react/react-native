@@ -69,6 +69,16 @@ internal class ReactModalHostManager :
     // iOS only
   }
 
+  @ReactProp(name = "contentSized", defaultBoolean = false)
+  override fun setContentSized(view: ReactModalHostView, value: Boolean) {
+    view.contentSized = value
+  }
+
+  @ReactProp(name = "allowOutsidePressDismissal", defaultBoolean = false)
+  override fun setAllowOutsidePressDismissal(view: ReactModalHostView, value: Boolean) {
+    view.allowOutsidePressDismissal = value
+  }
+
   @ReactProp(name = "presentationStyle")
   override fun setPresentationStyle(view: ReactModalHostView, value: String?): Unit = Unit
 
@@ -85,6 +95,11 @@ internal class ReactModalHostManager :
   override fun setTestId(view: ReactModalHostView, value: String?) {
     super.setTestId(view, value)
     view.setDialogRootViewGroupTestId(value)
+  }
+
+  // Names the dialog window; the placeholder view in the parent hierarchy stays unlabelled.
+  override fun setAccessibilityLabel(view: ReactModalHostView, accessibilityLabel: String?) {
+    view.dialogTitle = accessibilityLabel
   }
 
   override fun addEventEmitters(reactContext: ThemedReactContext, view: ReactModalHostView) {

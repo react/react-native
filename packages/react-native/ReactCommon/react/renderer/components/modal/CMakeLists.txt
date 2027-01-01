@@ -25,6 +25,7 @@ target_link_libraries(rrc_modal
         folly_runtime
         glog_init
         react_codegen_rncore
+        react_cxxstableapi
         react_renderer_componentregistry
         react_renderer_core
         react_renderer_debug
@@ -35,5 +36,8 @@ target_link_libraries(rrc_modal
         rrc_view
         yoga
 )
+if(ANDROID)
+    target_link_libraries(rrc_modal fbjni reactnativejni)
+endif()
 target_compile_reactnative_options(rrc_modal PRIVATE)
 target_compile_options(rrc_modal PRIVATE -Wpedantic)

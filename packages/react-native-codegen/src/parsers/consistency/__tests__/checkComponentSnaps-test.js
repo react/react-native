@@ -18,14 +18,14 @@ const flowFixtures = require('../../flow/components/__test_fixtures__/fixtures.j
 const tsFixtures = require('../../typescript/components/__test_fixtures__/fixtures.js');
 const {compareSnaps, compareTsArraySnaps} = require('../compareSnaps.js');
 
-const flowExtraCases /*: Array<string> */ = [];
+const flowExtraCases: Array<string> = [];
 const tsExtraCases = [
   'ARRAY2_PROP_TYPES_NO_EVENTS',
   'NAMESPACED_ARRAY2_PROP_TYPES_NO_EVENTS',
   'NAMESPACED_PROPS_AND_EVENTS_WITH_INTERFACES',
   'PROPS_AND_EVENTS_WITH_INTERFACES',
 ];
-const ignoredCases /*: Array<string> */ = [];
+const ignoredCases: Array<string> = [];
 
 compareSnaps(
   flowFixtures,

@@ -8,8 +8,7 @@
  * @format
  */
 
-// $FlowFixMe[unclear-type] unclear type of events
-type UnsafeEventObject = Object;
+type UnsafeEventObject = LegacyObject;
 
 export interface EventSubscription {
   remove(): void;
@@ -51,7 +50,9 @@ type Registry<
     Record<string, ReadonlyArray<UnsafeEventObject>>,
   >,
 > = {
-  [K in keyof TEventToArgsMap]: Set<Registration<TEventToArgsMap[K]>>,
+  -readonly [K in keyof TEventToArgsMap]?: Set<
+    Registration<TEventToArgsMap[K]>,
+  >,
 };
 
 /**
@@ -78,13 +79,12 @@ export default class EventEmitter<
   TEventToArgsMap extends Readonly<
     Record<string, ReadonlyArray<UnsafeEventObject>>,
   > = Readonly<Record<string, ReadonlyArray<UnsafeEventObject>>>,
-> implements IEventEmitter<TEventToArgsMap>
-{
+> implements IEventEmitter<TEventToArgsMap> {
   #registry: Registry<TEventToArgsMap>;
 
   constructor() {
     // $FlowFixMe[incompatible-type]
-    this.#registry = {};
+    this.#registry = Object.create(null);
   }
 
   /**
@@ -101,11 +101,10 @@ export default class EventEmitter<
         'EventEmitter.addListener(...): 2nd argument must be a function.',
       );
     }
-    const registrations = allocate<
-      TEventToArgsMap,
-      keyof TEventToArgsMap,
-      TEventToArgsMap[TEvent],
-    >(this.#registry, eventType);
+    const registrations = allocate<TEventToArgsMap, keyof TEventToArgsMap>(
+      this.#registry,
+      eventType,
+    );
     const registration: Registration<TEventToArgsMap[TEvent]> = {
       context,
       listener,
@@ -147,7 +146,7 @@ export default class EventEmitter<
   ): void {
     if (eventType == null) {
       // $FlowFixMe[incompatible-type]
-      this.#registry = {};
+      this.#registry = Object.create(null);
     } else {
       delete this.#registry[eventType];
     }

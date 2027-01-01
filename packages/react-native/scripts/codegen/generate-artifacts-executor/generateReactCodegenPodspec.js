@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -26,10 +27,10 @@ const REACT_CODEGEN_PODSPEC_TEMPLATE_PATH = path.join(
 );
 
 function generateReactCodegenPodspec(
-  appPath /*: string */,
-  appPkgJson /*: $FlowFixMe */,
-  outputPath /*: string */,
-  baseOutputPath /*: string */,
+  /** @type {string} */ appPath,
+  /** @type {$FlowFixMe} */ appPkgJson,
+  /** @type {string} */ outputPath,
+  /** @type {string} */ baseOutputPath,
 ) {
   const inputFiles = getInputFiles(appPath, appPkgJson);
   const codegenScript = codegenScripts(appPath, baseOutputPath);
@@ -43,7 +44,10 @@ function generateReactCodegenPodspec(
   codegenLog(`Generated podspec: ${finalPathPodspec}`);
 }
 
-function getInputFiles(appPath /*: string */, appPkgJson /*: $FlowFixMe */) {
+function getInputFiles(
+  /** @type {string} */ appPath,
+  /** @type {$FlowFixMe} */ appPkgJson,
+) {
   const jsSrcsDir = appPkgJson.codegenConfig?.jsSrcsDir;
   if (!jsSrcsDir) {
     return '[]';
@@ -82,7 +86,10 @@ function getInputFiles(appPath /*: string */, appPkgJson /*: $FlowFixMe */) {
   return `[${list}]`;
 }
 
-function codegenScripts(appPath /*: string */, baseOutputPath /*: string */) {
+function codegenScripts(
+  /** @type {string} */ appPath,
+  /** @type {string} */ baseOutputPath,
+) {
   const relativeAppPath = path.relative(baseOutputPath, appPath);
   const relativeReactNativeRootFolder = path.relative(
     baseOutputPath,

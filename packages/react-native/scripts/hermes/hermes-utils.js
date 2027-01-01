@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -15,14 +16,11 @@ const inquirer = require('inquirer');
 const fs = require('node:fs');
 const path = require('node:path');
 
-/*::
-type BuildType = 'dry-run' | 'release' | 'nightly';
-*/
-
 const SDKS_DIR = path.normalize(path.join(__dirname, '..', '..', 'sdks'));
 const HERMES_TAG_FILE_PATH = path.join(SDKS_DIR, '.hermesv1version');
 
-function readHermesTag() /*: string */ {
+/** @type {() => string} */
+function readHermesTag() {
   if (fs.existsSync(HERMES_TAG_FILE_PATH)) {
     const data = fs
       .readFileSync(HERMES_TAG_FILE_PATH, {
@@ -41,7 +39,7 @@ function readHermesTag() /*: string */ {
   throw new Error('[Hermes] .hermesv1version does not exist.');
 }
 
-async function setHermesTag(hermesTag /*: string */) {
+async function setHermesTag(/** @type {string} */ hermesTag) {
   if (!fs.existsSync(SDKS_DIR)) {
     fs.mkdirSync(SDKS_DIR, {recursive: true});
   }

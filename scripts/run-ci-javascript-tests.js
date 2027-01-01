@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @format
+ * @check-jsdoc
  * @flow strict-local
  */
 
@@ -19,11 +20,12 @@
  */
 
 const {execSync} = require('node:child_process');
-const argv /*:Readonly<{
-  maxWorkers?: number,
-  jestBinary?: string,
-  yarnBinary?: string,
-}> */ =
+/** @type {Readonly<{
+ *   maxWorkers?: number,
+ *   jestBinary?: string,
+ *   yarnBinary?: string,
+ * }>} */
+const argv =
   // $FlowFixMe[incompatible-type]
   // $FlowFixMe[incompatible-exact]
   // $FlowFixMe[incompatible-indexer]
@@ -35,13 +37,13 @@ const JEST_BINARY = argv.jestBinary ?? './node_modules/.bin/jest';
 const YARN_BINARY = argv.yarnBinary ?? 'yarn';
 
 class ExecError extends Error {
-  constructor(cause /*: Error */) {
+  constructor(/** @type {Error} */ cause) {
     super(cause.message, {cause});
     this.name = 'ExecError';
   }
 }
 
-function describe(message /*: string */) {
+function describe(/** @type {string} */ message) {
   console.log(`\n\n>>>>> ${message}\n\n\n`);
 }
 
@@ -93,7 +95,7 @@ try {
   console.log('Finished.');
 }
 
-function execAndLog(command /*: string */) {
+function execAndLog(/** @type {string} */ command) {
   console.log(`Executing: ${command}`);
   try {
     execSync(command, {

@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
@@ -32,9 +33,10 @@ const {styleText} = require('node:util');
 const {cd, exec, popd, pushd, pwd, sed} = require('shelljs');
 const yargs = require('yargs');
 
-/* ::
-type Unwrap<T> = T extends Promise<infer U> ? U : T;
-*/
+/**
+ * @template T
+ * @typedef {T extends Promise<infer U> ? U : T} Unwrap
+ */
 
 const argv = yargs
   .option('t', {
@@ -69,11 +71,10 @@ const argv = yargs
  * Parameters:
  * - @ciArtifacts manager object to manage all the download of ciArtifacts. If null, it will fallback not to use them.
  * - @onReleaseBranch whether we are on a release branch or not
+ *
+ * @type {(ciArtifacts: Unwrap<ReturnType<typeof setupGHAArtifacts>>, onReleaseBranch: boolean) => Promise<void>}
  */
-async function testRNTesterIOS(
-  ciArtifacts /*: Unwrap<ReturnType<typeof setupGHAArtifacts>> */,
-  onReleaseBranch /*: boolean */,
-) {
+async function testRNTesterIOS(ciArtifacts, onReleaseBranch) {
   console.info(
     `We're going to test the 'Hermes' version of RNTester iOS with the new Architecture enabled`,
   );
@@ -134,10 +135,10 @@ async function testRNTesterIOS(
  *
  * Parameters:
  * - @ciArtifacts manager object to manage all the download of ciArtifacts. If null, it will fallback not to use them.
+ *
+ * @type {(ciArtifacts: Unwrap<ReturnType<typeof setupGHAArtifacts>>) => Promise<void>}
  */
-async function testRNTesterAndroid(
-  ciArtifacts /*: Unwrap<ReturnType<typeof setupGHAArtifacts>> */,
-) {
+async function testRNTesterAndroid(ciArtifacts) {
   maybeLaunchAndroidEmulator();
 
   console.info(
@@ -155,18 +156,15 @@ async function testRNTesterAndroid(
   if (ciArtifacts != null) {
     const downloadPath = path.join(ciArtifacts.baseTmpPath(), 'rntester.zip');
 
-    const emulatorArch = exec('adb shell getprop ro.product.cpu.abi').trim();
-
     // Github Actions zips all the APKs in a single archive
     console.info('Start Downloading APK');
-    const rntesterAPKURL =
-      await ciArtifacts.artifactURLForRNTesterAPK(emulatorArch);
+    const rntesterAPKURL = await ciArtifacts.artifactURLForRNTesterAPK();
 
     ciArtifacts.downloadArtifact(rntesterAPKURL, downloadPath);
     const unzipFolder = path.join(ciArtifacts.baseTmpPath(), 'rntester-apks');
     exec(`rm -rf ${unzipFolder}`);
     exec(`unzip ${downloadPath} -d ${unzipFolder}`);
-    let apkPath = path.join(unzipFolder, `app-${emulatorArch}-debug.apk`);
+    const apkPath = path.join(unzipFolder, 'app-arm64-v8a-debug.apk');
 
     exec(`adb install ${apkPath}`);
   } else {
@@ -190,11 +188,10 @@ async function testRNTesterAndroid(
  * Parameters:
  * - @ciArtifacts manager object to manage all the download of ciArtifacts. If null, it will fallback not to use them.
  * - @onReleaseBranch whether we are on a release branch or not
+ *
+ * @type {(ciArtifacts: Unwrap<ReturnType<typeof setupGHAArtifacts>>, onReleaseBranch: boolean) => Promise<void>}
  */
-async function testRNTester(
-  ciArtifacts /*:Unwrap<ReturnType<typeof setupGHAArtifacts>> */,
-  onReleaseBranch /*: boolean */,
-) {
+async function testRNTester(ciArtifacts, onReleaseBranch) {
   // Build Codegen as we're on a empty environment and metro needs it.
   // This can be removed once we have codegen hooked in the `yarn build` step.
   console.info('[Codegen] >>> Building react-native-codegen...');
@@ -215,9 +212,8 @@ async function testRNTester(
 
 // === RNTestProject === //
 
-async function testRNTestProject(
-  ciArtifacts /*: Unwrap<ReturnType<typeof setupGHAArtifacts>> */,
-) {
+/** @type {(ciArtifacts: Unwrap<ReturnType<typeof setupGHAArtifacts>>) => Promise<void>} */
+async function testRNTestProject(ciArtifacts) {
   console.info("We're going to test a fresh new RN project");
 
   // create the local npm package to feed the CLI

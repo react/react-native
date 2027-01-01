@@ -4,13 +4,10 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
-
-/*::
-import type {Dependency} from './types';
-*/
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,8 +17,10 @@ const exec = util.promisify(require('node:child_process').exec);
 
 /**
  * Removes and recreates the given folder
+ *
+ * @type {(folder: string) => Promise<void>}
  */
-async function cleanFolder(folder /*: string */) {
+async function cleanFolder(folder) {
   console.log('✅ Preparing build folder...');
   // Remove the build folder if it already exists
   await exec(`rm -rf ${folder}`);
@@ -31,11 +30,10 @@ async function cleanFolder(folder /*: string */) {
 
 /**
  * Reads all files recursively in the fiven dir
+ *
+ * @type {(dirPath: string, arrayOfFiles?: string[]) => string[]}
  */
-function getAllFilesRecursively(
-  dirPath /*:string */,
-  arrayOfFiles /*: string[] */ = [],
-) /*: string[] */ {
+function getAllFilesRecursively(dirPath, arrayOfFiles = []) {
   const files = fs.readdirSync(dirPath);
 
   files.forEach(file => {

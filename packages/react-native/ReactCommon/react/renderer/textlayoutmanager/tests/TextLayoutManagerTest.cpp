@@ -7,7 +7,10 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
+#include <limits>
+#include <type_traits>
 
 #include <react/renderer/textlayoutmanager/TextMeasureCache.h>
 #include <react/renderer/textlayoutmanager/TextMeasurementRounding.h>
@@ -45,6 +48,212 @@ TEST(TextLayoutManagerTest, maxFontSizeMultiplierAffectsLayoutCacheHash) {
   rhs.maxFontSizeMultiplier = 2;
 
   EXPECT_NE(
+      textAttributesHashLayoutWise(lhs), textAttributesHashLayoutWise(rhs));
+}
+
+TEST(TextLayoutManagerTest, fontVariationSettingsAffectLayoutCacheEquality) {
+  TextAttributes lhs;
+  TextAttributes rhs;
+
+  lhs.fontVariationSettings = "'wght' 400";
+  rhs.fontVariationSettings = "'wght' 700";
+
+  EXPECT_FALSE(areTextAttributesEquivalentLayoutWise(lhs, rhs));
+}
+
+TEST(TextLayoutManagerTest, fontVariationSettingsAffectLayoutCacheHash) {
+  TextAttributes lhs;
+  TextAttributes rhs;
+
+  lhs.fontVariationSettings = "'wght' 400";
+  rhs.fontVariationSettings = "'wght' 700";
+
+  EXPECT_NE(
+      textAttributesHashLayoutWise(lhs), textAttributesHashLayoutWise(rhs));
+}
+
+TEST(TextLayoutManagerTest, emptyFontVariationSettingsClearInheritedSettings) {
+  TextAttributes parent;
+  TextAttributes child;
+
+  parent.fontVariationSettings = "'wght' 700";
+  child.fontVariationSettings = "";
+  parent.apply(child);
+
+  EXPECT_TRUE(parent.fontVariationSettings.has_value());
+  EXPECT_TRUE(parent.fontVariationSettings->empty());
+}
+
+TEST(TextLayoutManagerTest, hashedLayoutAttributesAffectCacheKeys) {
+  TextAttributes baseline;
+  baseline.fontFamily = "Inter";
+  baseline.fontSize = 16;
+  baseline.fontSizeMultiplier = 1;
+  baseline.maxFontSizeMultiplier = 2;
+  baseline.letterSpacing = 0.5;
+  baseline.lineHeight = 20;
+  baseline.fontWeight = FontWeight::Weight400;
+  baseline.fontStyle = FontStyle::Normal;
+  baseline.fontVariant = FontVariant::Default;
+  baseline.fontVariationSettings = "'wght' 400";
+  baseline.allowFontScaling = true;
+  baseline.dynamicTypeRamp = DynamicTypeRamp::Body;
+  baseline.alignment = TextAlignment::Natural;
+
+  struct TestCase {
+    const char* name;
+    void (*mutate)(TextAttributes&);
+  };
+  const std::array<TestCase, 13> testCases{{
+      {.name = "fontFamily",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.fontFamily = "Roboto";
+           }},
+      {.name = "fontSize",
+       .mutate = [](TextAttributes& attributes) { attributes.fontSize = 17; }},
+      {.name = "fontSizeMultiplier",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.fontSizeMultiplier = 1.5;
+           }},
+      {.name = "maxFontSizeMultiplier",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.maxFontSizeMultiplier = 3;
+           }},
+      {.name = "letterSpacing",
+       .mutate =
+           [](TextAttributes& attributes) { attributes.letterSpacing = 1; }},
+      {.name = "lineHeight",
+       .mutate =
+           [](TextAttributes& attributes) { attributes.lineHeight = 24; }},
+      {.name = "fontWeight",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.fontWeight = FontWeight::Weight700;
+           }},
+      {.name = "fontStyle",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.fontStyle = FontStyle::Italic;
+           }},
+      {.name = "fontVariant",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.fontVariant = FontVariant::SmallCaps;
+           }},
+      {.name = "fontVariationSettings",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.fontVariationSettings = "'wght' 700";
+           }},
+      {.name = "allowFontScaling",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.allowFontScaling = false;
+           }},
+      {.name = "dynamicTypeRamp",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.dynamicTypeRamp = DynamicTypeRamp::Headline;
+           }},
+      {.name = "alignment",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.alignment = TextAlignment::Center;
+           }},
+  }};
+
+  for (const auto& testCase : testCases) {
+    SCOPED_TRACE(testCase.name);
+    auto changed = baseline;
+    testCase.mutate(changed);
+
+    EXPECT_FALSE(areTextAttributesEquivalentLayoutWise(baseline, changed));
+    EXPECT_NE(
+        textAttributesHashLayoutWise(baseline),
+        textAttributesHashLayoutWise(changed));
+  }
+}
+
+TEST(TextLayoutManagerTest, additionalLayoutAttributesAffectCacheKeyEquality) {
+  AttributedString baseline;
+  baseline.appendFragment({.string = "Text"});
+
+  struct TestCase {
+    const char* name;
+    void (*mutate)(TextAttributes&);
+  };
+  const std::array<TestCase, 6> testCases{{
+      {.name = "textTransform",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.textTransform = TextTransform::Uppercase;
+           }},
+      {.name = "baseWritingDirection",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.baseWritingDirection = WritingDirection::RightToLeft;
+           }},
+      {.name = "lineBreakStrategy",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.lineBreakStrategy =
+                 LineBreakStrategy::HangulWordPriority;
+           }},
+      {.name = "lineBreakMode",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.lineBreakMode = LineBreakMode::Char;
+           }},
+      {.name = "layoutDirection",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.layoutDirection = LayoutDirection::RightToLeft;
+           }},
+      {.name = "textEffects",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.textEffects.push_back(
+                 {.name = "scale", .props = nullptr});
+           }},
+  }};
+
+  for (const auto& testCase : testCases) {
+    SCOPED_TRACE(testCase.name);
+    auto changed = baseline;
+    testCase.mutate(changed.getFragments().front().textAttributes);
+
+    EXPECT_FALSE(
+        TextMeasureCacheKey{.attributedString = baseline} ==
+        TextMeasureCacheKey{.attributedString = changed});
+    EXPECT_FALSE(
+        LineMeasureCacheKey{.attributedString = baseline} ==
+        LineMeasureCacheKey{.attributedString = changed});
+  }
+}
+
+TEST(TextLayoutManagerTest, equivalentPopulatedLayoutAttributesHashEqually) {
+  TextAttributes lhs;
+  lhs.fontFamily = "Inter";
+  lhs.fontSize = 16;
+  lhs.fontSizeMultiplier = 1;
+  lhs.maxFontSizeMultiplier = 2;
+  lhs.letterSpacing = 0.5;
+  lhs.lineHeight = 20;
+  lhs.fontWeight = FontWeight::Weight400;
+  lhs.fontStyle = FontStyle::Italic;
+  lhs.fontVariant = FontVariant::SmallCaps;
+  lhs.fontVariationSettings = "'wght' 400";
+  lhs.allowFontScaling = true;
+  lhs.dynamicTypeRamp = DynamicTypeRamp::Body;
+  lhs.alignment = TextAlignment::Center;
+
+  auto rhs = lhs;
+
+  EXPECT_TRUE(areTextAttributesEquivalentLayoutWise(lhs, rhs));
+  EXPECT_EQ(
       textAttributesHashLayoutWise(lhs), textAttributesHashLayoutWise(rhs));
 }
 
@@ -143,4 +352,152 @@ TEST(TextMeasurementRoundingTest, doesNotInflateHeightWithSubpixelHeadroom) {
 // Width with sub-pixel headroom must NOT be inflated either: 20.1pt -> 61px.
 TEST(TextMeasurementRoundingTest, doesNotInflateWidthWithSubpixelHeadroom) {
   EXPECT_EQ(widthInPixels(Size{20.1, 100.0}), 61);
+}
+
+TEST(TextLayoutManagerTest, cacheKeysDistinguishAdjacentFloatValues) {
+  AttributedString first;
+  TextAttributes attributes;
+  attributes.fontSize = 16;
+  first.appendFragment({.string = "Text", .textAttributes = attributes});
+  auto second = first;
+  second.getFragments().front().textAttributes.fontSize =
+      std::nextafter(attributes.fontSize, Float{17});
+
+  EXPECT_NE(
+      (TextMeasureCacheKey{.attributedString = first}),
+      (TextMeasureCacheKey{.attributedString = second}));
+  EXPECT_NE(
+      (LineMeasureCacheKey{.attributedString = first}),
+      (LineMeasureCacheKey{.attributedString = second}));
+  EXPECT_NE(
+      (PreparedTextCacheKey{.attributedString = first}),
+      (PreparedTextCacheKey{.attributedString = second}));
+
+  ParagraphAttributes paragraph;
+  paragraph.minimumFontSize = 8;
+  paragraph.minimumFontScale = 0.5;
+  auto changed = paragraph;
+  changed.minimumFontSize = std::nextafter(paragraph.minimumFontSize, Float{9});
+  EXPECT_NE(
+      (LineMeasureCacheKey{.paragraphAttributes = paragraph}),
+      (LineMeasureCacheKey{.paragraphAttributes = changed}));
+  changed = paragraph;
+  changed.minimumFontScale =
+      std::nextafter(paragraph.minimumFontScale, Float{1});
+  EXPECT_NE(
+      (LineMeasureCacheKey{.paragraphAttributes = paragraph}),
+      (LineMeasureCacheKey{.paragraphAttributes = changed}));
+
+  const auto scale = Float{2};
+  const auto nextScale = std::nextafter(scale, Float{3});
+  EXPECT_NE(
+      (TextMeasureCacheKey{.pointScaleFactor = scale}),
+      (TextMeasureCacheKey{.pointScaleFactor = nextScale}));
+  EXPECT_NE(
+      (PreparedTextCacheKey{.pointScaleFactor = scale}),
+      (PreparedTextCacheKey{.pointScaleFactor = nextScale}));
+}
+
+TEST(TextLayoutManagerTest, cacheKeysHashUnsetFloatRepresentationsEqually) {
+  const auto expectSameKey = [](const auto& lhs, const auto& rhs) {
+    using Key = std::decay_t<decltype(lhs)>;
+    EXPECT_EQ(lhs, rhs);
+    EXPECT_EQ(std::hash<Key>{}(lhs), std::hash<Key>{}(rhs));
+  };
+
+  for (const auto value : {std::numeric_limits<Float>::quiet_NaN(), Float{0}}) {
+    SCOPED_TRACE(value);
+    TextAttributes attributes;
+    attributes.fontSize = value;
+    AttributedString first;
+    first.appendFragment({.string = "Text", .textAttributes = attributes});
+    auto second = first;
+    second.getFragments().front().textAttributes.fontSize = -value;
+    expectSameKey(
+        TextMeasureCacheKey{.attributedString = first},
+        TextMeasureCacheKey{.attributedString = second});
+    expectSameKey(
+        LineMeasureCacheKey{.attributedString = first},
+        LineMeasureCacheKey{.attributedString = second});
+    expectSameKey(
+        PreparedTextCacheKey{.attributedString = first},
+        PreparedTextCacheKey{.attributedString = second});
+
+    ParagraphAttributes paragraph;
+    paragraph.minimumFontScale = value;
+    auto changed = paragraph;
+    changed.minimumFontScale = -value;
+    expectSameKey(
+        TextMeasureCacheKey{.paragraphAttributes = paragraph},
+        TextMeasureCacheKey{.paragraphAttributes = changed});
+    expectSameKey(
+        LineMeasureCacheKey{.paragraphAttributes = paragraph},
+        LineMeasureCacheKey{.paragraphAttributes = changed});
+    expectSameKey(
+        PreparedTextCacheKey{.paragraphAttributes = paragraph},
+        PreparedTextCacheKey{.paragraphAttributes = changed});
+
+    expectSameKey(
+        TextMeasureCacheKey{.pointScaleFactor = value},
+        TextMeasureCacheKey{.pointScaleFactor = -value});
+    expectSameKey(
+        PreparedTextCacheKey{.pointScaleFactor = value},
+        PreparedTextCacheKey{.pointScaleFactor = -value});
+  }
+}
+
+TEST(TextLayoutManagerTest, identicalInfiniteFontLimitsAreReusableCacheKeys) {
+  ParagraphAttributes paragraph;
+  paragraph.minimumFontSize = std::numeric_limits<Float>::infinity();
+  const LineMeasureCacheKey key{.paragraphAttributes = paragraph};
+  LineMeasureCache cache{1};
+  int measurements = 0;
+  const auto measure = [&] {
+    ++measurements;
+    return LinesMeasurements{};
+  };
+
+  cache.get(key, measure);
+  cache.get(key, measure);
+
+  EXPECT_EQ(measurements, 1);
+}
+
+TEST(TextLayoutManagerTest, preparedCacheDistinguishesHashedLineBreakModes) {
+  AttributedString first;
+  first.appendFragment({.string = "Text"});
+  auto second = first;
+  second.getFragments().front().textAttributes.lineBreakMode =
+      LineBreakMode::Char;
+
+  EXPECT_FALSE(
+      (PreparedTextCacheKey{.attributedString = first} ==
+       PreparedTextCacheKey{.attributedString = second}));
+}
+
+TEST(TextLayoutManagerTest, preparedCacheReusesNaNShadowOffsets) {
+  TextAttributes attributes;
+  attributes.textShadowOffset =
+      Size{.width = std::numeric_limits<Float>::quiet_NaN(), .height = 1};
+  AttributedString text;
+  text.appendFragment({.string = "Text", .textAttributes = attributes});
+  const PreparedTextCacheKey first{.attributedString = text};
+  auto second = first;
+  second.attributedString.getFragments()
+      .front()
+      .textAttributes.textShadowOffset->width =
+      -attributes.textShadowOffset->width;
+
+  EXPECT_EQ(first, second);
+  EXPECT_EQ(
+      std::hash<PreparedTextCacheKey>{}(first),
+      std::hash<PreparedTextCacheKey>{}(second));
+
+  SimpleThreadSafeCache<PreparedTextCacheKey, int, 1> cache;
+  int preparations = 0;
+  const auto prepare = [&] { return ++preparations; };
+  EXPECT_EQ(cache.get(first, prepare), 1);
+  EXPECT_EQ(cache.get(second, prepare), 1);
+  EXPECT_EQ(cache.get(PreparedTextCacheKey{}, prepare), 2);
+  EXPECT_EQ(cache.get(first, prepare), 3);
 }

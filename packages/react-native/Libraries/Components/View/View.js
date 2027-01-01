@@ -9,14 +9,35 @@
  */
 
 import type {HostInstance} from '../../../src/private/types/HostInstance';
+import type {SafeAreaInsetsChangeEvent} from '../../Types/CoreEventTypes';
 import type {ViewProps} from './ViewPropTypes';
 
 import TextAncestorContext from '../../Text/TextAncestorContext';
 import ViewNativeComponent from './ViewNativeComponent';
 import * as React from 'react';
 import {use} from 'react';
+import {jsx} from 'react/jsx-runtime';
+
+const warnOnRepeatedSafeAreaInsetsChanges: (
+  onSafeAreaInsetsChange: (event: SafeAreaInsetsChangeEvent) => unknown,
+) => (event: SafeAreaInsetsChangeEvent) => unknown = __DEV__
+  ? require('../../../src/private/components/view/warnOnRepeatedSafeAreaInsetsChanges')
+      .default
+  : onSafeAreaInsetsChange => onSafeAreaInsetsChange;
 
 export type ViewInstance = HostInstance;
+
+type ViewPropsWithRef = {...ViewProps, ref?: React.RefSetter<ViewInstance>};
+
+// Create the native element with the JSX runtime, which makes a props object
+// without `key` the element's props, where JSX spread would copy it. Flow types
+// `jsx` as opaque to require JSX; the typed constant lets Flow check the calls.
+const createNativeViewElement: (
+  type: typeof ViewNativeComponent,
+  props: ViewPropsWithRef,
+) => React.MixedElement =
+  // $FlowFixMe[incompatible-type]
+  jsx;
 
 /**
  * The most fundamental component for building a UI. `View` is a container that
@@ -28,8 +49,54 @@ export type ViewInstance = HostInstance;
  *
  * @see https://reactnative.dev/docs/view
  */
-component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
+component View(
+  // Written out, not as `ViewPropsWithRef`, to keep that alias out of the
+  // generated TypeScript API (`ReactNativeApi.d.ts`)
+  ...props: {...ViewProps, ref?: React.RefSetter<ViewInstance>}
+) {
   const hasTextAncestor = use(TextAncestorContext);
+
+  // Pass the props through as they are when none needs remapping, which skips
+  // copying them without the remapped keys. Keep this list in sync with the
+  // destructuring below; the most common remapped props come first. In
+  // development, `experimental_onSafeAreaInsetsChange` also takes the full
+  // path, which wraps it.
+  const hasRemappedProps =
+    props.id !== undefined ||
+    props['aria-label'] !== undefined ||
+    props.accessibilityState !== undefined ||
+    props.accessibilityValue !== undefined ||
+    props['aria-hidden'] !== undefined ||
+    props.tabIndex !== undefined ||
+    props['aria-disabled'] !== undefined ||
+    props['aria-selected'] !== undefined ||
+    props['aria-busy'] !== undefined ||
+    props['aria-checked'] !== undefined ||
+    props['aria-expanded'] !== undefined ||
+    props['aria-labelledby'] !== undefined ||
+    props['aria-live'] !== undefined ||
+    props['aria-modal'] !== undefined ||
+    props['aria-valuemax'] !== undefined ||
+    props['aria-valuemin'] !== undefined ||
+    props['aria-valuenow'] !== undefined ||
+    props['aria-valuetext'] !== undefined ||
+    (__DEV__ && props.experimental_onSafeAreaInsetsChange != null);
+
+  if (!hasRemappedProps) {
+    // Pass a copy in development, where React gives a keyed element's props a
+    // `key` getter that warns, which the JSX runtime reports as a spread key;
+    // the copy leaves the getter out.
+    const actualView = createNativeViewElement(
+      ViewNativeComponent,
+      __DEV__ ? {...props} : props,
+    );
+    if (hasTextAncestor) {
+      return (
+        <TextAncestorContext value={false}>{actualView}</TextAncestorContext>
+      );
+    }
+    return actualView;
+  }
 
   const {
     accessibilityState,
@@ -42,6 +109,7 @@ component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     'aria-live': ariaLive,
+    'aria-modal': ariaModal,
     'aria-selected': ariaSelected,
     'aria-valuemax': ariaValueMax,
     'aria-valuemin': ariaValueMin,
@@ -52,7 +120,7 @@ component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
     ...otherProps
   } = props;
 
-  const resolvedProps = otherProps as {...ViewProps};
+  const resolvedProps = otherProps as {...ViewPropsWithRef};
 
   const parsedAriaLabelledBy = ariaLabelledBy?.split(/\s*,\s*/g);
   if (parsedAriaLabelledBy !== undefined) {
@@ -66,6 +134,10 @@ component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
   if (ariaLive !== undefined) {
     resolvedProps.accessibilityLiveRegion =
       ariaLive === 'off' ? 'none' : ariaLive;
+  }
+
+  if (ariaModal !== undefined) {
+    resolvedProps.accessibilityViewIsModal = ariaModal;
   }
 
   if (ariaHidden !== undefined) {
@@ -115,12 +187,19 @@ component View(ref?: React.RefSetter<ViewInstance>, ...props: ViewProps) {
     };
   }
 
-  const actualView =
-    ref == null ? (
-      <ViewNativeComponent {...resolvedProps} />
-    ) : (
-      <ViewNativeComponent {...resolvedProps} ref={ref} />
-    );
+  if (__DEV__) {
+    const onSafeAreaInsetsChange =
+      resolvedProps.experimental_onSafeAreaInsetsChange;
+    if (onSafeAreaInsetsChange != null) {
+      resolvedProps.experimental_onSafeAreaInsetsChange =
+        warnOnRepeatedSafeAreaInsetsChanges(onSafeAreaInsetsChange);
+    }
+  }
+
+  const actualView = createNativeViewElement(
+    ViewNativeComponent,
+    resolvedProps,
+  );
 
   if (hasTextAncestor) {
     return (

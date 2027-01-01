@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -30,7 +31,9 @@
  *     b. A privileged-consumer ObjC++ TU (the Expo shape): textually imports
  *        every R9 textual Fabric header against ReactNativeHeaders.
  *     c. A Swift TU: `import React` + `RCTBridge.moduleRegistry` — the Expo
- *        Swift case, proving the R9 modular header is module-visible.
+ *        Swift case, proving the R9 modular header is module-visible. It is
+ *        compiled twice, the second time with RN_STRICT_API defined, so the
+ *        modules also build for apps that opt into the C++ stable API (R13).
  *     d. Swift C++-interop TUs that import React plus every importable module
  *        declared by the composed ReactNativeHeaders module map, then the
  *        shipped inspector umbrella as an isolated probe module, forcing
@@ -53,8 +56,6 @@ const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-
-/*:: import type {HeadersSpecPlan} from './headers-spec'; */
 
 const RN_ROOT = path.join(__dirname, '..', '..');
 const BASELINE_PATH = path.join(__dirname, 'headers-include-baseline.json');
@@ -80,7 +81,7 @@ const SWIFT_CXX_INTEROP_PROBE_TYPES = [
   'facebook::react::jsinspector_modern::tracing::HostTracingProfile',
 ];
 
-function log(msg /*: string */) {
+function log(/** @type {string} */ msg) {
   console.log(`[headers-verify] ${msg}`);
 }
 
@@ -91,8 +92,10 @@ function log(msg /*: string */) {
 /**
  * Flattens an inventory's include-health offenders to stable, sorted strings:
  * "<category> <naturalPath> -> <token>".
+ *
+ * @type {(inventory: any) => Array<string>}
  */
-function collectIncludeHealth(inventory /*: any */) /*: Array<string> */ {
+function collectIncludeHealth(inventory) {
   const out = [];
   for (const h of inventory.headers) {
     for (const t of h.includes.notShipped) {
@@ -111,11 +114,10 @@ function collectIncludeHealth(inventory /*: any */) /*: Array<string> */ {
 /**
  * Ratchet compare. New offenders (not in baseline) are failures; baseline
  * entries no longer present are reported so the baseline can shrink.
+ *
+ * @type {(current: Array<string>, baseline: Array<string>) => {newOffenders: Array<string>, resolved: Array<string>}}
  */
-function diffAgainstBaseline(
-  current /*: Array<string> */,
-  baseline /*: Array<string> */,
-) /*: {newOffenders: Array<string>, resolved: Array<string>} */ {
+function diffAgainstBaseline(current, baseline) {
   const base = new Set(baseline);
   const cur = new Set(current);
   return {
@@ -124,10 +126,8 @@ function diffAgainstBaseline(
   };
 }
 
-function verifyIncludeHealth(
-  inventory /*: any */,
-  updateBaseline /*: boolean */,
-) /*: void */ {
+/** @type {(inventory: any, updateBaseline: boolean) => void} */
+function verifyIncludeHealth(inventory, updateBaseline) {
   const current = collectIncludeHealth(inventory);
   if (updateBaseline) {
     fs.writeFileSync(BASELINE_PATH, JSON.stringify(current, null, 2) + '\n');
@@ -164,10 +164,8 @@ function verifyIncludeHealth(
 // Stage 2 — structural checks against the composed artifact
 // ---------------------------------------------------------------------------
 
-function findSimSlice(
-  xcfwPath /*: string */,
-  probe /*: string */,
-) /*: string */ {
+/** @type {(xcfwPath: string, probe: string) => string} */
+function findSimSlice(xcfwPath, probe) {
   const slices = fs
     .readdirSync(xcfwPath)
     .filter(
@@ -181,9 +179,9 @@ function findSimSlice(
 }
 
 function assertFileEquals(
-  filePath /*: string */,
-  expected /*: string */,
-  what /*: string */,
+  /** @type {string} */ filePath,
+  /** @type {string} */ expected,
+  /** @type {string} */ what,
 ) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`${what} missing: ${filePath}`);
@@ -198,10 +196,8 @@ function assertFileEquals(
   }
 }
 
-function verifyStructural(
-  plan /*: HeadersSpecPlan */,
-  artifactsDir /*: string */,
-) /*: {reactSlice: string, rnhHeaders: string} */ {
+/** @type {(plan: import('./types').HeadersSpecPlan, artifactsDir: string) => {reactSlice: string, rnhHeaders: string}} */
+function verifyStructural(plan, artifactsDir) {
   const reactSlice = findSimSlice(
     path.join(artifactsDir, 'React.xcframework'),
     'React.framework',
@@ -209,7 +205,7 @@ function verifyStructural(
   const fwk = path.join(reactSlice, 'React.framework');
   assertFileEquals(
     path.join(fwk, 'Modules', 'module.modulemap'),
-    renderReactModuleMap(plan.privateReactHeaders),
+    renderReactModuleMap(plan.privateReactHeaders, plan.excludedReactHeaders),
     'React module map',
   );
   assertFileEquals(
@@ -233,7 +229,10 @@ function verifyStructural(
   const rnhHeaders = path.join(rnhSlice, 'Headers');
   assertFileEquals(
     path.join(rnhHeaders, 'module.modulemap'),
-    renderNamespaceModuleMap(plan.namespaceModules),
+    renderNamespaceModuleMap(
+      plan.namespaceModules,
+      plan.textualNamespaceHeaders,
+    ),
     'ReactNativeHeaders module map',
   );
   for (const u of plan.namespaceUmbrellas) {
@@ -264,8 +263,12 @@ function verifyStructural(
 // Stage 3 — compile gates
 // ---------------------------------------------------------------------------
 
-/** ObjC TU: __has_include asserts + React module + every namespace module. */
-function renderObjcFixture(plan /*: HeadersSpecPlan */) /*: string */ {
+/**
+ * ObjC TU: __has_include asserts + React module + every namespace module.
+ *
+ * @type {(plan: import('./types').HeadersSpecPlan) => string}
+ */
+function renderObjcFixture(plan) {
   const lines = [];
   for (const name of [
     ...plan.privateReactHeaders.modular,
@@ -290,9 +293,16 @@ function renderObjcFixture(plan /*: HeadersSpecPlan */) /*: string */ {
   for (const name of plan.privateReactHeaders.modular) {
     lines.push(`#import <React/${name}>`);
   }
-  // One header per R5 namespace module precompiles the whole module.
+  // One header per R5 namespace module precompiles the whole module. A textual
+  // member (R13) is expanded in place rather than importing its module, so
+  // pick a modular one; a module with only textual members has nothing to
+  // precompile.
+  const textual = new Set(plan.textualNamespaceHeaders);
   for (const ns of Object.keys(plan.namespaceModules).sort()) {
-    lines.push(`#import <${plan.namespaceModules[ns][0]}>`);
+    const member = plan.namespaceModules[ns].find(h => !textual.has(h));
+    if (member != null) {
+      lines.push(`#import <${member}>`);
+    }
   }
   for (const u of plan.namespaceUmbrellas) {
     lines.push(`#import <${u.relPath}>`);
@@ -300,8 +310,12 @@ function renderObjcFixture(plan /*: HeadersSpecPlan */) /*: string */ {
   return lines.join('\n') + '\n';
 }
 
-/** Privileged-consumer ObjC++ TU (Expo shape): the R9 textual surface. */
-function renderPrivilegedFixture(plan /*: HeadersSpecPlan */) /*: string */ {
+/**
+ * Privileged-consumer ObjC++ TU (Expo shape): the R9 textual surface.
+ *
+ * @type {(plan: import('./types').HeadersSpecPlan) => string}
+ */
+function renderPrivilegedFixture(plan) {
   return (
     plan.privateReactHeaders.textual
       .map(name => `#import <React/${name}>`)
@@ -309,8 +323,12 @@ function renderPrivilegedFixture(plan /*: HeadersSpecPlan */) /*: string */ {
   );
 }
 
-/** Swift fixture: the Expo Swift private-API case. */
-function renderSwiftFixture() /*: string */ {
+/**
+ * Swift fixture: the Expo Swift private-API case.
+ *
+ * @type {() => string}
+ */
+function renderSwiftFixture() {
   return `import React
 func _headersVerifyProbe(_ bridge: RCTBridge) {
   // RCTBridge.moduleRegistry is declared in RCTBridge+Private.h (an R9
@@ -320,10 +338,12 @@ func _headersVerifyProbe(_ bridge: RCTBridge) {
 `;
 }
 
-/** Swift C++-interop fixture: every module shipped by ReactNativeHeaders. */
-function renderSwiftCxxInteropFixture(
-  moduleNames /*: Array<string> */,
-) /*: string */ {
+/**
+ * Swift C++-interop fixture: every module shipped by ReactNativeHeaders.
+ *
+ * @type {(moduleNames: Array<string>) => string}
+ */
+function renderSwiftCxxInteropFixture(moduleNames) {
   return [
     'import React',
     ...moduleNames.map(name => `import ${name}`),
@@ -331,7 +351,8 @@ function renderSwiftCxxInteropFixture(
   ].join('\n');
 }
 
-function renderSwiftCxxInteropProbeFixture() /*: string */ {
+/** @type {() => string} */
+function renderSwiftCxxInteropProbeFixture() {
   return `import ${SWIFT_CXX_INTEROP_PROBE_MODULE}
 func _headersVerifyCxxValueProbe(
   _ state: borrowing facebook.react.jsinspector_modern.tracing.TraceRecordingState
@@ -341,7 +362,8 @@ func _headersVerifyCxxValueProbe(
 `;
 }
 
-function parseModuleNames(moduleMapPath /*: string */) /*: Array<string> */ {
+/** @type {(moduleMapPath: string) => Array<string>} */
+function parseModuleNames(moduleMapPath) {
   const moduleMap = fs.readFileSync(moduleMapPath, 'utf8');
   // Dotted submodule names may not be standalone-importable if the composed
   // module map ever grows explicit submodules.
@@ -353,7 +375,7 @@ function parseModuleNames(moduleMapPath /*: string */) /*: Array<string> */ {
   );
 }
 
-function xcrun(args /*: Array<string> */, what /*: string */) {
+function xcrun(/** @type {Array<string>} */ args, /** @type {string} */ what) {
   try {
     execFileSync('xcrun', args, {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -366,12 +388,8 @@ function xcrun(args /*: Array<string> */, what /*: string */) {
   }
 }
 
-function runCompileGates(
-  plan /*: HeadersSpecPlan */,
-  reactSlice /*: string */,
-  rnhHeaders /*: string */,
-  depsHeaders /*: string */,
-) /*: void */ {
+/** @type {(plan: import('./types').HeadersSpecPlan, reactSlice: string, rnhHeaders: string, depsHeaders: string) => void} */
+function runCompileGates(plan, reactSlice, rnhHeaders, depsHeaders) {
   const sdk = execFileSync(
     'xcrun',
     ['--sdk', 'iphonesimulator', '--show-sdk-path'],
@@ -438,27 +456,47 @@ function runCompileGates(
 
     const swift = path.join(tmp, 'gate-swift.swift');
     fs.writeFileSync(swift, renderSwiftFixture());
-    xcrun(
-      [
-        'swiftc',
-        '-typecheck',
-        '-sdk',
-        sdk,
-        '-target',
-        SIM_TARGET,
-        '-module-cache-path',
-        path.join(tmp, 'mc-swift'),
-        '-F',
-        reactSlice,
-        '-I',
-        rnhHeaders,
-        '-I',
-        depsHeaders,
-        swift,
-      ],
+    const swiftGate = (
+      /** @type {string} */ moduleCache,
+      /** @type {Array<string>} */ extraArgs,
+      /** @type {string} */ what,
+    ) =>
+      xcrun(
+        [
+          'swiftc',
+          '-typecheck',
+          '-sdk',
+          sdk,
+          '-target',
+          SIM_TARGET,
+          '-module-cache-path',
+          path.join(tmp, moduleCache),
+          '-F',
+          reactSlice,
+          '-I',
+          rnhHeaders,
+          '-I',
+          depsHeaders,
+          ...extraArgs,
+          swift,
+        ],
+        what,
+      );
+    swiftGate(
+      'mc-swift',
+      [],
       'Swift gate (import React + RCTBridge.moduleRegistry)',
     );
     log('compile: Swift moduleRegistry fixture OK.');
+    // R13: an app that opts into the C++ stable API defines RN_STRICT_API for
+    // its own code, and the modules it imports are built with that define. A
+    // guard compiled as a module member would fail this build.
+    swiftGate(
+      'mc-swift-strict',
+      ['-Xcc', '-DRN_STRICT_API'],
+      'Swift strict C++ stable API gate (import React with RN_STRICT_API)',
+    );
+    log('compile: Swift fixture with RN_STRICT_API OK.');
 
     const moduleMap = path.join(rnhHeaders, 'module.modulemap');
     const moduleNames = parseModuleNames(moduleMap);
@@ -561,6 +599,8 @@ function runCompileGates(
         SIM_TARGET,
         '-module-cache-path',
         path.join(tmp, 'mc-swift-cxx-interop-probe'),
+        '-F',
+        reactSlice,
         '-I',
         cxxInteropProbeHeaders,
         '-I',
@@ -598,9 +638,10 @@ function runCompileGates(
  * would silently publish a sentinel header, breaking every library that
  * gates code on REACT_NATIVE_VERSION_MAJOR/MINOR.
  */
-function verifyVersionStamp(artifactsDir /*: string */) /*: void */ {
+/** @type {(artifactsDir: string) => void} */
+function verifyVersionStamp(artifactsDir) {
   const copies = [];
-  const walk = (dir /*: string */) => {
+  const walk = (/** @type {string} */ dir) => {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
       const name = String(entry.name);
       const full = path.join(dir, name);
@@ -634,15 +675,19 @@ function verifyVersionStamp(artifactsDir /*: string */) /*: void */ {
 // CLI
 // ---------------------------------------------------------------------------
 
-function parseArgs(argv /*: Array<string> */) /*: {
-  flavor: string,
-  artifacts: ?string,
-  skipCompile: boolean,
-  updateBaseline: boolean,
-  requireStampedVersion: boolean,
-} */ {
+/**
+ * @type {(argv: Array<string>) => {
+ *   flavor: string,
+ *   artifacts: string | null | undefined,
+ *   skipCompile: boolean,
+ *   updateBaseline: boolean,
+ *   requireStampedVersion: boolean,
+ * }}
+ */
+function parseArgs(argv) {
   let flavor = 'Debug';
-  let artifacts /*: ?string */ = null;
+  /** @type {string | null | undefined} */
+  let artifacts = null;
   let skipCompile = false;
   let updateBaseline = false;
   let requireStampedVersion = false;
@@ -668,7 +713,8 @@ function parseArgs(argv /*: Array<string> */) /*: {
   };
 }
 
-function main(argv /*:: ?: Array<string> */) /*: void */ {
+/** @type {(argv?: Array<string>) => void} */
+function main(argv) {
   const args = parseArgs(argv ?? process.argv.slice(2));
   const inventory = computeInventory(RN_ROOT);
   const plan = planFromInventory(inventory, RN_ROOT);

@@ -40,6 +40,9 @@ NS_ASSUME_NONNULL_BEGIN
 @optional
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView;
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST && __IPHONE_OS_VERSION_MAX_ALLOWED >= 180400
+- (void)textInputDidInsertInputSuggestion:(UIInputSuggestion *)suggestion API_AVAILABLE(ios(18.4));
+#endif
 
 @end
 

@@ -7,9 +7,13 @@
 
 #pragma once
 
-#include <ReactCommon/CallInvoker.h>
-#include <react/renderer/core/ReactPrimitives.h>
+#include <react/cxxstableapi/FrameworksGuard.h>
+
+#include <React/CallInvoker.h>
+#include <React/RendererCore.h>
+
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -34,6 +38,16 @@ class UIManagerAnimationBackend {
   virtual void trigger() = 0;
   virtual void pushAnimationMutations(const Callback &callback) = 0;
   virtual void registerJSInvoker(std::shared_ptr<CallInvoker> jsInvoker) = 0;
+
+  /*
+   * Supplies the animated `transform` values that the backend applied to the
+   * mounted views without a commit, so that layout queries can take them into
+   * account. `nullptr` when the backend does not provide them.
+   */
+  virtual const LayoutableShadowNode::TransformOverrideProvider *getTransformOverrideProvider() const
+  {
+    return nullptr;
+  }
 };
 
 } // namespace facebook::react

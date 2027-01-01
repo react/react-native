@@ -28,7 +28,7 @@ declare interface $npm$shelljs$Env {
 }
 
 declare type $npm$shelljs$OptionsPoly<Flags extends string> = {
-  [keys: Flags]: boolean,
+  ...Partial<Record<Flags, boolean>>,
   ...
 };
 declare interface $npm$shelljs$ExecThen {
@@ -50,7 +50,9 @@ declare type $npm$shelljs$SortOpts = $npm$shelljs$OptionsPoly<'-n' | '-r'>;
 declare type $npm$shelljs$TestOpts =
   '-b' | '-c' | '-d' | '-e' | '-f' | '-L' | '-p' | '-S';
 declare type $npm$shelljs$TouchOpts = {
-  [key: '-a' | '-c' | '-m']: boolean,
+  '-a'?: boolean,
+  '-c'?: boolean,
+  '-m'?: boolean,
   '-d'?: string,
   '-r'?: string,
   ...

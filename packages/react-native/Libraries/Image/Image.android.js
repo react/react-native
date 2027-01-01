@@ -21,7 +21,10 @@ import {
   unstable_getImageComponentDecorator,
   useWrapRefWithImageAttachedCallbacks,
 } from './ImageInjection';
-import {getImageSourcesFromImageProps} from './ImageSourceUtils';
+import {
+  getImageSourcesFromImageProps,
+  recordImageRequestInitiator,
+} from './ImageSourceUtils';
 import {convertObjectFitToResizeMode} from './ImageUtils';
 import ImageViewNativeComponent from './ImageViewNativeComponent';
 import NativeImageLoaderAndroid, {
@@ -48,6 +51,7 @@ function getSize(
   success?: (width: number, height: number) => void,
   failure?: (error: unknown) => void,
 ): void | Promise<ImageSize> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(url, 1);
   const promise = NativeImageLoaderAndroid.getSize(url);
   if (typeof success !== 'function') {
     return promise;
@@ -70,10 +74,11 @@ function getSize(
  */
 function getSizeWithHeaders(
   url: string,
-  headers: {[string]: string, ...},
+  headers: {[key: string]: string, ...},
   success?: (width: number, height: number) => void,
   failure?: (error: unknown) => void,
 ): void | Promise<ImageSize> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(url, 1);
   const promise = NativeImageLoaderAndroid.getSizeWithHeaders(url, headers);
   if (typeof success !== 'function') {
     return promise;
@@ -94,11 +99,20 @@ function prefetchWithMetadata(
   rootTag?: ?RootTag,
   callback: ?(requestId: number) => void,
 ): Promise<boolean> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(url, 1);
   // TODO: T79192300 Log queryRootName and rootTag
-  return prefetch(url, callback);
+  return prefetchImage(url, callback);
 }
 
 function prefetch(
+  url: string,
+  callback: ?(requestId: number) => void,
+): Promise<boolean> {
+  global.__NETWORK_REPORTER__?.recordRequestInitiator(url, 1);
+  return prefetchImage(url, callback);
+}
+
+function prefetchImage(
   url: string,
   callback: ?(requestId: number) => void,
 ): Promise<boolean> {
@@ -118,7 +132,7 @@ function abortPrefetch(requestId: number): void {
  */
 async function queryCache(
   urls: Array<string>,
-): Promise<{[string]: 'memory' | 'disk' | 'disk/memory', ...}> {
+): Promise<{[key: string]: 'memory' | 'disk' | 'disk/memory', ...}> {
   return NativeImageLoaderAndroid.queryCache(urls);
 }
 
@@ -234,6 +248,7 @@ let BaseImage: AbstractImageAndroid = ({
     ];
     nativeProps.source = [resolvedSource];
   }
+  recordImageRequestInitiator(nativeProps.source);
 
   if (onLoadStart != null) {
     nativeProps.shouldNotifyLoadEvents = true;

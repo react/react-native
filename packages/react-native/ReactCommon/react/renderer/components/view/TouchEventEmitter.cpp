@@ -11,6 +11,14 @@ namespace facebook::react {
 
 #pragma mark - Touches
 
+static void setTouchPayload(
+    jsi::Object& object,
+    jsi::Runtime& runtime,
+    const Touch& touch) {
+  setTouchPayloadOnObject(object, runtime, touch);
+  touch.setPlatformPayloadOnObject(object, runtime);
+}
+
 static jsi::Value touchesPayload(
     jsi::Runtime& runtime,
     const Touches& touches) {
@@ -18,7 +26,7 @@ static jsi::Value touchesPayload(
   int i = 0;
   for (const auto& touch : touches) {
     auto object = jsi::Object(runtime);
-    setTouchPayloadOnObject(object, runtime, touch);
+    setTouchPayload(object, runtime, touch);
     array.setValueAtIndex(runtime, i++, object);
   }
   return array;
@@ -37,7 +45,7 @@ static jsi::Value touchEventPayload(
 
   if (!event.changedTouches.empty()) {
     const auto& firstChangedTouch = *event.changedTouches.begin();
-    setTouchPayloadOnObject(object, runtime, firstChangedTouch);
+    setTouchPayload(object, runtime, firstChangedTouch);
   }
   return object;
 }

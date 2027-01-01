@@ -4,15 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow strict-local
  * @format
  */
 
 'use strict';
-
-/*::
-import type {PackageJson} from '../shared/monorepoUtils';
-*/
 
 const {
   getPackages,
@@ -67,10 +64,8 @@ async function main() {
   await setVersion(version, skipReactNativeVersion);
 }
 
-async function setVersion(
-  version /*: string */,
-  skipReactNativeVersion /*: boolean */ = false,
-) /*: Promise<void> */ {
+/** @type {(version: string, skipReactNativeVersion?: boolean) => Promise<void>} */
+async function setVersion(version, skipReactNativeVersion = false) {
   // Packages to set the new versions of. This excludes packages under
   // private/, which are not versioned.
   const packagesToVersion = await getPackages({

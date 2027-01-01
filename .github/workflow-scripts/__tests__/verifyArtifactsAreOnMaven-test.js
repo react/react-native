@@ -4,10 +4,9 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @noflow
  * @format
  */
-
-const {verifyArtifactsAreOnMaven} = require('../verifyArtifactsAreOnMaven');
 
 const mockSleep = jest.fn();
 const silence = () => {};
@@ -18,6 +17,16 @@ jest.mock('../utils.js', () => ({
   log: silence,
   sleep: mockSleep,
 }));
+
+const {
+  verifyArtifactsAreOnMaven,
+  verifyArtifactsAreOnMavenLocal,
+} = require('../verifyArtifactsAreOnMaven');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {runInNewContext} = require('node:vm');
+const YAML = require('yaml');
 
 process.exit = mockExit;
 global.fetch = mockFetch;
@@ -43,6 +52,86 @@ const expectedUrls = version => [
       `${BASE_URL}/${version}/react-native-artifacts-${version}-${classifier}.tar.gz`,
   ),
 ];
+
+describe('publication verification version', () => {
+  const action = YAML.parse(
+    fs.readFileSync(
+      path.join(__dirname, '../../actions/build-npm-package/action.yml'),
+      'utf8',
+    ),
+  );
+  const script = action.runs.steps
+    .find(step => step.name === 'Verify Apple Maven publication')
+    .run.split("node - <<'NODE'\n")[1]
+    .split('\nNODE')[0];
+
+  function runVerification(properties) {
+    const readFileSync = jest.fn().mockReturnValue(properties);
+    const verify = jest.fn();
+    runInNewContext(script, {
+      require: name => {
+        if (name === 'node:fs') return {readFileSync};
+        if (name === './.github/workflow-scripts/verifyArtifactsAreOnMaven')
+          return {verifyArtifactsAreOnMavenLocal: verify};
+        throw new Error(`Unexpected dependency: ${name}`);
+      },
+    });
+    expect(readFileSync).toHaveBeenCalledWith(
+      'packages/react-native/ReactAndroid/gradle.properties',
+      'utf8',
+    );
+    return verify;
+  }
+
+  it.each(['1000.0.0-test', '0.89.1', '0.89.0-rc.0'])(
+    'verifies the actual Gradle publication version %s',
+    version => {
+      expect(
+        runVerification(`OTHER_PROPERTY=true\nVERSION_NAME=${version}\n`),
+      ).toHaveBeenCalledWith(version, '/tmp/maven-local');
+    },
+  );
+
+  it('fails when Gradle does not declare a publication version', () => {
+    expect(() => runVerification('OTHER_PROPERTY=true\n')).toThrow(
+      'Missing Maven publication VERSION_NAME',
+    );
+  });
+});
+
+describe('local Maven publication', () => {
+  let repository;
+  const version = '1000.0.0-test';
+  let artifacts;
+  beforeEach(() => {
+    repository = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-maven-local-'));
+    artifacts = expectedUrls(version).map(url =>
+      path.join(
+        repository,
+        'com/facebook/react/react-native-artifacts',
+        version,
+        path.basename(url),
+      ),
+    );
+    fs.mkdirSync(path.dirname(artifacts[0]), {recursive: true});
+    for (const artifact of artifacts) fs.writeFileSync(artifact, 'artifact');
+  });
+  afterEach(() => fs.rmSync(repository, {recursive: true, force: true}));
+  it('accepts the complete published artifact set', () => {
+    expect(() =>
+      verifyArtifactsAreOnMavenLocal(version, repository),
+    ).not.toThrow();
+  });
+  it.each(Array.from({length: 9}, (_, index) => index))(
+    'rejects missing publication artifact %s',
+    index => {
+      fs.unlinkSync(artifacts[index]);
+      expect(() => verifyArtifactsAreOnMavenLocal(version, repository)).toThrow(
+        path.basename(artifacts[index]),
+      );
+    },
+  );
+});
 
 describe('#verifyArtifactsAreOnMaven', () => {
   beforeEach(jest.clearAllMocks);

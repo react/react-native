@@ -10,17 +10,24 @@
 
 'use strict';
 
+// headers-xcframework reads `execFileSync` when it loads, so it's mocked before
+// the module is required.
+const mockExecFileSync = jest.fn();
+jest.mock('node:child_process', () => ({
+  ...jest.requireActual('node:child_process'),
+  execFileSync: mockExecFileSync,
+}));
+
 const {
   buildDepsHeadersXcframework,
   stubSlicesFromXcframework,
 } = require('../headers-xcframework');
-const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 describe('buildDepsHeadersXcframework set-equality gate', () => {
-  let tmp /*: string */ = '';
+  let tmp: string = '';
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deps-headers-test-'));
   });
@@ -28,7 +35,7 @@ describe('buildDepsHeadersXcframework set-equality gate', () => {
     fs.rmSync(tmp, {recursive: true, force: true});
   });
 
-  const mkHeaders = (namespaces /*: Array<string> */) => {
+  const mkHeaders = (namespaces: Array<string>) => {
     const dir = path.join(tmp, 'Headers');
     fs.mkdirSync(dir, {recursive: true});
     for (const ns of namespaces) {
@@ -66,10 +73,10 @@ describe('stubSlicesFromXcframework', () => {
   // The plist shape is a pure function of plutil's JSON; mock it so the
   // SupportedPlatform/Variant -> key mapping and the unknown-slice guard can be
   // tested without a real xcframework or macOS tooling.
-  const mockPlist = (obj /*: unknown */) =>
-    jest
-      .spyOn(childProcess, 'execFileSync')
-      .mockReturnValue(Buffer.from(JSON.stringify(obj) ?? '', 'utf8'));
+  const mockPlist = (obj: unknown) =>
+    mockExecFileSync.mockReturnValue(
+      Buffer.from(JSON.stringify(obj) ?? '', 'utf8'),
+    );
 
   afterEach(() => {
     jest.restoreAllMocks();

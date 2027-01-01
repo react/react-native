@@ -34,7 +34,7 @@ function generateId(prefix: string): string {
 
 const rootId = generateId('example-item-');
 
-function useTemporaryValue<T>(duration: number = 2000): [?T, (?T) => void] {
+function useTemporaryValue<T>(duration: number = 2000): [?T, (v: ?T) => void] {
   const [value, setValue] = useState<?T>(null);
 
   useEffect(() => {
@@ -168,7 +168,7 @@ function ExampleItem(props: {
   );
 }
 
-function nodeListToString(nodeList: NodeList<Node>): string {
+function nodeListToString(nodeList: NodeList): string {
   return [...nodeList]
     .map(node => (node instanceof Element && node.id) || '<unknown-node>')
     .join(', ');
