@@ -20,6 +20,8 @@ import androidx.annotation.RequiresApi
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
+import com.facebook.react.uimanager.PixelUtil.pxToDp
+import com.facebook.react.views.view.isEdgeToEdgeFeatureFlagOn
 import com.facebook.testutils.shadows.ShadowNativeLoader
 import com.facebook.testutils.shadows.ShadowNativeMap
 import com.facebook.testutils.shadows.ShadowReadableNativeMap
@@ -63,6 +65,7 @@ class DisplayMetricsHolderTest {
 
   @After
   fun tearDown() {
+    isEdgeToEdgeFeatureFlagOn = false
     DisplayMetricsHolder.setScreenDisplayMetrics(null)
     ReactNativeFeatureFlags.dangerouslyReset()
   }
@@ -114,6 +117,75 @@ class DisplayMetricsHolderTest {
     // Should return a non-zero encoded value
     val encoded = DisplayMetricsHolder.getEncodedScreenSizeWithoutVerticalInsets(activity)
     assertThat(encoded).isNotZero()
+  }
+
+  @Test
+  @RequiresApi(30)
+  fun getEncodedScreenSizeWithoutVerticalInsets_returnsFullHeightWhenEdgeToEdgeEnabled() {
+    DisplayMetricsHolder.initDisplayMetrics(context)
+    isEdgeToEdgeFeatureFlagOn = true
+
+    val activity: Activity = mock()
+    val window: Window = mock()
+    val decorView: View = mock()
+    val windowInsets: WindowInsets = mock()
+    whenever(activity.window).thenReturn(window)
+    whenever(window.decorView).thenReturn(decorView)
+    whenever(decorView.rootWindowInsets).thenReturn(windowInsets)
+    whenever(windowInsets.getInsets(anyInt())).thenReturn(android.graphics.Insets.of(0, 80, 0, 48))
+
+    val encoded = DisplayMetricsHolder.getEncodedScreenSizeWithoutVerticalInsets(activity)
+    val decodedHeight = Float.fromBits(encoded.toInt())
+    val expectedHeight =
+        DisplayMetricsHolder.getScreenDisplayMetrics().heightPixels.toFloat().pxToDp()
+    assertThat(decodedHeight).isEqualTo(expectedHeight)
+  }
+
+  @Test
+  @RequiresApi(30)
+  fun getEncodedScreenSizeWithoutVerticalInsets_respectsTranslucencyProps() {
+    DisplayMetricsHolder.initDisplayMetrics(context)
+    isEdgeToEdgeFeatureFlagOn = false
+
+    val activity: Activity = mock()
+    val window: Window = mock()
+    val decorView: View = mock()
+    val windowInsets: WindowInsets = mock()
+    whenever(activity.window).thenReturn(window)
+    whenever(window.decorView).thenReturn(decorView)
+    whenever(decorView.rootWindowInsets).thenReturn(windowInsets)
+    whenever(windowInsets.getInsets(anyInt())).thenReturn(android.graphics.Insets.of(0, 80, 0, 48))
+
+    val heightPixels = DisplayMetricsHolder.getScreenDisplayMetrics().heightPixels
+
+    // Neither translucent: excludes both top (80) and bottom (48) insets
+    val defaultEncoded =
+        DisplayMetricsHolder.getEncodedScreenSizeWithoutVerticalInsets(
+            activity,
+            statusBarTranslucent = false,
+            navigationBarTranslucent = false,
+        )
+    assertThat(Float.fromBits(defaultEncoded.toInt()))
+        .isEqualTo((heightPixels - 128).toFloat().pxToDp())
+
+    // Only statusBarTranslucent: excludes only bottom (48) inset
+    val statusBarEncoded =
+        DisplayMetricsHolder.getEncodedScreenSizeWithoutVerticalInsets(
+            activity,
+            statusBarTranslucent = true,
+            navigationBarTranslucent = false,
+        )
+    assertThat(Float.fromBits(statusBarEncoded.toInt()))
+        .isEqualTo((heightPixels - 48).toFloat().pxToDp())
+
+    // navigationBarTranslucent: full edge-to-edge height (0 insets excluded)
+    val navBarEncoded =
+        DisplayMetricsHolder.getEncodedScreenSizeWithoutVerticalInsets(
+            activity,
+            statusBarTranslucent = true,
+            navigationBarTranslucent = true,
+        )
+    assertThat(Float.fromBits(navBarEncoded.toInt())).isEqualTo(heightPixels.toFloat().pxToDp())
   }
 
   @Test
