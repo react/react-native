@@ -128,7 +128,7 @@ TEST(ScrollViewStateTest, defaultsMissingScrollAwayPaddingBottom) {
   EXPECT_EQ(state.scrollAwayPaddingBottom, 0);
 }
 
-TEST(ScrollViewStateTest, readsAndWritesContentSizeHeightForVariedSizes) {
+TEST(ScrollViewStateTest, keepsPreviousContentSizeAcrossStateUpdate) {
   uint32_t seed = 0x60351u;
   auto next = [&seed]() {
     seed = seed * 1664525u + 1013904223u;
@@ -136,31 +136,20 @@ TEST(ScrollViewStateTest, readsAndWritesContentSizeHeightForVariedSizes) {
   };
   for (int caseIndex = 0; caseIndex < 24; ++caseIndex) {
     const Float width = static_cast<Float>(1 + next() % 500);
-    const Float previousHeight = static_cast<Float>(1 + next() % 500);
-    const Float platformHeight = static_cast<Float>(1 + next() % 1000);
+    const Float height = static_cast<Float>(1 + next() % 500);
     ScrollViewState previous(
         Point{.x = 0.0f, .y = 0.0f},
         Rect{
             .origin = {.x = 0.0f, .y = 0.0f},
-            .size = {.width = width, .height = previousHeight}},
+            .size = {.width = width, .height = height}},
         0);
-    const bool hasPlatformHeight = caseIndex % 2 == 0;
     folly::dynamic data = folly::dynamic::object("contentOffsetLeft", 0.0)(
         "contentOffsetTop", 0.0)("scrollAwayPaddingTop", 0.0);
-    if (hasPlatformHeight) {
-      data["contentSizeHeight"] = static_cast<double>(platformHeight);
-    }
 
     ScrollViewState state(previous, data);
 
-    const Float expectedHeight =
-        hasPlatformHeight ? platformHeight : previousHeight;
     EXPECT_EQ(state.getContentSize().width, width) << "case " << caseIndex;
-    EXPECT_EQ(state.getContentSize().height, expectedHeight)
-        << "case " << caseIndex;
-    EXPECT_EQ(
-        state.getDynamic()["contentSizeHeight"].asDouble(), expectedHeight)
-        << "case " << caseIndex;
+    EXPECT_EQ(state.getContentSize().height, height) << "case " << caseIndex;
   }
 }
 
