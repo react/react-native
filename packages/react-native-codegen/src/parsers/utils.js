@@ -113,8 +113,8 @@ function visit(
   },
 ) {
   const queue = [astNode];
-  while (queue.length !== 0) {
-    let item = queue.shift();
+  for (let i = 0; i < queue.length; i++) {
+    const item = queue[i];
 
     if (!(typeof item === 'object' && item != null)) {
       continue;
