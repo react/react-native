@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d0535d80d333e464ab427a6ac95aa333>>
+ * @generated SignedSource<<db5f3fa987c7e47882c3c7bff0c1ab7a>>
  */
 
 /**
@@ -522,6 +522,11 @@ bool NativeReactNativeFeatureFlags::skipUnchangedChildrenInDifferentiator(
 bool NativeReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid(
     jsi::Runtime& /*runtime*/) {
   return ReactNativeFeatureFlags::skipUnhandledImageLoadEventsAndroid();
+}
+
+bool NativeReactNativeFeatureFlags::sleepUntilNextTimerIOS(
+    jsi::Runtime& /*runtime*/) {
+  return ReactNativeFeatureFlags::sleepUntilNextTimerIOS();
 }
 
 bool NativeReactNativeFeatureFlags::syncAndroidClipBoundsWithOverflow(

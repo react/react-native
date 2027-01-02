@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<9486dce6fc314c9fcc789ee756b7b6b1>>
  */
 
 /**
@@ -611,6 +611,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun skipUnhandledImageLoadEventsAndroid(): Boolean = accessor.skipUnhandledImageLoadEventsAndroid()
+
+  /**
+   * When the next JS timer is more than two frames away, iOS waits for it with a one-shot timer instead of a display link that wakes the JS thread on every frame until the timer is due.
+   */
+  @JvmStatic
+  public fun sleepUntilNextTimerIOS(): Boolean = accessor.sleepUntilNextTimerIOS()
 
   /**
    * Override getClipBounds on Android views to return the padding box when overflow is hidden
