@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -216,6 +217,13 @@ class ShadowNodeFamily final : public jsi::NativeState {
    * Determines if the ShadowNodeFamily was ever part of a committed shadow tree.
    */
   bool hasBeenMounted_{false};
+
+  /*
+   * Index of a node of this family in the children of its parent when it was
+   * last appended or looked up. Only a hint for `getAncestors`, which can run on
+   * any thread: the index can be different in another revision of the parent.
+   */
+  mutable std::atomic<int> childIndexHint_{0};
 };
 
 } // namespace facebook::react
