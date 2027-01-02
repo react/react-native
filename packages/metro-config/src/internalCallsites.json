@@ -13,6 +13,7 @@
   "/node_modules/@babel/runtime/.+\\.js$",
   "/node_modules/@react-native/js-polyfills/.+\\.js$",
   "/node_modules/invariant/.+\\.js$",
+  "/node_modules/react/.+\\.js$",
   "/node_modules/react-devtools-core/.+\\.js$",
   "/node_modules/react-native/index.js$",
   "/node_modules/react-refresh/.+\\.js$",
