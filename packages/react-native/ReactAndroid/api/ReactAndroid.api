@@ -3135,6 +3135,11 @@ public final class com/facebook/react/soloader/OpenSourceMergedSoMapping : com/f
 	public fun mapLibName (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class com/facebook/react/soloader/StartupLibraryPreloader {
+	public static final field INSTANCE Lcom/facebook/react/soloader/StartupLibraryPreloader;
+	public static final fun start (Landroid/content/Context;)V
+}
+
 public abstract interface class com/facebook/react/touch/OnInterceptTouchEventListener {
 	public abstract fun onInterceptTouchEvent (Landroid/view/ViewGroup;Landroid/view/MotionEvent;)Z
 }

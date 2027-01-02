@@ -58,6 +58,7 @@ class GenerateEntryPointTaskTest {
             import com.facebook.react.common.annotations.internal.LegacyArchitectureLogger;
             import com.facebook.react.views.view.WindowUtilKt;
             import com.facebook.react.soloader.OpenSourceMergedSoMapping;
+            import com.facebook.react.soloader.StartupLibraryPreloader;
             import com.facebook.soloader.SoLoader;
 
             /**
@@ -73,7 +74,8 @@ class GenerateEntryPointTaskTest {
               * only once that Activity starts its surface. This makes the first React content
               * appear earlier at the cost of a slightly later first (empty) frame, and it creates
               * the React instance for every process start, including ones that never show an
-              * Activity (e.g. a headless task or a push service).
+              * Activity (e.g. a headless task or a push service). It also preloads, on a background
+              * thread, the native libraries the previous start loaded (see StartupLibraryPreloader).
               */
             public class ReactNativeApplicationEntryPoint {
               public static void loadReactNative(Context context) {
@@ -92,6 +94,7 @@ class GenerateEntryPointTaskTest {
                 }
 
                 if (startReactHost && context instanceof ReactApplication) {
+                  StartupLibraryPreloader.start(context);
                   ((ReactApplication) context).getReactHost().start();
                 }
               }
