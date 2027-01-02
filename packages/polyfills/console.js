@@ -187,6 +187,8 @@ const inspect = (function () {
     }
     if (isNumber(value)) return ctx.stylize('' + value, 'number');
     if (isBoolean(value)) return ctx.stylize('' + value, 'boolean');
+    if (isBigInt(value)) return ctx.stylize(String(value) + 'n', 'bigint');
+    if (isSymbol(value)) return ctx.stylize(String(value), 'symbol');
     // For some reason typeof null is "object", so special case here.
     if (isNull(value)) return ctx.stylize('null', 'null');
   }
@@ -317,6 +319,10 @@ const inspect = (function () {
   // because it is fragile and can be easily faked with `Object.create()`.
   function isArray(ar) {
     return Array.isArray(ar);
+  }
+
+  function isBigInt(arg) {
+    return typeof arg === 'bigint';
   }
 
   function isBoolean(arg) {
