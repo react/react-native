@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<9e3560773bdbf3178855347a07f17125>>
  * @flow strict
  * @noformat
  */
@@ -71,6 +71,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableDirectSubtreeMutations: Getter<boolean>,
   enableDoubleMeasurementFixAndroid: Getter<boolean>,
   enableEagerRootViewAttachment: Getter<boolean>,
+  enableEllipsizedTextTrimmingAndroid: Getter<boolean>,
   enableExclusivePropsUpdateAndroid: Getter<boolean>,
   enableFabricCommitBranching: Getter<boolean>,
   enableFabricCommitBranchingMergeOnMainThread: Getter<boolean>,
@@ -327,6 +328,10 @@ export const enableDoubleMeasurementFixAndroid: Getter<boolean> = createNativeFl
  * Feature flag to configure eager attachment of the root view/initialisation of the JS code.
  */
 export const enableEagerRootViewAttachment: Getter<boolean> = createNativeFlagGetter('enableEagerRootViewAttachment', false);
+/**
+ * Draws ellipsized text on Android without the text hidden after the ellipsis, so that it is not shaped again on every draw.
+ */
+export const enableEllipsizedTextTrimmingAndroid: Getter<boolean> = createNativeFlagGetter('enableEllipsizedTextTrimmingAndroid', false);
 /**
  * When enabled, Android will disable Props 1.5 raw value merging when Props 2.0 is available.
  */

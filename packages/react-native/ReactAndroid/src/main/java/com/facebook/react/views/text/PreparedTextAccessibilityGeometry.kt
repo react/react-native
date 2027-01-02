@@ -38,7 +38,9 @@ internal object PreparedTextAccessibilityGeometry {
         args.getInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, -1)
     val length =
         args.getInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, -1)
-    val textLength = layout.text.length
+    // Validate the request against the whole text, which the node exposes, even when the layout
+    // draws it trimmed after an ellipsis.
+    val textLength = prepared.sourceText.length
     if (
         start < 0 ||
             start >= textLength ||
@@ -49,9 +51,12 @@ internal object PreparedTextAccessibilityGeometry {
     }
     val visibleBounds = Rect()
     if (!host.getGlobalVisibleRect(visibleBounds)) return
-    val availableLength = minOf(length, textLength - start)
+    // Only the characters the layout draws have bounds; the others keep null slots.
+    val availableLength = minOf(length, layout.text.length - start).coerceAtLeast(0)
     val positions = FloatArray(availableLength * 4)
-    layout.fillCharacterBounds(start, start + availableLength, positions, 0)
+    if (availableLength > 0) {
+      layout.fillCharacterBounds(start, start + availableLength, positions, 0)
+    }
     val transform = Matrix()
     val visibleBoundsF = RectF(visibleBounds)
     // getGlobalVisibleRect returns root-view coordinates.

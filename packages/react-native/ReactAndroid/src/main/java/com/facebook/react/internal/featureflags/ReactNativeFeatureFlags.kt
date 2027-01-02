@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<365abf9ca5dbf75283f7256caf89a611>>
  */
 
 /**
@@ -155,6 +155,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableEagerRootViewAttachment(): Boolean = accessor.enableEagerRootViewAttachment()
+
+  /**
+   * Draws ellipsized text on Android without the text hidden after the ellipsis, so that it is not shaped again on every draw.
+   */
+  @JvmStatic
+  public fun enableEllipsizedTextTrimmingAndroid(): Boolean = accessor.enableEllipsizedTextTrimmingAndroid()
 
   /**
    * When enabled, Android will disable Props 1.5 raw value merging when Props 2.0 is available.
