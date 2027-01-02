@@ -532,7 +532,7 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                                      .size = facebook::react::Size{
                                          .width = usedRect.size.width, .height = usedRect.size.height}};
 
-                                 CGFloat baseline = [layoutManager locationForGlyphAtIndex:range.location].y;
+                                 CGFloat baseline = [layoutManager locationForGlyphAtIndex:lineGlyphRange.location].y;
                                  NSData *renderedData = [renderedString dataUsingEncoding:NSUTF8StringEncoding];
                                  auto line = LineMeasurement{
                                      std::string(
