@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<09a3c731808572ac7e901c2f919b228d>>
  * @flow strict
  * @noformat
  */
@@ -105,6 +105,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableNativeCSSParsing: Getter<boolean>,
   enableNetworkImageResizingAndroid: Getter<boolean>,
   enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean>,
+  enablePlainTextLayoutAndroid: Getter<boolean>,
   enablePreallocatedPropsDiffOnInsertAndroid: Getter<boolean>,
   enablePreparedTextAccessibilityCharacterLocations: Getter<boolean>,
   enablePreparedTextLayout: Getter<boolean>,
@@ -463,6 +464,10 @@ export const enableNetworkImageResizingAndroid: Getter<boolean> = createNativeFl
  * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
  */
 export const enablePercentHeightAgainstDefiniteOwnerInStrictMode: Getter<boolean> = createNativeFlagGetter('enablePercentHeightAgainstDefiniteOwnerInStrictMode', false);
+/**
+ * Lays out Android text with a single plain style without style spans, with the style on the paint instead. Needs enablePreparedTextLayout.
+ */
+export const enablePlainTextLayoutAndroid: Getter<boolean> = createNativeFlagGetter('enablePlainTextLayoutAndroid', false);
 /**
  * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
  */

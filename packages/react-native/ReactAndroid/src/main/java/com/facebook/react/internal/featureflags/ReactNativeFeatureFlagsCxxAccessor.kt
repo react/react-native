@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f53bba8d300a31a45a98672d19ee0af0>>
+ * @generated SignedSource<<4d77a458eff9327bfb87ffdcb3504e23>>
  */
 
 /**
@@ -75,6 +75,7 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableNativeCSSParsingCache: Boolean? = null
   private var enableNetworkImageResizingAndroidCache: Boolean? = null
   private var enablePercentHeightAgainstDefiniteOwnerInStrictModeCache: Boolean? = null
+  private var enablePlainTextLayoutAndroidCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
   private var enablePreparedTextAccessibilityCharacterLocationsCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
@@ -625,6 +626,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enablePercentHeightAgainstDefiniteOwnerInStrictMode()
       enablePercentHeightAgainstDefiniteOwnerInStrictModeCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePlainTextLayoutAndroid(): Boolean {
+    var cached = enablePlainTextLayoutAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enablePlainTextLayoutAndroid()
+      enablePlainTextLayoutAndroidCache = cached
     }
     return cached
   }

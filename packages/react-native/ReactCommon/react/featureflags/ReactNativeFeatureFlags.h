@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<7e7c2abbc9b158a8d64ff921a4e9bfb2>>
  */
 
 /**
@@ -315,6 +315,11 @@ class ReactNativeFeatureFlags {
    * Resolves percentage heights only against a definite owner height under strict layout conformance. When disabled, Yoga can resolve them against the available height of an indefinite owner.
    */
   RN_EXPORT static bool enablePercentHeightAgainstDefiniteOwnerInStrictMode();
+
+  /**
+   * Lays out Android text with a single plain style without style spans, with the style on the paint instead. Needs enablePreparedTextLayout.
+   */
+  RN_EXPORT static bool enablePlainTextLayoutAndroid();
 
   /**
    * When enabled together with `enableAccumulatedUpdatesInRawPropsAndroid`, the Insert of a preallocated view only sends the difference between the props the view was preallocated with and the inserted props, instead of sending all props again on every Insert.
