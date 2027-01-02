@@ -1232,7 +1232,10 @@ void FabricMountingManager::destroyUnmountedShadowNode(
 
 void FabricMountingManager::maybePreallocateShadowNode(
     const ShadowNode& shadowNode) {
-  if (!shadowNode.getTraits().check(ShadowNodeTraits::Trait::FormsView)) {
+  // The differ never mounts a ForceFlattenView node (`display: 'contents'`), so
+  // no Delete would ever destroy its view.
+  if (!shadowNode.getTraits().check(ShadowNodeTraits::Trait::FormsView) ||
+      shadowNode.getTraits().check(ShadowNodeTraits::Trait::ForceFlattenView)) {
     return;
   }
 

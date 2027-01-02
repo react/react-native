@@ -221,6 +221,20 @@ void FabricMountingManagerTestHelper::queuePreallocation(
   queuedShadowNodes_[tag] = std::move(shadowNode);
 }
 
+void FabricMountingManagerTestHelper::queueDisplayContentsPreallocation(
+    jint surfaceId,
+    jint tag) {
+  auto props = std::make_shared<ViewProps>();
+  props->collapsable = false;
+  props->yogaStyle.setDisplay(yoga::Display::Contents);
+  auto shadowNode = viewComponentDescriptor_->createShadowNode(
+      {.props = props},
+      viewComponentDescriptor_->createFamily(
+          {.tag = tag, .surfaceId = surfaceId, .instanceHandle = nullptr}));
+  mountingManager_->maybePreallocateShadowNode(*shadowNode);
+  queuedShadowNodes_[tag] = std::move(shadowNode);
+}
+
 void FabricMountingManagerTestHelper::drainPreallocationQueue() {
   mountingManager_->drainPreallocateViewsQueue();
 }
@@ -554,6 +568,9 @@ void FabricMountingManagerTestHelper::registerNatives() {
       makeNativeMethod(
           "queuePreallocation",
           FabricMountingManagerTestHelper::queuePreallocation),
+      makeNativeMethod(
+          "queueDisplayContentsPreallocation",
+          FabricMountingManagerTestHelper::queueDisplayContentsPreallocation),
       makeNativeMethod(
           "drainPreallocationQueue",
           FabricMountingManagerTestHelper::drainPreallocationQueue),

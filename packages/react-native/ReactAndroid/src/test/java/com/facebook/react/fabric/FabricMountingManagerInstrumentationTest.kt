@@ -542,6 +542,21 @@ class FabricMountingManagerInstrumentationTest {
     assertThat(helper.isTagAllocated(surfaceId, 42)).isTrue()
   }
 
+  /**
+   * The differ never mounts a view with `display: 'contents'`, so no Delete would ever destroy a
+   * preallocated one.
+   */
+  @Test
+  fun native_drainPreallocationQueue_skipsDisplayContentsView() {
+    val helper = createTestHelper()
+    helper.startSurface(surfaceId)
+    helper.queueDisplayContentsPreallocation(surfaceId, 42)
+
+    helper.drainPreallocationQueue()
+
+    assertThat(helper.isTagAllocated(surfaceId, 42)).isFalse()
+  }
+
   /** Without the pull model, a committed family does not destroy its view. */
   @Test
   fun native_destroyCommittedView_keepsPreallocatedView() {

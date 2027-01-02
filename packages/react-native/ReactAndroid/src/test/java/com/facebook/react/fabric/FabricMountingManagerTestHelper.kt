@@ -37,6 +37,8 @@ private constructor(fabricUIManager: FabricUIManager) : HybridClassBase() {
 
   external fun queuePreallocation(surfaceId: Int, tag: Int)
 
+  external fun queueDisplayContentsPreallocation(surfaceId: Int, tag: Int)
+
   external fun drainPreallocationQueue()
 
   external fun executeCreateMutation(surfaceId: Int, tag: Int)
