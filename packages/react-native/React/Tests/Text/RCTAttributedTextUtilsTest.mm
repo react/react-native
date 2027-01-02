@@ -515,4 +515,21 @@ static NSDictionary<NSNumber *, NSNumber *> *FontVariationsFromSettings(std::opt
   XCTAssertTrue([result.string hasSuffix:@"World"]);
 }
 
+- (void)testCapitalizeTextTransform
+{
+  NSDictionary<NSString *, NSString *> *expectedByInput = @{
+    @"" : @"",
+    @"hello wORLD" : @"Hello World",
+    @" two  spaces " : @" Two  Spaces ",
+    @"2ND place 3d" : @"2nd Place 3d",
+    @"\u0662ND" : @"\u0662nd",
+    @"-5C \u00e9COLE" : @"-5C \u00c9cole",
+    @"\U0001F600 smile" : @"\U0001F600 Smile",
+  };
+
+  [expectedByInput enumerateKeysAndObjectsUsingBlock:^(NSString *input, NSString *expected, BOOL *stop) {
+    XCTAssertEqualObjects(RCTNSStringFromStringApplyingTextTransform(input, TextTransform::Capitalize), expected);
+  }];
+}
+
 @end

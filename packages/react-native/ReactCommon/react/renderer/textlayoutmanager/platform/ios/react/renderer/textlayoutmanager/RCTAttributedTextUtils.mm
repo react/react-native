@@ -489,10 +489,10 @@ static NSString *capitalizeText(NSString *text)
 {
   NSArray *words = [text componentsSeparatedByString:@" "];
   NSMutableArray *newWords = [NSMutableArray new];
-  NSNumberFormatter *num = [NSNumberFormatter new];
+  NSCharacterSet *decimalDigits = [NSCharacterSet decimalDigitCharacterSet];
   for (NSString *item in words) {
     NSString *word;
-    if ([item length] > 0 && [num numberFromString:[item substringWithRange:NSMakeRange(0, 1)]] == nil) {
+    if ([item length] > 0 && ![decimalDigits characterIsMember:[item characterAtIndex:0]]) {
       word = [item capitalizedString];
     } else {
       word = [item lowercaseString];
