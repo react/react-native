@@ -46,6 +46,13 @@ typedef NS_ENUM(NSInteger, RCTImageLoaderPriority) { RCTImageLoaderPriorityImmed
 @property (nonatomic, assign) NSUInteger maxConcurrentLoadingTasks;
 
 /**
+ * The number of extra loading tasks, on top of maxConcurrentLoadingTasks, that
+ * only local files can use. This keeps images that are already on the device
+ * from waiting behind slow downloads. Defaults to 1.
+ */
+@property (nonatomic, assign) NSUInteger reservedLocalLoadingTasks;
+
+/**
  * The maximum number of concurrent image decoding tasks. Decoding large
  * images can be especially CPU and memory intensive, so if your are decoding a
  * lot of large images in your app, you may wish to adjust this value.
