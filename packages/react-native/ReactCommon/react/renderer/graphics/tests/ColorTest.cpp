@@ -6,8 +6,10 @@
  */
 
 #include <react/renderer/graphics/Color.h>
+#include <react/renderer/graphics/PlatformColorParserShared.h>
 
 #include <gtest/gtest.h>
+#include <type_traits>
 
 TEST(ColorTest, testColorConversion) {
   using namespace facebook::react;
@@ -51,3 +53,62 @@ TEST(ColorTest, testTransparentColorIsDistinctFromUndefined) {
   EXPECT_NE(undefinedColor, transparentColor);
 }
 #endif
+
+namespace {
+using namespace facebook::react;
+
+// A host's color parser, written against the stock types and the
+// fromRawValueShared hook only.
+SharedColor parseAccentColor(
+    const ContextContainer& contextContainer,
+    int32_t surfaceId,
+    const RawValue& value) {
+  auto items = (std::unordered_map<std::string, RawValue>)value;
+  if ((std::vector<std::string>)items.at("semantic") ==
+      std::vector<std::string>{"accent"}) {
+    return colorFromRGBA(0, 122, 255, 255);
+  }
+  if (items.contains("fallback")) {
+    SharedColor fallback;
+    fromRawValueShared(
+        contextContainer,
+        surfaceId,
+        items.at("fallback"),
+        fallback,
+        parseAccentColor);
+    return fallback;
+  }
+  return clearColor();
+}
+} // namespace
+
+TEST(ColorTest, testPlatformColorParserHook) {
+  static_assert(
+      std::is_same_v<decltype(&parsePlatformColor), parsePlatformColorFn>);
+
+  ContextContainer contextContainer;
+  auto unset = colorFromRGBA(1, 2, 3, 4);
+  auto parse = [&](const folly::dynamic& value) {
+    SharedColor result = unset;
+    fromRawValueShared(
+        contextContainer, 0, RawValue{value}, result, parseAccentColor);
+    return result;
+  };
+  auto semantic = [](const char* name) {
+    return folly::dynamic::object("semantic", folly::dynamic::array(name));
+  };
+
+  EXPECT_EQ(parse(semantic("accent")), colorFromRGBA(0, 122, 255, 255));
+  EXPECT_EQ(
+      parse(semantic("unknown")("fallback", 0xFFFF0000)),
+      colorFromRGBA(255, 0, 0, 255));
+  EXPECT_EQ(parse(semantic("unknown")), clearColor());
+
+  // fromRawValue hands what it can't parse to this platform's parser.
+  SharedColor result = unset;
+  fromRawValue(contextContainer, 0, RawValue{semantic("unknown")}, result);
+  EXPECT_NE(result, unset);
+  EXPECT_EQ(
+      result,
+      parsePlatformColor(contextContainer, 0, RawValue{semantic("unknown")}));
+}
