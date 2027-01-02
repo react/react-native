@@ -47,6 +47,7 @@ using namespace facebook::react;
   // However, when recycling, we are keeping around the old _props. The flag is used to force the application
   // of the current props to the newly created UIRefreshControl the first time that updateProps is called.
   BOOL _recycled;
+  BOOL _movedToWindow;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -175,6 +176,11 @@ using namespace facebook::react;
   // Attempts to begin refreshing before the initial layout are ignored by _refreshControl. So if the control is
   // refreshing when mounted, we need to call beginRefreshing in layoutSubviews or it won't work.
   if (self.window) {
+    if (_movedToWindow) {
+      _movedToWindow = NO;
+      [self _restartSpinnerIfRefreshing];
+    }
+
     const auto &concreteProps = static_cast<const PullToRefreshViewProps &>(*_props);
 
     if (concreteProps.refreshing) {
@@ -190,6 +196,15 @@ using namespace facebook::react;
     [self _attach];
   } else {
     [self _detach];
+  }
+}
+
+- (void)didMoveToWindow
+{
+  [super didMoveToWindow];
+  if (self.window) {
+    _movedToWindow = YES;
+    [self setNeedsLayout];
   }
 }
 
@@ -227,9 +242,32 @@ using namespace facebook::react;
   _scrollViewComponentView = nil;
 }
 
+// Leaving the window removes the spinner's animations, and UIRefreshControl doesn't add them back when it returns, for
+// example after switching tabs or popping a screen. Only ending and beginning the refresh again restarts them.
+- (void)_restartSpinnerIfRefreshing
+{
+  if (!_scrollViewComponentView || !_refreshControl.isRefreshing) {
+    return;
+  }
+
+  UIScrollView *scrollView = _scrollViewComponentView.scrollView;
+  CGPoint contentOffset = scrollView.contentOffset;
+  BOOL animationsEnabled = UIView.areAnimationsEnabled;
+  [UIView setAnimationsEnabled:NO];
+  [_refreshControl endRefreshing];
+  // The spinner stays still if this runs with animations disabled
+  [UIView setAnimationsEnabled:YES];
+  [_refreshControl beginRefreshing];
+  [UIView setAnimationsEnabled:NO];
+  [scrollView setContentOffset:contentOffset];
+  [UIView setAnimationsEnabled:animationsEnabled];
+}
+
 - (void)beginRefreshingProgrammatically
 {
-  if (!_scrollViewComponentView) {
+  // UIRefreshControl ignores beginRefreshing while offscreen, so adjusting the content offset would leave a gap that
+  // endRefreshing never removes. layoutSubviews begins the refresh once the view is in a window.
+  if (!_scrollViewComponentView || !self.window) {
     return;
   }
 
