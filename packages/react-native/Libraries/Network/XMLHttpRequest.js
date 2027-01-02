@@ -26,11 +26,11 @@ import EventTarget from '../../src/private/webapis/dom/events/EventTarget';
 import {dispatchTrustedEvent} from '../../src/private/webapis/dom/events/internals/EventTargetInternals';
 import setWebInterfaceToStringTag from '../../src/private/webapis/webidl/setWebInterfaceToStringTag';
 import ProgressEvent from '../../src/private/webapis/xhr/events/ProgressEvent';
+import base64ToArrayBuffer from '../Utilities/base64ToArrayBuffer';
 import {type EventSubscription} from '../vendor/emitter/EventEmitter';
 
 const BlobManager = require('../Blob/BlobManager').default;
 const RCTNetworking = require('./RCTNetworking').default;
-const base64 = require('base64-js');
 const invariant = require('invariant');
 
 const DEBUG_NETWORK_SEND_DELAY: number = 0; // Set to a number of milliseconds when debugging
@@ -302,7 +302,7 @@ class XMLHttpRequest extends EventTarget {
         break;
 
       case 'arraybuffer':
-        this._cachedResponse = base64.toByteArray(this._response).buffer;
+        this._cachedResponse = base64ToArrayBuffer(this._response);
         break;
 
       case 'blob':

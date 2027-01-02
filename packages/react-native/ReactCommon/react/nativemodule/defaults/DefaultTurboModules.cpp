@@ -17,6 +17,7 @@
 #include <react/nativemodule/viewtransition/NativeViewTransition.h>
 #include <react/nativemodule/webperformance/NativePerformance.h>
 #include <react/renderer/animated/AnimatedModule.h>
+#include "NativeBase64.h"
 
 #ifdef REACT_NATIVE_DEBUGGER_ENABLED_DEVONLY
 #include <react/nativemodule/devtoolsruntimesettings/DevToolsRuntimeSettingsModule.h>
@@ -29,6 +30,10 @@ namespace facebook::react {
     const std::shared_ptr<CallInvoker>& jsInvoker) {
   if (name == NativeReactNativeFeatureFlags::kModuleName) {
     return std::make_shared<NativeReactNativeFeatureFlags>(jsInvoker);
+  }
+
+  if (name == NativeBase64::kModuleName) {
+    return std::make_shared<NativeBase64>(jsInvoker);
   }
 
   if (name == NativeMicrotasks::kModuleName) {
