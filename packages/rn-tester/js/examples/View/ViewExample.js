@@ -12,9 +12,10 @@
 
 import type {RNTesterModule} from '../../types/RNTesterTypes';
 
+import RNTesterButton from '../../components/RNTesterButton';
 import RNTesterText from '../../components/RNTesterText';
 import * as React from 'react';
-import {useState} from 'react';
+import {useLayoutEffect, useState} from 'react';
 import {
   Platform,
   PlatformColor,
@@ -825,6 +826,40 @@ function FocusBlurExample(): React.Node {
   );
 }
 
+/**
+ * A View whose only style is its opacity has no native view without it. The
+ * layout effect shows the queued opacities in one commit each, all in the same
+ * task, so that Android mounts them together.
+ */
+function FlatteningInOneUpdateExample(): React.Node {
+  const [opacities, setOpacities] = useState<ReadonlyArray<?number>>([0.5]);
+  const [label, setLabel] = useState('Old label');
+  const opacity = opacities[0];
+
+  useLayoutEffect(() => {
+    if (opacities.length > 1) {
+      setOpacities(opacities.slice(1));
+    }
+  }, [opacities]);
+
+  return (
+    <View>
+      <View style={opacity == null ? null : {opacity}}>
+        <RNTesterText key={label}>{label}</RNTesterText>
+      </View>
+      <RNTesterButton onPress={() => setOpacities([0, null, 0.5])}>
+        Flatten and unflatten
+      </RNTesterButton>
+      <RNTesterButton onPress={() => setOpacities([null])}>
+        Flatten
+      </RNTesterButton>
+      <RNTesterButton onPress={() => setLabel('New label')}>
+        Replace label
+      </RNTesterButton>
+    </View>
+  );
+}
+
 export default {
   title: 'View',
   documentationURL: 'https://reactnative.dev/docs/view',
@@ -1493,6 +1528,13 @@ export default {
       title: 'Focus/Blur',
       name: 'focus-blur',
       render: FocusBlurExample,
+    },
+    {
+      title: 'Flattening in one update',
+      name: 'flattening-in-one-update',
+      description:
+        'The label stays visible after each button, and the new label replaces the old one.',
+      render: FlatteningInOneUpdateExample,
     },
   ],
 } as RNTesterModule;
