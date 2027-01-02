@@ -170,6 +170,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
   private val onScrollDispatchHelper = OnScrollDispatchHelper()
   private val scroller: OverScroller? = getOverScrollerFromParent()
   private val velocityHelper = VelocityHelper()
+  private val stableTouchCoordinatesHelper = StableTouchCoordinatesHelper(this)
   private val tempRect = Rect()
   private val defaultFlingAnimator: ValueAnimator = ObjectAnimator.ofInt(this, "scrollY", 0, 0)
 
@@ -575,7 +576,9 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     if (!PointerEvents.canChildrenBeTouchTarget(pointerEvents)) return true
 
     try {
-      if (super.onInterceptTouchEvent(ev)) {
+      if (
+          stableTouchCoordinatesHelper.withStableCoordinates(ev) { super.onInterceptTouchEvent(it) }
+      ) {
         handleInterceptedTouchEvent(ev)
         return true
       }
@@ -601,7 +604,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     if (!scrollEnabled) return false
     if (!PointerEvents.canBeTouchTarget(pointerEvents)) return false
 
-    velocityHelper.calculateVelocity(ev)
+    stableTouchCoordinatesHelper.withStableCoordinates(ev) { velocityHelper.calculateVelocity(it) }
     val action = ev.actionMasked
     if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && dragging) {
       ReactScrollViewHelper.updateFabricScrollState(this)
@@ -620,7 +623,7 @@ constructor(context: Context, private val fpsListener: FpsListener? = null) :
     }
 
     return try {
-      super.onTouchEvent(ev)
+      stableTouchCoordinatesHelper.withStableCoordinates(ev) { super.onTouchEvent(it) }
     } catch (e: IllegalArgumentException) {
       FLog.w(ReactConstants.TAG, "Error handling touch event.", e)
       false
