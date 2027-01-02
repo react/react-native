@@ -16,9 +16,9 @@ import type {ViewProps} from '../../../../Libraries/Components/View/ViewPropType
  * that render a native component directly instead of a `View`: without it,
  * the native side drops these props.
  */
-export default function resolveAriaProps<T extends {...ViewProps, ...}>(
-  props: T,
-): T {
+export default function resolveAriaProps<
+  T extends Readonly<{...ViewProps, ...}>,
+>(props: T): T {
   const {
     'aria-busy': ariaBusy,
     'aria-checked': ariaChecked,
