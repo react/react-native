@@ -54,3 +54,40 @@ test('native component mocks work with a partial react-native mock', () => {
     }).not.toThrow();
   });
 });
+
+describe('performance.now', () => {
+  beforeEach(() => {
+    // The repository enables fake timers globally, which replace
+    // `global.performance`. Restore the object that the preset defines.
+    jest.useRealTimers();
+  });
+
+  afterEach(() => {
+    jest.useFakeTimers();
+  });
+
+  test('is not a mock, so calls to it are not retained', () => {
+    expect(jest.isMockFunction(performance.now)).toBe(false);
+  });
+
+  test('returns the current time', () => {
+    const before = Date.now();
+    const now = performance.now();
+    const after = Date.now();
+
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(after);
+  });
+
+  test('can be mocked with jest.spyOn', () => {
+    const spy = jest.spyOn(performance, 'now').mockReturnValue(42);
+
+    try {
+      expect(performance.now()).toBe(42);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(jest.isMockFunction(performance.now)).toBe(false);
+  });
+});
