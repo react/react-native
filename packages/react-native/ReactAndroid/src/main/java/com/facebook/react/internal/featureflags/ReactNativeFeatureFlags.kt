@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<f97bc18129f6d13787f8b09f7112deea>>
  */
 
 /**
@@ -209,6 +209,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableIOSCompressedTextFrameAdjustment(): Boolean = accessor.enableIOSCompressedTextFrameAdjustment()
+
+  /**
+   * Draws plain iOS Fabric paragraphs directly on the paragraph view without allocating a separate child text view.
+   */
+  @JvmStatic
+  public fun enableIOSParagraphViewFlattening(): Boolean = accessor.enableIOSParagraphViewFlattening()
 
   /**
    * Applies base offset for each line of text separately on iOS.
