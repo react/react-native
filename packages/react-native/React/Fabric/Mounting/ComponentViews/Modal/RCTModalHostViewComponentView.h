@@ -14,7 +14,8 @@
 
 /**
  * Subclasses may override this method and present the modal on different view controller.
- * Default implementation presents the modal on `[self reactViewController]`.
+ * Default implementation presents the modal on the top-most presented view controller that is not
+ * another React Native modal, starting from `[self reactViewController]`.
  */
 - (void)presentViewController:(UIViewController *)modalViewController
                      animated:(BOOL)animated

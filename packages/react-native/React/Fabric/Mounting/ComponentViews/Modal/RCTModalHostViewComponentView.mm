@@ -118,6 +118,7 @@ static ModalHostViewEventEmitter::OnOrientationChange onOrientationChangeStruct(
 @property (nonatomic, weak) UIView *accessibilityFocusedView;
 
 - (void)ensurePresentedOnlyIfNeeded;
+- (void)scheduleRetryAfterRefusedPresentationFromController:(UIViewController *)controller;
 
 @end
 
@@ -134,6 +135,31 @@ static UIViewController *RCTPresentationContextViewController(UIViewController *
     current = current.parentViewController;
   }
   return current;
+}
+
+// Walks the presented chain to the top-most controller. Controllers that are being dismissed are
+// skipped because UIKit will not present from them.
+static UIViewController *RCTTopmostPresentedViewController(UIViewController *controller)
+{
+  UIViewController *presented = controller.presentedViewController;
+  while (presented != nil && !presented.isBeingDismissed) {
+    controller = presented;
+    presented = controller.presentedViewController;
+  }
+  return controller;
+}
+
+// Default presentation walks past native sheets and screens but stops below another React Native
+// modal. Overlapping React Native modals are owned by serializeModalPresentationIOS.
+static UIViewController *RCTTopmostPresentableViewController(UIViewController *controller)
+{
+  UIViewController *presented = controller.presentedViewController;
+  while (presented != nil && !presented.isBeingDismissed &&
+         ![presented isKindOfClass:[RCTFabricModalHostViewController class]]) {
+    controller = presented;
+    presented = controller.presentedViewController;
+  }
+  return controller;
 }
 
 static NSMapTable<UIViewController *, NSPointerArray *> *RCTPendingModalsByController(void)
@@ -200,6 +226,9 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
   BOOL _shouldPresent;
   BOOL _isPresented;
   BOOL _modalInPresentation;
+  BOOL _refusalRetryPending;
+  BOOL _isAutomaticRetry;
+  NSInteger _automaticPresentationRetries;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -230,8 +259,72 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
                      animated:(BOOL)animated
                    completion:(void (^)(void))completion
 {
-  UIViewController *controller = [self reactViewController];
+  // The controller we react to may already be presenting a native sheet or screen, so present from
+  // the top of that chain instead of being refused by UIKit. Another React Native modal is left
+  // alone so a sibling is not stacked underneath it.
+  UIViewController *controller = RCTTopmostPresentableViewController([self reactViewController]);
   [controller presentViewController:modalViewController animated:animated completion:completion];
+  BOOL didPresent =
+      modalViewController.presentingViewController != nil || controller.presentedViewController == modalViewController;
+  if (!didPresent || modalViewController.isBeingDismissed) {
+    // UIKit silently refuses the presentation and never calls the completion. Reset so a later
+    // attempt can present instead of treating the modal as already on screen.
+    _isPresented = NO;
+    _presentingViewController = nil;
+    [self restoreAccessibilityFocusedView];
+    [self scheduleRetryAfterRefusedPresentationFromController:controller];
+  } else {
+    _automaticPresentationRetries = 0;
+  }
+}
+
+- (void)scheduleRetryAfterRefusedPresentationFromController:(UIViewController *)controller
+{
+  static const NSInteger maxRetries = 3;
+  if (_refusalRetryPending || _automaticPresentationRetries >= maxRetries) {
+    return;
+  }
+
+  UIViewController *presented = controller.presentedViewController;
+  id<UIViewControllerTransitionCoordinator> coordinator =
+      presented.transitionCoordinator ?: controller.transitionCoordinator;
+  BOOL midTransition = controller.isBeingPresented || controller.isBeingDismissed || presented.isBeingPresented ||
+      presented.isBeingDismissed || coordinator != nil;
+  if (!midTransition) {
+    return;
+  }
+
+  // Without a coordinator, retry once on the next main queue turn. If that is refused as well,
+  // wait for another UIKit event instead of scheduling retries forever.
+  BOOL useCoordinator = coordinator != nil;
+  if (!useCoordinator && _automaticPresentationRetries > 0) {
+    return;
+  }
+
+  _refusalRetryPending = YES;
+  _automaticPresentationRetries++;
+  __weak RCTModalHostViewComponentView *weakSelf = self;
+  void (^retry)(void) = ^{
+    dispatch_async(dispatch_get_main_queue(), ^{
+      RCTModalHostViewComponentView *strongSelf = weakSelf;
+      if (!strongSelf) {
+        return;
+      }
+      strongSelf->_refusalRetryPending = NO;
+      strongSelf->_isAutomaticRetry = YES;
+      [strongSelf ensurePresentedOnlyIfNeeded];
+      strongSelf->_isAutomaticRetry = NO;
+    });
+  };
+
+  if (useCoordinator &&
+      [coordinator animateAlongsideTransition:nil
+                                   completion:^(id<UIViewControllerTransitionCoordinatorContext> _ctx) {
+                                     retry();
+                                   }]) {
+    return;
+  }
+  retry();
 }
 
 - (void)dismissViewController:(UIViewController *)modalViewController
@@ -249,26 +342,66 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
 
 - (void)ensurePresentedOnlyIfNeeded
 {
+  if (!_isAutomaticRetry) {
+    _automaticPresentationRetries = 0;
+  }
   BOOL serialize = ReactNativeFeatureFlags::serializeModalPresentationIOS();
   BOOL shouldBePresented = !_isPresented && _shouldPresent && self.window;
   if (shouldBePresented) {
     UIViewController *contextController = nil;
+    UIViewController *presentingController = nil;
     if (serialize) {
       UIViewController *controller = [self reactViewController];
       contextController = RCTPresentationContextViewController(controller);
+      UIViewController *topController = RCTTopmostPresentedViewController(controller);
+      presentingController = topController ?: contextController;
+
+      // Native sheets and screens can sit below or above a React Native modal in the presented
+      // chain. Find the first React Native modal in it so overlapping modals still queue behind
+      // the active one wherever it sits.
+      UIViewController *blockingController = topController.presentedViewController;
+      RCTFabricModalHostViewController *activeModal = nil;
+      UIViewController *activeModalPresenter = nil;
+      UIViewController *previousController = controller;
+      UIViewController *presentedController = controller.presentedViewController;
+      while (presentedController != nil && presentedController != blockingController) {
+        if ([presentedController isKindOfClass:[RCTFabricModalHostViewController class]]) {
+          activeModal = (RCTFabricModalHostViewController *)presentedController;
+          activeModalPresenter = previousController;
+          break;
+        }
+        previousController = presentedController;
+        presentedController = presentedController.presentedViewController;
+      }
+
       UIViewController *existing = controller.presentedViewController ?: contextController.presentedViewController;
       BOOL transitioning = self.viewController.isBeingDismissed || contextController.isBeingDismissed ||
           contextController.isBeingPresented || contextController.transitionCoordinator != nil ||
-          existing.isBeingDismissed || existing.isBeingPresented || existing.transitionCoordinator != nil;
-      BOOL existingIsRNModal = [existing isKindOfClass:[RCTFabricModalHostViewController class]];
+          existing.isBeingDismissed || existing.isBeingPresented || existing.transitionCoordinator != nil ||
+          topController.isBeingDismissed || topController.isBeingPresented ||
+          topController.transitionCoordinator != nil || blockingController.isBeingDismissed ||
+          blockingController.isBeingPresented || blockingController.transitionCoordinator != nil ||
+          activeModal.isBeingDismissed || activeModal.isBeingPresented || activeModal.transitionCoordinator != nil;
 
-      if (!controller || transitioning || existingIsRNModal) {
-        if (contextController) {
-          RCTEnqueuePendingModal(contextController, self);
+      if (!controller || transitioning || activeModal) {
+        // Queue on the controller that owns the active modal, or on the controller a presentation
+        // would currently be forwarded to, so dismissal of the blocker drains this queue.
+        UIViewController *queueController = nil;
+        if (activeModal) {
+          queueController = activeModal.presentingViewController ?: activeModalPresenter;
+        } else if (blockingController.presentingViewController) {
+          queueController = blockingController.presentingViewController;
+        } else {
+          queueController = RCTTopmostPresentedViewController(contextController) ?: topController ?: contextController;
+        }
+        if (queueController) {
+          RCTEnqueuePendingModal(queueController, self);
         }
         if (transitioning) {
-          id<UIViewControllerTransitionCoordinator> coordinator = existing.transitionCoordinator
-              ?: contextController.transitionCoordinator ?: self.viewController.transitionCoordinator;
+          id<UIViewControllerTransitionCoordinator> coordinator = blockingController.transitionCoordinator
+              ?: topController.transitionCoordinator ?: existing.transitionCoordinator
+              ?: activeModal.transitionCoordinator ?: contextController.transitionCoordinator
+              ?: self.viewController.transitionCoordinator;
           __weak RCTModalHostViewComponentView *weakSelf = self;
           void (^retry)(void) = ^{
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -295,7 +428,7 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
 #endif
 
     _isPresented = YES;
-    _presentingViewController = contextController;
+    _presentingViewController = presentingController;
     UIViewController *modalVC = self.viewController;
     [self presentViewController:modalVC
                        animated:_shouldAnimatePresentation
@@ -438,6 +571,9 @@ static void RCTDrainNextPendingModal(UIViewController *controller)
   _presentingViewController = nil;
   _isPresented = NO;
   _shouldPresent = NO;
+  _refusalRetryPending = NO;
+  _isAutomaticRetry = NO;
+  _automaticPresentationRetries = 0;
 }
 
 - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &)oldProps

@@ -14,6 +14,10 @@
 
 #if TARGET_OS_IOS
 
+@interface RCTModalHostViewComponentView (RCTTesting)
+- (RCTFabricModalHostViewController *)viewController;
+@end
+
 using facebook::react::ModalHostViewAnimationType;
 using facebook::react::ModalHostViewProps;
 using facebook::react::ReactNativeFeatureFlags;
@@ -138,6 +142,10 @@ class RCTSerializeModalFeatureFlagsProvider : public ReactNativeFeatureFlagsDefa
 @property (nonatomic, strong, nullable) UIViewController *trackedPresentedViewController;
 @property (nonatomic, copy, nullable) void (^pendingDismissCompletion)(void);
 @property (nonatomic, assign) BOOL deferDismissCompletion;
+@property (nonatomic, assign) BOOL refusesPresentation;
+@property (nonatomic, assign) BOOL fakeBeingDismissed;
+@property (nonatomic, assign) NSInteger presentCallCount;
+@property (nonatomic, strong, nullable) id fakeTransitionCoordinator;
 @end
 
 @implementation RCTFakePresentingViewController
@@ -145,6 +153,48 @@ class RCTSerializeModalFeatureFlagsProvider : public ReactNativeFeatureFlagsDefa
 - (UIViewController *)presentedViewController
 {
   return _trackedPresentedViewController;
+}
+
+- (BOOL)isBeingDismissed
+{
+  return _fakeBeingDismissed || [super isBeingDismissed];
+}
+
+- (id<UIViewControllerTransitionCoordinator>)transitionCoordinator
+{
+  return self.fakeTransitionCoordinator ?: [super transitionCoordinator];
+}
+
+// Mirrors UIKit: a refused presentation changes no state and never calls the completion.
+- (void)presentViewController:(UIViewController *)viewControllerToPresent
+                     animated:(BOOL)flag
+                   completion:(void (^)(void))completion
+{
+  self.presentCallCount++;
+  if (self.refusesPresentation || self.trackedPresentedViewController != nil) {
+    return;
+  }
+  self.trackedPresentedViewController = viewControllerToPresent;
+  if (completion) {
+    completion();
+  }
+}
+
+@end
+
+@interface RCTFakeTransitionCoordinator : NSObject
+@property (nonatomic, copy, nullable) void (^completion)(id<UIViewControllerTransitionCoordinatorContext>);
+@property (nonatomic, assign) NSInteger animateCallCount;
+@end
+
+@implementation RCTFakeTransitionCoordinator
+
+- (BOOL)animateAlongsideTransition:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))animation
+                        completion:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))completion
+{
+  self.animateCallCount++;
+  self.completion = completion;
+  return YES;
 }
 
 @end
@@ -195,6 +245,63 @@ class RCTSerializeModalFeatureFlagsProvider : public ReactNativeFeatureFlagsDefa
 }
 
 @end
+
+// Uses the real presentation walk and refusal handling, while a chain of fake controllers mirrors
+// UIKit's presentation state.
+@interface RCTWalkTestableModalHostViewComponentView : RCTModalHostViewComponentView
+@property (nonatomic, weak) UIViewController *fakeReactViewController;
+@property (nonatomic, assign) NSInteger dismissCallCount;
+@end
+
+@implementation RCTWalkTestableModalHostViewComponentView
+
+- (UIViewController *)reactViewController
+{
+  return self.fakeReactViewController;
+}
+
+- (void)dismissViewController:(UIViewController *)modalViewController
+                     animated:(BOOL)animated
+                   completion:(void (^)(void))completion
+{
+  self.dismissCallCount++;
+  RCTFakePresentingViewController *presenter = nil;
+  UIViewController *current = self.fakeReactViewController;
+  while ([current isKindOfClass:[RCTFakePresentingViewController class]]) {
+    RCTFakePresentingViewController *candidate = (RCTFakePresentingViewController *)current;
+    if (candidate.trackedPresentedViewController == modalViewController) {
+      presenter = candidate;
+      break;
+    }
+    current = candidate.trackedPresentedViewController;
+  }
+  void (^finish)(void) = ^{
+    if (presenter.trackedPresentedViewController == modalViewController) {
+      presenter.trackedPresentedViewController = nil;
+    }
+    if (completion) {
+      completion();
+    }
+  };
+  if (presenter.deferDismissCompletion) {
+    presenter.pendingDismissCompletion = finish;
+  } else {
+    finish();
+  }
+}
+
+@end
+
+static RCTWalkTestableModalHostViewComponentView *RCTMakeWalkTestableModal(
+    UIViewController *reactViewController,
+    UIView *hostView)
+{
+  RCTWalkTestableModalHostViewComponentView *modal =
+      [[RCTWalkTestableModalHostViewComponentView alloc] initWithFrame:CGRectZero];
+  modal.fakeReactViewController = reactViewController;
+  [hostView addSubview:modal];
+  return modal;
+}
 
 static void RCTPumpMainQueue(void)
 {
@@ -350,6 +457,240 @@ static void RCTUpdateModalVisible(RCTModalHostViewComponentView *modal, BOOL vis
 
   XCTAssertEqual(modalA.presentCallCount, 1);
   XCTAssertEqual(modalB.presentCallCount, 1);
+}
+
+@end
+
+@interface RCTModalHostViewPresenterTests : XCTestCase
+@end
+
+@implementation RCTModalHostViewPresenterTests
+
+- (void)setUp
+{
+  [super setUp];
+  ReactNativeFeatureFlags::dangerouslyReset();
+}
+
+- (void)tearDown
+{
+  ReactNativeFeatureFlags::dangerouslyReset();
+  [super tearDown];
+}
+
+- (void)testPresentsOnTopmostPresentedController
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *sheet = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *detail = [RCTFakePresentingViewController new];
+  root.trackedPresentedViewController = sheet;
+  sheet.trackedPresentedViewController = detail;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modal = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modal, YES);
+
+  XCTAssertEqual(root.presentCallCount, 0);
+  XCTAssertEqual(sheet.presentCallCount, 0);
+  XCTAssertEqual(detail.presentCallCount, 1);
+  XCTAssertEqual(detail.trackedPresentedViewController, modal.viewController);
+
+  RCTUpdateModalVisible(modal, NO);
+  XCTAssertEqual(modal.dismissCallCount, 1);
+  XCTAssertNil(detail.trackedPresentedViewController);
+}
+
+- (void)testSkipsPresentedControllerBeingDismissed
+{
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(false));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *sheet = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *dismissing = [RCTFakePresentingViewController new];
+  root.trackedPresentedViewController = sheet;
+  sheet.trackedPresentedViewController = dismissing;
+  dismissing.fakeBeingDismissed = YES;
+  // The sheet is still presenting the dismissing controller, so UIKit refuses the attempt.
+  sheet.refusesPresentation = YES;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modal = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modal, YES);
+
+  XCTAssertEqual(root.presentCallCount, 0);
+  XCTAssertEqual(sheet.presentCallCount, 1);
+  XCTAssertEqual(dismissing.presentCallCount, 0);
+  XCTAssertEqual(sheet.trackedPresentedViewController, dismissing);
+}
+
+- (void)testRetriesAfterRefusedPresentationWhenSerializationDisabled
+{
+  [self assertRetriesAfterRefusedPresentationWithSerialization:NO];
+}
+
+- (void)testRetriesAfterRefusedPresentationWhenSerializationEnabled
+{
+  [self assertRetriesAfterRefusedPresentationWithSerialization:YES];
+}
+
+- (void)assertRetriesAfterRefusedPresentationWithSerialization:(BOOL)serialize
+{
+  ReactNativeFeatureFlags::dangerouslyReset();
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(serialize));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  root.refusesPresentation = YES;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modal = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(root.presentCallCount, 1);
+  XCTAssertNil(root.trackedPresentedViewController);
+
+  root.refusesPresentation = NO;
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(root.presentCallCount, 2);
+  XCTAssertEqual(root.trackedPresentedViewController, modal.viewController);
+}
+
+- (void)testAutomaticallyRetriesRefusedPresentationAfterCoordinatorCompletes
+{
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(false));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  RCTFakeTransitionCoordinator *coordinator = [RCTFakeTransitionCoordinator new];
+  root.refusesPresentation = YES;
+  root.fakeBeingDismissed = YES;
+  root.fakeTransitionCoordinator = coordinator;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modal = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(root.presentCallCount, 1);
+  XCTAssertEqual(coordinator.animateCallCount, 1);
+
+  // Nothing retries until UIKit reports the transition finished.
+  RCTPumpMainQueue();
+  XCTAssertEqual(root.presentCallCount, 1);
+
+  root.refusesPresentation = NO;
+  root.fakeBeingDismissed = NO;
+  root.fakeTransitionCoordinator = nil;
+  XCTAssertNotNil(coordinator.completion);
+  coordinator.completion(nil);
+  RCTPumpMainQueue();
+
+  XCTAssertEqual(root.presentCallCount, 2);
+  XCTAssertEqual(root.trackedPresentedViewController, modal.viewController);
+}
+
+- (void)testAutomaticallyRetriesRefusedPresentationAfterDismissalWithoutCoordinator
+{
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(false));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *sheet = [RCTFakePresentingViewController new];
+  sheet.fakeBeingDismissed = YES;
+  root.trackedPresentedViewController = sheet;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modal = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(root.presentCallCount, 1);
+  XCTAssertEqual(root.trackedPresentedViewController, sheet);
+
+  // The sheet is dismissed without a coordinator; the one-shot retry presents on the root.
+  sheet.fakeBeingDismissed = NO;
+  root.trackedPresentedViewController = nil;
+  RCTPumpMainQueue();
+
+  XCTAssertEqual(root.presentCallCount, 2);
+  XCTAssertEqual(root.trackedPresentedViewController, modal.viewController);
+}
+
+- (void)testDoesNotLoopWhenRefusedPresentationStaysInTransition
+{
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(false));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *sheet = [RCTFakePresentingViewController new];
+  sheet.fakeBeingDismissed = YES;
+  root.trackedPresentedViewController = sheet;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modal = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modal, YES);
+  XCTAssertEqual(root.presentCallCount, 1);
+
+  // The single fallback retry is also refused because the fake transition never finishes.
+  RCTPumpMainQueue();
+  XCTAssertEqual(root.presentCallCount, 2);
+  RCTPumpMainQueue();
+  XCTAssertEqual(root.presentCallCount, 2);
+  XCTAssertEqual(root.trackedPresentedViewController, sheet);
+}
+
+- (void)testDoesNotStackSiblingOverReactNativeModalWhenSerializationDisabled
+{
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(false));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modalA = RCTMakeWalkTestableModal(root, root.view);
+  RCTWalkTestableModalHostViewComponentView *modalB = RCTMakeWalkTestableModal(root, root.view);
+  RCTUpdateModalVisible(modalA, YES);
+  XCTAssertEqual(root.presentCallCount, 1);
+  XCTAssertEqual(root.trackedPresentedViewController, modalA.viewController);
+
+  // With serialization off, B stops below A's React Native modal and UIKit refuses it on the root
+  // rather than stacking B on top of A.
+  RCTUpdateModalVisible(modalB, YES);
+  XCTAssertEqual(root.presentCallCount, 2);
+  XCTAssertEqual(root.trackedPresentedViewController, modalA.viewController);
+  XCTAssertNotEqual(root.trackedPresentedViewController, modalB.viewController);
+}
+
+- (void)testSerializesModalsPresentedOverForeignController
+{
+  ReactNativeFeatureFlags::override(std::make_unique<RCTSerializeModalFeatureFlagsProvider>(true));
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 480)];
+  RCTFakePresentingViewController *root = [RCTFakePresentingViewController new];
+  RCTFakePresentingViewController *sheet = [RCTFakePresentingViewController new];
+  root.trackedPresentedViewController = sheet;
+  [window addSubview:root.view];
+
+  RCTWalkTestableModalHostViewComponentView *modalA = RCTMakeWalkTestableModal(root, root.view);
+  RCTWalkTestableModalHostViewComponentView *modalB = RCTMakeWalkTestableModal(root, root.view);
+
+  // The sheet already presented by the root must not block the modal.
+  RCTUpdateModalVisible(modalA, YES);
+  XCTAssertEqual(root.presentCallCount, 0);
+  XCTAssertEqual(sheet.presentCallCount, 1);
+  XCTAssertEqual(sheet.trackedPresentedViewController, modalA.viewController);
+
+  // A sibling still waits for the active React Native modal, even though it was presented on the
+  // sheet rather than on the root.
+  RCTUpdateModalVisible(modalB, YES);
+  XCTAssertEqual(sheet.presentCallCount, 1);
+  XCTAssertEqual(root.presentCallCount, 0);
+
+  RCTUpdateModalVisible(modalA, NO);
+  XCTAssertEqual(modalA.dismissCallCount, 1);
+  XCTAssertEqual(sheet.presentCallCount, 1);
+  RCTPumpMainQueue();
+
+  XCTAssertEqual(sheet.presentCallCount, 2);
+  XCTAssertEqual(root.presentCallCount, 0);
+  XCTAssertEqual(sheet.trackedPresentedViewController, modalB.viewController);
 }
 
 @end
