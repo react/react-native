@@ -86,7 +86,7 @@ const EVENT_DEFINITION = `
   }> | null | undefined;
 
   boolean_array_required: boolean[];
-  boolean_array_optional_key?: boolean[];
+  boolean_array_optional_key?: ReadonlyArray<boolean>;
   boolean_array_optional_value: boolean[] | null | undefined;
   boolean_array_optional_both?: boolean[] | null | undefined;
 
@@ -111,7 +111,7 @@ const EVENT_DEFINITION = `
   int32_array_optional_both?: Int32[] | null | undefined;
 
   union_array_required: ('small' | 'large')[];
-  union_array_optional_key?: ('small' | 'large')[];
+  union_array_optional_key?: Array<'small' | 'large'>;
   union_array_optional_value: ('small' | 'large')[] | null | undefined;
   union_array_optional_both?: ('small' | 'large')[] | null | undefined;
 
@@ -132,7 +132,7 @@ const EVENT_DEFINITION = `
   }[] | null | undefined;
 
   int32_array_array_required: Int32[][];
-  int32_array_array_optional_key?: Int32[][];
+  int32_array_array_optional_key?: ReadonlyArray<ReadonlyArray<Int32>>;
   int32_array_array_optional_value: Int32[][] | null | undefined;
   int32_array_array_optional_both?: Int32[][] | null | undefined;
 `;
@@ -1073,11 +1073,11 @@ type NativeType = HostComponent<ModuleProps>;
    ): void;
    readonly arrayArgs: (
     viewRef: React.ComponentRef<NativeType>,
-    booleanArray: ReadOnlyArray<boolean>,
-    stringArray: ReadOnlyArray<string>,
-    floatArray: ReadOnlyArray<Float>,
-    intArray: ReadOnlyArray<Int32>,
-    doubleArray: ReadOnlyArray<Double>,
+    booleanArray: ReadonlyArray<boolean>,
+    stringArray: ReadonlyArray<string>,
+    floatArray: ReadonlyArray<Float>,
+    intArray: ReadonlyArray<Int32>,
+    doubleArray: ReadonlyArray<Double>,
   ) => void;
  }
 
@@ -1128,10 +1128,10 @@ export type ScrollTo = (
 ) => Void;
 export type AddOverlays = (
   viewRef: React.ComponentRef<NativeType>,
-  overlayColorsReadOnly: ReadOnlyArray<string>,
+  overlayColorsReadOnly: ReadonlyArray<string>,
   overlayColorsArray: Array<string>,
   overlayColorsArrayAnnotation: string[],
-  overlayLocations: ReadOnlyArray<Locations>,
+  overlayLocations: ReadonlyArray<Locations>,
 ) => Void;
 
 interface NativeCommands {
@@ -2195,11 +2195,11 @@ type NativeType = HostComponent<ModuleProps>;
    ): void;
    readonly arrayArgs: (
     viewRef: React.ComponentRef<NativeType>,
-    booleanArray: ReadOnlyArray<boolean>,
-    stringArray: ReadOnlyArray<string>,
-    floatArray: ReadOnlyArray<CodegenTypes.Float>,
-    intArray: ReadOnlyArray<CodegenTypes.Int32>,
-    doubleArray: ReadOnlyArray<CodegenTypes.Double>,
+    booleanArray: ReadonlyArray<boolean>,
+    stringArray: ReadonlyArray<string>,
+    floatArray: ReadonlyArray<CodegenTypes.Float>,
+    intArray: ReadonlyArray<CodegenTypes.Int32>,
+    doubleArray: ReadonlyArray<CodegenTypes.Double>,
   ) => void;
  }
 
@@ -2249,10 +2249,10 @@ export type ScrollTo = (
 ) => Void;
 export type AddOverlays = (
   viewRef: React.ComponentRef<NativeType>,
-  overlayColorsReadOnly: ReadOnlyArray<string>,
+  overlayColorsReadOnly: ReadonlyArray<string>,
   overlayColorsArray: Array<string>,
   overlayColorsArrayAnnotation: string[],
-  overlayLocations: ReadOnlyArray<Locations>,
+  overlayLocations: ReadonlyArray<Locations>,
 ) => Void;
 
 interface NativeCommands {
