@@ -110,6 +110,15 @@ export function computeWindowedRenderLimits(
     zoomScale: number,
     ...
   },
+  // When set, the overscan is split by scroll direction instead of half on each side: up to
+  // `leadViewports` ahead of `direction` and `trailViewports` behind it, together never more than
+  // the overscan windowSize allows. `direction` is 1 towards the end, -1 towards the start, and 0
+  // when unknown (then the lead is kept on both sides, within half of the overscan each).
+  directionalWindow?: ?{
+    direction: number,
+    leadViewports: number,
+    trailViewports: number,
+  },
 ): {
   first: number,
   last: number,
@@ -133,11 +142,33 @@ export function computeWindowedRenderLimits(
   const fillPreference =
     velocity > 1 ? 'after' : velocity < -1 ? 'before' : 'none';
 
-  const overscanBegin = Math.max(
+  let overscanBegin = Math.max(
     0,
     visibleBegin - (1 - leadFactor) * overscanLength,
   );
-  const overscanEnd = Math.max(0, visibleEnd + leadFactor * overscanLength);
+  let overscanEnd = Math.max(0, visibleEnd + leadFactor * overscanLength);
+  if (directionalWindow != null) {
+    const {direction, leadViewports, trailViewports} = directionalWindow;
+    let before;
+    let after;
+    if (direction === 0) {
+      // Direction unknown: the lead on both sides, within half of the overscan each.
+      before = after = Math.min(
+        overscanLength / 2,
+        leadViewports * visibleLength,
+      );
+    } else {
+      const lead = Math.min(overscanLength, leadViewports * visibleLength);
+      const trail = Math.min(
+        overscanLength - lead,
+        trailViewports * visibleLength,
+      );
+      before = direction > 0 ? trail : lead;
+      after = direction > 0 ? lead : trail;
+    }
+    overscanBegin = Math.max(0, visibleBegin - before);
+    overscanEnd = Math.max(0, visibleEnd + after);
+  }
 
   const lastItemOffset =
     listMetrics.getCellMetricsApprox(itemCount - 1, props).offset * zoomScale;

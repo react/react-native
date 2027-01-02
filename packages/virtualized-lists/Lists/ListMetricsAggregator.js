@@ -14,6 +14,11 @@ import type {LayoutRectangle} from 'react-native';
 import {keyExtractor as defaultKeyExtractor} from './VirtualizeUtils';
 import invariant from 'invariant';
 
+const GAP_ESTIMATE_MAX_SCAN = 32;
+// Beyond GAP_ESTIMATE_MAX_SCAN cells, the gap estimate checks cells with a stride that starts at
+// GAP_ESTIMATE_STRIDE and doubles.
+const GAP_ESTIMATE_STRIDE = 8;
+
 export type CellMetrics = {
   /**
    * Index of the item in the list
@@ -63,6 +68,14 @@ export default class ListMetricsAggregator {
   _highestMeasuredCellIndex = 0;
   _measuredCellsLength = 0;
   _measuredCellsCount = 0;
+  // Set by VirtualizedList when it uses the directional window and its estimated scroll range,
+  // which can leave gaps of unmeasured cells (see getCellMetricsApprox).
+  _gapEstimateEnabled: boolean = false;
+
+  setGapEstimateEnabled(enabled: boolean): void {
+    this._gapEstimateEnabled = enabled;
+  }
+
   _orientation: ListOrientation = {
     horizontal: false,
     rtl: false,
@@ -193,6 +206,44 @@ export default class ListMetricsAggregator {
             highestMeasuredCellFrame.offset +
             highestMeasuredCellFrame.length +
             this._averageCellLength * (index - highestMeasuredCellIndex - 1);
+        }
+      }
+
+      if (offset == null && this._gapEstimateEnabled) {
+        // Inside a gap of unmeasured cells (a fling outran rendering): estimate from a measured
+        // cell before this one, so that offsets stay monotonic across the gap. Cells close by are
+        // checked one by one, farther ones with a stride that doubles, so a long gap (or a miss
+        // after data was replaced) stays cheap while the estimate stays anchored to a measured
+        // cell, down to the first cell.
+        let i = index - 1;
+        let stride = GAP_ESTIMATE_STRIDE;
+        while (i >= 0) {
+          const hit = this.getCellMetrics(i, props);
+          if (hit != null) {
+            // A strided hit may land before the end of a run of measured cells. Anchor to the last
+            // measured cell of that run, so that neighbouring indices share the same anchor and
+            // offsets stay monotonic for rows of different heights.
+            let anchor: CellMetrics = hit;
+            let next = i + 1 < index ? this.getCellMetrics(i + 1, props) : null;
+            while (next != null) {
+              i++;
+              anchor = next;
+              next = i + 1 < index ? this.getCellMetrics(i + 1, props) : null;
+            }
+            offset =
+              anchor.offset +
+              anchor.length +
+              this._averageCellLength * (index - i - 1);
+            break;
+          }
+          if (index - i < GAP_ESTIMATE_MAX_SCAN) {
+            i--;
+          } else if (i > 0) {
+            i = Math.max(0, i - stride);
+            stride *= 2;
+          } else {
+            break;
+          }
         }
       }
 
