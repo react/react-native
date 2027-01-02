@@ -135,6 +135,12 @@ const val DEFAULT_DEV_SERVER_PORT = "8081"
 
 fun getPackageNameFromManifest(manifest: File): String? {
   val factory: DocumentBuilderFactory = DocumentBuilderFactory.newInstance()
+  factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+  factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+  factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+  factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+  factory.isXIncludeAware = false
+  factory.isExpandEntityReferences = false
   val builder: DocumentBuilder = factory.newDocumentBuilder()
 
   try {
