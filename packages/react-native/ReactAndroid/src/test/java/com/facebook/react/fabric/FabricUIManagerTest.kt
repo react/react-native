@@ -17,7 +17,9 @@ import com.facebook.react.fabric.events.EventEmitterWrapper
 import com.facebook.react.fabric.mounting.MountingManager
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.core.ReactChoreographer
+import com.facebook.react.uimanager.ViewManager
 import com.facebook.react.uimanager.ViewManagerRegistry
+import com.facebook.react.uimanager.ViewManagerResolver
 import com.facebook.react.uimanager.events.BatchEventDispatchedListener
 import com.facebook.react.uimanager.events.EventCategoryDef
 import com.facebook.react.views.text.TextLayoutManager
@@ -74,6 +76,48 @@ class FabricUIManagerTest {
     // DispatchIntCommandMountItem is package private so we can `as` check it.
     val className = command::class.java.name.substringAfterLast(".")
     assertThat(className).isEqualTo("DispatchIntCommandMountItem")
+  }
+
+  @Test
+  fun hasViewManager_withRegisteredViewManager_returnsTrue() {
+    assertThat(hasViewManager("LegacyView", registeredNames = setOf("LegacyView"))).isTrue()
+  }
+
+  @Test
+  fun hasViewManager_withRCTPrefixedViewManager_returnsTrue() {
+    // C++ strips the "RCT" prefix from component names before looking them up.
+    assertThat(hasViewManager("LegacyView", registeredNames = setOf("RCTLegacyView"))).isTrue()
+  }
+
+  @Test
+  fun hasViewManager_withMissingViewManager_returnsFalse() {
+    assertThat(hasViewManager("MissingView", registeredNames = setOf("LegacyView"))).isFalse()
+  }
+
+  /**
+   * Calls the private method that C++ uses to choose between the legacy interop descriptor and the
+   * fallback descriptor. Checks both eagerly registered and lazily resolved view managers.
+   */
+  private fun hasViewManager(componentName: String, registeredNames: Set<String>): Boolean {
+    val viewManagers = registeredNames.associateWith { mock<ViewManager<*, *>>() }
+    val resolver =
+        object : ViewManagerResolver {
+          override fun getViewManager(viewManagerName: String): ViewManager<*, *>? =
+              viewManagers[viewManagerName]
+
+          override fun getViewManagerNames(): Collection<String> = viewManagers.keys
+        }
+
+    val results =
+        listOf(ViewManagerRegistry(viewManagers), ViewManagerRegistry(resolver)).map { registry ->
+          ReflectionHelpers.callInstanceMethod<Boolean>(
+              FabricUIManager(reactContext, registry, batchEventDispatchedListener),
+              "hasViewManager",
+              ReflectionHelpers.ClassParameter.from(String::class.java, componentName),
+          )
+        }
+    assertThat(results.distinct()).hasSize(1)
+    return results.first()
   }
 
   @Test

@@ -1013,6 +1013,7 @@ class facebook::react::ComponentDescriptor {
 class facebook::react::ComponentDescriptorParameters {
   public facebook::react::ComponentDescriptor::Flavor flavor;
   public facebook::react::EventDispatcher::Weak eventDispatcher;
+  public std::function<bool(const std::string&)> hasComponentProvider;
   public std::shared_ptr<const facebook::react::ContextContainer> contextContainer;
 }
 

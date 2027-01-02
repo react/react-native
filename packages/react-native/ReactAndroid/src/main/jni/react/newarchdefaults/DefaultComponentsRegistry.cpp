@@ -11,8 +11,12 @@
 #include <fbjni/fbjni.h>
 #include <react/debug/react_native_assert.h>
 #include <react/fabric/ComponentFactory.h>
+#include <react/fabric/JFabricUIManager.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/FBReactNativeSpec/ComponentDescriptors.h>
+#include <react/utils/ContextContainer.h>
+
+#include <string>
 
 namespace facebook::react {
 
@@ -35,6 +39,26 @@ void DefaultComponentsRegistry::setRegistryRunction(
         .eventDispatcher = eventDispatcher,
         .contextContainer = contextContainer,
         .flavor = nullptr};
+
+    params.hasComponentProvider =
+        [contextContainer](const std::string& componentName) {
+          if (contextContainer == nullptr) {
+            return true;
+          }
+
+          auto fabricUIManager =
+              contextContainer->find<jni::alias_ref<jobject>>("FabricUIManager");
+          if (!fabricUIManager.has_value()) {
+            return true;
+          }
+
+          static auto hasViewManager =
+              JFabricUIManager::javaClassStatic()
+                  ->getMethod<jboolean(jstring)>("hasViewManager");
+          auto name = jni::make_jstring(componentName);
+          return static_cast<bool>(
+              hasViewManager(fabricUIManager.value(), name.get()));
+        };
 
     auto providerRegistry = CoreComponentsRegistry::sharedProviderRegistry();
     if (registerComponentDescriptorsFromEntryPoint) {
