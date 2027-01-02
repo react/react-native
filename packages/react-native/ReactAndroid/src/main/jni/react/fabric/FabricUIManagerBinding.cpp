@@ -797,7 +797,9 @@ void FabricUIManagerBinding::schedulerDidRequestPreliminaryViewAllocation(
   // Only the Views of ShadowNode that were pre-allocated (forms views) need
   // to be destroyed if the ShadowNode is destroyed and no mount created its
   // View.
-  if (shadowNode.getTraits().check(ShadowNodeTraits::Trait::FormsView)) {
+  if (shadowNode.getTraits().check(ShadowNodeTraits::Trait::FormsView) &&
+      !shadowNode.getTraits().check(
+          ShadowNodeTraits::Trait::ForceFlattenView)) {
     shadowNode.getFamilyShared()->onFamilyDestroyed(
         [weakMountingManager =
              std::weak_ptr(mountingManager)](const ShadowNodeFamily& family) {

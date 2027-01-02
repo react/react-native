@@ -47,18 +47,21 @@ ShadowNode::emptySharedShadowNodeSharedList() {
 /*
  * On iOS, this method returns `props` if provided, `sourceShadowNode`'s props
  * otherwise. On Android, we forward props in case `sourceShadowNode` hasn't
- * been mounted. `Props::rawProps` are merged from `props` to a copy of
- * `sourceShadowNode.props_` and returned. This is necessary to enable
- * Background Executor and should be removed once reimplementation of JNI layer
- * is finished.
+ * been mounted, or has no view because of `display: 'contents'`: the view that
+ * a later commit creates needs all props. `Props::rawProps` are merged from
+ * `props` to a copy of `sourceShadowNode.props_` and returned. This is
+ * necessary to enable Background Executor and should be removed once
+ * reimplementation of JNI layer is finished.
  */
 Props::Shared ShadowNode::propsForClonedShadowNode(
     const ShadowNode& sourceShadowNode,
     const Props::Shared& props) {
 #ifdef RN_SERIALIZABLE_STATE
-  bool hasBeenMounted = sourceShadowNode.hasBeenMounted_;
+  bool hasView = sourceShadowNode.hasBeenMounted_ &&
+      !sourceShadowNode.getTraits().check(
+          ShadowNodeTraits::Trait::ForceFlattenView);
   bool sourceNodeHasRawProps = !sourceShadowNode.getProps()->rawProps.empty();
-  if (!hasBeenMounted && sourceNodeHasRawProps && props) {
+  if (!hasView && sourceNodeHasRawProps && props) {
     auto& castedProps = const_cast<Props&>(*props);
     castedProps.rawProps = mergeDynamicProps(
         sourceShadowNode.getProps()->rawProps,
