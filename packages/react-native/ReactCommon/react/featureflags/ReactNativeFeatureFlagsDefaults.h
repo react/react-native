@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8090cd7084059525123f22ecc2028a2b>>
+ * @generated SignedSource<<90602eba3a71bc2465642eb7feeee6ea>>
  */
 
 /**
@@ -178,6 +178,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableImageTransparentTintColor() override {
+    return false;
+  }
+
+  bool enableImmediateTouchEventBeatAndroid() override {
     return false;
   }
 

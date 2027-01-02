@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<346de9a5b8b4fa5c8f2b8d5f0b0e3595>>
  */
 
 /**
@@ -264,6 +264,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableImageTransparentTintColor() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableImageTransparentTintColor");
+    return method(javaProvider_);
+  }
+
+  bool enableImmediateTouchEventBeatAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableImmediateTouchEventBeatAndroid");
     return method(javaProvider_);
   }
 
@@ -911,6 +917,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableImageTransparentTintColor(
   return ReactNativeFeatureFlags::enableImageTransparentTintColor();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableImmediateTouchEventBeatAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableImmediateTouchEventBeatAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableImmediateUpdateModeForContentOffsetChanges(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableImmediateUpdateModeForContentOffsetChanges();
@@ -1431,6 +1442,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableImageTransparentTintColor",
         JReactNativeFeatureFlagsCxxInterop::enableImageTransparentTintColor),
+      makeNativeMethod(
+        "enableImmediateTouchEventBeatAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableImmediateTouchEventBeatAndroid),
       makeNativeMethod(
         "enableImmediateUpdateModeForContentOffsetChanges",
         JReactNativeFeatureFlagsCxxInterop::enableImmediateUpdateModeForContentOffsetChanges),

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<6501de2b1d11dd2e21c9090e22c04207>>
  */
 
 /**
@@ -257,6 +257,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableImageTransparentTintColor(): Boolean = accessor.enableImageTransparentTintColor()
+
+  /**
+   * On Android, flush queued events to JS right after a touch starts, ends or is canceled, instead of at the next frame callback.
+   */
+  @JvmStatic
+  public fun enableImmediateTouchEventBeatAndroid(): Boolean = accessor.enableImmediateTouchEventBeatAndroid()
 
   /**
    * Dispatches state updates for content offset changes synchronously on the main thread.
