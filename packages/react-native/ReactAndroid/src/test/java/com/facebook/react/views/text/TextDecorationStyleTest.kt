@@ -34,6 +34,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -166,6 +167,35 @@ class TextDecorationStyleTest {
     }
 
     verify(canvas).drawLine(eq(x1), eq(y), eq(x2), eq(y), any())
+  }
+
+  @Test
+  fun drawSpannedDecorationCoversRtlSpanEdgesOnWrappedLines() {
+    val text = "\u05d0\u05d1\u05d2 ".repeat(30)
+    val paint = TextPaint().apply { textSize = 20f }
+    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, 200).build()
+    assertThat(layout.lineCount).isGreaterThan(2)
+    val start = layout.getLineStart(0) + 4
+    val end = layout.getLineEnd(layout.lineCount - 2) + 4
+    val startLine = layout.getLineForOffset(start)
+    val endLine = layout.getLineForOffset(end)
+    val canvas = mock<Canvas>()
+
+    drawSpannedDecoration(start, end, canvas, layout, Color.BLACK, TextDecorationStyle.SOLID) {
+        _,
+        lineBaseline,
+        thickness ->
+      lineBaseline + thickness + 1f
+    }
+
+    val x1 = argumentCaptor<Float>()
+    val x2 = argumentCaptor<Float>()
+    verify(canvas, times(endLine - startLine + 1))
+        .drawLine(x1.capture(), any(), x2.capture(), any(), any())
+    assertThat(x1.firstValue).isEqualTo(layout.getLineLeft(startLine))
+    assertThat(x2.firstValue).isEqualTo(layout.getPrimaryHorizontal(start))
+    assertThat(x1.lastValue).isEqualTo(layout.getPrimaryHorizontal(end))
+    assertThat(x2.lastValue).isEqualTo(layout.getLineRight(endLine))
   }
 
   @Test
