@@ -25,6 +25,16 @@ TEST(ParagraphPropsDiffTest, removingLetterSpacingEmitsNull) {
   });
 }
 
+// View managers that read textAlign from props expect the JS spelling.
+TEST(ParagraphPropsDiffTest, justifyTextAlignKeepsTheJsSpelling) {
+  expectPayloadsMatchRawProps<ParagraphProps>({
+      {dynamic::object("textAlign", "justify")},
+      {dynamic::object("textAlign", "center")},
+      {dynamic::object("textAlign", "justify")},
+      {dynamic::object("textAlign", nullptr)},
+  });
+}
+
 } // namespace facebook::react
 
 #endif

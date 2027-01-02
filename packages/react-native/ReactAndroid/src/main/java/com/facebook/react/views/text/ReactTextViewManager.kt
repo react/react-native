@@ -130,18 +130,14 @@ public constructor(
 
       val stateMapBuffer = stateWrapper.stateDataMapBuffer
       return if (stateMapBuffer != null) {
-        getReactTextUpdate(view, props, stateMapBuffer)
+        getReactTextUpdate(view, stateMapBuffer)
       } else {
         null
       }
     }
   }
 
-  private fun getReactTextUpdate(
-      view: ReactTextView,
-      props: ReactStylesDiffMap,
-      state: MapBuffer,
-  ): Any {
+  private fun getReactTextUpdate(view: ReactTextView, state: MapBuffer): Any {
     val attributedString: MapBuffer = state.getMapBuffer(TX_STATE_KEY_ATTRIBUTED_STRING.toInt())
     val paragraphAttributes: MapBuffer =
         state.getMapBuffer(TX_STATE_KEY_PARAGRAPH_ATTRIBUTES.toInt())
@@ -178,15 +174,12 @@ public constructor(
         TextAttributeProps.getTextBreakStrategy(
             paragraphAttributes.getString(TextLayoutManager.PA_KEY_TEXT_BREAK_STRATEGY),
         )
-    val currentJustificationMode =
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) 0 else view.justificationMode
-
     return ReactTextUpdate(
         spanned,
         -1, // UNUSED FOR TEXT
         TextLayoutManager.getTextGravity(attributedString, spanned),
         textBreakStrategy,
-        TextAttributeProps.getJustificationMode(props, currentJustificationMode),
+        TextLayoutManager.getTextJustificationMode(attributedString),
         TextAttributeProps.fromMapBuffer(
             attributedString.getMapBuffer(TextLayoutManager.AS_KEY_BASE_ATTRIBUTES),
         ),
