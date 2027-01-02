@@ -37,6 +37,11 @@ void BaseTextShadowNode::buildAttributedString(
         dynamic_cast<const RawTextShadowNode*>(childNode.get());
     if (rawTextShadowNode != nullptr) {
       const auto& rawText = rawTextShadowNode->getConcreteProps().text;
+      if (rawText.empty()) {
+        // `appendFragment` drops an empty fragment, so creating one here would
+        // make the next RawText append to whichever fragment came before.
+        continue;
+      }
       if (lastFragmentWasRawText) {
         outAttributedString.getFragments().back().string += rawText;
       } else {
