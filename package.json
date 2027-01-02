@@ -114,7 +114,7 @@
     "jest-snapshot": "^29.7.0",
     "jsonc-parser": "2.2.1",
     "ktfmt": "0.59.0",
-    "markdownlint-cli2": "^0.23.3",
+    "markdownlint-cli2": "^0.24.2",
     "markdownlint-rule-relative-links": "^5.1.4",
     "memfs": "^4.38.2",
     "metro-babel-register": "^0.88.0",
