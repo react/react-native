@@ -2756,6 +2756,7 @@ protocol RCTExceptionsManagerDelegate : public NSObject {
 
 protocol RCTFabricModalHostViewControllerDelegate : public NSObject {
   public virtual void boundsDidChange:(CGRect newBounds);
+  public virtual void modalHostViewControllerDidEndPresentation();
 }
 
 protocol RCTFrameUpdateObserver : public NSObjectNSObject {
