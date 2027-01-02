@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4ea96d22f403214d5fd088c3d42bb859>>
+ * @generated SignedSource<<ba02a0b124eb3bc42df267dee28d04f1>>
  */
 
 /**
@@ -95,6 +95,7 @@ class ReactNativeFeatureFlagsAccessor {
   bool enablePropsUpdateReconciliationAndroid();
   bool enableResizeObserverByDefault();
   bool enableSwiftUIBasedFilters();
+  bool enableTextInputStyleOnlyUpdatesAndroid();
   bool enableTimerSleepAndroid();
   bool enableViewCulling();
   bool enableViewRecycling();
@@ -158,7 +159,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::unique_ptr<ReactNativeFeatureFlagsProvider> currentProvider_;
   bool wasOverridden_;
 
-  std::array<std::atomic<const char*>, 113> accessedFeatureFlags_;
+  std::array<std::atomic<const char*>, 114> accessedFeatureFlags_;
 
   std::atomic<std::optional<bool>> commonTestFlag_;
   std::atomic<std::optional<bool>> cdpInteractionMetricsEnabled_;
@@ -221,6 +222,7 @@ class ReactNativeFeatureFlagsAccessor {
   std::atomic<std::optional<bool>> enablePropsUpdateReconciliationAndroid_;
   std::atomic<std::optional<bool>> enableResizeObserverByDefault_;
   std::atomic<std::optional<bool>> enableSwiftUIBasedFilters_;
+  std::atomic<std::optional<bool>> enableTextInputStyleOnlyUpdatesAndroid_;
   std::atomic<std::optional<bool>> enableTimerSleepAndroid_;
   std::atomic<std::optional<bool>> enableViewCulling_;
   std::atomic<std::optional<bool>> enableViewRecycling_;

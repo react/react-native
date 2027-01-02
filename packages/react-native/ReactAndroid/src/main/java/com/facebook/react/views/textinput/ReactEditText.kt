@@ -33,6 +33,8 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.method.KeyListener
 import android.text.method.QwertyKeyListener
+import android.text.style.MetricAffectingSpan
+import android.text.style.ParagraphStyle
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.DragEvent
@@ -832,6 +834,30 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     // used instead (this is also used by the keyboard implementation underneath the covers).
     val spannableStringBuilder = SpannableStringBuilder(reactTextUpdate.text)
 
+    val currentText = text
+    if (
+        ReactNativeFeatureFlags.enableTextInputStyleOnlyUpdatesAndroid() &&
+            currentText != null &&
+            reactTextUpdate.text.isNotEmpty() &&
+            TextUtils.equals(currentText, reactTextUpdate.text)
+    ) {
+      // Same characters. When only the appearance differs, for example after a color change, swap
+      // our spans in place: replacing the text would run every TextWatcher, the spell checker and
+      // a full reflow, and add an undo step. The text, the selection and any composing or
+      // suggestion spans stay as they are.
+      stripStyleEquivalentSpans(spannableStringBuilder)
+      if (replaceAppearanceSpans(currentText, spannableStringBuilder)) {
+        if (breakStrategy != reactTextUpdate.textBreakStrategy) {
+          breakStrategy = reactTextUpdate.textBreakStrategy
+        }
+        updateCachedSpannable()
+        // Decorations like underline are drawn by onDraw from their spans, and TextView doesn't
+        // redraw when such a span is swapped.
+        invalidate()
+        return
+      }
+    }
+
     manageSpans(spannableStringBuilder)
     stripStyleEquivalentSpans(spannableStringBuilder)
 
@@ -859,6 +885,35 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     // Update cached spans (in Fabric only).
     updateCachedSpannable()
   }
+
+  /**
+   * Replaces the [ReactSpan]s on [text] with the spans of [update], which has the same text, when
+   * all of them only change how the text is drawn. Returns false, changing nothing, when a span on
+   * either side can change the layout (size, font, spacing, line height, inline views) or isn't
+   * ours, since those need the text to be replaced to reflow and report its new size.
+   */
+  private fun replaceAppearanceSpans(text: Editable, update: Spanned): Boolean {
+    val oldSpans = text.getSpans(0, text.length, ReactSpan::class.java)
+    val newSpans = update.getSpans(0, update.length, Any::class.java)
+    if (!oldSpans.all(::isAppearanceSpan) || !newSpans.all(::isAppearanceSpan)) {
+      return false
+    }
+    for (span in oldSpans) {
+      text.removeSpan(span)
+    }
+    for (span in newSpans) {
+      text.setSpan(
+          span,
+          update.getSpanStart(span),
+          update.getSpanEnd(span),
+          update.getSpanFlags(span),
+      )
+    }
+    return true
+  }
+
+  private fun isAppearanceSpan(span: Any): Boolean =
+      span is ReactSpan && span !is MetricAffectingSpan && span !is ParagraphStyle
 
   /**
    * Remove and/or add [Spanned.SPAN_EXCLUSIVE_EXCLUSIVE] spans, since they should only exist as
