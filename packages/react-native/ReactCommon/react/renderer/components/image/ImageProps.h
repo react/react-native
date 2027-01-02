@@ -41,14 +41,12 @@ class ImageProps final : public ViewProps {
   std::string resizeMethod{"auto"};
   Float resizeMultiplier{1.f};
   bool shouldNotifyLoadEvents{};
-#ifdef ANDROID
-  // Whether JS has each load event handler. Android can send only those events.
+  // Whether JS has each load event handler, so that only those events are sent.
   bool onLoadStart{};
   bool onProgress{};
   bool onLoad{};
   bool onLoadEnd{};
   bool onError{};
-#endif
   SharedColor overlayColor{};
   std::optional<Float> fadeDuration{};
   std::optional<bool> progressiveRenderingEnabled{};

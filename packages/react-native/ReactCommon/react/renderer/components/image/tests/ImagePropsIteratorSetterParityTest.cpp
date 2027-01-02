@@ -28,8 +28,10 @@ TEST(ImagePropsIteratorSetterParityTest, setsAndClearsImageProps) {
       dynamic::object("top", 1)("left", 2)("bottom", 3)("right", 4))(
       "tintColor", 0xFF00FF00)("internal_analyticTag", "tag")(
       "resizeMethod", "resize")("resizeMultiplier", 2)(
-      "shouldNotifyLoadEvents", true)("overlayColor", 0xFFFF0000)(
-      "fadeDuration", 100)("progressiveRenderingEnabled", true));
+      "shouldNotifyLoadEvents", true)("onLoadStart", true)("onProgress", true)(
+      "onLoad", true)("onLoadEnd", true)("onError", true)(
+      "overlayColor", 0xFFFF0000)("fadeDuration", 100)(
+      "progressiveRenderingEnabled", true));
 
   EXPECT_ITERATOR_SETTER_PARITY(parity, sources);
   EXPECT_ITERATOR_SETTER_PARITY(parity, defaultSource);
@@ -42,6 +44,11 @@ TEST(ImagePropsIteratorSetterParityTest, setsAndClearsImageProps) {
   EXPECT_ITERATOR_SETTER_PARITY(parity, resizeMethod);
   EXPECT_ITERATOR_SETTER_PARITY(parity, resizeMultiplier);
   EXPECT_ITERATOR_SETTER_PARITY(parity, shouldNotifyLoadEvents);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, onLoadStart);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, onProgress);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, onLoad);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, onLoadEnd);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, onError);
   EXPECT_ITERATOR_SETTER_PARITY(parity, overlayColor);
   EXPECT_ITERATOR_SETTER_PARITY(parity, fadeDuration);
   EXPECT_ITERATOR_SETTER_PARITY(parity, progressiveRenderingEnabled);

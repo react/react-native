@@ -21,6 +21,14 @@
 
 using namespace facebook::react;
 
+// Whether to send a load event: with skipUnhandledImageLoadEventsIOS, only the events JS handles.
+// The handler props reach native through the iOS view config (ConditionallyIgnoredEventHandlers),
+// so a platform whose view config leaves them out must keep the flag off.
+static bool RCTShouldSendImageLoadEvent(bool hasHandler)
+{
+  return hasHandler || !ReactNativeFeatureFlags::skipUnhandledImageLoadEventsIOS();
+}
+
 @implementation RCTImageComponentView {
   ImageShadowNode::ConcreteState::Shared _state;
   std::shared_ptr<RCTImageResponseObserverProxy> _imageResponseObserverProxy;
@@ -102,7 +110,9 @@ using namespace facebook::react;
     // This has to be emitted before subscribing below: the observer coordinator
     // replays an already-`Completed` (or `Failed`) response synchronously, so
     // subscribing first can deliver `onLoad`/`onLoadEnd` ahead of `onLoadStart`.
-    static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoadStart();
+    if (RCTShouldSendImageLoadEvent(static_cast<const ImageProps &>(*_props).onLoadStart)) {
+      static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoadStart();
+    }
 
     // TODO (T58941612): Tracking for visibility should be done directly on this class.
     // For now, we consolidate instrumentation logic in the image loader, so that pre-Fabric gets the same treatment.
@@ -154,10 +164,14 @@ using namespace facebook::react;
   auto imageSource = _state->getData().getImageSource();
   imageSource.size = {.width = image.size.width, .height = image.size.height};
 
-  static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoad(imageSource);
-  static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoadEnd();
-
   const auto &imageProps = static_cast<const ImageProps &>(*_props);
+
+  if (RCTShouldSendImageLoadEvent(imageProps.onLoad)) {
+    static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoad(imageSource);
+  }
+  if (RCTShouldSendImageLoadEvent(imageProps.onLoadEnd)) {
+    static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoadEnd();
+  }
 
   if (imageProps.tintColor) {
     image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
@@ -195,7 +209,9 @@ using namespace facebook::react;
     return;
   }
 
-  static_cast<const ImageEventEmitter &>(*_eventEmitter).onProgress(progress, loaded, total);
+  if (RCTShouldSendImageLoadEvent(static_cast<const ImageProps &>(*_props).onProgress)) {
+    static_cast<const ImageEventEmitter &>(*_eventEmitter).onProgress(progress, loaded, total);
+  }
 }
 
 - (void)didReceiveFailure:(NSError *)error fromObserver:(const void *)observer
@@ -227,8 +243,13 @@ using namespace facebook::react;
       }
     }
   }
-  static_cast<const ImageEventEmitter &>(*_eventEmitter).onError(ImageErrorInfo(info));
-  static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoadEnd();
+  const auto &imageProps = static_cast<const ImageProps &>(*_props);
+  if (RCTShouldSendImageLoadEvent(imageProps.onError)) {
+    static_cast<const ImageEventEmitter &>(*_eventEmitter).onError(ImageErrorInfo(info));
+  }
+  if (RCTShouldSendImageLoadEvent(imageProps.onLoadEnd)) {
+    static_cast<const ImageEventEmitter &>(*_eventEmitter).onLoadEnd();
+  }
 }
 
 @end

@@ -1098,6 +1098,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    skipUnhandledImageLoadEventsIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-27',
+        description:
+          'When enabled, an iOS Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     syncAndroidClipBoundsWithOverflow: {
       defaultValue: false,
       metadata: {

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<30947725e597cf7e20115def54e5f77d>>
  * @flow strict
  * @noformat
  */
@@ -146,6 +146,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   skipNativePropsForViewManagerWithDelegateAndroid: Getter<boolean>,
   skipUnchangedChildrenInDifferentiator: Getter<boolean>,
   skipUnhandledImageLoadEventsAndroid: Getter<boolean>,
+  skipUnhandledImageLoadEventsIOS: Getter<boolean>,
   syncAndroidClipBoundsWithOverflow: Getter<boolean>,
   traceTurboModulePromiseRejectionsOnAndroid: Getter<boolean>,
   updateRuntimeShadowNodeReferencesOnCommit: Getter<boolean>,
@@ -627,6 +628,10 @@ export const skipUnchangedChildrenInDifferentiator: Getter<boolean> = createNati
  * When enabled, an Android Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them once any load handler is set.
  */
 export const skipUnhandledImageLoadEventsAndroid: Getter<boolean> = createNativeFlagGetter('skipUnhandledImageLoadEventsAndroid', false);
+/**
+ * When enabled, an iOS Image sends only the load events (load start, progress, load, load end, error) that have a JS handler, instead of all of them.
+ */
+export const skipUnhandledImageLoadEventsIOS: Getter<boolean> = createNativeFlagGetter('skipUnhandledImageLoadEventsIOS', false);
 /**
  * Override getClipBounds on Android views to return the padding box when overflow is hidden
  */

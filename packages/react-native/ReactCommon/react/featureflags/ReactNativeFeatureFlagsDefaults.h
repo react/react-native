@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8090cd7084059525123f22ecc2028a2b>>
+ * @generated SignedSource<<333ad76d5ae9e2a56ae625b57ed62c2c>>
  */
 
 /**
@@ -414,6 +414,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool skipUnhandledImageLoadEventsAndroid() override {
+    return false;
+  }
+
+  bool skipUnhandledImageLoadEventsIOS() override {
     return false;
   }
 
