@@ -29,7 +29,8 @@ function vibrateByPattern(pattern: Array<number>, repeat: boolean = false) {
     _vibrating = false;
     return;
   }
-  setTimeout(() => vibrateScheduler(++_id, pattern, repeat, 1), pattern[0]);
+  const id = ++_id;
+  setTimeout(() => vibrateScheduler(id, pattern, repeat, 1), pattern[0]);
 }
 
 function vibrateScheduler(
