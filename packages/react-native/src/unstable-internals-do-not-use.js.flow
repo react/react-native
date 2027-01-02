@@ -32,3 +32,5 @@ export {default as insetsDiffer} from '../Libraries/Utilities/differ/insetsDiffe
 export {default as pointsDiffer} from '../Libraries/Utilities/differ/pointsDiffer';
 export {default as processColorArray} from '../Libraries/StyleSheet/processColorArray';
 export * as Renderer from '../Libraries/ReactNative/RendererProxy';
+export type {TextInputFocusTracking} from './private/components/textinput/useTextInputFocusTracking';
+export {default as unstable_useTextInputFocusTracking} from './private/components/textinput/useTextInputFocusTracking';

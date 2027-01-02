@@ -237,6 +237,12 @@ export * as Renderer from '../types_generated/Libraries/ReactNative/RendererImpl
 export {dispatchCommand} from '../types_generated/Libraries/ReactNative/RendererImplementation';
 
 // #endregion
+// #region unstable_useTextInputFocusTracking
+
+export type {TextInputFocusTracking} from '../types_generated/src/private/components/textinput/useTextInputFocusTracking';
+export {default as unstable_useTextInputFocusTracking} from '../types_generated/src/private/components/textinput/useTextInputFocusTracking';
+
+// #endregion
 // #region Codegen view config helpers
 
 export const colorAttribute:
