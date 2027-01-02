@@ -7,7 +7,10 @@
 
 package com.facebook.react.modules.websocket
 
+import com.facebook.react.modules.websocket.WebSocketConnections.Connection
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Request
 import okhttp3.WebSocket
@@ -39,6 +42,33 @@ class WebSocketConnectionsTest {
     override fun cancel() {
       cancellations++
     }
+  }
+
+  /** Runs [end] while the reader waits for JS, and expects the reader to drop its message. */
+  private fun assertUnblocksReader(end: (WebSocketConnections, Connection, Socket) -> Unit) {
+    val registry = WebSocketConnections()
+    val connection = registry.create(1)
+    val socket = Socket()
+    assertTrue(registry.opened(connection, socket))
+    assertTrue(connection.messageGate.acquire(WebSocketMessageGate.MAX_PENDING_SIZE))
+    val reader = FutureTask { connection.messageGate.acquire(1) }
+    val thread = Thread(reader).apply { start() }
+    awaitBlocked(thread)
+    end(registry, connection, socket)
+    assertFalse(reader.get(5, TimeUnit.SECONDS))
+  }
+
+  @Test
+  fun closeUnblocksReader() = assertUnblocksReader { registry, _, _ -> registry.close(1, 1000, "") }
+
+  @Test
+  fun failureUnblocksReader() = assertUnblocksReader { registry, connection, socket ->
+    assertTrue(registry.finish(connection, socket))
+  }
+
+  @Test
+  fun invalidationUnblocksReader() = assertUnblocksReader { registry, _, _ ->
+    registry.invalidate()
   }
 
   @Test

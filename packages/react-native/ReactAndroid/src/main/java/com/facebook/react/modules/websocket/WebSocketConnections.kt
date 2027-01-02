@@ -16,6 +16,7 @@ internal class WebSocketConnections {
     var opened = false
     var closing = false
     var finished = false
+    val messageGate = WebSocketMessageGate()
   }
 
   private val connections = mutableMapOf<Int, Connection>()
@@ -106,6 +107,8 @@ internal class WebSocketConnections {
           val connection = connections[id] ?: return
           if (connection.closing || connection.finished) return
           connection.closing = true
+          // The reader has to go on to receive the peer's Close frame.
+          connection.messageGate.shut()
           Pair(connection.socket, connection.opened)
         }
     val socket = action.first ?: return // attach() cancels a handle that arrives later.
@@ -131,6 +134,7 @@ internal class WebSocketConnections {
     )
         return false
     connection.finished = true
+    connection.messageGate.shut()
     connections.remove(connection.id)
     return true
   }
@@ -143,6 +147,7 @@ internal class WebSocketConnections {
               .mapNotNull { connection ->
                 connection.finished = true
                 connection.closing = true
+                connection.messageGate.shut()
                 connection.socket?.let { Pair(it, connection.opened) }
               }
               .also { connections.clear() }

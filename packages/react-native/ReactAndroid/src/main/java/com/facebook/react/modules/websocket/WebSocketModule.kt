@@ -87,6 +87,21 @@ public class WebSocketModule(context: ReactApplicationContext) :
     }
   }
 
+  /**
+   * Sends a message that was let through by [gate] to JS, and makes room for another one when JS is
+   * done with it.
+   */
+  private fun sendMessageEvent(gate: WebSocketMessageGate, size: Long, params: ReadableMap) {
+    sendEvent("websocketMessage", params)
+    // The event is already scheduled on the JS thread, so this normally runs after its handlers. It
+    // can run earlier if synchronous work interrupts the event loop, so the limit is approximate.
+    val isQueued =
+        reactApplicationContext.jsMessageQueueThread?.runOnQueue { gate.release(size) } ?: false
+    if (!isQueued) {
+      gate.release(size)
+    }
+  }
+
   public fun setContentHandler(id: Int, contentHandler: ContentHandler?) {
     if (contentHandler != null) {
       contentHandlers[id] = contentHandler
@@ -249,6 +264,8 @@ public class WebSocketModule(context: ReactApplicationContext) :
                   reportToInspector(id) { requestId ->
                     InspectorNetworkReporter.reportWebSocketMessageReceived(requestId, text)
                   }
+                  val size = text.length.toLong()
+                  if (!connection.messageGate.acquire(size)) return
                   val params = Arguments.createMap()
                   params.putInt("id", id)
                   params.putString("type", "text")
@@ -259,7 +276,7 @@ public class WebSocketModule(context: ReactApplicationContext) :
                   } else {
                     params.putString("data", text)
                   }
-                  sendEvent("websocketMessage", params)
+                  sendMessageEvent(connection.messageGate, size, params)
                 }
 
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
@@ -267,6 +284,8 @@ public class WebSocketModule(context: ReactApplicationContext) :
                   reportToInspector(id) { requestId ->
                     InspectorNetworkReporter.reportWebSocketMessageReceived(requestId, bytes)
                   }
+                  val size = bytes.size().toLong()
+                  if (!connection.messageGate.acquire(size)) return
                   val params = Arguments.createMap()
                   params.putInt("id", id)
                   params.putString("type", "binary")
@@ -280,7 +299,7 @@ public class WebSocketModule(context: ReactApplicationContext) :
                     params.putString("data", text)
                   }
 
-                  sendEvent("websocketMessage", params)
+                  sendMessageEvent(connection.messageGate, size, params)
                 }
               },
           )
