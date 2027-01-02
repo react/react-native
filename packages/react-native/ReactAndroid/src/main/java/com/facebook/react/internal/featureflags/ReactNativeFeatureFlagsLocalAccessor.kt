@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<355c3aedf4bf117d8d5dc486a783b07f>>
+ * @generated SignedSource<<50dbccaf7130ac4729b7929ca28c13f4>>
  */
 
 /**
@@ -39,6 +39,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableAnimatedTransformsInLayoutQueriesCache: Boolean? = null
   private var enableAsyncDiskCacheCheckInMultiSourceImageAndroidCache: Boolean? = null
   private var enableBridgelessArchitectureCache: Boolean? = null
+  private var enableClipChildrenWhenPaintFitsAndroidCache: Boolean? = null
   private var enableCppPropsIteratorSetterCache: Boolean? = null
   private var enableCustomFocusSearchOnClippedElementsAndroidCache: Boolean? = null
   private var enableDestroyShadowTreeRevisionAsyncCache: Boolean? = null
@@ -284,6 +285,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableBridgelessArchitecture()
       accessedFeatureFlags.add("enableBridgelessArchitecture")
       enableBridgelessArchitectureCache = cached
+    }
+    return cached
+  }
+
+  override fun enableClipChildrenWhenPaintFitsAndroid(): Boolean {
+    var cached = enableClipChildrenWhenPaintFitsAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableClipChildrenWhenPaintFitsAndroid()
+      accessedFeatureFlags.add("enableClipChildrenWhenPaintFitsAndroid")
+      enableClipChildrenWhenPaintFitsAndroidCache = cached
     }
     return cached
   }
