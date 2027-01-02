@@ -192,3 +192,9 @@ it('returns a cached 0 or null without parsing again', () => {
     expect(execCalls).toBe(0);
   }
 });
+
+it('rejects missing separators and long malformed rgb strings quickly', () => {
+  expect(normalizeColor('rgb(123)')).toBe(null);
+  expect(normalizeColor('rgb(' + '1'.repeat(100) + '!)')).toBe(null);
+  expect(normalizeColor('rgb(' + '1'.repeat(200) + ')')).toBe(null);
+});
