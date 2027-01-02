@@ -45,7 +45,7 @@ struct Color {
 #ifdef RN_SERIALIZABLE_STATE
   operator folly::dynamic() const
   {
-    return value;
+    return isDefined ? folly::dynamic(value) : folly::dynamic(nullptr);
   }
 #endif
 };

@@ -81,9 +81,11 @@ SharedColor blackColor();
 SharedColor whiteColor();
 
 #ifdef RN_SERIALIZABLE_STATE
+// Used for array elements and struct fields, which view managers read as
+// numbers, so an undefined color is 0 here instead of null.
 inline folly::dynamic toDynamic(const SharedColor &sharedColor)
 {
-  return *sharedColor;
+  return static_cast<int32_t>(*sharedColor);
 }
 #endif
 

@@ -87,6 +87,15 @@ TEST(ViewPropsDiffTest, removingShadowColorEmitsNull) {
   });
 }
 
+// Null removes a color; 0 is transparent.
+TEST(ViewPropsDiffTest, removedColorsAreNullAndTransparentOnesAreZero) {
+  expectPayloads({
+      {dynamic::object("backgroundColor", kRed)("outlineColor", kRed)},
+      {dynamic::object("backgroundColor", nullptr)("outlineColor", nullptr)},
+      {dynamic::object("backgroundColor", 0)("outlineColor", 0)},
+  });
+}
+
 // The Android gradients treat a stop with a null color as a transition hint;
 // 0 is a transparent stop.
 TEST(ViewPropsDiffTest, gradientColorHintEmitsNullColor) {
