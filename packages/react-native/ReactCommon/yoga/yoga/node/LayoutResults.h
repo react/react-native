@@ -8,6 +8,8 @@
 #pragma once
 
 #include <array>
+#include <iterator>
+#include <vector>
 
 #include <yoga/YGMacros.h>
 #include <yoga/debug/AssertFatal.h>
@@ -28,6 +30,8 @@ struct LayoutResults {
   // This value was chosen based on empirical data:
   // 98% of analyzed layouts require less than 8 entries.
   static constexpr int32_t MaxCachedMeasurements = 8;
+
+  static constexpr int32_t MaxOverflowMeasurements = 120;
 
   uint32_t computedFlexBasisGeneration = 0;
   FloatOptional computedFlexBasis = {};
@@ -58,11 +62,52 @@ struct LayoutResults {
   uint32_t generationCount = 0;
   uint32_t configVersion = 0;
   Direction lastOwnerDirection = Direction::Inherit;
+  bool holdsEarlierPassMeasurements = false;
 
   uint32_t nextCachedMeasurementsIndex = 0;
   std::array<CachedMeasurement, MaxCachedMeasurements> cachedMeasurements = {};
+  std::vector<CachedMeasurement> overflowMeasurements;
 
   CachedMeasurement cachedLayout{};
+
+  uint32_t cachedMeasurementsCount() const {
+    return nextCachedMeasurementsIndex +
+        static_cast<uint32_t>(overflowMeasurements.size());
+  }
+
+  void clearCachedMeasurements() {
+    nextCachedMeasurementsIndex = 0;
+    holdsEarlierPassMeasurements = false;
+    overflowMeasurements.clear();
+  }
+
+  template <typename PredicateT>
+  CachedMeasurement& addCachedMeasurement(PredicateT canOverflow) {
+    if (nextCachedMeasurementsIndex == MaxCachedMeasurements) {
+      if (!holdsEarlierPassMeasurements &&
+          std::ssize(overflowMeasurements) < MaxOverflowMeasurements &&
+          canOverflow()) {
+        return overflowMeasurements.emplace_back();
+      }
+      clearCachedMeasurements();
+    }
+    return cachedMeasurements[nextCachedMeasurementsIndex++];
+  }
+
+  template <typename PredicateT>
+  CachedMeasurement* findCachedMeasurement(PredicateT matches) {
+    for (uint32_t i = 0; i < nextCachedMeasurementsIndex; i++) {
+      if (matches(cachedMeasurements[i])) {
+        return &cachedMeasurements[i];
+      }
+    }
+    for (auto& measurement : overflowMeasurements) {
+      if (matches(measurement)) {
+        return &measurement;
+      }
+    }
+    return nullptr;
+  }
 
   Direction direction() const {
     return direction_;

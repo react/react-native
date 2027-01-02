@@ -2863,6 +2863,24 @@ static bool isCachedForOwnerSize(
        cachedMeasurement.hasDefiniteHeight == hasDefiniteHeight);
 }
 
+// A leaf matches its measurements within a pixel, so keeping more of them can
+// change which one it answers with. The baseline of an item is read from the
+// positions of its descendants, which hold the most recent measurement, not the
+// cached one.
+static bool canOverflowMeasurements(const yoga::Node* node) {
+  if (node->hasMeasureFunc()) {
+    return false;
+  }
+  for (auto owner = node->getOwner(); owner != nullptr;
+       node = owner, owner = owner->getOwner()) {
+    if (isRow(owner->style().flexDirection()) &&
+        resolveChildAlignment(owner, node) == Align::Baseline) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool calculateLayoutInternal(
     yoga::Node* const node,
     const float availableWidth,
@@ -2903,9 +2921,15 @@ bool calculateLayoutInternal(
   const bool needToVisitNode =
       isCacheStale(node, ownerDirection, generationCount);
 
+  if (layout->generationCount != generationCount) {
+    layout->overflowMeasurements.clear();
+    layout->holdsEarlierPassMeasurements =
+        layout->nextCachedMeasurementsIndex > 0;
+  }
+
   if (needToVisitNode) {
     // Invalidate the cached results.
-    layout->nextCachedMeasurementsIndex = 0;
+    layout->clearCachedMeasurements();
     layout->cachedLayout.availableWidth = -1;
     layout->cachedLayout.availableHeight = -1;
     layout->cachedLayout.widthSizingMode = SizingMode::MaxContent;
@@ -2951,31 +2975,29 @@ bool calculateLayoutInternal(
       cachedResults = &layout->cachedLayout;
     } else {
       // Try to use the measurement cache.
-      for (size_t i = 0; i < layout->nextCachedMeasurementsIndex; i++) {
-        if (canUseCachedMeasurement(
-                widthSizingMode,
-                availableWidth,
-                heightSizingMode,
-                availableHeight,
-                layout->cachedMeasurements[i].widthSizingMode,
-                layout->cachedMeasurements[i].availableWidth,
-                layout->cachedMeasurements[i].heightSizingMode,
-                layout->cachedMeasurements[i].availableHeight,
-                layout->cachedMeasurements[i].computedWidth,
-                layout->cachedMeasurements[i].computedHeight,
-                marginAxisRow,
-                marginAxisColumn,
-                node->getConfig()) &&
-            isCachedForOwnerSize(
-                node,
-                layout->cachedMeasurements[i],
-                ownerWidth,
-                ownerHeight,
-                hasDefiniteHeight)) {
-          cachedResults = &layout->cachedMeasurements[i];
-          break;
-        }
-      }
+      cachedResults = layout->findCachedMeasurement(
+          [&](const CachedMeasurement& measurement) {
+            return canUseCachedMeasurement(
+                       widthSizingMode,
+                       availableWidth,
+                       heightSizingMode,
+                       availableHeight,
+                       measurement.widthSizingMode,
+                       measurement.availableWidth,
+                       measurement.heightSizingMode,
+                       measurement.availableHeight,
+                       measurement.computedWidth,
+                       measurement.computedHeight,
+                       marginAxisRow,
+                       marginAxisColumn,
+                       node->getConfig()) &&
+                isCachedForOwnerSize(
+                       node,
+                       measurement,
+                       ownerWidth,
+                       ownerHeight,
+                       hasDefiniteHeight);
+          });
     }
   } else if (performLayout) {
     if (layout->cachedLayout.widthSizingMode == widthSizingMode &&
@@ -2993,18 +3015,20 @@ bool calculateLayoutInternal(
       cachedResults = &layout->cachedLayout;
     }
   } else {
-    for (uint32_t i = 0; i < layout->nextCachedMeasurementsIndex; i++) {
-      auto& measurement = layout->cachedMeasurements[i];
-      if (measurement.widthSizingMode == widthSizingMode &&
-          measurement.heightSizingMode == heightSizingMode &&
-          yoga::inexactEquals(measurement.availableWidth, availableWidth) &&
-          yoga::inexactEquals(measurement.availableHeight, availableHeight) &&
-          isCachedForOwnerSize(
-              node, measurement, ownerWidth, ownerHeight, hasDefiniteHeight)) {
-        cachedResults = &measurement;
-        break;
-      }
-    }
+    cachedResults =
+        layout->findCachedMeasurement([&](const CachedMeasurement& measurement) {
+          return measurement.widthSizingMode == widthSizingMode &&
+              measurement.heightSizingMode == heightSizingMode &&
+              yoga::inexactEquals(measurement.availableWidth, availableWidth) &&
+              yoga::inexactEquals(
+                     measurement.availableHeight, availableHeight) &&
+              isCachedForOwnerSize(
+                     node,
+                     measurement,
+                     ownerWidth,
+                     ownerHeight,
+                     hasDefiniteHeight);
+        });
   }
 
   if (cachedResults != nullptr) {
@@ -3043,12 +3067,7 @@ bool calculateLayoutInternal(
 
     layoutMarkerData.maxMeasureCache = std::max(
         layoutMarkerData.maxMeasureCache,
-        layout->nextCachedMeasurementsIndex + 1u);
-
-    if (layout->nextCachedMeasurementsIndex ==
-        LayoutResults::MaxCachedMeasurements) {
-      layout->nextCachedMeasurementsIndex = 0;
-    }
+        layout->cachedMeasurementsCount() + 1u);
 
     CachedMeasurement* newCacheEntry = nullptr;
     if (performLayout) {
@@ -3056,9 +3075,8 @@ bool calculateLayoutInternal(
       newCacheEntry = &layout->cachedLayout;
     } else {
       // Allocate a new measurement cache entry.
-      newCacheEntry =
-          &layout->cachedMeasurements[layout->nextCachedMeasurementsIndex];
-      layout->nextCachedMeasurementsIndex++;
+      newCacheEntry = &layout->addCachedMeasurement(
+          [&] { return canOverflowMeasurements(node); });
     }
 
     newCacheEntry->availableWidth = availableWidth;
@@ -3083,6 +3101,7 @@ bool calculateLayoutInternal(
 
     node->setHasNewLayout(true);
     node->setDirty(false);
+    layout->overflowMeasurements = {};
   }
 
   layout->generationCount = generationCount;
