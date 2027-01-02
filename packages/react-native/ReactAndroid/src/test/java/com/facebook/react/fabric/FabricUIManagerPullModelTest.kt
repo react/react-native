@@ -32,6 +32,7 @@ import com.facebook.testutils.shadows.ShadowFabricUIManagerBinding
 import com.facebook.testutils.shadows.ShadowNativeLoader
 import com.facebook.testutils.shadows.ShadowPerformanceTracer
 import com.facebook.testutils.shadows.ShadowSoLoader
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -355,7 +356,7 @@ class FabricUIManagerPullModelTest {
       dispatcher.addPreAllocateMountItem(recordingMountItem(surfaceId, "preallocate", log))
     }
     // Dispatch without running a frame: Native Animated would already schedule the next one.
-    dispatcher.dispatchPreMountItems(System.nanoTime())
+    dispatcher.dispatchPreMountItems()
     dispatcher.tryDispatchMountItems()
     assertThat(log).isEmpty()
 
@@ -368,6 +369,21 @@ class FabricUIManagerPullModelTest {
 
       assertThat(log).containsExactly("preallocate", "0->1")
     }
+  }
+
+  /**
+   * Android 16 reports frame times one frame in the past while it recovers from buffer stuffing.
+   */
+  @Test
+  fun frameTimeOneFrameInThePast_stillExecutesPreMountItems() {
+    val log = mutableListOf<String>()
+    dispatcher.addPreAllocateMountItem(recordingMountItem(surfaceId = 13, "preallocate", log))
+
+    withFrameCallback { frameCallback ->
+      frameCallback.doFrame(System.nanoTime() - TimeUnit.SECONDS.toNanos(1) / 60)
+    }
+
+    assertThat(log).containsExactly("preallocate")
   }
 
   @Test
