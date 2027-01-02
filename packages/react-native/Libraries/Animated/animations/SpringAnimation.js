@@ -239,7 +239,12 @@ export default class SpringAnimation extends Animation {
 
     //  If this._delay is more than 0, we start after the timeout.
     if (this._delay) {
-      this._timeout = setTimeout(start, this._delay);
+      this._timeout = setTimeout(() => {
+        this._timeout = null;
+        // The spring does not move during the delay, so its clock starts here.
+        this._lastTime = getCurrentAnimationTime();
+        start();
+      }, this._delay);
     } else {
       start();
     }
@@ -249,7 +254,9 @@ export default class SpringAnimation extends Animation {
     return {
       lastPosition: this._lastPosition,
       lastVelocity: this._lastVelocity,
-      lastTime: this._lastTime,
+      // A spring that was stopped before its delay ended has not moved yet.
+      lastTime:
+        this._timeout != null ? getCurrentAnimationTime() : this._lastTime,
     };
   }
 

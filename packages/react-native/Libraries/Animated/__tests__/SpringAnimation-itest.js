@@ -11,8 +11,10 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
+import type {TimerMock} from '@react-native/fantom';
 import type {HostInstance} from 'react-native';
 
+import {setAnimationTimeProvider} from '../AnimationTimingUtils';
 import {
   DRIVERS,
   collectAnimationTrajectory,
@@ -193,6 +195,85 @@ for (const {name, useNativeDriver} of DRIVERS) {
         expectSettledAtTarget(samples[samples.length - 1], 1);
       });
     }
+
+    describe('delay', () => {
+      // Whole milliseconds, so that the wait adds no floating-point noise.
+      const FRAME_MS = 16;
+      const DELAY_MS = 500;
+      // The JS driver starts at 0, the native driver one frame (~0.028) later.
+      const MAX_FIRST_VALUE = 0.03;
+
+      let animationTime = 0;
+      let timers: ?TimerMock;
+
+      beforeEach(() => {
+        animationTime = 0;
+        setAnimationTimeProvider(() => animationTime);
+        timers = Fantom.installTimerMock();
+      });
+
+      afterEach(() => {
+        timers?.uninstall();
+        timers = null;
+        setAnimationTimeProvider(null);
+      });
+
+      // `collectAnimationTrajectory` only moves the animation clock when it is
+      // read, which hides the wait. Here the clocks of both drivers and the
+      // timers (the delay and `requestAnimationFrame`) advance together.
+      function advanceTimeBy(durationMs: number): void {
+        animationTime += durationMs;
+        Fantom.unstable_produceFramesForDuration(durationMs);
+        nullthrows(timers).advanceTimersByTime(durationMs);
+      }
+
+      function startSpring(value: Animated.Value, delay: number): void {
+        Fantom.runTask(() => {
+          Animated.spring(value, {toValue: 1, delay, useNativeDriver}).start();
+        });
+      }
+
+      // Starts a spring and returns its values from the end of the delay.
+      function collectSpring(
+        value: Animated.Value,
+        delay: number,
+      ): Array<number> {
+        const samples: Array<number> = [];
+        const listenerId = value.addListener(state => {
+          samples.push(state.value);
+        });
+        startSpring(value, delay);
+        if (delay > 0) {
+          advanceTimeBy(delay);
+        }
+        for (let i = 0; i < 20; i++) {
+          advanceTimeBy(FRAME_MS);
+        }
+        value.removeListener(listenerId);
+        // It is still moving here, so stop it before the next spring or test.
+        Fantom.runTask(() => value.stopAnimation());
+        Fantom.runWorkLoop();
+        return samples;
+      }
+
+      it('does not count the wait as motion', () => {
+        const samples = collectSpring(renderOpacity(), DELAY_MS);
+
+        expect(samples[0]).toBeLessThan(MAX_FIRST_VALUE);
+        expect(samples).toEqual(collectSpring(renderOpacity(), 0));
+      });
+
+      it('does not pass the wait on to a spring that replaces it', () => {
+        const value = renderOpacity();
+        startSpring(value, DELAY_MS);
+        advanceTimeBy(300);
+
+        const samples = collectSpring(value, 0);
+
+        expect(samples[0]).toBeLessThan(MAX_FIRST_VALUE);
+        expect(samples).toEqual(collectSpring(renderOpacity(), 0));
+      });
+    });
   });
 }
 
