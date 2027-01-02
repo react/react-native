@@ -15,6 +15,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.views.view.ReactViewManager
+import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -42,6 +43,24 @@ class UIManagerModuleConstantsHelperTest {
   fun tearDown() {
     ViewManagerPropertyUpdater.clear()
     ReactNativeFeatureFlags.dangerouslyReset()
+  }
+
+  @Test
+  fun normalizeEventTypes_capitalizesEventNamesIndependentlyOfTheDefaultLocale() {
+    val defaultLocale = Locale.getDefault()
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+    try {
+      val events =
+          UIManagerModuleConstantsHelper.normalizeEventTypes(
+              hashMapOf<String, Any>("interaction" to "value", "onIndexChange" to "other")
+          )
+
+      assertThat(events).containsEntry("topInteraction", "value")
+      assertThat(events).containsEntry("topIndexChange", "other")
+      assertThat(events).doesNotContainKey("topİnteraction")
+    } finally {
+      Locale.setDefault(defaultLocale)
+    }
   }
 
   @Test
