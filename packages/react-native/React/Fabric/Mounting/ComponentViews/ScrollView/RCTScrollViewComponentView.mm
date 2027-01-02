@@ -5,7 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import "RCTScrollViewComponentView.h"
+#import <React/RCTScrollViewComponentView.h>
+
+#import <React/RCTScrollViewComponentView+Internal.h>
 
 #import <React/RCTAssert.h>
 #import <React/RCTConstants.h>
@@ -115,6 +117,10 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
   BOOL _automaticallyAdjustKeyboardInsets;
 
   CGPoint _contentOffsetWhenClipped;
+  // Views with `removeClippedSubviews` on in a window whose nearest ScrollView is this one.
+  // See `_remountChildren`.
+  NSHashTable<UIView *> *_clippingViews;
+  BOOL _needsClippingPass;
 
   __weak UIView *_contentView;
 
@@ -941,6 +947,10 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
 - (void)layoutSubviews
 {
   [super layoutSubviews];
+  if (_needsClippingPass) {
+    _needsClippingPass = NO;
+    [self _remountChildren];
+  }
   // Moving or resizing the view changes its insets without `safeAreaInsetsDidChange` firing; that only reports
   // window-level changes.
   [self _updateContentViewSafeAreaPadding];
@@ -1156,8 +1166,59 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
     return;
   }
 
-  [_scrollView updateClippedSubviewsWithClipRect:CGRectInset(_scrollView.bounds, -kClippingLeeway, -kClippingLeeway)
-                                  relativeToView:_scrollView];
+  // The pass below only changes something at a view with `removeClippedSubviews` on, and such
+  // views register with their nearest ScrollView while they are in a window. Outside a window
+  // nothing is shown, so there is nothing to clip: content mounted there is clipped once its
+  // clipping views register, when the ScrollView is shown (see `registerClippingView:`). The
+  // exception is a list with `maintainVisibleContentPosition`, which picks its anchor among the
+  // attached rows, so they have to be attached outside a window too.
+  // The table is weak: a view that is deallocated drops out of it.
+  const auto &props = static_cast<const ScrollViewProps &>(*_props);
+  BOOL needsAttachedAnchor = props.removeClippedSubviews && props.maintainVisibleContentPosition;
+  if (!needsAttachedAnchor && (self.window == nil || _clippingViews.count == 0)) {
+    return;
+  }
+
+  // Cleared before the views below get the clip rect: a view that joins the window during the pass
+  // (inside a row that a clipping view mounts) registers and asks for another pass.
+  _needsClippingPass = NO;
+  const CGRect clipRect = CGRectInset(_scrollView.bounds, -kClippingLeeway, -kClippingLeeway);
+  if (self.window == nil) {
+    // Outside a window no view is registered: walk the content to reach them.
+    [_scrollView updateClippedSubviewsWithClipRect:clipRect relativeToView:_scrollView];
+    return;
+  }
+
+  // Only the registered views act on the clip rect, so they get it directly, without a walk through
+  // the rest of the content. A view that a clipping view around it unmounts during the pass leaves the
+  // window and is skipped; a view inside a row that one mounts registers when it joins the window,
+  // which runs another pass in the next layout (see `registerClippingView:`). Views register and
+  // unregister during the pass, so it goes over a copy.
+  for (UIView *view in _clippingViews.allObjects) {
+    if (view.window != nil) {
+      [view updateClippedSubviewsWithClipRect:clipRect relativeToView:_scrollView];
+    }
+  }
+}
+
+#pragma mark - RCTScrollViewComponentView (Internal)
+
+- (void)registerClippingView:(UIView *)view
+{
+  if (_clippingViews == nil) {
+    _clippingViews = [NSHashTable weakObjectsHashTable];
+  }
+  [_clippingViews addObject:view];
+  // The view may hold children that were mounted while it was outside a window, when no pass ran.
+  // Run one in the next layout pass, before the frame is drawn, once every view that is joining the
+  // window has registered.
+  _needsClippingPass = YES;
+  [self setNeedsLayout];
+}
+
+- (void)unregisterClippingView:(UIView *)view
+{
+  [_clippingViews removeObject:view];
 }
 
 #pragma mark - RCTScrollableProtocol

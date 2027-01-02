@@ -5,10 +5,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#import <React/RCTScrollViewComponentView.h>
 #import <React/RCTViewComponentView.h>
 #import <XCTest/XCTest.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
+#import <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #import <react/renderer/components/view/ViewProps.h>
 #import <react/renderer/components/view/ViewShadowNode.h>
 #import <react/renderer/graphics/Color.h>
@@ -21,6 +23,75 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
   props->removeClippedSubviews = removeClippedSubviews;
   return props;
 }
+
+// The ScrollView's clipping pass, which runs after each mounting transaction and while scrolling.
+@interface RCTScrollViewComponentView (Testing)
+- (void)_remountChildren;
+@end
+
+// Counts the clipping passes that reach it.
+@interface RCTClippingPassSpyView : UIView
+@property (nonatomic, assign) NSUInteger passCount;
+@end
+
+@implementation RCTClippingPassSpyView
+- (void)updateClippedSubviewsWithClipRect:(CGRect)clipRect relativeToView:(UIView *)clipView
+{
+  self.passCount++;
+}
+@end
+
+// An offscreen row of `list`, attached by hand: the clipping pass detaches it when it reaches `list`.
+static BOOL clippingPassReaches(RCTScrollViewComponentView *scrollView, UIView *list, UIView *probe)
+{
+  [list addSubview:probe];
+  [scrollView _remountChildren];
+  return probe.superview == nil;
+}
+
+// A row 1500 points down, below a 400 point tall ScrollView.
+static UIView *makeOffscreenRow()
+{
+  UIView *row = [UIView new];
+  row.frame = CGRectMake(0, 1500, 100, 100);
+  return row;
+}
+
+// The props of a View subclass, which must not be plain `ViewProps`.
+class RCTWindowlessSubclassProps final : public ViewProps {
+ public:
+  RCTWindowlessSubclassProps() = default;
+  explicit RCTWindowlessSubclassProps(const ViewProps &viewProps) : ViewProps(viewProps) {}
+};
+
+// A ScrollView, 400 points tall, with `content` as its content view.
+static RCTScrollViewComponentView *makeScrollView(UIView *content)
+{
+  RCTScrollViewComponentView *scrollView =
+      [[RCTScrollViewComponentView alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  [scrollView mountChildComponentView:(id)content index:0];
+  return scrollView;
+}
+
+// A View subclass that overrides `didMoveToWindow` without calling super, as some libraries' views do.
+@interface RCTNoSuperDidMoveToWindowView : RCTViewComponentView
+@end
+
+@implementation RCTNoSuperDidMoveToWindowView
+
+- (instancetype)init
+{
+  if (self = [super init]) {
+    _props = std::make_shared<const RCTWindowlessSubclassProps>();
+  }
+  return self;
+}
+
+- (void)didMoveToWindow
+{
+}
+
+@end
 
 @interface RCTViewComponentViewTests : XCTestCase
 @end
@@ -181,6 +252,202 @@ static Props::Shared makeViewProps(bool removeClippedSubviews)
   XCTAssertNil(child.superview);
   NSMutableArray *reactSubviews = [view valueForKey:@"_reactSubviews"];
   XCTAssertEqual(reactSubviews.count, 1u);
+}
+
+#pragma mark - ScrollView clipping pass
+
+- (void)testScrollViewSkipsClippingPassWithoutClippingViews
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTClippingPassSpyView *spy = [RCTClippingPassSpyView new];
+  RCTScrollViewComponentView *scrollView = makeScrollView(spy);
+  [window addSubview:scrollView];
+
+  [scrollView _remountChildren];
+  XCTAssertEqual(spy.passCount, 0u);
+}
+
+- (void)testScrollViewOutsideWindowSkipsClippingPass
+{
+  // For example a ScrollView in an unselected tab or in a screen lower in a stack: it stays mounted,
+  // and every mounting transaction on its surface used to walk its content.
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  RCTClippingPassSpyView *spy = [RCTClippingPassSpyView new];
+  [content mountChildComponentView:(id)spy index:0];
+  RCTViewComponentView *list = [RCTViewComponentView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  [list updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  UIView *probe = makeOffscreenRow();
+  [list mountChildComponentView:(id)probe index:0];
+  [content mountChildComponentView:list index:1];
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+
+  XCTAssertFalse(clippingPassReaches(scrollView, list, probe));
+  XCTAssertEqual(spy.passCount, 0u);
+
+  // Leaving the window stops the pass too.
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  [window addSubview:scrollView];
+  XCTAssertTrue(clippingPassReaches(scrollView, list, probe));
+  [scrollView removeFromSuperview];
+  XCTAssertFalse(clippingPassReaches(scrollView, list, probe));
+  // The pass goes straight to the clipping view, not through the rest of the content.
+  XCTAssertEqual(spy.passCount, 0u);
+}
+
+- (void)testClippingViewMountedOutsideWindowIsClippedWhenShown
+{
+  // Rows mounted into a clipping view while its ScrollView is outside a window stay unattached until a
+  // pass runs. Showing the ScrollView runs one in its next layout pass.
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  RCTViewComponentView *list = [RCTViewComponentView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  [list updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  [content mountChildComponentView:list index:0];
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+
+  UIView *visibleRow = [UIView new];
+  visibleRow.frame = CGRectMake(0, 0, 100, 100);
+  UIView *offscreenRow = [UIView new];
+  offscreenRow.frame = CGRectMake(0, 1500, 100, 100);
+  [list mountChildComponentView:(id)visibleRow index:0];
+  [list mountChildComponentView:(id)offscreenRow index:1];
+  [scrollView _remountChildren];
+  XCTAssertNil(visibleRow.superview);
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  [window addSubview:scrollView];
+  [scrollView layoutIfNeeded];
+  XCTAssertEqual(visibleRow.superview, list);
+  XCTAssertNil(offscreenRow.superview);
+}
+
+- (void)testClippingViewInWindowGetsClippingPass
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  RCTClippingPassSpyView *spy = [RCTClippingPassSpyView new];
+  [content mountChildComponentView:(id)spy index:0];
+
+  // Mount the rows before turning clipping on, so that both start attached.
+  RCTViewComponentView *list = [RCTViewComponentView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  UIView *visibleRow = [UIView new];
+  visibleRow.frame = CGRectMake(0, 0, 100, 100);
+  RCTClippingPassSpyView *visibleRowContent = [RCTClippingPassSpyView new];
+  [visibleRow addSubview:visibleRowContent];
+  UIView *offscreenRow = makeOffscreenRow();
+  [list mountChildComponentView:(id)visibleRow index:0];
+  [list mountChildComponentView:(id)offscreenRow index:1];
+  [list updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  [content mountChildComponentView:list index:1];
+  XCTAssertEqual(offscreenRow.superview, list);
+
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+  [window addSubview:scrollView];
+
+  [scrollView _remountChildren];
+  XCTAssertEqual(visibleRow.superview, list);
+  XCTAssertNil(offscreenRow.superview);
+  // Only the clipping view gets the pass: not the rest of the content, nor what is inside its rows.
+  XCTAssertEqual(spy.passCount, 0u);
+  XCTAssertEqual(visibleRowContent.passCount, 0u);
+}
+
+- (void)testClippingPassFollowsClippingViewProps
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  RCTViewComponentView *list = [RCTViewComponentView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  [list updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  UIView *probe = makeOffscreenRow();
+  [list mountChildComponentView:(id)probe index:0];
+  [content mountChildComponentView:list index:0];
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+  [window addSubview:scrollView];
+
+  XCTAssertTrue(clippingPassReaches(scrollView, list, probe));
+
+  [list updateProps:makeViewProps(false) oldProps:nullptr];
+  XCTAssertFalse(clippingPassReaches(scrollView, list, probe));
+  XCTAssertEqual([[scrollView valueForKey:@"_clippingViews"] count], 0u);
+
+  [list updateProps:makeViewProps(true) oldProps:nullptr];
+  XCTAssertTrue(clippingPassReaches(scrollView, list, probe));
+
+  // A clipping view outside the window doesn't need the pass.
+  [content unmountChildComponentView:list index:0];
+  XCTAssertFalse(clippingPassReaches(scrollView, list, probe));
+  XCTAssertEqual([[scrollView valueForKey:@"_clippingViews"] count], 0u);
+
+  [content mountChildComponentView:list index:0];
+  XCTAssertTrue(clippingPassReaches(scrollView, list, probe));
+
+  // A recycled view starts without `removeClippedSubviews`.
+  [content unmountChildComponentView:list index:0];
+  [list prepareForRecycle];
+  [list mountChildComponentView:(id)probe index:0];
+  [content mountChildComponentView:list index:0];
+  XCTAssertFalse(clippingPassReaches(scrollView, list, probe));
+  XCTAssertEqual([[scrollView valueForKey:@"_clippingViews"] count], 0u);
+
+  // Turned on outside the window, the view registers once it is attached.
+  [content unmountChildComponentView:list index:0];
+  [list updateProps:makeViewProps(true) oldProps:nullptr];
+  [content mountChildComponentView:list index:0];
+  XCTAssertTrue(clippingPassReaches(scrollView, list, probe));
+}
+
+- (void)testClippingViewOnlyRegistersWithNearestScrollView
+{
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTViewComponentView *innerContent = [RCTViewComponentView new];
+  innerContent.frame = CGRectMake(0, 0, 100, 2000);
+  RCTViewComponentView *list = [RCTViewComponentView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  [list updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+  UIView *probe = makeOffscreenRow();
+  [list mountChildComponentView:(id)probe index:0];
+  [innerContent mountChildComponentView:list index:0];
+  RCTScrollViewComponentView *innerScrollView = makeScrollView(innerContent);
+
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  RCTClippingPassSpyView *spy = [RCTClippingPassSpyView new];
+  [content mountChildComponentView:(id)spy index:0];
+  [content mountChildComponentView:innerScrollView index:1];
+  RCTScrollViewComponentView *outerScrollView = makeScrollView(content);
+  [window addSubview:outerScrollView];
+
+  // The outer ScrollView has no clipping view of its own: `list` belongs to the inner one.
+  XCTAssertFalse(clippingPassReaches(outerScrollView, list, probe));
+  XCTAssertEqual(spy.passCount, 0u);
+  XCTAssertTrue(clippingPassReaches(innerScrollView, list, probe));
+}
+
+- (void)testScrollViewWithRemoveClippedSubviewsDoesNotRegisterWithOuterScrollView
+{
+  // For example a horizontal list inside a vertical one: ScrollView forwards the prop to the
+  // native ScrollView too, but the inner ScrollView clips its own content.
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTScrollViewComponentView *innerScrollView = makeScrollView([RCTViewComponentView new]);
+  auto innerProps = std::make_shared<ScrollViewProps>();
+  innerProps->removeClippedSubviews = true;
+  [innerScrollView updateProps:innerProps oldProps:ScrollViewShadowNode::defaultSharedProps()];
+
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  RCTClippingPassSpyView *spy = [RCTClippingPassSpyView new];
+  [content mountChildComponentView:(id)spy index:0];
+  [content mountChildComponentView:innerScrollView index:1];
+  RCTScrollViewComponentView *outerScrollView = makeScrollView(content);
+  [window addSubview:outerScrollView];
+
+  [outerScrollView _remountChildren];
+  XCTAssertEqual(spy.passCount, 0u);
 }
 
 #pragma mark - hitTest against non-invertible transforms (#50797)
@@ -1795,6 +2062,91 @@ class ScopedClipToPaddingBoxFeatureFlags {
   XCTAssertEqual(replaced.count, 1u);
   XCTAssertNotEqual(replaced.firstObject, shadowsLayer);
   XCTAssertEqual(replaced.firstObject.sublayers.count, 3u);
+}
+
+- (void)testNestedClippingViewLeavesAndRejoinsWithItsRow
+{
+  // A list in the first row of another list, under one ScrollView.
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  RCTViewComponentView *innerList = [RCTViewComponentView new];
+  innerList.frame = CGRectMake(0, 0, 100, 100);
+  UIView *innerVisibleRow = [UIView new];
+  innerVisibleRow.frame = CGRectMake(0, 0, 100, 50);
+  UIView *innerOffscreenRow = makeOffscreenRow();
+  [innerList mountChildComponentView:(id)innerVisibleRow index:0];
+  [innerList mountChildComponentView:(id)innerOffscreenRow index:1];
+  [innerList updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+
+  RCTViewComponentView *firstRow = [RCTViewComponentView new];
+  firstRow.frame = CGRectMake(0, 0, 100, 100);
+  [firstRow mountChildComponentView:innerList index:0];
+  UIView *lastRow = makeOffscreenRow();
+  RCTViewComponentView *outerList = [RCTViewComponentView new];
+  outerList.frame = CGRectMake(0, 0, 100, 2000);
+  [outerList mountChildComponentView:firstRow index:0];
+  [outerList mountChildComponentView:(id)lastRow index:1];
+  [outerList updateProps:makeViewProps(true) oldProps:ViewShadowNode::defaultSharedProps()];
+
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  [content mountChildComponentView:outerList index:0];
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+  [window addSubview:scrollView];
+  NSHashTable *clippingViews = [scrollView valueForKey:@"_clippingViews"];
+  XCTAssertTrue([clippingViews containsObject:innerList]);
+
+  [scrollView _remountChildren];
+  XCTAssertNil(lastRow.superview);
+  XCTAssertNil(innerOffscreenRow.superview);
+  XCTAssertEqual(innerVisibleRow.superview, innerList);
+
+  // Scrolled down: the outer list unmounts the first row, which takes the inner list out of the window.
+  scrollView.scrollView.contentOffset = CGPointMake(0, 1300);
+  [scrollView _remountChildren];
+  XCTAssertNil(firstRow.superview);
+  XCTAssertEqual(lastRow.superview, outerList);
+  XCTAssertFalse([clippingViews containsObject:innerList]);
+
+  // A layout change, not a scroll, brings the row back: the outer list mounts it during the pass, the
+  // inner list registers then, and gets its own pass in the next layout. A row it had mounted while
+  // out of the window is clipped again.
+  [innerList addSubview:innerOffscreenRow];
+  firstRow.frame = CGRectMake(0, 1400, 100, 100);
+  [scrollView _remountChildren];
+  XCTAssertEqual(firstRow.superview, outerList);
+  XCTAssertTrue([clippingViews containsObject:innerList]);
+  [scrollView layoutIfNeeded];
+  XCTAssertNil(innerOffscreenRow.superview);
+  XCTAssertEqual(innerVisibleRow.superview, innerList);
+}
+
+- (void)testClippingViewThatSkipsSuperDidMoveToWindowStillGetsThePass
+{
+  RCTNoSuperDidMoveToWindowView *list = [RCTNoSuperDidMoveToWindowView new];
+  list.frame = CGRectMake(0, 0, 100, 2000);
+  auto listProps = std::make_shared<ViewProps>();
+  listProps->removeClippedSubviews = true;
+  [list updateProps:std::make_shared<const RCTWindowlessSubclassProps>(*listProps)
+           oldProps:std::make_shared<const RCTWindowlessSubclassProps>()];
+  RCTViewComponentView *content = [RCTViewComponentView new];
+  content.frame = CGRectMake(0, 0, 100, 2000);
+  [content mountChildComponentView:list index:0];
+  RCTScrollViewComponentView *scrollView = makeScrollView(content);
+
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 400)];
+  [window addSubview:scrollView];
+
+  // Mounted while in the window: it registers when it gets a child, or in layout.
+  UIView *visibleRow = [UIView new];
+  visibleRow.frame = CGRectMake(0, 0, 100, 100);
+  UIView *offscreenRow = makeOffscreenRow();
+  [list mountChildComponentView:(id)visibleRow index:0];
+  [list mountChildComponentView:(id)offscreenRow index:1];
+  [scrollView layoutIfNeeded];
+
+  XCTAssertTrue([[scrollView valueForKey:@"_clippingViews"] containsObject:list]);
+  XCTAssertEqual(visibleRow.superview, list);
+  XCTAssertNil(offscreenRow.superview);
 }
 
 @end

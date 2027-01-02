@@ -5,7 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import "RCTViewComponentView.h"
+#import <React/RCTViewComponentView.h>
+
 #import <React/RCTSurfaceHostingProxyRootView.h>
 
 #import <CoreGraphics/CoreGraphics.h>
@@ -28,6 +29,7 @@
 #import <React/RCTLocalizedString.h>
 #import <React/RCTLog.h>
 #import <React/RCTRadialGradient.h>
+#import <React/RCTScrollViewComponentView+Internal.h>
 #import <React/RCTUtils.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/components/view/ViewComponentDescriptor.h>
@@ -243,6 +245,7 @@ static BOOL RCTLayersAreSublayersOf(NSArray<CALayer *> *layers, CALayer *superla
   BOOL _isJSResponder;
   BOOL _removeClippedSubviews;
   NSMutableArray<UIView *> *_reactSubviews;
+  __weak RCTScrollViewComponentView *_clippingScrollView;
   NSSet<NSString *> *_Nullable _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN;
   UIView *_containerView;
   BOOL _useCustomContainerView;
@@ -457,6 +460,7 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
       _reactSubviews = [NSMutableArray new];
     }
     [_reactSubviews insertObject:childComponentView atIndex:index];
+    [self _registerClippingViewIfNeeded];
   } else {
     [self.currentContainerView insertSubview:childComponentView atIndex:index];
   }
@@ -549,6 +553,11 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
     if (CGRectIntersectsRect(clipRect, view.frame)) {
       // View is at least partially visible, so remount it if unmounted
       [self.currentContainerView addSubview:view];
+      // A view registered with its ScrollView gets the clip rect from it, as do the registered views
+      // inside this one, so the rest of the child's subtree doesn't need the pass.
+      if (_clippingScrollView != nil) {
+        continue;
+      }
       // View is visible, update clipped subviews
       [view updateClippedSubviewsWithClipRect:clipRect relativeToView:self];
     } else if (view.superview) {
@@ -595,6 +604,7 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
     if (_removeClippedSubviews != newViewProps.removeClippedSubviews) {
       _removeClippedSubviews = newViewProps.removeClippedSubviews;
       [self _updateRemoveClippedSubviewsState];
+      [self _updateClippingScrollView];
     }
   }
 
@@ -1048,11 +1058,41 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   if ([self _observesSafeAreaInsets]) {
     [self setNeedsLayout];
   }
+  [self _updateClippingScrollView];
+}
+
+// A ScrollView gives its clip rect to the views with `removeClippedSubviews` on (see
+// `-[RCTScrollViewComponentView _remountChildren]`). Register this view with its nearest
+// ScrollView while it has the prop on and is in a window, so that the ScrollView can reach it
+// directly, and skip the pass when it has no such views. A ScrollView doesn't register: it clips
+// its own content.
+- (void)_updateClippingScrollView
+{
+  BOOL needsClippingPass =
+      _removeClippedSubviews && self.window != nil && ![self isKindOfClass:[RCTScrollViewComponentView class]];
+  RCTScrollViewComponentView *scrollView =
+      needsClippingPass ? [RCTScrollViewComponentView findScrollViewComponentViewForView:self] : nil;
+  if (scrollView == _clippingScrollView) {
+    return;
+  }
+  [_clippingScrollView unregisterClippingView:self];
+  [scrollView registerClippingView:self];
+  _clippingScrollView = scrollView;
+}
+
+// A subclass may override `didMoveToWindow` without calling super, and then this view would never
+// register and its children would never be mounted. Layout and mounting a child register it too.
+- (void)_registerClippingViewIfNeeded
+{
+  if (_removeClippedSubviews && _clippingScrollView == nil && self.window != nil) {
+    [self _updateClippingScrollView];
+  }
 }
 
 - (void)layoutSubviews
 {
   [super layoutSubviews];
+  [self _registerClippingViewIfNeeded];
   // Moving or resizing the view changes its insets without
   // `safeAreaInsetsDidChange` firing; that only reports window-level changes.
   if ([self _observesSafeAreaInsets]) {
@@ -1145,6 +1185,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   _eventEmitter.reset();
   _isJSResponder = NO;
   _removeClippedSubviews = NO;
+  [self _updateClippingScrollView];
   _reactSubviews = nil;
   _layoutMetrics = EmptyLayoutMetrics;
 }
