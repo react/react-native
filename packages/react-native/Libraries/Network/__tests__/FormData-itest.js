@@ -74,6 +74,41 @@ describe('FormData', function () {
     expect(formData.getParts()[0]).toEqual(expectedPart);
   });
 
+  it('should escape quotes and line breaks in the field name', function () {
+    formData.append('a"b', 'value');
+    formData.append('x\r\ny: z', 'value');
+    formData.append('p"h', {
+      uri: 'arbitrary/path',
+      name: 'photo.jpg',
+    });
+
+    expect(formData.getParts()).toEqual([
+      {
+        string: 'value',
+        headers: {
+          'content-disposition': 'form-data; name="a%22b"',
+        },
+        fieldName: 'a"b',
+      },
+      {
+        string: 'value',
+        headers: {
+          'content-disposition': 'form-data; name="x%0D%0Ay: z"',
+        },
+        fieldName: 'x\r\ny: z',
+      },
+      {
+        uri: 'arbitrary/path',
+        name: 'photo.jpg',
+        headers: {
+          'content-disposition':
+            'form-data; name="p%22h"; filename="photo.jpg"',
+        },
+        fieldName: 'p"h',
+      },
+    ]);
+  });
+
   it('should return non blob array', function () {
     // $FlowFixMe[incompatible-type]
     formData.append('array', [
