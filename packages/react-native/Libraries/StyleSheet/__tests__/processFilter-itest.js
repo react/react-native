@@ -149,6 +149,13 @@ describe('processFilter', () => {
   it('string invalid amount type', () => {
     expect(processFilter('brightness: {}')).toEqual([]);
   });
+  it('string with whitespace around the argument', () => {
+    expect(
+      processFilter(
+        'opacity( 0.5 ) brightness( 150% ) blur(\n  5px\n) hue-rotate(\t90deg )',
+      ),
+    ).toEqual([{opacity: 0.5}, {brightness: 1.5}, {blur: 5}, {hueRotate: 90}]);
+  });
   it('string brightness(.5)', () => {
     expect(processFilter('brightness(.5)')).toEqual([{brightness: 0.5}]);
   });
@@ -302,6 +309,14 @@ function testDropShadow() {
     ]);
   });
 
+  it('should parse string drop-shadow with whitespace inside the parentheses', () => {
+    expect(
+      processFilter('drop-shadow(\n  4px 5px 6px rgba( 0, 0, 0, 1 )\n)'),
+    ).toEqual(processFilter('drop-shadow(4px 5px 6px rgba(0, 0, 0, 1))'));
+    expect(processFilter('drop-shadow( 4px 5px )')).toEqual([
+      {dropShadow: {offsetX: 4, offsetY: 5}},
+    ]);
+  });
   it('should parse string drop-shadow with multiple filters', () => {
     expect(
       processFilter(
