@@ -301,7 +301,7 @@ function getMatchers() {
 }
 
 function parse255(str) {
-  const int = parseInt(str, 10);
+  const int = Math.round(parseFloat(str));
   if (int < 0) {
     return 0;
   }

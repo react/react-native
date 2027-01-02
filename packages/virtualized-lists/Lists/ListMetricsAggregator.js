@@ -312,17 +312,22 @@ export default class ListMetricsAggregator {
   }
 
   _invalidateIfOrientationChanged(orientation: ListOrientation): void {
-    if (orientation.rtl !== this._orientation.rtl) {
-      this._cellMetrics.clear();
-    }
+    const metricsInvalidated =
+      orientation.rtl !== this._orientation.rtl ||
+      orientation.horizontal !== this._orientation.horizontal;
 
-    if (orientation.horizontal !== this._orientation.horizontal) {
+    if (metricsInvalidated) {
       this._cellMetrics.clear();
+      // Reset the running average together with the metrics it summarizes, or
+      // cells that re-measure after the invalidation are counted twice.
       this._averageCellLength = 0;
-      this._contentLength = null;
       this._highestMeasuredCellIndex = 0;
       this._measuredCellsLength = 0;
       this._measuredCellsCount = 0;
+    }
+
+    if (orientation.horizontal !== this._orientation.horizontal) {
+      this._contentLength = null;
     }
 
     this._orientation = orientation;
