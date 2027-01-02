@@ -162,6 +162,10 @@ val preparePrefab by
                       Pair("../ReactCommon/react/renderer/graphics/", "react/renderer/graphics/"),
                       Pair("../ReactCommon/react/renderer/graphics/React/", "React/"),
                       Pair("../ReactCommon/react/renderer/graphics/platform/android/", ""),
+                      Pair(
+                          "../ReactCommon/react/renderer/graphics/platform/cxx/react/renderer/graphics/Float.h",
+                          "react/renderer/graphics/",
+                      ),
                       // react_renderer_imagemanager
                       Pair(
                           "../ReactCommon/react/renderer/imagemanager/",

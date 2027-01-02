@@ -57,6 +57,8 @@ platforms:
     inputs:
       - packages/react-native/ReactCommon
       - packages/react-native/ReactAndroid
+      # Android uses the portable Float.h, which */platform/cxx/* below would leave out.
+      - packages/react-native/ReactCommon/react/renderer/graphics/platform/cxx/react/renderer/graphics/Float.h
     exclude_patterns:
       - '*/ReactAndroid/src/main/jni/react/featureflags/*'
       - '*/components/switch/iosswitch/*'
