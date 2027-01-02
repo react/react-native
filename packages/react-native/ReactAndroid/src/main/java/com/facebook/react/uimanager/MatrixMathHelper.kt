@@ -8,8 +8,10 @@
 package com.facebook.react.uimanager
 
 import com.facebook.infer.annotation.Assertions
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
@@ -22,6 +24,28 @@ public object MatrixMathHelper {
   private const val EPSILON = .00001
 
   private fun isZero(d: Double): Boolean = d > -EPSILON && d < EPSILON
+
+  private fun axisLength(matrix: DoubleArray, axis: Int): Double {
+    val x = matrix[axis * 4]
+    val y = matrix[axis * 4 + 1]
+    val z = matrix[axis * 4 + 2]
+    return sqrt(x * x + y * y + z * z)
+  }
+
+  // A small scale also makes the determinant small, so compare it with the lengths of the axes.
+  private fun isSingular(matrix: DoubleArray, determinant: Double): Boolean {
+    if (!isZero(determinant)) {
+      return false
+    }
+    val volume = axisLength(matrix, 0) * axisLength(matrix, 1) * axisLength(matrix, 2)
+    return !(volume > 0.0) || abs(determinant) <= EPSILON * volume
+  }
+
+  // A small scale also makes the perspective values small.
+  private fun hasPerspective(matrix: DoubleArray, axis: Int): Boolean {
+    val value = matrix[axis * 4 + 3]
+    return value != 0.0 && abs(value) >= EPSILON * min(1.0, axisLength(matrix, axis))
+  }
 
   @JvmStatic
   public fun multiplyInto(out: DoubleArray, a: DoubleArray, b: DoubleArray) {
@@ -103,15 +127,16 @@ public object MatrixMathHelper {
     perspectiveMatrix[15] = 1.0
 
     // test for singularity of upper 3x3 part of the perspective matrix
-    if (isZero(determinant(perspectiveMatrix))) {
+    val perspectiveDeterminant = determinant(perspectiveMatrix)
+    if (isSingular(perspectiveMatrix, perspectiveDeterminant)) {
       return
     }
 
     // isolate perspective
     if (
-        !isZero(normalizedMatrix[3]) ||
-            !isZero(normalizedMatrix[7]) ||
-            !isZero(normalizedMatrix[11])
+        hasPerspective(normalizedMatrix, 0) ||
+            hasPerspective(normalizedMatrix, 1) ||
+            hasPerspective(normalizedMatrix, 2)
     ) {
       // rightHandSide is the right hand side of the equation.
       // rightHandSide is a vector, or point in 3d space relative to the origin.
@@ -125,7 +150,7 @@ public object MatrixMathHelper {
 
       // Solve the equation by inverting perspectiveMatrix and multiplying
       // rightHandSide by the inverse.
-      val inversePerspectiveMatrix = inverse(perspectiveMatrix)
+      val inversePerspectiveMatrix = inverse(perspectiveMatrix, perspectiveDeterminant)
       val transposedInversePerspectiveMatrix = transpose(inversePerspectiveMatrix)
       multiplyVectorByMatrix(rightHandSide, transposedInversePerspectiveMatrix, perspective)
     } else {
@@ -244,6 +269,10 @@ public object MatrixMathHelper {
     if (isZero(det)) {
       return matrix
     }
+    return inverse(matrix, det)
+  }
+
+  private fun inverse(matrix: DoubleArray, det: Double): DoubleArray {
     val m00 = matrix[0]
     val m01 = matrix[1]
     val m02 = matrix[2]
