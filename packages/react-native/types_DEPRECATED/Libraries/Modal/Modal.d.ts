@@ -131,6 +131,6 @@ export interface ModalPropsAndroid {
 export type ModalProps = ModalBaseProps &
   ModalPropsIOS &
   ModalPropsAndroid &
-  ViewProps;
+  Pick<ViewProps, 'children' | 'style' | 'testID'>;
 
 export class Modal extends React.Component<ModalProps> {}

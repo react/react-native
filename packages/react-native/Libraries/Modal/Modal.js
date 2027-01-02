@@ -210,7 +210,7 @@ export type ModalProps = {
   ...ModalBaseProps,
   ...ModalPropsIOS,
   ...ModalPropsAndroid,
-  ...ViewProps,
+  ...Pick<ViewProps, 'children' | 'style' | 'testID'>,
 };
 
 function confirmProps(props: ModalProps) {
