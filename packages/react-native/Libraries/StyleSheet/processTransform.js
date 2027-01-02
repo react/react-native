@@ -17,7 +17,34 @@ type TransformObject = {[key: string]: unknown, ...};
 type TransformArray = Array<TransformObject>;
 
 const TRANSFORM_FUNCTION_REGEX = /(\w+)\(([^)]+)\)/g;
-const ARGS_WITH_UNITS_REGEX = /([+-]?(?:\d+(?:\.\d*)?|\.\d+))([a-zA-Z]+|%)?/g;
+const ARGS_WITH_UNITS_REGEX =
+  /([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)([a-z]+|%)?/gi;
+const NUMBER_REGEX = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi;
+const SCALE_ARG_REGEX =
+  /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*$/i;
+const ANGLE_REGEX =
+  /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)?\s*$/i;
+
+// CSS function names are case-insensitive.
+const TRANSFORM_FUNCTION_NAMES: {[name: string]: string} = Object.fromEntries(
+  [
+    'matrix',
+    'perspective',
+    'rotate',
+    'rotateX',
+    'rotateY',
+    'rotateZ',
+    'scale',
+    'scaleX',
+    'scaleY',
+    'skewX',
+    'skewY',
+    'translate',
+    'translate3d',
+    'translateX',
+    'translateY',
+  ].map(name => [name.toLowerCase(), name]),
+);
 
 /**
  * Generate a transform matrix based on the provided transforms, and use that
@@ -35,10 +62,16 @@ function processTransform(transform: TransformArray | string): TransformArray {
     let matches;
 
     while ((matches = TRANSFORM_FUNCTION_REGEX.exec(transform))) {
-      const {key, value} = _getKeyAndValueFromCSSTransform(
-        matches[1],
-        matches[2],
-      );
+      const name =
+        TRANSFORM_FUNCTION_NAMES[matches[1].toLowerCase()] ?? matches[1];
+      if (name === 'scale') {
+        const scales = matches[2].split(',').map(_parseScale);
+        if (scales.length === 2 && scales[0] != null && scales[1] != null) {
+          transformArray.push({scaleX: scales[0]}, {scaleY: scales[1]});
+          continue;
+        }
+      }
+      const {key, value} = _getKeyAndValueFromCSSTransform(name, matches[2]);
 
       if (value !== undefined) {
         transformArray.push({[key]: value});
@@ -56,6 +89,38 @@ function processTransform(transform: TransformArray | string): TransformArray {
   return normalizedTransform;
 }
 
+// <number> | <percentage>
+function _parseScale(arg: string): ?number {
+  const match = SCALE_ARG_REGEX.exec(arg);
+  if (match == null) {
+    return null;
+  }
+  const value = Number(match[1]);
+  return match[2] === '%' ? value / 100 : value;
+}
+
+// Native code understands `deg` and `rad`, so other units are converted.
+function _parseAngle(arg: string): ?string {
+  const match = ANGLE_REGEX.exec(arg);
+  if (match == null) {
+    return null;
+  }
+  const value = Number(match[1]);
+  switch (match[2]?.toLowerCase()) {
+    case 'deg':
+      return `${value}deg`;
+    case 'rad':
+      return `${value}rad`;
+    case 'grad':
+      return `${value * 0.9}deg`;
+    case 'turn':
+      return `${value * 360}deg`;
+    default:
+      // Only zero may omit its unit.
+      return value === 0 ? '0deg' : null;
+  }
+}
+
 const _getKeyAndValueFromCSSTransform: (
   key: string,
   args: string,
@@ -67,11 +132,34 @@ const _getKeyAndValueFromCSSTransform: (
   const argsWithUnitsRegex = ARGS_WITH_UNITS_REGEX;
 
   switch (key) {
-    case 'matrix':
-      return {
-        key,
-        value: args.match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)/g)?.map(Number),
-      };
+    case 'matrix': {
+      const values = args.match(NUMBER_REGEX)?.map(Number);
+      if (values == null) {
+        return {key, value: undefined};
+      }
+      if (values.length === 6) {
+        // CSS matrix(a, b, c, d, tx, ty) as a column-major 3x3 matrix.
+        const [a, b, c, d, tx, ty] = values;
+        return {key, value: [a, b, 0, c, d, 0, tx, ty, 1]};
+      }
+      return {key, value: [...values]};
+    }
+    case 'scale':
+    case 'scaleX':
+    case 'scaleY':
+      return {key, value: _parseScale(args) ?? args};
+    case 'rotate':
+    case 'rotateX':
+    case 'rotateY':
+    case 'rotateZ':
+    case 'skewX':
+    case 'skewY': {
+      const angle = _parseAngle(args);
+      if (angle != null) {
+        return {key, value: angle};
+      }
+      return {key, value: !isNaN(Number(args)) ? Number(args) : args};
+    }
     case 'translate':
     case 'translate3d':
       const parsedArgs = [];
