@@ -51,6 +51,11 @@ const inspect = (function () {
     return formatValue(ctx, obj, opts.depth);
   }
 
+  // Printable ASCII without quotes or backslashes: JSON.stringify and the
+  // quote handling in formatPrimitive leave such strings unchanged.
+  var PLAIN_STRING = /^[\x20\x21\x23-\x26\x28-\x5b\x5d-\x7e]*$/;
+  var IDENTIFIER = /^[a-zA-Z_][a-zA-Z_0-9]*$/;
+
   function stylizeNoColor(str, styleType) {
     return str;
   }
@@ -176,6 +181,9 @@ const inspect = (function () {
   function formatPrimitive(ctx, value) {
     if (isUndefined(value)) return ctx.stylize('undefined', 'undefined');
     if (isString(value)) {
+      if (PLAIN_STRING.test(value)) {
+        return ctx.stylize("'" + value + "'", 'string');
+      }
       var simple =
         "'" +
         JSON.stringify(value)
@@ -275,6 +283,9 @@ const inspect = (function () {
       if (array && key.match(/^\d+$/)) {
         return str;
       }
+      if (IDENTIFIER.test(key)) {
+        return ctx.stylize(key, 'name') + ': ' + str;
+      }
       name = JSON.stringify('' + key);
       if (name.match(/^"([a-zA-Z_][a-zA-Z_0-9]*)"$/)) {
         name = name.slice(1, name.length - 1);
@@ -296,7 +307,13 @@ const inspect = (function () {
     var length = output.reduce(function (prev, cur) {
       numLinesEst++;
       if (cur.indexOf('\n') >= 0) numLinesEst++;
-      return prev + cur.replace(/\u001b\[\d\d?m/g, '').length + 1;
+      // The pattern can only match when the text contains ESC.
+      return (
+        prev +
+        (cur.indexOf('\u001b') < 0 ? cur : cur.replace(/\u001b\[\d\d?m/g, ''))
+          .length +
+        1
+      );
     }, 0);
 
     if (length > 60) {
