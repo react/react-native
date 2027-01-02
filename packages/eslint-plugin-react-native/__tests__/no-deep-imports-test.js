@@ -70,6 +70,44 @@ eslintTester.run('../no-deep-imports', rule, {
       output: "var {View} = require('react-native');",
     },
     {
+      code: "import RCTDeviceEventEmitter from 'react-native/Libraries/EventEmitter/RCTDeviceEventEmitter';",
+      errors: [
+        {
+          messageId: 'deepImport',
+          data: {
+            importPath:
+              'react-native/Libraries/EventEmitter/RCTDeviceEventEmitter',
+          },
+        },
+      ],
+      output:
+        "import {DeviceEventEmitter as RCTDeviceEventEmitter} from 'react-native';",
+    },
+    {
+      code: "const RCTDeviceEventEmitter = require('react-native/Libraries/EventEmitter/RCTDeviceEventEmitter');",
+      errors: [
+        {
+          messageId: 'deepImport',
+          data: {
+            importPath:
+              'react-native/Libraries/EventEmitter/RCTDeviceEventEmitter',
+          },
+        },
+      ],
+      output:
+        "const {DeviceEventEmitter: RCTDeviceEventEmitter} = require('react-native');",
+    },
+    {
+      code: "import RNView from 'react-native/Libraries/Components/View/View';",
+      errors: [
+        {
+          messageId: 'deepImport',
+          data: {importPath: 'react-native/Libraries/Components/View/View'},
+        },
+      ],
+      output: "import {View as RNView} from 'react-native';",
+    },
+    {
       code: "import Foo from 'react-native/Libraries/Components/Foo';",
       errors: [
         {
@@ -118,6 +156,17 @@ eslintTester.run('../no-deep-imports', rule, {
         },
       ],
       output: "import type {RootTag} from 'react-native';",
+    },
+    {
+      code: "import type {ModalBaseProps as Props, ModalInstance} from 'react-native/Libraries/Modal/Modal';",
+      errors: [
+        {
+          messageId: 'deepImport',
+          data: {importPath: 'react-native/Libraries/Modal/Modal'},
+        },
+      ],
+      output:
+        "import type {ModalBaseProps as Props, ModalInstance} from 'react-native';",
     },
     {
       code: "import type {ModalBaseProps, Foo} from 'react-native/Libraries/Modal/Modal';",
