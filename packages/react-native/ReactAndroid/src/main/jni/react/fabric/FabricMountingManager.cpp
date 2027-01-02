@@ -7,6 +7,7 @@
 
 #include "FabricMountingManager.h"
 
+#include "AndroidScrollPreDiff.h"
 #include "AnimatedPropBufferEncoder.h"
 #include "EventEmitterWrapper.h"
 #include "MountItem.h"
@@ -43,7 +44,10 @@ FabricMountingManager::FabricMountingManager(
 FabricMountingManager::~FabricMountingManager() {
   // Manually reset `javaUIManager_` since FabricMountingManager may be retained
   // from a GC thread (destroyUnmountedShadowNode)
-  jni::ThreadScope::WithClassLoader([&]() { javaUIManager_.reset(); });
+  jni::ThreadScope::WithClassLoader([&]() {
+    preparedBatches_.clear();
+    javaUIManager_.reset();
+  });
 }
 
 void FabricMountingManager::onSurfaceStart(SurfaceId surfaceId) {
@@ -54,11 +58,15 @@ void FabricMountingManager::onSurfaceStart(SurfaceId surfaceId) {
           {surfaceId,
            {.preallocatedProps = nullptr,
             .state = AllocatedViewState::Mounted}}});
+  preparedBatches_.erase(surfaceId);
+  ++allocatedViewsVersion_;
 }
 
 void FabricMountingManager::onSurfaceStop(SurfaceId surfaceId) {
   std::lock_guard lock(allocatedViewsMutex_);
   allocatedViewRegistry_.erase(surfaceId);
+  preparedBatches_.erase(surfaceId);
+  ++allocatedViewsVersion_;
 }
 
 void FabricMountingManager::onTransactionAvailable(SurfaceId surfaceId) {
@@ -604,26 +612,37 @@ jint FabricMountingManager::getPlatformComponentNameId(
   return id;
 }
 
-void FabricMountingManager::executeMount(
-    const MountingTransaction& transaction,
-    bool synchronous) {
-  TraceSection section("FabricMountingManager::executeMount");
+namespace {
+constexpr size_t kMinPrepackMutations = 16;
+} // namespace
 
-  std::scoped_lock lock(commitMutex_);
-  auto finishTransactionStartTime = telemetryTimePointNow();
+jni::local_ref<jobject> FabricMountingManager::buildIntBufferBatch(
+    SurfaceId surfaceId,
+    int revisionNumber,
+    const ShadowViewMutation::List& mutations,
+    std::unordered_map<Tag, std::optional<AllocatedView>>* speculativeOverlay,
+    uint64_t* snapshotVersion,
+    const std::atomic<bool>* cancelToken,
+    bool& cancelled) {
+  cancelled = false;
+  auto checkCancelled = [&]() -> bool {
+    if (cancelToken != nullptr &&
+        cancelToken->load(std::memory_order_acquire)) {
+      cancelled = true;
+      return true;
+    }
+    return false;
+  };
+  if (checkCancelled()) {
+    return nullptr;
+  }
 
   auto env = jni::Environment::current();
-
-  const auto& telemetry = transaction.getTelemetry();
-  auto surfaceId = transaction.getSurfaceId();
-  auto& mutations = transaction.getMutations();
 
   bool maintainMutationOrder =
       ReactNativeFeatureFlags::disableMountItemReorderingAndroid();
   bool updateViewsOnDensityChange =
       ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange();
-
-  auto revisionNumber = telemetry.getRevisionNumber();
 
   std::vector<CppMountItem> cppCommonMountItems;
   std::vector<CppMountItem> cppDeleteMountItems;
@@ -655,6 +674,15 @@ void FabricMountingManager::executeMount(
     std::lock_guard allocatedViewsLock(allocatedViewsMutex_);
 
     auto allocatedViewsIterator = allocatedViewRegistry_.find(surfaceId);
+    if (speculativeOverlay != nullptr) {
+      if (allocatedViewsIterator == allocatedViewRegistry_.end()) {
+        cancelled = true;
+        return nullptr;
+      }
+      if (snapshotVersion != nullptr) {
+        *snapshotVersion = allocatedViewsVersion_;
+      }
+    }
     auto defaultAllocatedViews = std::unordered_map<Tag, AllocatedView>{};
     // Do not remove `defaultAllocatedViews` or initialize
     // `std::unordered_map<Tag, AllocatedView>{}` inline in below ternary
@@ -670,7 +698,21 @@ void FabricMountingManager::executeMount(
                  << " was stopped!";
     }
 
+    auto findAllocated = [&](Tag tag) -> const AllocatedView* {
+      if (speculativeOverlay != nullptr) {
+        auto oit = speculativeOverlay->find(tag);
+        if (oit != speculativeOverlay->end()) {
+          return oit->second.has_value() ? &(*oit->second) : nullptr;
+        }
+      }
+      auto it = allocatedViewTags.find(tag);
+      return it != allocatedViewTags.end() ? &it->second : nullptr;
+    };
+
     for (const auto& mutation : mutations) {
+      if (checkCancelled()) {
+        return nullptr;
+      }
       auto parentTag = mutation.parentTag;
       const auto& oldChildShadowView = mutation.oldChildShadowView;
       const auto& newChildShadowView = mutation.newChildShadowView;
@@ -680,12 +722,31 @@ void FabricMountingManager::executeMount(
       bool isVirtual = mutation.mutatedViewIsVirtual();
       switch (mutationType) {
         case ShadowViewMutation::Create: {
-          auto [allocatedView, shouldCreateView] =
-              allocatedViewTags.try_emplace(
-                  newChildShadowView.tag,
-                  AllocatedView{
-                      .preallocatedProps = nullptr,
-                      .state = AllocatedViewState::Mounted});
+          bool shouldCreateView = false;
+          if (speculativeOverlay != nullptr) {
+            const auto* existing = findAllocated(newChildShadowView.tag);
+            if (existing == nullptr) {
+              (*speculativeOverlay)[newChildShadowView.tag] = AllocatedView{
+                  .preallocatedProps = nullptr,
+                  .state = AllocatedViewState::Mounted};
+              shouldCreateView = true;
+            } else {
+              AllocatedView updated = *existing;
+              updated.state = AllocatedViewState::Mounted;
+              (*speculativeOverlay)[newChildShadowView.tag] =
+                  std::move(updated);
+            }
+          } else {
+            auto [allocatedView, emplaced] = allocatedViewTags.try_emplace(
+                newChildShadowView.tag,
+                AllocatedView{
+                    .preallocatedProps = nullptr,
+                    .state = AllocatedViewState::Mounted});
+            shouldCreateView = emplaced;
+            if (!emplaced) {
+              allocatedView->second.state = AllocatedViewState::Mounted;
+            }
+          }
 
           if (shouldCreateView) {
             cppCommonMountItems.push_back(
@@ -693,8 +754,6 @@ void FabricMountingManager::executeMount(
             createdViews[newChildShadowView.tag] = CreatedView{
                 .state = newChildShadowView.state.get(),
                 .eventEmitter = newChildShadowView.eventEmitter.get()};
-          } else {
-            allocatedView->second.state = AllocatedViewState::Mounted;
           }
           break;
         }
@@ -709,7 +768,9 @@ void FabricMountingManager::executeMount(
         case ShadowViewMutation::Delete: {
           (maintainMutationOrder ? cppCommonMountItems : cppDeleteMountItems)
               .push_back(CppMountItem::DeleteMountItem(oldChildShadowView));
-          if (allocatedViewTags.erase(oldChildShadowView.tag) != 1) {
+          if (speculativeOverlay != nullptr) {
+            (*speculativeOverlay)[oldChildShadowView.tag] = std::nullopt;
+          } else if (allocatedViewTags.erase(oldChildShadowView.tag) != 1) {
             LOG(ERROR) << "Emitting delete for unallocated view "
                        << oldChildShadowView.tag;
           }
@@ -717,7 +778,8 @@ void FabricMountingManager::executeMount(
         }
         case ShadowViewMutation::Update: {
           if (!isVirtual) {
-            if (!allocatedViewTags.contains(newChildShadowView.tag)) {
+            if (speculativeOverlay == nullptr &&
+                !allocatedViewTags.contains(newChildShadowView.tag)) {
               LOG(ERROR) << "Emitting update for unallocated view "
                          << newChildShadowView.tag;
             }
@@ -805,11 +867,11 @@ void FabricMountingManager::executeMount(
                 CppMountItem::InsertMountItem(
                     parentTag, newChildShadowView, index));
 
-            auto allocatedView = allocatedViewTags.find(newChildShadowView.tag);
-            bool shouldCreateView = allocatedView == allocatedViewTags.end();
+            const auto* allocatedView = findAllocated(newChildShadowView.tag);
+            bool shouldCreateView = (allocatedView == nullptr);
             if (ReactNativeFeatureFlags::
                     enableAccumulatedUpdatesInRawPropsAndroid()) {
-              if (shouldCreateView) {
+              if (shouldCreateView && speculativeOverlay == nullptr) {
                 LOG(ERROR) << "Emitting insert for unallocated view "
                            << newChildShadowView.tag;
               }
@@ -821,27 +883,37 @@ void FabricMountingManager::executeMount(
                         CppMountItem::UpdatePropsMountItem(
                             CppMountItem::emptyShadowView(),
                             newChildShadowView));
-              } else if (auto& preallocatedProps =
-                             allocatedView->second.preallocatedProps;
-                         preallocatedProps != nullptr) {
-                if (preallocatedProps != newChildShadowView.props) {
+              } else if (allocatedView->preallocatedProps != nullptr) {
+                if (allocatedView->preallocatedProps !=
+                    newChildShadowView.props) {
                   // Mount items hold references, so the copy must outlive
                   // them.
                   auto& preallocatedShadowView =
                       preallocatedShadowViews.emplace_back(newChildShadowView);
-                  preallocatedShadowView.props = preallocatedProps;
+                  preallocatedShadowView.props =
+                      allocatedView->preallocatedProps;
                   (maintainMutationOrder ? cppCommonMountItems
                                          : cppUpdatePropsMountItems)
                       .push_back(
                           CppMountItem::UpdatePropsMountItem(
                               preallocatedShadowView, newChildShadowView));
                 }
-                preallocatedProps = nullptr;
+                if (speculativeOverlay != nullptr) {
+                  AllocatedView updated = *allocatedView;
+                  updated.preallocatedProps = nullptr;
+                  (*speculativeOverlay)[newChildShadowView.tag] =
+                      std::move(updated);
+                } else {
+                  allocatedViewTags[newChildShadowView.tag].preallocatedProps =
+                      nullptr;
+                }
               }
             } else {
               if (shouldCreateView) {
-                LOG(ERROR) << "Emitting insert for unallocated view "
-                           << newChildShadowView.tag;
+                if (speculativeOverlay == nullptr) {
+                  LOG(ERROR) << "Emitting insert for unallocated view "
+                             << newChildShadowView.tag;
+                }
                 (maintainMutationOrder ? cppCommonMountItems
                                        : cppUpdatePropsMountItems)
                     .push_back(
@@ -911,6 +983,13 @@ void FabricMountingManager::executeMount(
         }
       }
     }
+    if (speculativeOverlay == nullptr) {
+      ++allocatedViewsVersion_;
+    }
+  }
+
+  if (checkCancelled()) {
+    return nullptr;
   }
 
   // We now have all the information we need, including ordering of mount items,
@@ -925,36 +1004,8 @@ void FabricMountingManager::executeMount(
       cppUpdateOverflowInsetMountItems,
       cppUpdateEventEmitterMountItems);
 
-  static auto scheduleMountItem = JFabricUIManager::javaClassStatic()
-                                      ->getMethod<void(
-                                          JMountItem::javaobject,
-                                          jint,
-                                          jlong,
-                                          jlong,
-                                          jlong,
-                                          jlong,
-                                          jlong,
-                                          jlong,
-                                          jlong,
-                                          jint,
-                                          jboolean)>("scheduleMountItem");
-
   if (batchMountItemIntsSize == 0) {
-    auto finishTransactionEndTime = telemetryTimePointNow();
-    scheduleMountItem(
-        javaUIManager_,
-        nullptr,
-        telemetry.getRevisionNumber(),
-        telemetryTimePointToMilliseconds(telemetry.getCommitStartTime()),
-        telemetryTimePointToMilliseconds(telemetry.getDiffStartTime()),
-        telemetryTimePointToMilliseconds(telemetry.getDiffEndTime()),
-        telemetryTimePointToMilliseconds(telemetry.getLayoutStartTime()),
-        telemetryTimePointToMilliseconds(telemetry.getLayoutEndTime()),
-        telemetryTimePointToMilliseconds(finishTransactionStartTime),
-        telemetryTimePointToMilliseconds(finishTransactionEndTime),
-        telemetry.getAffectedLayoutNodesCount(),
-        static_cast<jboolean>(synchronous));
-    return;
+    return nullptr;
   }
 
   // Allocate the intBuffer and object array, now that we know exact sizes
@@ -966,6 +1017,9 @@ void FabricMountingManager::executeMount(
 
   // Fill in CREATE instructions.
   for (int i = 0; i < cppCommonMountItems.size(); i++) {
+    if ((i & 15) == 0 && checkCancelled()) {
+      return nullptr;
+    }
     const auto& mountItem = cppCommonMountItems[i];
     const auto& mountItemType = mountItem.type;
 
@@ -1027,8 +1081,11 @@ void FabricMountingManager::executeMount(
         buffer,
         CppMountItem::Type::UpdateProps,
         cppUpdatePropsMountItems.size());
-    for (const auto& mountItem : cppUpdatePropsMountItems) {
-      writeUpdatePropsMountItem(buffer, mountItem);
+    for (size_t i = 0; i < cppUpdatePropsMountItems.size(); ++i) {
+      if ((i & 15) == 0 && checkCancelled()) {
+        return nullptr;
+      }
+      writeUpdatePropsMountItem(buffer, cppUpdatePropsMountItems[i]);
     }
   }
   if (!cppUpdateStateMountItems.empty()) {
@@ -1036,8 +1093,11 @@ void FabricMountingManager::executeMount(
         buffer,
         CppMountItem::Type::UpdateState,
         cppUpdateStateMountItems.size());
-    for (const auto& mountItem : cppUpdateStateMountItems) {
-      writeUpdateStateMountItem(buffer, mountItem);
+    for (size_t i = 0; i < cppUpdateStateMountItems.size(); ++i) {
+      if ((i & 15) == 0 && checkCancelled()) {
+        return nullptr;
+      }
+      writeUpdateStateMountItem(buffer, cppUpdateStateMountItems[i]);
     }
   }
   if (!cppUpdatePaddingMountItems.empty()) {
@@ -1092,6 +1152,10 @@ void FabricMountingManager::executeMount(
     }
   }
 
+  if (checkCancelled()) {
+    return nullptr;
+  }
+
   // Copy the ints to Java in a single JNI call, rather than one per write
   react_native_assert(
       static_cast<int>(buffer.ints.size()) == batchMountItemIntsSize);
@@ -1113,11 +1177,165 @@ void FabricMountingManager::executeMount(
       batchMountItemObjectsSize > 0 ? buffer.objects.get() : nullptr,
       revisionNumber);
 
+  env->DeleteLocalRef(ints);
+  return jni::static_ref_cast<jobject>(std::move(batch));
+}
+
+void AndroidScrollPreDiffAccess::prepackMountBatch(
+    FabricMountingManager& mountingManager,
+    SurfaceId surfaceId,
+    int revisionNumber,
+    const ShadowViewMutation::List& mutations,
+    const std::atomic<bool>* cancelToken) {
+  mountingManager.prepackMountBatch(
+      surfaceId, revisionNumber, mutations, cancelToken);
+}
+
+void FabricMountingManager::prepackMountBatch(
+    SurfaceId surfaceId,
+    int revisionNumber,
+    const ShadowViewMutation::List& mutations,
+    const std::atomic<bool>* cancelToken) {
+  if (mutations.size() < kMinPrepackMutations) {
+    return;
+  }
+  if (cancelToken != nullptr && cancelToken->load(std::memory_order_acquire)) {
+    return;
+  }
+
+  TraceSection section("FabricMountingManager::prepackMountBatch");
+
+  std::unordered_map<Tag, std::optional<AllocatedView>> overlay;
+  uint64_t snapshotVersion = 0;
+  jni::global_ref<jobject> globalBatch;
+  {
+    // Pop JNI local references deterministically on the persistent worker.
+    jni::JniLocalScope localScope(jni::Environment::current(), 64);
+    bool cancelled = false;
+    auto batch = buildIntBufferBatch(
+        surfaceId,
+        revisionNumber,
+        mutations,
+        &overlay,
+        &snapshotVersion,
+        cancelToken,
+        cancelled);
+    if (cancelled || !batch) {
+      return;
+    }
+    if (cancelToken != nullptr &&
+        cancelToken->load(std::memory_order_acquire)) {
+      return;
+    }
+    globalBatch = jni::make_global(batch);
+  }
+
+  std::lock_guard allocatedViewsLock(allocatedViewsMutex_);
+  if (cancelToken != nullptr && cancelToken->load(std::memory_order_acquire)) {
+    return;
+  }
+  if (!allocatedViewRegistry_.contains(surfaceId) ||
+      allocatedViewsVersion_ != snapshotVersion) {
+    return;
+  }
+  preparedBatches_[surfaceId] = PreparedMountBatch{
+      .revisionNumber = revisionNumber,
+      .mutationsSize = mutations.size(),
+      .mutationsData = mutations.data(),
+      .allocatedViewsVersion = snapshotVersion,
+      .batch = std::move(globalBatch),
+      .overlay = std::move(overlay)};
+}
+
+void FabricMountingManager::executeMount(
+    const MountingTransaction& transaction,
+    bool synchronous) {
+  TraceSection section("FabricMountingManager::executeMount");
+
+  std::scoped_lock lock(commitMutex_);
+  auto finishTransactionStartTime = telemetryTimePointNow();
+
+  const auto& telemetry = transaction.getTelemetry();
+  auto surfaceId = transaction.getSurfaceId();
+  auto& mutations = transaction.getMutations();
+  auto revisionNumber = telemetry.getRevisionNumber();
+
+  static auto scheduleMountItem = JFabricUIManager::javaClassStatic()
+                                      ->getMethod<void(
+                                          JMountItem::javaobject,
+                                          jint,
+                                          jlong,
+                                          jlong,
+                                          jlong,
+                                          jlong,
+                                          jlong,
+                                          jlong,
+                                          jlong,
+                                          jint,
+                                          jboolean)>("scheduleMountItem");
+
+  if (ReactNativeFeatureFlags::enableFabricScrollPreDiff() &&
+      ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid()) {
+    jni::global_ref<jobject> matchedBatch;
+    {
+      std::lock_guard allocatedViewsLock(allocatedViewsMutex_);
+      auto it = preparedBatches_.find(surfaceId);
+      if (it != preparedBatches_.end()) {
+        auto prepared = std::move(it->second);
+        preparedBatches_.erase(it);
+        auto allocatedViewsIterator = allocatedViewRegistry_.find(surfaceId);
+        if (allocatedViewsIterator != allocatedViewRegistry_.end() &&
+            prepared.revisionNumber == revisionNumber &&
+            prepared.mutationsSize == mutations.size() &&
+            prepared.mutationsData == mutations.data() &&
+            prepared.allocatedViewsVersion == allocatedViewsVersion_) {
+          auto& allocatedViewTags = allocatedViewsIterator->second;
+          for (auto& [tag, optVal] : prepared.overlay) {
+            if (optVal.has_value()) {
+              allocatedViewTags[tag] = std::move(*optVal);
+            } else {
+              allocatedViewTags.erase(tag);
+            }
+          }
+          ++allocatedViewsVersion_;
+          matchedBatch = std::move(prepared.batch);
+        }
+      }
+    }
+    if (matchedBatch) {
+      auto finishTransactionEndTime = telemetryTimePointNow();
+      scheduleMountItem(
+          javaUIManager_,
+          static_cast<JMountItem::javaobject>(matchedBatch.get()),
+          telemetry.getRevisionNumber(),
+          telemetryTimePointToMilliseconds(telemetry.getCommitStartTime()),
+          telemetryTimePointToMilliseconds(telemetry.getDiffStartTime()),
+          telemetryTimePointToMilliseconds(telemetry.getDiffEndTime()),
+          telemetryTimePointToMilliseconds(telemetry.getLayoutStartTime()),
+          telemetryTimePointToMilliseconds(telemetry.getLayoutEndTime()),
+          telemetryTimePointToMilliseconds(finishTransactionStartTime),
+          telemetryTimePointToMilliseconds(finishTransactionEndTime),
+          telemetry.getAffectedLayoutNodesCount(),
+          static_cast<jboolean>(synchronous));
+      return;
+    }
+  }
+
+  bool cancelled = false;
+  auto batch = buildIntBufferBatch(
+      surfaceId,
+      revisionNumber,
+      mutations,
+      /* speculativeOverlay = */ nullptr,
+      /* snapshotVersion = */ nullptr,
+      /* cancelToken = */ nullptr,
+      cancelled);
+
   auto finishTransactionEndTime = telemetryTimePointNow();
 
   scheduleMountItem(
       javaUIManager_,
-      batch.get(),
+      batch ? static_cast<JMountItem::javaobject>(batch.get()) : nullptr,
       telemetry.getRevisionNumber(),
       telemetryTimePointToMilliseconds(telemetry.getCommitStartTime()),
       telemetryTimePointToMilliseconds(telemetry.getDiffStartTime()),
@@ -1128,8 +1346,6 @@ void FabricMountingManager::executeMount(
       telemetryTimePointToMilliseconds(finishTransactionEndTime),
       telemetry.getAffectedLayoutNodesCount(),
       static_cast<jboolean>(synchronous));
-
-  env->DeleteLocalRef(ints);
 }
 
 void FabricMountingManager::drainPreallocateViewsQueue() {
@@ -1145,6 +1361,7 @@ void FabricMountingManager::drainPreallocateViewsQueue() {
       ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid();
   {
     std::lock_guard allocatedViewsLock(allocatedViewsMutex_);
+    bool mutatedAllocated = false;
     for (auto& [shadowView, family] : queuedViews) {
       auto queuedFamily = family.lock();
       if (pullModel && queuedFamily == nullptr) {
@@ -1172,8 +1389,12 @@ void FabricMountingManager::drainPreallocateViewsQueue() {
                           : nullptr,
                       .state = AllocatedViewState::Preallocated})
               .second) {
+        mutatedAllocated = true;
         shadowViews.push_back(std::move(shadowView));
       }
+    }
+    if (mutatedAllocated) {
+      ++allocatedViewsVersion_;
     }
   }
 
@@ -1215,8 +1436,11 @@ void FabricMountingManager::destroyUnmountedShadowNode(
         return;
       }
       allocatedViewsIterator->second.erase(allocatedView);
+      ++allocatedViewsVersion_;
     } else if (allocatedViewsIterator != allocatedViewRegistry_.end()) {
-      allocatedViewsIterator->second.erase(tag);
+      if (allocatedViewsIterator->second.erase(tag) > 0) {
+        ++allocatedViewsVersion_;
+      }
     }
   }
 

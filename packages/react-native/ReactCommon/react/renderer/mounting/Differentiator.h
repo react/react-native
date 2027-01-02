@@ -11,6 +11,7 @@
 
 #include <React/RendererCore.h>
 #include <react/renderer/mounting/ShadowViewMutation.h>
+#include <atomic>
 
 namespace facebook::react {
 
@@ -22,5 +23,15 @@ namespace facebook::react {
 ShadowViewMutation::List calculateShadowViewMutations(
     const ShadowNode &oldRootShadowNode,
     const ShadowNode &newRootShadowNode);
+
+/*
+ * Same as above, with an optional cooperative cancellation token checked during
+ * traversal. If the token becomes `true`, traversal aborts early and the
+ * returned list is incomplete and must be discarded by the caller.
+ */
+ShadowViewMutation::List calculateShadowViewMutations(
+    const ShadowNode &oldRootShadowNode,
+    const ShadowNode &newRootShadowNode,
+    const std::atomic<bool> *cancellationToken);
 
 } // namespace facebook::react

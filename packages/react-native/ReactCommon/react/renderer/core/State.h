@@ -73,6 +73,12 @@ class State {
    */
   size_t getRevision() const;
 
+  /*
+   * Returns the `SurfaceId` of the `ShadowNodeFamily` associated with this
+   * state, or `-1` if the family has already been destroyed.
+   */
+  SurfaceId getSurfaceId() const noexcept;
+
 #ifdef RN_SERIALIZABLE_STATE
   virtual folly::dynamic getDynamic() const = 0;
   virtual MapBuffer getMapBuffer() const = 0;

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<775e0878c531892d187fe38b9f30d17d>>
  * @flow strict
  * @noformat
  */
@@ -75,6 +75,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFabricCommitBranching: Getter<boolean>,
   enableFabricCommitBranchingMergeOnMainThread: Getter<boolean>,
   enableFabricLogs: Getter<boolean>,
+  enableFabricScrollPreDiff: Getter<boolean>,
   enableFlexItemPercentMinMaxAgainstContainerInStrictMode: Getter<boolean>,
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFlushSync: Getter<boolean>,
@@ -343,6 +344,10 @@ export const enableFabricCommitBranchingMergeOnMainThread: Getter<boolean> = cre
  * This feature flag enables logs for Fabric.
  */
 export const enableFabricLogs: Getter<boolean> = createNativeFlagGetter('enableFabricLogs', false);
+/**
+ * When enabled, Fabric pre-computes heavy ShadowTree mutations on a background serial queue during active scrolling.
+ */
+export const enableFabricScrollPreDiff: Getter<boolean> = createNativeFlagGetter('enableFabricScrollPreDiff', false);
 /**
  * Resolves a flex item's percentage minimum and maximum sizes against its container in strict layout conformance. When disabled, Yoga uses the container's owner during flex sizing.
  */
