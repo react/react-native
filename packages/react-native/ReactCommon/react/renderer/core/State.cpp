@@ -66,4 +66,9 @@ size_t State::getRevision() const {
   return revision_;
 }
 
+SurfaceId State::getSurfaceId() const noexcept {
+  auto family = family_.lock();
+  return family ? family->getSurfaceId() : -1;
+}
+
 } // namespace facebook::react
