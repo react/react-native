@@ -27,6 +27,19 @@
 }
 @end
 
+@interface TestReleaseObserver : NSObject
+@property (nonatomic, copy) void (^onRelease)(void);
+@end
+
+@implementation TestReleaseObserver
+- (void)dealloc
+{
+  if (_onRelease) {
+    _onRelease();
+  }
+}
+@end
+
 @interface RCTNetworkTaskTests : XCTestCase
 
 @end
@@ -178,6 +191,119 @@
   [task URLRequest:_handler.token didReceiveResponse:[[NSURLResponse alloc] init]];
   [task URLRequest:_handler.token didReceiveData:[NSData data]];
   [task URLRequest:_handler.token didCompleteWithError:nil];
+}
+
+- (void)testIgnoresHandlerAfterCancellation
+{
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)_handler
+                                                   callbackQueue:_callbackQueue];
+  __block NSInteger callbacks = 0;
+  task.responseBlock = ^(NSURLResponse *response) {
+    callbacks++;
+  };
+  task.downloadProgressBlock = ^(int64_t progress, int64_t total) {
+    callbacks++;
+  };
+  task.completionBlock = ^(NSURLResponse *response, NSData *data, NSError *error) {
+    callbacks++;
+  };
+
+  [task start];
+  [task cancel];
+  [task URLRequest:_handler.token didReceiveResponse:[[NSURLResponse alloc] init]];
+  [task URLRequest:_handler.token didReceiveData:[NSData data]];
+  [task URLRequest:_handler.token didCompleteWithError:nil];
+  dispatch_sync(
+      _callbackQueue,
+      ^{
+      });
+
+  XCTAssertEqual(callbacks, 0);
+  XCTAssertNil(task.requestToken);
+  XCTAssertEqual(task.status, RCTNetworkTaskFinished);
+}
+
+- (void)testStaysFinishedWhenHandlerCompletesWhileStarting
+{
+  id handler = OCMPartialMock(_handler);
+  OCMStub([handler sendRequest:[OCMArg any] withDelegate:[OCMArg any]]).andDo(^(NSInvocation *invocation) {
+    __unsafe_unretained id<RCTURLRequestDelegate> delegate;
+    [invocation getArgument:&delegate atIndex:3];
+    __unsafe_unretained id token = @"token";
+    [delegate URLRequest:token didCompleteWithError:nil];
+    [invocation setReturnValue:&token];
+  });
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)handler
+                                                   callbackQueue:_callbackQueue];
+
+  [task start];
+
+  XCTAssertEqual(task.status, RCTNetworkTaskFinished);
+}
+
+- (void)testCanUseTaskWhileItsBlocksAreReleased
+{
+  RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithRequest:_request
+                                                         handler:(id<RCTURLRequestHandler>)_handler
+                                                   callbackQueue:_callbackQueue];
+  __weak RCTNetworkTask *weakTask = task;
+  __block RCTNetworkTaskStatus statusOnRelease = RCTNetworkTaskPending;
+  @autoreleasepool {
+    TestReleaseObserver *observer = [[TestReleaseObserver alloc] init];
+    observer.onRelease = ^{
+      // Takes the lock of the task.
+      weakTask.completionBlock = nil;
+      statusOnRelease = weakTask.status;
+    };
+    task.downloadProgressBlock = ^(int64_t progress, int64_t total) {
+      [observer self];
+    };
+  }
+
+  [task start];
+  [task cancel];
+
+  XCTAssertEqual(statusOnRelease, RCTNetworkTaskFinished);
+}
+
+- (void)testCancelWhileHandlerDeliversData
+{
+  dispatch_queue_t handlerQueue = dispatch_queue_create("RCTNetworkTaskTests-handler", DISPATCH_QUEUE_CONCURRENT);
+  dispatch_group_t group = dispatch_group_create();
+  NSData *data = [@"data" dataUsingEncoding:NSUTF8StringEncoding];
+
+  for (NSInteger i = 0; i < 20000; i++) {
+    @autoreleasepool {
+      TestHandler *handler = [[TestHandler alloc] init];
+      RCTNetworkTask *task = [[RCTNetworkTask alloc] initWithDevToolsRequestId:@"test"
+                                                                       request:_request
+                                                                       handler:(id<RCTURLRequestHandler>)handler
+                                                                 callbackQueue:_callbackQueue];
+      NSObject *captured = [[NSObject alloc] init];
+      task.downloadProgressBlock = ^(int64_t progress, int64_t total) {
+        [captured self];
+      };
+      task.completionBlock = ^(NSURLResponse *response, NSData *receivedData, NSError *error) {
+        [captured self];
+      };
+      [task start];
+      id token = handler.token;
+      dispatch_group_async(group, handlerQueue, ^{
+        [task URLRequest:token didReceiveData:data];
+        [task URLRequest:token didCompleteWithError:nil];
+      });
+      [task cancel];
+      XCTAssertEqual(task.status, RCTNetworkTaskFinished);
+    }
+  }
+
+  dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
+  dispatch_sync(
+      _callbackQueue,
+      ^{
+      });
 }
 
 @end
