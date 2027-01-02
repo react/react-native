@@ -62,7 +62,7 @@ class ReactNativeCoreUtils
             end
 
             use_local_xcframework = ENV["RCT_TESTONLY_RNCORE_TARBALL_PATH"] && File.exist?(ENV["RCT_TESTONLY_RNCORE_TARBALL_PATH"])
-            artifacts_exists = ENV["RCT_USE_PREBUILT_RNCORE"] == "1" && (@@use_nightly ? nightly_artifact_exists(@@react_native_version) : release_artifact_exists(@@react_native_version))
+            artifacts_exists = !use_local_xcframework && ENV["RCT_USE_PREBUILT_RNCORE"] == "1" && (@@use_nightly ? nightly_artifact_exists(@@react_native_version) : release_artifact_exists(@@react_native_version))
             @@build_from_source = !use_local_xcframework && !artifacts_exists
 
             if @@build_from_source && ENV["RCT_TESTONLY_RNCORE_TARBALL_PATH"] && !use_local_xcframework
@@ -351,7 +351,7 @@ class ReactNativeCoreUtils
 
     def self.stable_tarball_url(version, build_type, dsyms = false)
         candidates = stable_tarball_urls(version, build_type, dsyms)
-        return candidates.find { |url| artifact_exists(url) } || candidates.first
+        return ReactNativeMavenArtifact.find_available(candidates) || candidates.first
     end
 
     def self.stable_tarball_urls(version, build_type, dsyms = false)
@@ -467,7 +467,7 @@ class ReactNativeCoreUtils
     end
 
     def self.release_artifact_exists(version)
-        return stable_tarball_urls(version, :debug).any? { |url| artifact_exists(url) }
+        return !ReactNativeMavenArtifact.find_available(stable_tarball_urls(version, :debug)).nil?
     end
 
     def self.nightly_artifact_exists(version)
