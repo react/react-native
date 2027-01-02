@@ -498,3 +498,50 @@ TEST_F(ShadowNodeTest, cloneTree) {
   EXPECT_EQ(nodeAB_->getChildren().size(), 2);
   EXPECT_EQ(nodeAB_->getChildren()[1].get(), nodeABB_.get());
 }
+
+#ifdef RN_SERIALIZABLE_STATE
+TEST_F(ShadowNodeTest, displayContentsNodeKeepsRawPropsUntilItHasAView) {
+  ContextContainer contextContainer{};
+  PropsParserContext context{surfaceId_, contextContainer};
+  auto contentsProps = componentDescriptor_.cloneProps(
+      context,
+      nullptr,
+      RawProps(folly::dynamic::object("display", "contents")("opacity", 0.5)));
+  auto contentsNode = componentDescriptor_.createShadowNode(
+      ShadowNodeFragment{.props = contentsProps},
+      componentDescriptor_.createFamily(
+          {.tag = 20, .surfaceId = surfaceId_, .instanceHandle = nullptr}));
+  contentsNode->setMounted(true);
+
+  auto flexNode = contentsNode->clone(
+      {.props = componentDescriptor_.cloneProps(
+           context,
+           contentsProps,
+           RawProps(folly::dynamic::object("display", "flex")))});
+
+  const auto& rawProps = flexNode->getProps()->rawProps;
+  EXPECT_EQ(rawProps["display"], "flex");
+  EXPECT_EQ(rawProps.getDefault("opacity"), 0.5);
+}
+
+TEST_F(ShadowNodeTest, cloningWithOwnPropsDoesNotWriteToThem) {
+  ContextContainer contextContainer{};
+  PropsParserContext context{surfaceId_, contextContainer};
+  auto props = componentDescriptor_.cloneProps(
+      context,
+      nullptr,
+      RawProps(folly::dynamic::object("display", "contents")("opacity", 0.5)));
+  auto node = componentDescriptor_.createShadowNode(
+      ShadowNodeFragment{.props = props},
+      componentDescriptor_.createFamily(
+          {.tag = 20, .surfaceId = surfaceId_, .instanceHandle = nullptr}));
+  node->setMounted(true);
+
+  // A merge replaces `rawProps`, so its values move to a new address.
+  const auto* opacity = &props->rawProps["opacity"];
+  auto clonedNode = node->clone({.props = node->getProps()});
+
+  EXPECT_EQ(clonedNode->getProps(), props);
+  EXPECT_EQ(&props->rawProps["opacity"], opacity);
+}
+#endif

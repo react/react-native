@@ -61,7 +61,10 @@ Props::Shared ShadowNode::propsForClonedShadowNode(
       !sourceShadowNode.getTraits().check(
           ShadowNodeTraits::Trait::ForceFlattenView);
   bool sourceNodeHasRawProps = !sourceShadowNode.getProps()->rawProps.empty();
-  if (!hasView && sourceNodeHasRawProps && props) {
+  // `props` can be the source's own props (`UIManager::updateShadowTree`),
+  // which other threads can read and which need no merge.
+  if (!hasView && sourceNodeHasRawProps && props &&
+      props != sourceShadowNode.getProps()) {
     auto& castedProps = const_cast<Props&>(*props);
     castedProps.rawProps = mergeDynamicProps(
         sourceShadowNode.getProps()->rawProps,
