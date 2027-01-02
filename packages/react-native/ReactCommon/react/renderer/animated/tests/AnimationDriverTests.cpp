@@ -165,4 +165,44 @@ TEST_F(AnimationDriverTests, framesAnimationDeferredStart) {
   EXPECT_EQ(nodesManager_->getValue(valueNodeTag).value(), toValue);
 }
 
+TEST_F(AnimationDriverTests, framesAnimationRunsRequestedIterations) {
+  initNodesManager();
+
+  auto rootTag = getNextRootViewTag();
+
+  auto valueNodeTag = ++rootTag;
+  nodesManager_->createAnimatedNode(
+      valueNodeTag,
+      folly::dynamic::object("type", "value")("value", 0)("offset", 0));
+
+  const auto animationId = 1;
+  const auto frames = folly::dynamic::array(0.0f, 0.5f, 1.0f);
+  const auto toValue = 100;
+  const auto iterations = 3;
+  nodesManager_->startAnimatingNode(
+      animationId,
+      valueNodeTag,
+      folly::dynamic::object("type", "frames")("frames", frames)(
+          "toValue", toValue)("iterations", iterations),
+      std::nullopt);
+
+  const double startTimeInTick = 12345;
+  auto frame = 0;
+  for (auto iteration = 0; iteration < iterations; ++iteration) {
+    // Each iteration starts over from the initial value
+    runAnimationFrame(startTimeInTick + SingleFrameIntervalMs * frame++);
+    EXPECT_NEAR(nodesManager_->getValue(valueNodeTag).value(), 0, 0.01);
+
+    runAnimationFrame(startTimeInTick + SingleFrameIntervalMs * frame++);
+    EXPECT_NEAR(nodesManager_->getValue(valueNodeTag).value(), 50, 0.01);
+
+    runAnimationFrame(startTimeInTick + SingleFrameIntervalMs * frame++);
+    EXPECT_NEAR(nodesManager_->getValue(valueNodeTag).value(), toValue, 0.01);
+  }
+
+  // No iterations are left, so the value stays at the end
+  runAnimationFrame(startTimeInTick + SingleFrameIntervalMs * frame++);
+  EXPECT_NEAR(nodesManager_->getValue(valueNodeTag).value(), toValue, 0.01);
+}
+
 } // namespace facebook::react
