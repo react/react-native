@@ -62,6 +62,13 @@ double ValueAnimatedNode::getValue() const noexcept {
   return value_ + getOffset();
 }
 
+folly::dynamic ValueAnimatedNode::getPropValue() const {
+  if (isColorValue_) {
+    return static_cast<int32_t>(getValue());
+  }
+  return getValue();
+}
+
 void ValueAnimatedNode::flattenOffset() noexcept {
   value_ = value_ + offset_;
   offset_ = 0;

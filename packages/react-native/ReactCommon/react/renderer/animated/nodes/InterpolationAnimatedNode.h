@@ -27,9 +27,13 @@ class InterpolationAnimatedNode final : public ValueAnimatedNode {
   void update() override;
   void onDetachedFromNode(Tag animatedNodeTag) override;
   void onAttachToNode(Tag animatedNodeTag) override;
+  folly::dynamic getPropValue() const override;
 
  private:
-  double interpolateValue(double value);
+  void parseStringOutputRange(const folly::dynamic &outputRange);
+
+  double interpolateValue(double value, const std::vector<double> &outputRange);
+  std::string interpolateString(double value);
   double interpolateColor(double value);
   double interpolatePlatformColor(double value);
 
@@ -45,6 +49,13 @@ class InterpolationAnimatedNode final : public ValueAnimatedNode {
   std::vector<double> defaultOutputRanges_;
   std::vector<Color> colorOutputRanges_;
   std::vector<folly::dynamic> platformColorOutputRanges_;
+  // For strings such as "50%": the text around the numbers of the first output
+  // (always one more entry than there are numbers), and one output range per
+  // number.
+  std::vector<std::string> stringLiterals_;
+  std::vector<std::vector<double>> stringOutputRanges_;
+  std::string stringValue_;
+  bool isStringValue_{false};
   // Non-uniform easing stops (RDP-simplified, CSS `linear()`-style) baked from a
   // JS interpolation `easing` function. `easingStopInputs_` are the stop
   // positions in [0, 1] (sorted), `easingStopOutputs_` the eased values. Both

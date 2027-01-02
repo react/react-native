@@ -11,6 +11,8 @@
 #include <react/renderer/animated/nodes/ColorAnimatedNode.h>
 #include <react/renderer/animated/nodes/ObjectAnimatedNode.h>
 #include <react/renderer/core/ReactRootViewTagGenerator.h>
+#include <react/renderer/css/CSSPercentage.h>
+#include <react/renderer/css/CSSValueParser.h>
 #include <react/renderer/graphics/Color.h>
 #include <vector>
 
@@ -439,7 +441,7 @@ TEST_F(AnimatedNodeTests, ObjectAnimatedNode) {
   EXPECT_EQ(collectedProps["test"][2]["scale3d"], 4);
 }
 
-TEST_F(AnimatedNodeTests, TransformNodeSkipsStaticEntryWithoutNumericValue) {
+TEST_F(AnimatedNodeTests, TransformNodeSkipsStaticEntryWithoutValue) {
   initNodesManager();
 
   auto rootTag = getNextRootViewTag();
@@ -462,7 +464,9 @@ TEST_F(AnimatedNodeTests, TransformNodeSkipsStaticEntryWithoutNumericValue) {
               folly::dynamic::object("type", "static")("property", "rotate")(
                   "value", nullptr),
               folly::dynamic::object("type", "static")(
-                  "property", "translateY")("value", 5))));
+                  "property", "translateY")("value", 5),
+              folly::dynamic::object("type", "static")(
+                  "property", "translateY")("value", "50%"))));
   nodesManager_->connectAnimatedNodes(valueTag, transformTag);
 
   auto styleTag = ++rootTag;
@@ -486,9 +490,91 @@ TEST_F(AnimatedNodeTests, TransformNodeSkipsStaticEntryWithoutNumericValue) {
   runAnimationFrame(0);
 
   const auto& transforms = lastCommittedProps["transform"];
-  ASSERT_EQ(transforms.size(), 2u);
+  ASSERT_EQ(transforms.size(), 3u);
   EXPECT_EQ(transforms[0]["translateX"].asDouble(), 20);
   EXPECT_EQ(transforms[1]["translateY"].asDouble(), 5);
+  EXPECT_EQ(transforms[2]["translateY"], "50%");
+}
+
+TEST_F(AnimatedNodeTests, InterpolateStringOutputRange) {
+  initNodesManager();
+
+  auto rootTag = getNextRootViewTag();
+  auto valueTag = ++rootTag;
+  nodesManager_->createAnimatedNode(
+      valueTag,
+      folly::dynamic::object("type", "value")("value", 0)("offset", 0));
+
+  auto propsTag = ++rootTag;
+  folly::dynamic props = folly::dynamic::object();
+  std::vector<Tag> interpolationTags;
+  const auto addInterpolation = [&](const std::string& propName,
+                                    folly::dynamic inputRange,
+                                    folly::dynamic outputRange,
+                                    const std::string& extrapolate = "extend") {
+    auto tag = ++rootTag;
+    nodesManager_->createAnimatedNode(
+        tag,
+        folly::dynamic::object("type", "interpolation")(
+            "inputRange", std::move(inputRange))(
+            "outputRange", std::move(outputRange))("outputType", nullptr)(
+            "extrapolateLeft", extrapolate)("extrapolateRight", extrapolate));
+    nodesManager_->connectAnimatedNodes(valueTag, tag);
+    interpolationTags.push_back(tag);
+    props[propName] = tag;
+  };
+
+  using folly::dynamic;
+  addInterpolation(
+      "percent", dynamic::array(0, 1), dynamic::array("0%", "50%"));
+  addInterpolation(
+      "clamped", dynamic::array(0, 1), dynamic::array("0%", "50%"), "clamp");
+  addInterpolation(
+      "segments",
+      dynamic::array(0, 1, 2),
+      dynamic::array("-10%", "+.5e1%", "100.5%"));
+  addInterpolation(
+      "multiple",
+      dynamic::array(0, 1),
+      dynamic::array(
+          "translate(0px, -10.5px) 1em", "translate(20px, 10px) 3em"));
+  // Uses an exponent, which the CSS parsers accept.
+  addInterpolation(
+      "tiny", dynamic::array(0, 1), dynamic::array("0%", "0.0000001%"));
+  // Strings that are plain numbers stay numbers.
+  addInterpolation("number", dynamic::array(0, 1), dynamic::array("0", "1"));
+  // Invalid ranges must not abort.
+  addInterpolation(
+      "mismatched", dynamic::array(0, 1), dynamic::array("10% 10%", "20%"));
+  addInterpolation(
+      "noNumber", dynamic::array(0, 1), dynamic::array("auto", "auto"));
+
+  nodesManager_->createAnimatedNode(
+      propsTag, dynamic::object("type", "props")("props", props));
+  for (auto tag : interpolationTags) {
+    nodesManager_->connectAnimatedNodes(tag, propsTag);
+  }
+  nodesManager_->connectAnimatedNodeToView(propsTag, ++rootTag);
+
+  nodesManager_->setAnimatedNodeValue(valueTag, 0.5);
+  runAnimationFrame(0);
+  EXPECT_EQ(lastCommittedProps["percent"], "25%");
+  EXPECT_EQ(lastCommittedProps["clamped"], "25%");
+  EXPECT_EQ(lastCommittedProps["segments"], "-2.5%");
+  EXPECT_EQ(lastCommittedProps["multiple"], "translate(10px, -0.25px) 2em");
+  const auto tiny =
+      parseCSSProperty<CSSPercentage>(lastCommittedProps["tiny"].getString());
+  ASSERT_TRUE(std::holds_alternative<CSSPercentage>(tiny));
+  EXPECT_FLOAT_EQ(std::get<CSSPercentage>(tiny).value, 5e-8f);
+  EXPECT_EQ(lastCommittedProps["number"], 0.5);
+  EXPECT_EQ(lastCommittedProps["mismatched"], "15% 5%");
+  EXPECT_EQ(lastCommittedProps["noNumber"], "auto");
+
+  nodesManager_->setAnimatedNodeValue(valueTag, 1.5);
+  runAnimationFrame(0);
+  EXPECT_EQ(lastCommittedProps["percent"], "75%");
+  EXPECT_EQ(lastCommittedProps["clamped"], "50%");
+  EXPECT_EQ(lastCommittedProps["segments"], "52.75%");
 }
 
 // Styles that Animated supports and that do not participate in layout must be

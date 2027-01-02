@@ -118,13 +118,7 @@ void PropsAnimatedNode::collectPropsLocked() {
         case AnimatedNodeType::Division: {
           if (const auto& valueNode =
                   manager_->getAnimatedNode<ValueAnimatedNode>(nodeTag)) {
-            if (valueNode->getIsColorValue()) {
-              props_.insert(
-                  propName.c_str(),
-                  static_cast<int32_t>(valueNode->getValue()));
-            } else {
-              props_.insert(propName.c_str(), valueNode->getValue());
-            }
+            props_.insert(propName.c_str(), valueNode->getPropValue());
           }
         } break;
         case AnimatedNodeType::Color: {

@@ -37,22 +37,23 @@ void TransformAnimatedNode::collectViewUpdates(folly::dynamic& props) {
   const auto& transformsArray = getConfig()[sTransformsName];
   react_native_assert(transformsArray.type() == folly::dynamic::ARRAY);
   for (const auto& transform : transformsArray) {
-    std::optional<double> value;
+    folly::dynamic value;
     if (transform[sTypeName].asString() == sAnimatedName) {
       const auto inputTag = static_cast<Tag>(transform[sNodeTagName].asInt());
       if (const auto node =
               manager_->getAnimatedNode<ValueAnimatedNode>(inputTag)) {
-        value = node->getValue();
+        value = node->getPropValue();
       }
     } else if (const auto* staticValue = transform.get_ptr(sValueName);
-               staticValue != nullptr && staticValue->isNumber()) {
+               staticValue != nullptr &&
+               (staticValue->isNumber() || staticValue->isString())) {
       // JS omits the key when the static value is `undefined`; throwing here
       // would escape the noexcept callers and abort the app.
-      value = staticValue->asDouble();
+      value = *staticValue;
     }
-    if (value) {
+    if (!value.isNull()) {
       const auto property = transform[sPropertyName].asString();
-      transforms.push_back(folly::dynamic::object(property, value.value()));
+      transforms.push_back(folly::dynamic::object(property, std::move(value)));
     }
   }
   props[sTransformPropName] = std::move(transforms);

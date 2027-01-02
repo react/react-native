@@ -66,13 +66,7 @@ void StyleAnimatedNode::collectViewUpdates(folly::dynamic& props) {
         case AnimatedNodeType::Division: {
           if (const auto valueNode =
                   manager_->getAnimatedNode<ValueAnimatedNode>(nodeTag)) {
-            if (valueNode->getIsColorValue()) {
-              props.insert(
-                  propName.c_str(),
-                  static_cast<int32_t>(valueNode->getValue()));
-            } else {
-              props.insert(propName.c_str(), valueNode->getValue());
-            }
+            props.insert(propName.c_str(), valueNode->getPropValue());
           }
         } break;
         case AnimatedNodeType::Color: {

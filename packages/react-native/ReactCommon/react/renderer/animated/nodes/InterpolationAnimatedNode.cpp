@@ -11,6 +11,7 @@
 
 #include "InterpolationAnimatedNode.h"
 
+#include <folly/Conv.h>
 #include <glog/logging.h>
 #include <react/debug/react_native_assert.h>
 #include <react/renderer/animated/NativeAnimatedNodesManager.h>
@@ -19,8 +20,79 @@
 #include <react/renderer/animated/nodes/PropsAnimatedNode.h>
 #include <react/renderer/graphics/HostPlatformColor.h>
 #include <algorithm>
+#include <string_view>
 
 namespace facebook::react {
+
+namespace {
+
+bool isNonNumericString(const folly::dynamic& value) {
+  return value.isString() &&
+      !folly::tryTo<double>(value.getString()).hasValue();
+}
+
+// Returns the end of the number that starts at `start`, or `start` if there is
+// none. Accepts the same numbers as `numericComponentRegex` in
+// AnimatedInterpolation.js.
+size_t findNumberEnd(std::string_view text, size_t start) {
+  const auto skipDigits = [&](size_t pos) {
+    while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') {
+      pos++;
+    }
+    return pos;
+  };
+  const auto skipSign = [&](size_t pos) {
+    return pos < text.size() && (text[pos] == '+' || text[pos] == '-') ? pos + 1
+                                                                       : pos;
+  };
+
+  const auto integerStart = skipSign(start);
+  auto end = skipDigits(integerStart);
+  const bool hasInteger = end > integerStart;
+  if (end < text.size() && text[end] == '.') {
+    const auto fractionEnd = skipDigits(end + 1);
+    if (hasInteger || fractionEnd > end + 1) {
+      end = fractionEnd;
+    }
+  }
+  if (end == integerStart) {
+    return start;
+  }
+  if (end < text.size() && (text[end] == 'e' || text[end] == 'E')) {
+    const auto exponentStart = skipSign(end + 1);
+    const auto exponentEnd = skipDigits(exponentStart);
+    if (exponentEnd > exponentStart) {
+      end = exponentEnd;
+    }
+  }
+  return end;
+}
+
+struct NumericComponents {
+  std::vector<std::string> literals;
+  std::vector<double> numbers;
+};
+
+NumericComponents parseNumericComponents(std::string_view text) {
+  NumericComponents result;
+  size_t literalStart = 0;
+  size_t pos = 0;
+  while (pos < text.size()) {
+    const auto end = findNumberEnd(text, pos);
+    if (end == pos) {
+      pos++;
+      continue;
+    }
+    result.literals.emplace_back(text.substr(literalStart, pos - literalStart));
+    result.numbers.push_back(
+        folly::tryTo<double>(text.substr(pos, end - pos)).value_or(0.0));
+    literalStart = pos = end;
+  }
+  result.literals.emplace_back(text.substr(literalStart));
+  return result;
+}
+
+} // namespace
 
 InterpolationAnimatedNode::InterpolationAnimatedNode(
     Tag tag,
@@ -48,8 +120,11 @@ InterpolationAnimatedNode::InterpolationAnimatedNode(
     for (const auto& rangeValue : nodeConfig["outputRange"]) {
       platformColorOutputRanges_.push_back(rangeValue);
     }
+  } else if (const auto& outputRange = nodeConfig["outputRange"]; std::any_of(
+                 outputRange.begin(), outputRange.end(), isNonNumericString)) {
+    parseStringOutputRange(outputRange);
   } else {
-    for (const auto& rangeValue : nodeConfig["outputRange"]) {
+    for (const auto& rangeValue : outputRange) {
       defaultOutputRanges_.push_back(rangeValue.asDouble());
     }
   }
@@ -69,6 +144,28 @@ InterpolationAnimatedNode::InterpolationAnimatedNode(
           stop.type() == folly::dynamic::ARRAY && stop.size() == 2);
       easingStopInputs_.push_back(stop[0].asDouble());
       easingStopOutputs_.push_back(stop[1].asDouble());
+    }
+  }
+}
+
+void InterpolationAnimatedNode::parseStringOutputRange(
+    const folly::dynamic& outputRange) {
+  isStringValue_ = true;
+  for (const auto& rangeValue : outputRange) {
+    const auto text = rangeValue.asString();
+    auto components = parseNumericComponents(text);
+    if (stringLiterals_.empty()) {
+      stringValue_ = text;
+      stringLiterals_ = std::move(components.literals);
+      stringOutputRanges_.resize(components.numbers.size());
+    } else if (components.numbers.size() != stringOutputRanges_.size()) {
+      LOG(ERROR)
+          << "All elements of an interpolation outputRange should have the same number of components: "
+          << text;
+      components.numbers.resize(stringOutputRanges_.size());
+    }
+    for (size_t i = 0; i < stringOutputRanges_.size(); ++i) {
+      stringOutputRanges_[i].push_back(components.numbers[i]);
     }
   }
 }
@@ -110,8 +207,10 @@ void InterpolationAnimatedNode::update() {
       setRawValue(interpolateColor(node->getValue()));
     } else if (outputType_ == "platform_color") {
       setRawValue(interpolatePlatformColor(node->getValue()));
+    } else if (isStringValue_) {
+      stringValue_ = interpolateString(node->getValue());
     } else {
-      setRawValue(interpolateValue(node->getValue()));
+      setRawValue(interpolateValue(node->getValue(), defaultOutputRanges_));
     }
   }
 }
@@ -124,9 +223,29 @@ void InterpolationAnimatedNode::onDetachedFromNode(Tag animatedNodeTag) {
 void InterpolationAnimatedNode::onAttachToNode(Tag animatedNodeTag) {
   assert(!parentTag_);
   parentTag_ = animatedNodeTag;
+  if (isStringValue_) {
+    // Props can be read at mount, before the first update.
+    update();
+  }
 }
 
-double InterpolationAnimatedNode::interpolateValue(double value) {
+folly::dynamic InterpolationAnimatedNode::getPropValue() const {
+  return isStringValue_ ? folly::dynamic(stringValue_)
+                        : ValueAnimatedNode::getPropValue();
+}
+
+std::string InterpolationAnimatedNode::interpolateString(double value) {
+  auto result = stringLiterals_.front();
+  for (size_t i = 0; i < stringOutputRanges_.size(); ++i) {
+    folly::toAppend(interpolateValue(value, stringOutputRanges_[i]), &result);
+    result += stringLiterals_[i + 1];
+  }
+  return result;
+}
+
+double InterpolationAnimatedNode::interpolateValue(
+    double value,
+    const std::vector<double>& outputRange) {
   // Compute range index
   int index = 1;
   for (; index < inputRanges_.size() - 1; ++index) {
@@ -138,8 +257,8 @@ double InterpolationAnimatedNode::interpolateValue(double value) {
 
   const auto inputMin = inputRanges_[index];
   const auto inputMax = inputRanges_[index + 1];
-  const auto outputMin = defaultOutputRanges_[index];
-  const auto outputMax = defaultOutputRanges_[index + 1];
+  const auto outputMin = outputRange[index];
+  const auto outputMax = outputRange[index + 1];
 
   if (!easingStopInputs_.empty() && inputMin != inputMax) {
     const auto ratio = (value - inputMin) / (inputMax - inputMin);
