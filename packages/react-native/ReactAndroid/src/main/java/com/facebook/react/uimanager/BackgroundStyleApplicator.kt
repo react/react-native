@@ -566,6 +566,52 @@ public object BackgroundStyleApplicator {
         composite.getUniformBorderRadiusWithoutBorder() != null
   }
 
+  /** Whether API 29 needs isolation for a rounded canvas clip, without changing view state. */
+  internal fun needsLayerForRoundedClip(view: View, clip: Boolean): Boolean =
+      Build.VERSION.SDK_INT == Build.VERSION_CODES.Q &&
+          clip &&
+          getCompositeBackgroundDrawable(view)?.borderRadius?.hasRoundedBorders() == true &&
+          !canClipPaddingBoxWithOutline(view, view.getTag(R.id.padding_box_outline_clip) == true)
+
+  /**
+   * overflowInset describes children; a background can also draw shadows and outlines outside it.
+   */
+  internal fun expandRoundedClipLayerBounds(view: View, outBounds: RectF) {
+    outBounds.union(0f, 0f, view.width.toFloat(), view.height.toFloat())
+    val composite = getCompositeBackgroundDrawable(view) ?: return
+    // View.draw initializes background bounds later; dirtyBounds needs them now.
+    composite.setBounds(0, 0, view.width, view.height)
+    // Native backgrounds and foregrounds can draw beyond the view's layout bounds.
+    // Preserve their reported extents when isolating the entire View.draw call.
+    composite.originalBackground?.dirtyBounds?.let { bounds ->
+      outBounds.union(
+          bounds.left.toFloat(),
+          bounds.top.toFloat(),
+          bounds.right.toFloat(),
+          bounds.bottom.toFloat(),
+      )
+    }
+    view.foreground?.dirtyBounds?.let { bounds ->
+      outBounds.union(
+          bounds.left.toFloat(),
+          bounds.top.toFloat(),
+          bounds.right.toFloat(),
+          bounds.bottom.toFloat(),
+      )
+    }
+    for (shadow in composite.outerShadows) {
+      if (shadow is OutsetBoxShadowDrawable) {
+        shadow.expandDrawingBounds(outBounds, view.width.toFloat(), view.height.toFloat())
+      }
+    }
+    composite.outline?.let { outline ->
+      if (outline.outlineWidth > 0f) {
+        val extent = maxOf(0f, outline.outlineWidth + outline.outlineOffset) + 1f
+        outBounds.union(-extent, -extent, view.width + extent, view.height + extent)
+      }
+    }
+  }
+
   private fun clearPaddingBoxOutlineClip(view: View) {
     if (view.getTag(R.id.padding_box_outline_clip) == true) {
       view.setTag(R.id.padding_box_outline_clip, null)
