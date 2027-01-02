@@ -61,6 +61,22 @@ TEST_URL(urlWithEncodedSpaces, @"http://example.com/blah%20blah/foo", @"http://e
 TEST_URL(imageURL, @"http://example.com/foo@2x.jpg", @"http://example.com/foo@2x.jpg")
 TEST_URL(imageURLWithSpaces, @"http://example.com/blah foo@2x.jpg", @"http://example.com/blah%20foo@2x.jpg")
 
+// Backslashes
+TEST_URL(backslashBeforeAt, @"https://a.com\\@b.com/c\\d", @"https://a.com/@b.com/c/d")
+TEST_URL(backslashAfterScheme, @"HTTPS:\\\\a.com\\b", @"HTTPS://a.com/b")
+TEST_URL(backslashWebSocket, @"wss://a.com\\@b.com/", @"wss://a.com/@b.com/")
+TEST_URL(backslashInQuery, @"https://a.com/?b=\\c", @"https://a.com/?b=%5Cc")
+TEST_URL(backslashInFragment, @"https://a.com/#b\\c", @"https://a.com/#b%5Cc")
+TEST_URL(backslashCustomScheme, @"custom://a.com/b\\c", @"custom://a.com/b%5Cc")
+
+- (void)testNormalizeURLBackslashes
+{
+  XCTAssertEqualObjects(
+      RCTNormalizeURLBackslashes(@"https://a.com\\@b.com/c\\d?e=\\f#\\g"), @"https://a.com/@b.com/c/d?e=\\f#\\g");
+  XCTAssertEqualObjects(RCTNormalizeURLBackslashes(@"custom://a.com\\b"), @"custom://a.com\\b");
+  XCTAssertEqualObjects(RCTNormalizeURLBackslashes(@"folder\\file.png"), @"folder\\file.png");
+}
+
 // Unicode
 TEST_URL(
     unicodeURL,

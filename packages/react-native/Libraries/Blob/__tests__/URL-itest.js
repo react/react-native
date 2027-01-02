@@ -163,6 +163,70 @@ describe('URL', function () {
   });
 });
 
+describe('URL authority', () => {
+  it('ends the authority at the first slash, backslash, query or fragment', () => {
+    for (const separator of ['/', '\\', '?', '#', '/?x=', '/#']) {
+      const url = new URL(
+        `https://evil.example:81${separator}user:secret@trusted.example:82`,
+      );
+      expect(url.hostname).toBe('evil.example');
+      expect(url.host).toBe('evil.example:81');
+      expect(url.port).toBe('81');
+      expect(url.origin).toBe('https://evil.example:81');
+      expect(url.username).toBe('');
+      expect(url.password).toBe('');
+    }
+  });
+
+  it('treats a backslash as a slash in http and ws URLs', () => {
+    expect(new URL('https://evil.example\\@trusted.example/a\\b').href).toBe(
+      'https://evil.example/@trusted.example/a/b',
+    );
+    expect(new URL('https:\\\\evil.example\\a').href).toBe(
+      'https://evil.example/a',
+    );
+    expect(new URL('wss://evil.example\\@trusted.example/').href).toBe(
+      'wss://evil.example/@trusted.example/',
+    );
+    expect(new URL('a\\b', 'https://host.example').href).toBe(
+      'https://host.example/a/b',
+    );
+    // An absolute URL is not resolved against the base.
+    expect(
+      new URL('https://evil.example\\@trusted.example/', 'https://host.example')
+        .hostname,
+    ).toBe('evil.example');
+  });
+
+  it('keeps a backslash in the query, the fragment and other schemes', () => {
+    for (const href of [
+      'https://host.example/?a=\\b',
+      'https://host.example/#a\\b',
+      'custom://host.example/a\\b',
+    ]) {
+      expect(new URL(href).href).toBe(href);
+    }
+  });
+
+  it('splits the hostname and the port at the first colon', () => {
+    const invalidPort = new URL('https://host.example:abc/');
+    expect(invalidPort.hostname).toBe('host.example');
+    expect(invalidPort.port).toBe('');
+    expect(invalidPort.origin).toBe('https://host.example');
+
+    const ipv6 = new URL('http://[::1]:8081/');
+    expect(ipv6.hostname).toBe('[::1]');
+    expect(ipv6.port).toBe('8081');
+    expect(ipv6.host).toBe('[::1]:8081');
+  });
+
+  it('reads the host after the last "@" in the authority', () => {
+    const url = new URL('https://trusted.example@evil.example@host.example/');
+    expect(url.hostname).toBe('host.example');
+    expect(url.origin).toBe('https://host.example');
+  });
+});
+
 describe('URLSearchParams.sort', () => {
   it('sorts names by code units while preserving the order of duplicate values', () => {
     const params = new URLSearchParams([

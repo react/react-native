@@ -203,6 +203,14 @@ RCT_EXTERN NSString *RCTUIKitLocalizedString(NSString *string);
 RCT_EXTERN NSString *RCTHumanReadableType(NSObject *obj);
 
 // URL manipulation
+
+// In http(s) and ws(s) URLs a '\' before the query or fragment means '/'.
+// https://url.spec.whatwg.org/#authority-state
+// NSURL reads it as part of the userinfo instead, so `https://a.com\@b.com` would
+// connect to b.com on iOS but to a.com on Android. Call this before creating an
+// NSURL from a string that comes from JavaScript. Keep in sync with URL.js.
+RCT_EXTERN NSString *RCTNormalizeURLBackslashes(NSString *URLString);
+
 RCT_EXTERN NSString *__nullable RCTGetURLQueryParam(NSURL *__nullable URL, NSString *param);
 RCT_EXTERN NSURL *__nullable
 RCTURLByReplacingQueryParam(NSURL *__nullable URL, NSString *param, NSString *__nullable value);

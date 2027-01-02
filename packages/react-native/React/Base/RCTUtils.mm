@@ -1321,6 +1321,19 @@ NSString *RCTHumanReadableType(NSObject *obj)
   }
 }
 
+NSString *RCTNormalizeURLBackslashes(NSString *URLString)
+{
+  if (![URLString containsString:@"\\"]) {
+    return URLString;
+  }
+  NSRange range = [URLString rangeOfString:@"^(?:https?|wss?):[^?#]*"
+                                   options:NSRegularExpressionSearch | NSCaseInsensitiveSearch];
+  if (range.location == NSNotFound) {
+    return URLString;
+  }
+  return [URLString stringByReplacingOccurrencesOfString:@"\\" withString:@"/" options:0 range:range];
+}
+
 NSString *__nullable RCTGetURLQueryParam(NSURL *__nullable URL, NSString *param)
 {
   RCTAssertParam(param);

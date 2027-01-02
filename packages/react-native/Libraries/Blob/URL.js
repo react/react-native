@@ -61,6 +61,16 @@ function validateBaseUrl(url: string) {
   );
 }
 
+// In http(s) and ws(s) URLs a '\' before the query or fragment means '/'.
+// https://url.spec.whatwg.org/#authority-state
+// Keep in sync with `+[RCTConvert NSURL:]`, so that the host reported here is
+// the host that iOS connects to. OkHttp already does this on Android.
+function normalizeBackslashes(url: string): string {
+  return url.replace(/^(?:https?|wss?):[^?#]*/i, match =>
+    match.replace(/\\/g, '/'),
+  );
+}
+
 export class URL {
   _url: string;
   _searchParamsInstance: ?URLSearchParams = null;
@@ -77,9 +87,10 @@ export class URL {
   }
 
   constructor(url: string, base?: string | URL) {
+    const input = normalizeBackslashes(url);
     let baseUrl = null;
-    if (base == null || base === '' || validateBaseUrl(url)) {
-      this._url = url;
+    if (base == null || base === '' || validateBaseUrl(input)) {
+      this._url = input;
       if (this._url.includes('#')) {
         const split = this._url.split('#');
         const beforeHash = split[0];
@@ -111,15 +122,38 @@ export class URL {
       if (baseUrl.endsWith('/')) {
         baseUrl = baseUrl.slice(0, baseUrl.length - 1);
       }
-      let path = url;
+      let path = input;
       if (!path.startsWith('/')) {
         path = `/${path}`;
       }
       if (baseUrl.endsWith(path)) {
         path = '';
       }
-      this._url = `${baseUrl}${path}`;
+      this._url = normalizeBackslashes(`${baseUrl}${path}`);
     }
+  }
+
+  // Splits the authority into userinfo, hostname and port. It ends at the
+  // first '/', '?' or '#', so an '@' or ':' after that is never read as part of
+  // the host.
+  _getAuthority(): {userinfo: string, hostname: string, port: string} {
+    const match = this._url.match(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/([^/?#]*)/);
+    const authority = match ? match[1] : '';
+    const atIndex = authority.lastIndexOf('@');
+    const hostAndPort = authority.slice(atIndex + 1);
+    // An IPv6 address is in brackets and has colons of its own.
+    const hostMatch = hostAndPort.match(/^(?:\[[^\]]*\]|[^:]*)/);
+    const hostname = hostMatch ? hostMatch[0] : '';
+    const portMatch = hostAndPort.slice(hostname.length).match(/^:(\d+)$/);
+    return {
+      userinfo: authority.slice(0, Math.max(atIndex, 0)),
+      hostname,
+      port: portMatch ? portMatch[1] : '',
+    };
+  }
+
+  _isHttp(): boolean {
+    return /^https?:\/\//.test(this._url);
   }
 
   // $FlowFixMe[unsafe-getters-setters]
@@ -130,17 +164,16 @@ export class URL {
 
   // $FlowFixMe[unsafe-getters-setters]
   get host(): string {
-    const hostMatch = this._url.match(/^https?:\/\/(?:[^@]+@)?([^:/?#]+)/);
-    const portMatch = this._url.match(/:(\d+)(?=[/?#]|$)/);
-    return hostMatch
-      ? hostMatch[1] + (portMatch ? `:${portMatch[1]}` : '')
-      : '';
+    if (!this._isHttp()) {
+      return '';
+    }
+    const {hostname, port} = this._getAuthority();
+    return port !== '' ? `${hostname}:${port}` : hostname;
   }
 
   // $FlowFixMe[unsafe-getters-setters]
   get hostname(): string {
-    const hostnameMatch = this._url.match(/^https?:\/\/(?:[^@]+@)?([^:/?#]+)/);
-    return hostnameMatch ? hostnameMatch[1] : '';
+    return this._isHttp() ? this._getAuthority().hostname : '';
   }
 
   // $FlowFixMe[unsafe-getters-setters]
@@ -150,14 +183,18 @@ export class URL {
 
   // $FlowFixMe[unsafe-getters-setters]
   get origin(): string {
-    const matches = this._url.match(/^(https?:\/\/[^/]+)/);
-    return matches ? matches[1] : '';
+    const host = this.host;
+    return host !== '' ? `${this.protocol}//${host}` : '';
   }
 
   // $FlowFixMe[unsafe-getters-setters]
   get password(): string {
-    const passwordMatch = this._url.match(/https?:\/\/.*:(.*)@/);
-    return passwordMatch ? passwordMatch[1] : '';
+    if (!this._isHttp()) {
+      return '';
+    }
+    const {userinfo} = this._getAuthority();
+    const colonIndex = userinfo.indexOf(':');
+    return colonIndex === -1 ? '' : userinfo.slice(colonIndex + 1);
   }
 
   // $FlowFixMe[unsafe-getters-setters]
@@ -168,8 +205,7 @@ export class URL {
 
   // $FlowFixMe[unsafe-getters-setters]
   get port(): string {
-    const portMatch = this._url.match(/:(\d+)(?=[/?#]|$)/);
-    return portMatch ? portMatch[1] : '';
+    return this._getAuthority().port;
   }
 
   // $FlowFixMe[unsafe-getters-setters]
@@ -236,8 +272,7 @@ export class URL {
 
   // $FlowFixMe[unsafe-getters-setters]
   get username(): string {
-    const usernameMatch = this._url.match(/^https?:\/\/([^:@]+)(?::[^@]*)?@/);
-    return usernameMatch ? usernameMatch[1] : '';
+    return this._isHttp() ? this._getAuthority().userinfo.split(':')[0] : '';
   }
 }
 

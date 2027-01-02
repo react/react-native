@@ -12,6 +12,7 @@
 #import <React/ImageManager.h>
 #import <React/RCTConvert.h>
 #import <React/RCTImageLoader.h>
+#import <React/RCTUtils.h>
 
 inline static UIViewContentMode RCTContentModeFromImageResizeMode(facebook::react::ImageResizeMode imageResizeMode)
 {
@@ -76,6 +77,8 @@ inline static NSURL *NSURLFromImageSource(const facebook::react::ImageSource &im
       NSString *bundle = [NSString stringWithUTF8String:imageSource.bundle.c_str()];
       urlString = [NSString stringWithFormat:@"%@.bundle/%@", bundle, urlString];
     }
+
+    urlString = RCTNormalizeURLBackslashes(urlString);
 
     NSURL *url = [[NSURL alloc] initWithString:urlString];
 
