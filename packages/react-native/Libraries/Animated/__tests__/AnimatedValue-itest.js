@@ -115,6 +115,63 @@ describe('AnimatedValue', () => {
     expect(callbackB).toBeCalledTimes(1);
   });
 
+  it('emits each update event to the node it belongs to', () => {
+    const callbackA = jest.fn();
+    const callbackB = jest.fn();
+    const nodeA = createNativeAnimatedValue();
+    const nodeB = createNativeAnimatedValue();
+    nodeA.__attach();
+    nodeB.__attach();
+    const idA = nodeA.addListener(callbackA);
+    nodeB.addListener(callbackB);
+
+    emitMockUpdate(nodeB, 123, 0);
+    expect(callbackA).toBeCalledTimes(0);
+    expect(callbackB).toBeCalledTimes(1);
+
+    nodeA.removeListener(idA);
+    emitMockUpdate(nodeB, 456, 0);
+    expect(callbackA).toBeCalledTimes(0);
+    expect(callbackB).toBeCalledTimes(2);
+  });
+
+  it('emits update events for nodes observed after all event listeners are removed', () => {
+    const nodeA = createNativeAnimatedValue();
+    nodeA.__attach();
+    nodeA.addListener(jest.fn());
+    NativeAnimatedHelper.nativeEventEmitter.removeAllListeners(
+      'onAnimatedValueUpdate',
+    );
+
+    const callbackB = jest.fn();
+    const nodeB = createNativeAnimatedValue();
+    nodeB.__attach();
+    nodeB.addListener(callbackB);
+
+    emitMockUpdate(nodeB, 123, 0);
+    expect(callbackB).toBeCalledTimes(1);
+  });
+
+  it('emits update events when the app already listens to the native event', () => {
+    NativeAnimatedHelper.nativeEventEmitter.removeAllListeners(
+      'onAnimatedValueUpdate',
+    );
+    const appSubscription = NativeAnimatedHelper.nativeEventEmitter.addListener(
+      'onAnimatedValueUpdate',
+      jest.fn(),
+    );
+    const callback = jest.fn();
+    const node = createNativeAnimatedValue();
+    node.__attach();
+    const id = node.addListener(callback);
+
+    emitMockUpdate(node, 123, 0);
+    expect(callback).toBeCalledTimes(1);
+
+    node.removeListener(id);
+    appSubscription.remove();
+  });
+
   describe('when NativeAnimatedHelper.API.startListeningToAnimatedNodeValue is called', () => {
     it('starts listening when addListener is called after __makeNative', () => {
       const node = new AnimatedValue(0, {useNativeDriver: false});
