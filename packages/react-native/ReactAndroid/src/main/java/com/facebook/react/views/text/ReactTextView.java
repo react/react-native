@@ -18,6 +18,7 @@ import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.method.ArrowKeyMovementMethod;
 import android.text.method.LinkMovementMethod;
 import android.text.util.Linkify;
 import android.util.TypedValue;
@@ -555,11 +556,16 @@ public class ReactTextView extends AppCompatTextView implements ReactCompoundVie
   public void onAttachedToWindow() {
     super.onAttachedToWindow();
 
-    // This is a workaround to ensure the text becomes selectable as it doesn't work if we call
-    // `setTextIsSelectable(true)` directly when setTextIsSelectable was already true.
     if (mTextIsSelectable) {
-      setTextIsSelectable(false);
-      setTextIsSelectable(true);
+      // Text set or laid out while the view has no window turns selection off in the Editor
+      // (`Editor.prepareCursorControllers`), and attaching doesn't turn it back on. Setting the
+      // movement method again re-runs that check without rebuilding the text layout, which
+      // `setTextIsSelectable` would do.
+      setMovementMethod(null);
+      setMovementMethod(ArrowKeyMovementMethod.getInstance());
+      // Props applied after `selectable` (such as `accessible`, through `setFocusable`) can turn
+      // off the focusability selection needs.
+      setFocusableInTouchMode(true);
     } else {
       setTextIsSelectable(false);
     }
