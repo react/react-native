@@ -143,6 +143,17 @@ class SurfaceMountingManagerTypedAnimatedPropsTest {
   }
 
   @Test
+  fun clearingTheOverrideDropsATypedOverride() {
+    val smm = startSurfaceWithView()
+
+    smm.updateAnimatedPropsTyped(tag, true, 0.2, null)
+    smm.clearSynchronousMountPropsOverride(tag, arrayOf("opacity"))
+    smm.updateProps(tag, JavaOnlyMap.of("opacity", 0.6))
+
+    assertThat(smm.getView(tag).alpha).isEqualTo(0.6f)
+  }
+
+  @Test
   fun declinesViewsItDoesNotCover() {
     val smm = startSurfaceWithView("UncoveredView")
 

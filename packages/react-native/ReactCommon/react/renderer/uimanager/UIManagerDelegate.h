@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <react/renderer/mounting/MountingCoordinator.h>
 #include <react/renderer/mounting/ShadowTree.h>
@@ -72,6 +73,16 @@ class UIManagerDelegate {
    * Synchronous view update.
    */
   virtual void uiManagerShouldSynchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &props) = 0;
+
+  /*
+   * Stops re-applying these props from earlier synchronous updates of the view.
+   */
+  virtual void uiManagerShouldClearSynchronousMountPropsOverride(
+      SurfaceId /*surfaceId*/,
+      Tag /*tag*/,
+      const std::vector<std::string> & /*propNames*/)
+  {
+  }
 
   /*
    * Synchronous update of animated props for many views at once.

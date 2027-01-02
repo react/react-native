@@ -10,7 +10,9 @@
 #include <react/cxxstableapi/FrameworksGuard.h>
 
 #include <memory>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <React/RendererCore.h>
 #include <react/renderer/mounting/MountingCoordinator.h>
@@ -68,6 +70,16 @@ class SchedulerDelegate {
   schedulerDidSetIsJSResponder(const ShadowView &shadowView, bool isJSResponder, bool blockNativeResponder) = 0;
 
   virtual void schedulerShouldSynchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &props) = 0;
+
+  /*
+   * Stops re-applying these props from earlier synchronous updates of the view.
+   */
+  virtual void schedulerShouldClearSynchronousMountPropsOverride(
+      SurfaceId /*surfaceId*/,
+      Tag /*tag*/,
+      const std::vector<std::string> & /*propNames*/)
+  {
+  }
 
   /*
    * Synchronous update of animated props for many views at once. By default,
