@@ -52,8 +52,12 @@ let package = Package(
             publicHeadersPath: ".",
             // Release builds at -O2 to match CocoaPods and Android; Xcode defaults
             // Release to -Os. cSettings covers .m sources, cxxSettings .mm/.cpp.
+            // NS_BLOCK_ASSERTIONS: Xcode's Release default (ENABLE_NS_ASSERTIONS = NO),
+            // which CocoaPods builds get and a Swift package doesn't. Mirrors
+            // packages/react-native/Package.swift.
             cSettings: [
                 .headerSearchPath("headers"),
+                .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
                 .unsafeFlags(["-O2"], .when(configuration: .release)),
             ],
             // DEBUG/NDEBUG match the prebuilt React.framework's config-gated C++
@@ -64,6 +68,7 @@ let package = Package(
             // packages/react-native/Package.swift.
             cxxSettings: [
                 .headerSearchPath("headers"),
+                .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
                 .define("DEBUG", .when(configuration: .debug)),
                 .define("NDEBUG", .when(configuration: .release)),
                 // Generated code: nobody can act on a C++ stable API "for
@@ -85,11 +90,13 @@ let package = Package(
             cSettings: [
                 .headerSearchPath(".."),
                 .headerSearchPath("headers"),
+                .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
                 .unsafeFlags(["-O2"], .when(configuration: .release)),
             ],
             cxxSettings: [
                 .headerSearchPath(".."),
                 .headerSearchPath("headers"),
+                .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
                 // Match the prebuilt React.framework NDEBUG-gated C++ ABI (see above).
                 .define("DEBUG", .when(configuration: .debug)),
                 .define("NDEBUG", .when(configuration: .release)),

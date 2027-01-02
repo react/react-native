@@ -61,6 +61,13 @@ ${dependencies.map(d => createSwiftTarget(d)).join('')}
   console.log('Package.swift file created at', packageSwiftPath);
 }
 
+// Xcode's Release default (ENABLE_NS_ASSERTIONS = NO), which CocoaPods builds
+// of these dependencies get but a Swift package doesn't. Without it, NSAssert
+// checks (in SocketRocket, for example) stay compiled into the Release binary
+// and throw. Same as packages/react-native/Package.swift.
+const RELEASE_DEFINES =
+  '.define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),';
+
 /**
  * Emits code for a swift target which is the same a dependency in our configuration
  *
@@ -128,11 +135,13 @@ function createSwiftTarget(dependency) {
                 ${headerSearchPaths}
                 ${unsafeCSettings}
                 ${defines}
+                ${RELEASE_DEFINES}
               ],
               cxxSettings: [
                 ${headerSearchPaths}
                 ${unsafeCxxSettings}
                 ${defines}
+                ${RELEASE_DEFINES}
               ],
               linkerSettings: [
                 ${linkedLibraries}

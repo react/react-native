@@ -695,6 +695,18 @@ describe('installSpmCodegenTemplate', () => {
     expect(countOf(content, 'RN_STRICT_API')).toBe(0);
   });
 
+  it('blocks NSAssert in Release for C and C++ sources of every generated target', () => {
+    installSpmCodegenTemplate(appRoot, reactNativeRoot);
+    const content = fs.readFileSync(codegenPkgSwift, 'utf8');
+    const ndebugCount = (content.match(/\.define\("NDEBUG"/g) ?? []).length;
+    const blockCount = (
+      content.match(
+        /\.define\("NS_BLOCK_ASSERTIONS", to: "1", \.when\(configuration: \.release\)\)/g,
+      ) ?? []
+    ).length;
+    expect(blockCount).toBe(2 * ndebugCount);
+  });
+
   it("adds the app's opt-ins after every NDEBUG define, without repeating RN_ALLOW_FRAMEWORKS", () => {
     installSpmCodegenTemplate(appRoot, reactNativeRoot, undefined, {
       cxxApiDefines: ['RN_STRICT_API', 'RN_ALLOW_FRAMEWORKS'],

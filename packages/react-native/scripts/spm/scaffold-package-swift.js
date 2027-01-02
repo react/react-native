@@ -109,7 +109,9 @@ const {log, warn} = makeLogger('scaffold-package-swift');
 // `.target(...)` requires (the reverse order fails to resolve).
 // v22: podspecs that call `install_modules_dependencies(s)` get
 // `.define("RCT_NEW_ARCH_ENABLED", to: "1")`, as CocoaPods adds it.
-const SCAFFOLDER_VERSION = 22;
+// v23: C and C++ settings define NS_BLOCK_ASSERTIONS in Release, Xcode's
+// Release default that CocoaPods builds get.
+const SCAFFOLDER_VERSION = 23;
 const SCAFFOLDER_VERSION_LINE_RE = /^\/\/ AUTO-SCAFFOLDED-VERSION: (\d+)$/m;
 
 const AUTOGEN_MARKER =
@@ -130,6 +132,12 @@ const REACT_CXX_CONFIG_DEFINES = [
   '.define("DEBUG", .when(configuration: .debug))',
   '.define("NDEBUG", .when(configuration: .release))',
 ];
+
+// Xcode's Release default (ENABLE_NS_ASSERTIONS = NO), which CocoaPods builds of
+// these libraries get and a Swift package doesn't: without it, NSAssert and
+// RCTAssert checks stay compiled into Release.
+const RELEASE_ASSERTION_DEFINE =
+  '.define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release))';
 
 const SCAFFOLD_PREFIX_HEADER = 'react-native-spm-prefix.h';
 const SCAFFOLD_PREFIX_HEADER_CONTENTS = `// AUTO-SCAFFOLDED by react-native spm scaffold — mirrors CocoaPods' default
@@ -618,13 +626,16 @@ function emitScaffoldedPackageSwift(
   const prefixFlag = spec.needsObjCPrefix
     ? `.unsafeFlags(["-include", "${SCAFFOLD_PREFIX_HEADER}"])`
     : '';
-  const cSettings = settingsEntries([prefixFlag].filter(e => e.length > 0));
+  const cSettings = settingsEntries(
+    [prefixFlag, RELEASE_ASSERTION_DEFINE].filter(e => e.length > 0),
+  );
   const cxxSettings = settingsEntries(
     [
       prefixFlag,
       ...(customFlagsCxx.length > 0
         ? [`.unsafeFlags([${customFlagsCxx.join(', ')}])`]
         : []),
+      RELEASE_ASSERTION_DEFINE,
       // Match the prebuilt React.framework's config-gated C++ ABI. NDEBUG in
       // Release strips DebugStringConvertible's vtable (and shifts the
       // ShadowNode layout that inherits it), so a Fabric C++ target compiled
