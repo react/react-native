@@ -186,21 +186,14 @@ class VirtualizedSectionList<
 
     const listHeaderOffset = this.props.ListHeaderComponent ? 1 : 0;
 
+    const sectionOffsets = this._updateSectionOffsets(
+      this.props,
+      this.props.sections,
+    );
+    const itemCount = sectionOffsets[sectionOffsets.length - 1];
     const stickyHeaderIndices = this.props.stickySectionHeadersEnabled
-      ? ([] as Array<number>)
+      ? sectionOffsets.slice(0, -1).map(offset => offset + listHeaderOffset)
       : undefined;
-
-    let itemCount = 0;
-    for (const section of this.props.sections) {
-      // Track the section header indices
-      if (stickyHeaderIndices != null) {
-        stickyHeaderIndices.push(itemCount + listHeaderOffset);
-      }
-
-      // Add two for the section header and footer.
-      itemCount += 2;
-      itemCount += this.props.getItemCount(section.data);
-    }
     const renderItem = this._renderItem(itemCount);
 
     return (
@@ -232,25 +225,94 @@ class VirtualizedSectionList<
     if (!sections) {
       return null;
     }
-    let itemIdx = index - 1;
-    for (let i = 0; i < sections.length; i++) {
-      const section = sections[i];
-      const sectionData = section.data;
-      const itemCount = props.getItemCount(sectionData);
-      if (itemIdx === -1 || itemIdx === itemCount) {
-        // We intend for there to be overflow by one on both ends of the list.
-        // This will be for headers and footers. When returning a header or footer
-        // item the section itself is the item.
-        // $FlowFixMe[incompatible-type]
-        return section;
-      } else if (itemIdx < itemCount) {
-        // If we are in the bounds of the list's data then return the item.
-        return props.getItem(sectionData, itemIdx);
-      } else {
-        itemIdx -= itemCount + 2; // Add two for the header and footer
+    const sectionIndex = this._findSectionIndex(props, sections, index);
+    if (sectionIndex === -1) {
+      return null;
+    }
+    const section = sections[sectionIndex];
+    const sectionData = section.data;
+    const itemIdx = index - this._sectionOffsets[sectionIndex] - 1;
+    if (
+      itemIdx === -1 ||
+      index === this._sectionOffsets[sectionIndex + 1] - 1
+    ) {
+      // We intend for there to be overflow by one on both ends of the list.
+      // This will be for headers and footers. When returning a header or footer
+      // item the section itself is the item.
+      // $FlowFixMe[incompatible-type]
+      return section;
+    }
+    return props.getItem(sectionData, itemIdx);
+  }
+
+  _findSectionIndex(
+    props: VirtualizedSectionListProps<ItemT, SectionT>,
+    sections: ReadonlyArray<SectionData<ItemT, SectionT>>,
+    index: number,
+  ): number {
+    if (sections === this._sectionOffsetsSource) {
+      const offsets = this._sectionOffsets;
+      const lastIndex = this._lastSectionIndex;
+      if (index < offsets[lastIndex] || index >= offsets[lastIndex + 1]) {
+        this._searchSectionOffsets(index);
+      }
+      if (this._isInCurrentSection(props, sections, index)) {
+        return this._lastSectionIndex;
       }
     }
-    return null;
+    this._updateSectionOffsets(props, sections);
+    this._searchSectionOffsets(index);
+    return this._isInCurrentSection(props, sections, index)
+      ? this._lastSectionIndex
+      : -1;
+  }
+
+  _isInCurrentSection(
+    props: VirtualizedSectionListProps<ItemT, SectionT>,
+    sections: ReadonlyArray<SectionData<ItemT, SectionT>>,
+    index: number,
+  ): boolean {
+    const offsets = this._sectionOffsets;
+    const sectionIndex = this._lastSectionIndex;
+    const start = offsets[sectionIndex];
+    const end = offsets[sectionIndex + 1];
+    return (
+      index >= start &&
+      index < end &&
+      sections.length === offsets.length - 1 &&
+      props.getItemCount(sections[sectionIndex].data) === end - start - 2
+    );
+  }
+
+  _searchSectionOffsets(index: number): void {
+    const offsets = this._sectionOffsets;
+    let low = 0;
+    let high = offsets.length - 1;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if (offsets[middle] <= index) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    this._lastSectionIndex = low;
+  }
+
+  _updateSectionOffsets(
+    props: VirtualizedSectionListProps<ItemT, SectionT>,
+    sections: ReadonlyArray<SectionData<ItemT, SectionT>>,
+  ): ReadonlyArray<number> {
+    const offsets = [0];
+    let offset = 0;
+    for (const section of sections) {
+      // Add two for the section header and footer.
+      offset += props.getItemCount(section.data) + 2;
+      offsets.push(offset);
+    }
+    this._sectionOffsets = offsets;
+    this._sectionOffsetsSource = sections;
+    return offsets;
   }
 
   // $FlowFixMe[missing-local-annot]
@@ -273,46 +335,44 @@ class VirtualizedSectionList<
     trailingSection?: ?SectionData<ItemT, SectionT>,
     ...
   } {
-    let itemIndex = index;
-    const {getItem, getItemCount, keyExtractor, sections} = this.props;
-    for (let i = 0; i < sections.length; i++) {
-      const section = sections[i];
-      const sectionData = section.data;
-      const key = section.key || String(i);
-      itemIndex -= 1; // The section adds an item for the header
-      if (itemIndex >= getItemCount(sectionData) + 1) {
-        itemIndex -= getItemCount(sectionData) + 1; // The section adds an item for the footer.
-      } else if (itemIndex === -1) {
-        return {
-          section,
-          key: key + ':header',
-          index: null,
-          header: true,
-          trailingSection: sections[i + 1],
-        };
-      } else if (itemIndex === getItemCount(sectionData)) {
-        return {
-          section,
-          key: key + ':footer',
-          index: null,
-          header: false,
-          trailingSection: sections[i + 1],
-        };
-      } else {
-        const extractor =
-          section.keyExtractor || keyExtractor || defaultKeyExtractor;
-        return {
-          section,
-          key:
-            key + ':' + extractor(getItem(sectionData, itemIndex), itemIndex),
-          index: itemIndex,
-          leadingItem: getItem(sectionData, itemIndex - 1),
-          leadingSection: sections[i - 1],
-          trailingItem: getItem(sectionData, itemIndex + 1),
-          trailingSection: sections[i + 1],
-        };
-      }
+    const {getItem, keyExtractor, sections} = this.props;
+    const sectionIndex = this._findSectionIndex(this.props, sections, index);
+    if (sectionIndex === -1) {
+      return;
     }
+    const section = sections[sectionIndex];
+    const sectionData = section.data;
+    const key = section.key || String(sectionIndex);
+    const itemIndex = index - this._sectionOffsets[sectionIndex] - 1;
+    if (itemIndex === -1) {
+      return {
+        section,
+        key: key + ':header',
+        index: null,
+        header: true,
+        trailingSection: sections[sectionIndex + 1],
+      };
+    }
+    if (index === this._sectionOffsets[sectionIndex + 1] - 1) {
+      return {
+        section,
+        key: key + ':footer',
+        index: null,
+        header: false,
+        trailingSection: sections[sectionIndex + 1],
+      };
+    }
+    const extractor =
+      section.keyExtractor || keyExtractor || defaultKeyExtractor;
+    return {
+      section,
+      key: key + ':' + extractor(getItem(sectionData, itemIndex), itemIndex),
+      index: itemIndex,
+      leadingItem: getItem(sectionData, itemIndex - 1),
+      leadingSection: sectionIndex > 0 ? sections[sectionIndex - 1] : undefined,
+      trailingItem: getItem(sectionData, itemIndex + 1),
+      trailingSection: sections[sectionIndex + 1],
+    };
   }
 
   _convertViewable = (viewable: ViewToken): ?ViewToken => {
@@ -470,6 +530,9 @@ class VirtualizedSectionList<
     return null;
   }
 
+  _lastSectionIndex: number = 0;
+  _sectionOffsets: ReadonlyArray<number> = [0];
+  _sectionOffsetsSource: ?ReadonlyArray<SectionData<ItemT, SectionT>> = null;
   _updateHighlightMap: {[key: string]: (v: boolean) => void} = {};
   _updatePropsMap: {[key: string]: void | ((v: boolean) => void)} = {};
   _listRef: ?VirtualizedList;
