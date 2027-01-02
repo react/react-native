@@ -187,9 +187,13 @@ function isComponentStack(consoleArgument: string) {
   // Component stacks are formatted as call stack frames:
   // - Hermes format: "    at Component (/path/to/file.js:1:2)"
   // - JSC format: "Component@/path/to/file.js:1:2"
+  const terminatedLines = consoleArgument.slice(
+    0,
+    consoleArgument.lastIndexOf('\n') + 1,
+  );
   return (
     RE_COMPONENT_STACK_LINE.test(consoleArgument) ||
-    RE_COMPONENT_STACK_LINE_STACK_FRAME.test(consoleArgument)
+    RE_COMPONENT_STACK_LINE_STACK_FRAME.test(terminatedLines)
   );
 }
 
