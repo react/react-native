@@ -240,6 +240,8 @@ constructor(private val fpsListener: FpsListener? = null) :
       scrollView.reactSmoothScrollTo(data.mDestX, data.mDestY)
     } else {
       scrollView.scrollTo(data.mDestX, data.mDestY)
+      // A throttle may have dropped the scroll event of this jump; send the new position.
+      ReactScrollViewHelper.emitFinalScrollEventIfThrottled(scrollView)
     }
   }
 
