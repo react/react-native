@@ -42,10 +42,15 @@ TEST(ViewTest, constexprBaseTraits) {
       rootTraits.get(),
       ShadowNodeTraits::Trait(
           viewTraits.get() | ShadowNodeTraits::Trait::RootNodeKind));
-  EXPECT_EQ(
-      modalTraits.get(),
-      ShadowNodeTraits::Trait(
-          rootTraits.get() | ShadowNodeTraits::Trait::Unstable_uncullableView));
+
+  // A Modal doesn't set `PaintDescribedByProps`, so whether its subtree paints
+  // within its bounds stays unknown.
+  static_assert(
+      !modalTraits.check(ShadowNodeTraits::Trait::PaintDescribedByProps));
+  auto expectedModalTraits = rootTraits;
+  expectedModalTraits.unset(ShadowNodeTraits::Trait::PaintDescribedByProps);
+  expectedModalTraits.set(ShadowNodeTraits::Trait::Unstable_uncullableView);
+  EXPECT_EQ(modalTraits.get(), expectedModalTraits.get());
 }
 
 TEST(ViewTest, cloningPreservesOrRecomputesTraits) {

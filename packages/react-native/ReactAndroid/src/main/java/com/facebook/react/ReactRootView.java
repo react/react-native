@@ -69,6 +69,7 @@ import com.facebook.react.uimanager.RootViewUtil;
 import com.facebook.react.uimanager.UIManagerHelper;
 import com.facebook.react.uimanager.common.UIManagerType;
 import com.facebook.react.uimanager.events.EventDispatcher;
+import com.facebook.react.views.view.ClipChildrenWhenPaintFits;
 import com.facebook.systrace.Systrace;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -495,8 +496,20 @@ public class ReactRootView extends FrameLayout implements RootView, ReactRoot {
   }
 
   @Override
+  public void onViewRemoved(View child) {
+    if (ClipChildrenWhenPaintFits.isEnabled()) {
+      ClipChildrenWhenPaintFits.onViewRemoved(this, child);
+    }
+    super.onViewRemoved(child);
+  }
+
+  @Override
   public void onViewAdded(final View child) {
     super.onViewAdded(child);
+
+    if (ClipChildrenWhenPaintFits.isEnabled()) {
+      ClipChildrenWhenPaintFits.onViewAdded(this, child);
+    }
 
     // See comments in {@code ReactRootViewProhibitedChildView} for why we want this mechanism.
     if (child instanceof ReactClippingProhibitedView) {

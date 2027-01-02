@@ -246,6 +246,10 @@ public open class ReactViewGroup public constructor(context: Context?) :
 
     // Remove any children
     removeAllViews()
+    if (ClipChildrenWhenPaintFits.isEnabled(this)) {
+      // Removing the children above counts them out after `initView`, so reset it again.
+      ClipChildrenWhenPaintFits.onParentReset(this)
+    }
 
     // If the view is still attached to a parent, we need to remove it from the parent
     // before we can recycle it.
@@ -811,12 +815,18 @@ public open class ReactViewGroup public constructor(context: Context?) :
   override fun onViewAdded(child: View) {
     assertOnUiThread()
     checkViewClippingTag(child, false)
+    if (ClipChildrenWhenPaintFits.isEnabled(this)) {
+      ClipChildrenWhenPaintFits.onViewAdded(this, child)
+    }
     super.onViewAdded(child)
   }
 
   override fun onViewRemoved(child: View) {
     assertOnUiThread()
     checkViewClippingTag(child, true)
+    if (ClipChildrenWhenPaintFits.isEnabled(this)) {
+      ClipChildrenWhenPaintFits.onViewRemoved(this, child)
+    }
 
     // The parent might not be null in case the child is transitioning.
     if (child.parent != null) {
@@ -1032,6 +1042,9 @@ public open class ReactViewGroup public constructor(context: Context?) :
     set(overflow) {
       _overflow = Overflow.fromString(overflow)
       ImportantForInteractionHelper.setImportantForInteraction(this, pointerEvents, _overflow)
+      if (ClipChildrenWhenPaintFits.isEnabled()) {
+        ClipChildrenWhenPaintFits.onOverflowChanged(this)
+      }
       invalidate()
     }
 

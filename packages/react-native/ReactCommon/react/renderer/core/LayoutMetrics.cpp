@@ -21,7 +21,7 @@ std::string getDebugName(const LayoutMetrics& /*object*/) {
 std::vector<DebugStringConvertibleObject> getDebugProps(
     const LayoutMetrics& object,
     DebugStringConvertibleOptions options) {
-  return {
+  std::vector<DebugStringConvertibleObject> debugProps = {
       {.name = "frame",
        .value = "{x:" + getDebugDescription(object.frame.origin.x, {}) +
            ",y:" + getDebugDescription(object.frame.origin.y, {}) +
@@ -58,6 +58,11 @@ std::vector<DebugStringConvertibleObject> getDebugProps(
       {.name = "pointScaleFactor",
        .value = getDebugDescription(object.pointScaleFactor, options)},
   };
+  // Only listed when set, which needs `enableClipChildrenWhenPaintFitsAndroid`.
+  if (object.paintsWithinBounds) {
+    debugProps.push_back({.name = "paintsWithinBounds", .value = "true"});
+  }
+  return debugProps;
 }
 
 #endif

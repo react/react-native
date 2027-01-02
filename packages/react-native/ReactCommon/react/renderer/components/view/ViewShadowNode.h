@@ -28,6 +28,13 @@ class ViewShadowNode final : public ConcreteViewShadowNode<ViewComponentName, Vi
 
   ViewShadowNode(const ShadowNode &sourceShadowNode, const ShadowNodeFragment &fragment);
 
+  static constexpr ShadowNodeTraits BaseTraits()
+  {
+    auto traits = ConcreteViewShadowNode::BaseTraits();
+    traits.set(ShadowNodeTraits::Trait::PaintDescribedByProps);
+    return traits;
+  }
+
  private:
   void initialize() noexcept;
 };

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<eeadaff70c432c7935bf73bc4e403556>>
  */
 
 /**
@@ -115,6 +115,11 @@ class ReactNativeFeatureFlags {
    * Feature flag to enable the new bridgeless architecture.
    */
   RN_EXPORT static bool enableBridgelessArchitecture();
+
+  /**
+   * On Android, clip the children of a View when each of them paints inside its own bounds, so that a change to one of them repaints only its area instead of the whole surface.
+   */
+  RN_EXPORT static bool enableClipChildrenWhenPaintFitsAndroid();
 
   /**
    * Enable prop iterator setter-style construction of Props in C++ (this flag is not used in Java).
