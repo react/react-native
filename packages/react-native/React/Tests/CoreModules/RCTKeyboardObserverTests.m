@@ -7,6 +7,7 @@
 
 #import <React/RCTBridgeModule.h>
 #import <React/RCTKeyboardObserver.h>
+#import <React/RCTUtils.h>
 #import <XCTest/XCTest.h>
 
 #if !TARGET_OS_TV
@@ -20,8 +21,22 @@
 - (void)keyboardDidChangeFrame:(NSNotification *)notification;
 @end
 
+@interface UIApplication (RCTKeyboardObserverTests)
+- (NSSet<UIScene *> *)noConnectedScenes;
+@end
+
+@implementation UIApplication (RCTKeyboardObserverTests)
+
+- (NSSet<UIScene *> *)noConnectedScenes
+{
+  return [NSSet set];
+}
+
+@end
+
 @interface RCTRecordingKeyboardObserver : RCTKeyboardObserver
 @property (nonatomic, readonly) NSMutableArray<NSString *> *sentEventNames;
+@property (nonatomic, readonly) NSMutableArray<NSDictionary *> *sentEventBodies;
 @end
 
 @implementation RCTRecordingKeyboardObserver
@@ -30,6 +45,7 @@
 {
   if (self = [super init]) {
     _sentEventNames = [NSMutableArray new];
+    _sentEventBodies = [NSMutableArray new];
   }
   return self;
 }
@@ -37,6 +53,7 @@
 - (void)sendEventWithName:(NSString *)name body:(id)body
 {
   [_sentEventNames addObject:name];
+  [_sentEventBodies addObject:body];
 }
 
 @end
@@ -133,6 +150,17 @@ static NSNotification *keyboardNotification(NSNotificationName name, CGRect endF
   XCTAssertEqualObjects(
       _observer.sentEventNames,
       (@[ @"keyboardWillHide", @"keyboardDidHide", @"keyboardWillChangeFrame", @"keyboardDidChangeFrame" ]));
+}
+
+- (void)testFrameIsKeptWithoutKeyWindow
+{
+  RCTSwapInstanceMethods([UIApplication class], @selector(connectedScenes), @selector(noConnectedScenes));
+  [_observer keyboardWillShow:keyboardNotification(UIKeyboardWillShowNotification, CGRectMake(0, 389, 466, 289))];
+  RCTSwapInstanceMethods([UIApplication class], @selector(connectedScenes), @selector(noConnectedScenes));
+
+  XCTAssertEqualObjects(
+      _observer.sentEventBodies.firstObject[@"endCoordinates"],
+      (@{@"screenX" : @0, @"screenY" : @389, @"width" : @466, @"height" : @289}));
 }
 
 - (void)testNothingIsSentWithoutJSModules
