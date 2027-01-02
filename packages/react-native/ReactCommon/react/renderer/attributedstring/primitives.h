@@ -183,4 +183,16 @@ enum class WordBreak {
   AutoPhrase // Break Japanese text at phrase boundaries.
 };
 
+/*
+ * Kinds of data to detect and turn into links, as the `dataDetectorType`
+ * Text prop.
+ */
+enum class DataDetectorType {
+  All,
+  Email,
+  Link,
+  None,
+  PhoneNumber,
+};
+
 } // namespace facebook::react

@@ -14,10 +14,12 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.Layout
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.ClickableSpan
+import android.text.style.URLSpan
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -55,6 +57,12 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
   // Whether the text has a ClickableSpan. Only touch handling needs it, so it is found on first use
   // rather than on every text update; null until then.
   private var hasClickableSpansCache: Boolean? = null
+  // The native link that the current gesture started on. A link is clicked only when the gesture
+  // also ends on it. It outlives a new layout, which a press can cause by restyling the Text.
+  private var pressedLink: PressedLink? = null
+  // The root told that this view handles the current gesture natively, so it can be told when the
+  // gesture ends.
+  private var nativeGestureRoot: RootView? = null
   private var selection: TextSelection? = null
   private var lastFrameTimeNanos: Long = 0L
 
@@ -139,6 +147,8 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     lastFrameTimeNanos = 0L
     preparedLayout = null
     hasClickableSpansCache = null
+    pressedLink = null
+    endNativeGesture()
   }
 
   override fun onVisibilityChanged(changedView: View, visibility: Int) {
@@ -262,8 +272,41 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     invalidate()
   }
 
-  @OptIn(UnstableReactNativeAPI::class)
   override fun onTouchEvent(event: MotionEvent): Boolean {
+    val handled = handleTouchEvent(event)
+    val action = event.actionMasked
+    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+      pressedLink = null
+      // The root ignores touches while a child handles a gesture natively, until it's told that the
+      // gesture ended. On ACTION_CANCEL an ancestor such as a ScrollView has usually taken the
+      // gesture over, and it tells the root when it ends; ending it here would make the root see
+      // the rest of that gesture as touches without a start.
+      if (action == MotionEvent.ACTION_UP) {
+        nativeGestureRoot?.onChildEndedNativeGesture(this, event)
+      }
+      nativeGestureRoot = null
+    }
+    return handled
+  }
+
+  /** Ends a native gesture still in progress, e.g. when the view is recycled mid-gesture. */
+  private fun endNativeGesture() {
+    val root = nativeGestureRoot ?: return
+    nativeGestureRoot = null
+    val now = SystemClock.uptimeMillis()
+    val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+    root.onChildEndedNativeGesture(this, cancel)
+    cancel.recycle()
+  }
+
+  private fun startNativeGesture(event: MotionEvent) {
+    val root = findRootView() ?: return
+    root.onChildStartedNativeGesture(this, event)
+    nativeGestureRoot = root
+  }
+
+  @OptIn(UnstableReactNativeAPI::class)
+  private fun handleTouchEvent(event: MotionEvent): Boolean {
     if (!isEnabled) {
       return super.onTouchEvent(event)
     }
@@ -296,7 +339,7 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
           // but RN's gesture responder runs at the JS layer and would still let an ancestor
           // <Pressable> fire onPress on this gesture. Tell the React root we're taking over so
           // it cancels in-flight JS responder tracking — same hook ScrollView uses on intercept.
-          findRootView()?.onChildStartedNativeGesture(this, event)
+          startNativeGesture(event)
         }
         invalidate()
         return true
@@ -310,19 +353,42 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
 
     val clickableSpan = getSpanInCoords(x, y, ClickableSpan::class.java)
 
-    if (clickableSpan == null) {
-      clearSelection()
-      return super.onTouchEvent(event)
+    if (action == MotionEvent.ACTION_DOWN) {
+      pressedLink = null
+      if (clickableSpan != null && clickableSpan !is ReactLinkSpan) {
+        pressedLink = PressedLink.of(clickableSpan, preparedLayout?.layout?.text as? Spanned)
+        // A native link (e.g. one found by `dataDetectorType`) handles this tap, so the JS
+        // responder must not also see a press on this Text or an ancestor.
+        startNativeGesture(event)
+      }
     }
+    val pressed = pressedLink
 
     if (action == MotionEvent.ACTION_UP) {
       clearSelection()
 
       // This will already get triggered by reactTagForTouch() based hit testing if it is React
-      // managed clickable text. We still want to click any native ClickableSpan (e.g. for URIs).
-      if (clickableSpan !is ReactLinkSpan) {
+      // managed clickable text. We still want to click any native ClickableSpan (e.g. for URIs),
+      // but only when the finger is lifted on the same link it went down on. Hit testing clamps
+      // to the nearest line, so a finger lifted outside the view must be ruled out first.
+      if (
+          event.x >= 0f &&
+              event.x < width &&
+              event.y >= 0f &&
+              event.y < height &&
+              clickableSpan != null &&
+              clickableSpan !is ReactLinkSpan &&
+              pressed != null &&
+              pressed.matches(clickableSpan, preparedLayout?.layout?.text as? Spanned)
+      ) {
         clickableSpan.onClick(this)
       }
+    }
+
+    if (clickableSpan == null) {
+      clearSelection()
+      // Keep the rest of a gesture that started on a native link, so it is not seen as a new one.
+      return pressed != null || super.onTouchEvent(event)
     }
 
     return true
@@ -355,8 +421,10 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
     }
 
     // When we have multiple spans marked with SPAN_EXCLUSIVE_INCLUSIVE next to each other, both
-    // spans are returned by getSpans
-    check(spans.size <= 2)
+    // spans are returned by getSpans. Links found by `dataDetectorType` can also overlap the React
+    // link span of a pressable root Text, in which case the detected link wins (nested Text with a
+    // role of its own has no detected links).
+    var match: T? = null
     for (span in spans) {
       val spanFlags = spanned.getSpanFlags(span)
       val inclusiveStart =
@@ -379,11 +447,14 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
           }
 
       if (offset >= inclusiveStart && offset <= inclusiveEnd) {
-        return span
+        if (span !is ReactLinkSpan) {
+          return span
+        }
+        match = match ?: span
       }
     }
 
-    return null
+    return match
   }
 
   private fun getTextOffsetAt(x: Int, y: Int): Int {
@@ -528,5 +599,33 @@ internal class PreparedLayoutTextView(context: Context) : ViewGroup(context), Re
           sourceText,
       )
     }
+  }
+}
+
+/**
+ * A native link by what it opens and where it is in the text rather than by identity, since a new
+ * layout of the same text makes new spans.
+ */
+private class PressedLink(
+    private val span: ClickableSpan,
+    private val start: Int,
+    private val end: Int,
+) {
+  fun matches(other: ClickableSpan, text: Spanned?): Boolean {
+    if (other === span) {
+      return true
+    }
+    if (text == null || other.javaClass != span.javaClass) {
+      return false
+    }
+    if (span is URLSpan && span.url != (other as URLSpan).url) {
+      return false
+    }
+    return text.getSpanStart(other) == start && text.getSpanEnd(other) == end
+  }
+
+  companion object {
+    fun of(span: ClickableSpan, text: Spanned?): PressedLink =
+        PressedLink(span, text?.getSpanStart(span) ?: -1, text?.getSpanEnd(span) ?: -1)
   }
 }

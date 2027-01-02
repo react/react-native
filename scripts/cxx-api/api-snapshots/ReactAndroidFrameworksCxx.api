@@ -407,6 +407,7 @@ static constexpr facebook::react::MapBuffer::Key facebook::react::FR_KEY_STRING;
 static constexpr facebook::react::MapBuffer::Key facebook::react::FR_KEY_TEXT_ATTRIBUTES;
 static constexpr facebook::react::MapBuffer::Key facebook::react::FR_KEY_WIDTH;
 static constexpr facebook::react::MapBuffer::Key facebook::react::PA_KEY_ADJUST_FONT_SIZE_TO_FIT;
+static constexpr facebook::react::MapBuffer::Key facebook::react::PA_KEY_DATA_DETECTOR_TYPE;
 static constexpr facebook::react::MapBuffer::Key facebook::react::PA_KEY_ELLIPSIZE_MODE;
 static constexpr facebook::react::MapBuffer::Key facebook::react::PA_KEY_HYPHENATION_FREQUENCY;
 static constexpr facebook::react::MapBuffer::Key facebook::react::PA_KEY_INCLUDE_FONT_PADDING;
@@ -707,6 +708,7 @@ bool facebook::react::hostPlatformColorIsColorMeaningful(facebook::react::Color 
 bool facebook::react::isColorMeaningful(const facebook::react::SharedColor& color) noexcept;
 bool facebook::react::isHermesBytecodeBundle(const facebook::react::BundleHeader& header);
 bool facebook::react::isZero(facebook::react::Float n);
+bool facebook::react::usesDataDetectors(const facebook::react::ParagraphAttributes& paragraphAttributes);
 const char* facebook::react::stringForScriptTag(const facebook::react::ScriptTag& tag);
 constexpr auto facebook::react::to_underlying(auto e) noexcept;
 constexpr bool facebook::react::iequals(std::string_view a, std::string_view b);
@@ -793,6 +795,7 @@ std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
 std::string facebook::react::toString(const facebook::react::AttributedString::Range& range);
 std::string facebook::react::toString(const facebook::react::BlendMode& blendMode);
+std::string facebook::react::toString(const facebook::react::DataDetectorType& value);
 std::string facebook::react::toString(const facebook::react::DisplayType& displayType);
 std::string facebook::react::toString(const facebook::react::DynamicTypeRamp& dynamicTypeRamp);
 std::string facebook::react::toString(const facebook::react::EllipsizeMode& ellipsisMode);
@@ -941,6 +944,7 @@ void facebook::react::fromRawValue(const facebook::react::PropsParserContext& co
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::AccessibilityValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::BlendMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::CornerInsets& result);
+void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::DataDetectorType& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::EdgeInsets& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::ImageResizeMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::ImageSource& result);
@@ -3178,6 +3182,7 @@ class facebook::react::ParagraphAttributes : public facebook::react::DebugString
   public facebook::react::TextWidthMode textWidthMode;
   public facebook::react::WordBreak wordBreak;
   public int maximumNumberOfLines;
+  public std::optional<facebook::react::DataDetectorType> dataDetectorType;
   public std::optional<facebook::react::TextAlignmentVertical> textAlignVertical;
 }
 
