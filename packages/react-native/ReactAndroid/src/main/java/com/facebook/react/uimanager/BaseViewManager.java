@@ -144,6 +144,7 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
     view.setTag(R.id.use_hardware_layer, null);
     view.setTag(R.id.filter, null);
+    view.setTag(R.id.backdrop_filter, null);
     view.setTag(R.id.mix_blend_mode, null);
     LayerEffectsHelper.apply(view, null, null);
 
@@ -275,6 +276,15 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
     // ReactViewGroup clips its children only while it has a filter
     if (hadFilter != hasFilter) {
       view.invalidate();
+    }
+  }
+
+  @ReactProp(name = ViewProps.BACKDROP_FILTER, customType = "Filter")
+  public void setBackdropFilter(@NonNull T view, @Nullable ReadableArray backdropFilter) {
+    view.setTag(R.id.backdrop_filter, backdropFilter);
+    view.invalidate();
+    if (view.getParent() instanceof View) {
+      ((View) view.getParent()).invalidate();
     }
   }
 
