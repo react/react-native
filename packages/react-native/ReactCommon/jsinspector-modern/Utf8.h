@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/PrivateGuard.h>
 
+#include <cstddef>
 #include <stdexcept>
 #include <vector>
 
@@ -31,23 +32,23 @@ inline void truncateToValidUTF8(std::vector<char> &buffer)
   // is 1) (otherwise the last char is ASCII and we don't need to do
   // anything).
   if (length > 0 && (buffer[length - 1] & 0b10000000) == 0b10000000) {
-    int continuationBytes = 0;
+    size_t continuationBytes = 0;
     // Find the first byte of the UTF-8 code point (topmost bits 11) and count
     // the number of continuation bytes following it.
     while ((buffer[length - continuationBytes - 1] & 0b11000000) != 0b11000000) {
       continuationBytes++;
-      if (continuationBytes > 3 || continuationBytes >= length - 1) {
+      if (continuationBytes > 3 || continuationBytes >= length) {
         throw std::runtime_error("Invalid UTF-8 sequence");
       }
     }
-    char firstByteOfSequence = buffer[length - continuationBytes - 1];
+    auto firstByteOfSequence = static_cast<unsigned char>(buffer[length - continuationBytes - 1]);
     // Check for the special case that our original cut point was at the end
     // of a UTF-8 code-point, and therefore already valid. This will be the
     // case if the first byte indicates continuationBytes continuation bytes
     // should follow, i.e. its top bits are (1+continuationBytes) 1's followed
     // by a 0.
-    char mask = static_cast<char>(0b11111000 << (3 - continuationBytes));
-    char expectedBitsAfterMask = static_cast<char>(mask << 1);
+    auto mask = static_cast<unsigned char>(0b11111000u << (3 - continuationBytes));
+    auto expectedBitsAfterMask = static_cast<unsigned char>(mask << 1);
     if (continuationBytes == 0 || (firstByteOfSequence & mask) != expectedBitsAfterMask) {
       // Remove the trailing continuation bytes, if any, and the first byte.
       buffer.resize(length - (continuationBytes + 1));
