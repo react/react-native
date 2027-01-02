@@ -135,7 +135,7 @@
     "tinybench": "^6.2.3",
     "tinyglobby": "^0.2.15",
     "typescript": "^6.0.3",
-    "ws": "^7.5.16"
+    "ws": "^8.23.4"
   },
   "resolutions": {
     "react-is": "19.3.0",
