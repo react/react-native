@@ -814,6 +814,7 @@ describe('VirtualizedList', () => {
   it.each([
     ['unset', undefined, 200],
     ['two', 2, 200],
+    ['half', 0.5, 50],
     ['zero', 0, 0],
   ])(
     'uses the %s edge threshold in visible lengths',
