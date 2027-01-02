@@ -71,16 +71,18 @@ export type ViewabilityConfigCallbackPairs = ViewabilityConfigCallbackPair[];
  * @see https://reactnative.dev/docs/flatlist#props
  */
 
+export interface Separators {
+  highlight: () => void;
+  unhighlight: () => void;
+  updateProps: (select: 'leading' | 'trailing', newProps: any) => void;
+}
+
 export interface ListRenderItemInfo<ItemT> {
   item: ItemT;
 
   index: number;
 
-  separators: {
-    highlight: () => void;
-    unhighlight: () => void;
-    updateProps: (select: 'leading' | 'trailing', newProps: any) => void;
-  };
+  separators: Separators;
 }
 
 export type ListRenderItem<ItemT> = (
@@ -137,6 +139,8 @@ export class VirtualizedList<ItemT> extends React.Component<
 
   getScrollResponder: () => ScrollResponderMixin | null;
 }
+
+export type VirtualizedListInstance = VirtualizedList<any>;
 
 /**
  * @see https://reactnative.dev/docs/virtualizedlist#props

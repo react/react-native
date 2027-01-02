@@ -10,13 +10,14 @@
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
 
-import type {SectionBase} from 'react-native';
+import type {SectionBase} from '../VirtualizedSectionList';
 
+import {SectionList} from '../SectionList';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {SectionList, Text} from 'react-native';
+import {Text} from 'react-native';
 
 type Item = {key: string};
 

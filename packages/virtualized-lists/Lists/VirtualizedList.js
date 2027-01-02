@@ -2385,4 +2385,7 @@ const styles = StyleSheet.create({
   },
 });
 
+export type VirtualizedListInstance = VirtualizedList;
+
+export {VirtualizedList};
 export default VirtualizedList;

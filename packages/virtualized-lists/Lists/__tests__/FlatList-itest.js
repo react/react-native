@@ -10,13 +10,15 @@
  */
 
 import '@react-native/fantom/src/setUpDefaultReactNativeEnvironment';
-import type {FlatListProps} from 'react-native';
+import type {FlatListProps} from '../FlatList';
+import type {ViewabilityConfig} from '../ViewabilityHelper';
 
+import {FlatList} from '../FlatList';
 import * as Fantom from '@react-native/fantom';
 import nullthrows from 'nullthrows';
 import * as React from 'react';
 import {createRef} from 'react';
-import {FlatList, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 
 function testPropPropagatedToMountingLayer<TValue>({
   propName,
@@ -733,6 +735,112 @@ describe('<FlatList>', () => {
 
           expect(onViewableItemsChanged).toHaveBeenCalled();
         });
+      });
+    });
+
+    describe('viewabilityConfig', () => {
+      class ErrorBoundary extends React.Component<
+        {children: React.Node, onError: (error: Error) => void},
+        {failed: boolean},
+      > {
+        state: {failed: boolean} = {failed: false};
+
+        static getDerivedStateFromError(): {failed: boolean} {
+          return {failed: true};
+        }
+
+        componentDidCatch(error: Error): void {
+          this.props.onError(error);
+        }
+
+        render(): React.Node {
+          return this.state.failed ? null : this.props.children;
+        }
+      }
+
+      const unsupportedChange =
+        'Changing viewabilityConfig on the fly is not supported';
+      let root: Fantom.Root;
+
+      beforeEach(() => {
+        root = Fantom.createRoot();
+        // Silence the error that React Native logs for each error an error
+        // boundary catches
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        root.destroy();
+        jest.restoreAllMocks();
+      });
+
+      function errorsAfterRendering(
+        first: ViewabilityConfig,
+        second: ViewabilityConfig,
+      ): Array<string> {
+        const messages: Array<string> = [];
+        for (const config of [first, second]) {
+          Fantom.runTask(() => {
+            root.render(
+              <ErrorBoundary onError={error => messages.push(error.message)}>
+                <FlatList
+                  data={[{key: '1'}]}
+                  renderItem={() => <View collapsable={false} />}
+                  viewabilityConfig={config}
+                  onViewableItemsChanged={() => {}}
+                />
+              </ErrorBoundary>,
+            );
+          });
+        }
+        return messages;
+      }
+
+      it('does not throw for an equal config in a new object', () => {
+        expect(
+          errorsAfterRendering(
+            {itemVisiblePercentThreshold: 50, waitForInteraction: true},
+            {itemVisiblePercentThreshold: 50, waitForInteraction: true},
+          ),
+        ).toEqual([]);
+      });
+
+      it('ignores fields that a viewability config does not define', () => {
+        expect(
+          errorsAfterRendering(
+            // $FlowExpectedError[incompatible-type] An app can pass extra fields
+            {itemVisiblePercentThreshold: 50, metadata: {source: 'feed'}},
+            // $FlowExpectedError[incompatible-type] An app can pass extra fields
+            {itemVisiblePercentThreshold: 50, metadata: {source: 'feed'}},
+          ),
+        ).toEqual([]);
+      });
+
+      it('throws when a field changes', () => {
+        expect(
+          errorsAfterRendering(
+            {itemVisiblePercentThreshold: 50},
+            {itemVisiblePercentThreshold: 60},
+          ),
+        ).toEqual([unsupportedChange]);
+      });
+
+      it('throws when a field is added', () => {
+        expect(
+          errorsAfterRendering(
+            {itemVisiblePercentThreshold: 50},
+            {itemVisiblePercentThreshold: 50, minimumViewTime: 100},
+          ),
+        ).toEqual([unsupportedChange]);
+      });
+
+      it('throws when a field is removed', () => {
+        expect(
+          errorsAfterRendering(
+            {itemVisiblePercentThreshold: 50, minimumViewTime: 100},
+            {itemVisiblePercentThreshold: 50},
+          ),
+        ).toEqual([unsupportedChange]);
       });
     });
 

@@ -54,6 +54,16 @@ const publicAPIMapping = {
     default: 'Easing',
     types: ['EasingFunction'],
   },
+  'Libraries/Animated/components/AnimatedFlatList': {
+    packageName: '@react-native/virtualized-lists',
+    default: 'AnimatedFlatList',
+    types: null,
+  },
+  'Libraries/Animated/components/AnimatedSectionList': {
+    packageName: '@react-native/virtualized-lists',
+    default: 'AnimatedSectionList',
+    types: null,
+  },
   'Libraries/Animated/useAnimatedColor': {
     default: 'useAnimatedColor',
     types: null,
@@ -335,10 +345,12 @@ const publicAPIMapping = {
     types: null,
   },
   'Libraries/Lists/FlatList': {
+    packageName: '@react-native/virtualized-lists',
     default: 'FlatList',
     types: ['FlatListInstance', 'FlatListProps'],
   },
   'Libraries/Lists/SectionList': {
+    packageName: '@react-native/virtualized-lists',
     default: 'SectionList',
     types: [
       'SectionBase',
@@ -350,6 +362,7 @@ const publicAPIMapping = {
     ],
   },
   'Libraries/Lists/VirtualizedList': {
+    packageName: '@react-native/virtualized-lists',
     default: 'VirtualizedList',
     types: [
       'ListRenderItem',
@@ -361,6 +374,7 @@ const publicAPIMapping = {
     ],
   },
   'Libraries/Lists/VirtualizedSectionList': {
+    packageName: '@react-native/virtualized-lists',
     default: 'VirtualizedSectionList',
     types: [
       'ScrollToLocationParamsType',
