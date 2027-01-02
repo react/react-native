@@ -19,6 +19,8 @@ internal class DispatchIntCommandMountItem(
 
   override fun getSurfaceId(): Int = surfaceId
 
+  override fun getReactTag(): Int = reactTag
+
   override fun execute(mountingManager: MountingManager) {
     @Suppress("DEPRECATION")
     mountingManager.receiveCommand(surfaceId, reactTag, commandId, commandArgs)

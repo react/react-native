@@ -201,6 +201,8 @@ class FabricUIManagerPullModelTest {
         }
 
         override fun getSurfaceId(): Int = surfaceId
+
+        override fun getReactTag(): Int = -1
       }
 
   /**
