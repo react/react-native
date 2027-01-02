@@ -193,6 +193,11 @@ RCT_EXPORT_MODULE(BlobModule)
 
     if ([type isEqualToString:@"blob"]) {
       NSData *partData = [self resolve:part[@"data"]];
+      if (partData == nil) {
+        // As on the web, a blob with a part that cannot be read fails when it is read.
+        RCTLogWarn(@"Could not read a part of a new blob");
+        return;
+      }
       [data appendData:partData];
     } else if ([type isEqualToString:@"string"]) {
       NSData *partData = [[RCTConvert NSString:part[@"data"]] dataUsingEncoding:NSUTF8StringEncoding];
@@ -283,7 +288,9 @@ RCT_EXPORT_MODULE(BlobModule)
     contentType = blob[@"type"];
   }
 
-  return @{@"body" : [self resolve:blob], @"contentType" : contentType};
+  NSData *body = [self resolve:blob];
+  // `RCTNetworking` fails the request when a blob has no body.
+  return body != nil ? @{@"body" : body, @"contentType" : contentType} : nil;
 }
 
 - (BOOL)canHandleNetworkingResponse:(NSString *)responseType

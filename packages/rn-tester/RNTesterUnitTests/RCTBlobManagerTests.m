@@ -111,4 +111,26 @@ static void dispatch_async_mock([[maybe_unused]] dispatch_queue_t queue, dispatc
   RCT_MOCK_RESET(RCTBlobManager, dispatch_async);
 }
 
+- (void)testCreateFromPartsWithUnreadablePart
+{
+  RCT_MOCK_SET(RCTBlobManager, dispatch_async, dispatch_async_mock);
+
+  NSDictionary<NSString *, id> *missingBlob = @{
+    @"blobId" : [NSUUID UUID].UUIDString,
+    @"offset" : @0,
+    @"size" : @10,
+  };
+  NSString *resultId = [NSUUID UUID].UUIDString;
+  [_module createFromParts:@[
+    @{@"data" : @"text", @"type" : @"string"},
+    @{@"data" : missingBlob, @"type" : @"blob"},
+  ]
+                    withId:resultId];
+
+  // The new blob fails when it is read, instead of having only a part of its data.
+  XCTAssertNil([_module resolve:resultId offset:0 size:14]);
+
+  RCT_MOCK_RESET(RCTBlobManager, dispatch_async);
+}
+
 @end

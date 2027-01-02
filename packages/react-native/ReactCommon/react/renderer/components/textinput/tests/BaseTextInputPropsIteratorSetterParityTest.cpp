@@ -32,7 +32,7 @@ TEST(BaseTextInputPropsIteratorSetterParityTest, setsAndClearsTextInputProps) {
           "submitBehavior", "submit")("multiline", true)(
           "disableKeyboardShortcuts", true)(
           "acceptDragAndDropTypes", dynamic::array("text/plain"))(
-          "fontSize", 18));
+          "acceptPasteTypes", dynamic::array("image/*"))("fontSize", 18));
 
   EXPECT_ITERATOR_SETTER_PARITY(
       parity, paragraphAttributes.maximumNumberOfLines);
@@ -67,6 +67,7 @@ TEST(BaseTextInputPropsIteratorSetterParityTest, setsAndClearsTextInputProps) {
   EXPECT_ITERATOR_SETTER_PARITY(parity, multiline);
   EXPECT_ITERATOR_SETTER_PARITY(parity, disableKeyboardShortcuts);
   EXPECT_ITERATOR_SETTER_PARITY(parity, acceptDragAndDropTypes);
+  EXPECT_ITERATOR_SETTER_PARITY(parity, acceptPasteTypes);
   EXPECT_ITERATOR_SETTER_PARITY(parity, textAttributes.fontSize);
 }
 

@@ -17,6 +17,8 @@
 		602160B9478DAFF2BAB56595 /* RCTUtilsTests.m in Sources */ = {isa = PBXBuildFile; fileRef = D5D13FB1445C5C19639921CC /* RCTUtilsTests.m */; };
 		79B29C2E2E607A99007612A5 /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 79B29C2D2E607A99007612A5 /* SceneDelegate.mm */; };
 		26B7A0A6543044498BADE041 /* RCTTextInputConversationContextTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 26B7A0A6543044498BADE042 /* RCTTextInputConversationContextTests.mm */; };
+		5C1D0A6E31E2B7F400A10003 /* RCTNetworkingBlobTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C1D0A6E31E2B7F400A10004 /* RCTNetworkingBlobTests.mm */; };
+		5C1D0A6E31E2B7F400A10001 /* RCTTextInputPasteTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C1D0A6E31E2B7F400A10002 /* RCTTextInputPasteTests.mm */; };
 		7F806D4D4D97AD6403558B35 /* RCTStatusBarAppearanceTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 67B0814814F7C07E196BC295 /* RCTStatusBarAppearanceTests.mm */; };
 		A8717727467541429C262C63 /* RCTTimingClockChangeTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = A8717727467541429C262C64 /* RCTTimingClockChangeTests.mm */; };
 		B3D1A0722F0A4C5E9D7E1001 /* RCTTimingInactiveAppTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = B3D1A0722F0A4C5E9D7E1002 /* RCTTimingInactiveAppTests.mm */; };
@@ -94,6 +96,8 @@
 		51BC9297B6C3163C14532020 /* Pods-RNTester.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RNTester.release.xcconfig"; path = "Target Support Files/Pods-RNTester/Pods-RNTester.release.xcconfig"; sourceTree = "<group>"; };
 		5C60EB1B226440DB0018C04F /* AppDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = RNTester/AppDelegate.mm; sourceTree = "<group>"; };
 		26B7A0A6543044498BADE042 /* RCTTextInputConversationContextTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RCTTextInputConversationContextTests.mm; sourceTree = "<group>"; };
+		5C1D0A6E31E2B7F400A10004 /* RCTNetworkingBlobTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RCTNetworkingBlobTests.mm; sourceTree = "<group>"; };
+		5C1D0A6E31E2B7F400A10002 /* RCTTextInputPasteTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RCTTextInputPasteTests.mm; sourceTree = "<group>"; };
 		67B0814814F7C07E196BC295 /* RCTStatusBarAppearanceTests.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = RCTStatusBarAppearanceTests.mm; sourceTree = "<group>"; };
 		A8717727467541429C262C64 /* RCTTimingClockChangeTests.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = RCTTimingClockChangeTests.mm; sourceTree = "<group>"; };
 		B3D1A0722F0A4C5E9D7E1002 /* RCTTimingInactiveAppTests.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = RCTTimingInactiveAppTests.mm; sourceTree = "<group>"; };
@@ -330,6 +334,8 @@
 				D5D13FB1445C5C19639921CC /* RCTUtilsTests.m */,
 				E7DB20B322B2BAA4005AC45F /* RNTesterUnitTestsBundle.js */,
 				26B7A0A6543044498BADE042 /* RCTTextInputConversationContextTests.mm */,
+				5C1D0A6E31E2B7F400A10004 /* RCTNetworkingBlobTests.mm */,
+				5C1D0A6E31E2B7F400A10002 /* RCTTextInputPasteTests.mm */,
 				67B0814814F7C07E196BC295 /* RCTStatusBarAppearanceTests.mm */,
 				A8717727467541429C262C64 /* RCTTimingClockChangeTests.mm */,
 				B3D1A0722F0A4C5E9D7E1002 /* RCTTimingInactiveAppTests.mm */,
@@ -654,6 +660,8 @@
 				E7DB20D822B2BAA6005AC45F /* RCTJSONTests.m in Sources */,
 				602160B9478DAFF2BAB56595 /* RCTUtilsTests.m in Sources */,
 				26B7A0A6543044498BADE041 /* RCTTextInputConversationContextTests.mm in Sources */,
+				5C1D0A6E31E2B7F400A10003 /* RCTNetworkingBlobTests.mm in Sources */,
+				5C1D0A6E31E2B7F400A10001 /* RCTTextInputPasteTests.mm in Sources */,
 				7F806D4D4D97AD6403558B35 /* RCTStatusBarAppearanceTests.mm in Sources */,
 				A8717727467541429C262C63 /* RCTTimingClockChangeTests.mm in Sources */,
 				B3D1A0722F0A4C5E9D7E1001 /* RCTTimingInactiveAppTests.mm in Sources */,

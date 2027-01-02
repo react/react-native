@@ -16,6 +16,7 @@ import DOMException from '../../../src/private/webapis/errors/DOMException';
 
 const FileReaderModuleMock = require('../__mocks__/FileReaderModule').default;
 const Blob = require('../Blob').default;
+const File = require('../File').default;
 const FileReader = require('../FileReader').default;
 const NativeFileReaderModule = require('../NativeFileReaderModule').default;
 
@@ -260,6 +261,28 @@ describe('FileReader', function () {
       reader.readAsText(new Blob());
     });
     expect(reader.error).toBeInstanceOf(DOMException);
+    expect(reader.error?.name).toBe('NotReadableError');
+  });
+
+  it('reports a file without data when one byte of it is read', async () => {
+    const readAsDataURL = jest
+      .spyOn(FileReaderModuleMock, 'readAsDataURL')
+      .mockRejectedValueOnce(new Error('The specified blob is invalid'));
+    const file = new File([], 'image.png', {
+      type: 'image/png',
+      lastModified: 0,
+    });
+    file.data = {...file.data, size: 100};
+
+    const reader = new FileReader();
+    await new Promise<Event>(resolve => {
+      reader.onloadend = resolve;
+      reader.readAsDataURL(file.slice(0, 1));
+    });
+    expect(readAsDataURL).toHaveBeenCalledWith(
+      expect.objectContaining({blobId: file.data.blobId, offset: 0, size: 1}),
+    );
+    expect(reader.result).toBe(null);
     expect(reader.error?.name).toBe('NotReadableError');
   });
 

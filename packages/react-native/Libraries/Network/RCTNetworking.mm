@@ -309,6 +309,7 @@ RCT_EXPORT_MODULE()
 - (RCTURLRequestCancellationBlock)buildRequest:(NSDictionary<NSString *, id> *)query
                              devToolsRequestId:(NSString *)devToolsRequestId
                                completionBlock:(void (^)(NSURLRequest *request))block
+                                  failureBlock:(void (^)(NSURLRequest *request, NSError *error))failureBlock
 {
   RCTAssertThread(_methodQueue, @"buildRequest: must be called on request queue");
 
@@ -341,8 +342,10 @@ RCT_EXPORT_MODULE()
                      devToolsRequestId:devToolsRequestId
                               callback:^(NSError *error, NSDictionary<NSString *, id> *result) {
                                 if (error) {
-                                  RCTLogError(@"Error processing request body: %@", error);
-                                  // Ideally we'd circle back to JS here and notify an error/abort on the request.
+                                  RCTLogWarn(@"Error processing request body: %@", error);
+                                  dispatch_async(self->_methodQueue, ^{
+                                    failureBlock(request, error);
+                                  });
                                   return (RCTURLRequestCancellationBlock)nil;
                                 }
                                 request.HTTPBody = result[@"body"];
@@ -462,6 +465,13 @@ RCT_EXPORT_MODULE()
     RCTHTTPFormDataHelper *formDataHelper = [RCTHTTPFormDataHelper new];
     formDataHelper.networker = self;
     return [formDataHelper process:formData devToolsRequestId:devToolsRequestId callback:callback];
+  }
+  if (query[@"blob"]) {
+    // The blob is not in the Blob module, for example a pasted file that could not be read.
+    NSError *error = [NSError errorWithDomain:NSURLErrorDomain
+                                         code:NSURLErrorCannotOpenFile
+                                     userInfo:@{NSLocalizedDescriptionKey : @"The blob could not be read"}];
+    return callback(error, nil);
   }
   // Nothing in the data payload, at least nothing we could understand anyway.
   // Ignore and treat it as if it were null.
@@ -716,6 +726,24 @@ RCT_EXPORT_MODULE()
   [task start];
 }
 
+/**
+ * Fails a request whose body could not be processed. The request is never sent, so its task only gives the ID that
+ * JS needs to receive the error.
+ */
+- (void)failRequest:(NSURLRequest *)request
+                error:(NSError *)error
+       responseSender:(RCTResponseSenderBlock)responseSender
+    devToolsRequestId:(NSString *)devToolsRequestId
+{
+  RCTNetworkTask *task = [self networkTaskWithDevToolsRequestId:devToolsRequestId request:request completionBlock:nil];
+  if (!task.requestID) {
+    return;
+  }
+  responseSender(@[ task.requestID ]);
+  [self sendEventWithName:@"didCompleteNetworkResponse"
+                     body:@[ task.requestID, RCTNullIfNil(error.localizedDescription), @NO ]];
+}
+
 #pragma mark - Public API
 
 - (void)addRequestHandler:(id<RCTNetworkingRequestHandler>)handler
@@ -816,15 +844,18 @@ RCT_EXPORT_MODULE()
     // loading a large file to build the request body
     [self buildRequest:queryDict
         devToolsRequestId:devToolsRequestId
-          completionBlock:^(NSURLRequest *request) {
-            NSString *responseType = [RCTConvert NSString:queryDict[@"responseType"]];
-            BOOL incrementalUpdates = [RCTConvert BOOL:queryDict[@"incrementalUpdates"]];
-            [self sendRequest:request
-                      responseType:responseType
-                incrementalUpdates:incrementalUpdates
-                    responseSender:responseSender
-                 devToolsRequestId:devToolsRequestId];
-          }];
+        completionBlock:^(NSURLRequest *request) {
+          NSString *responseType = [RCTConvert NSString:queryDict[@"responseType"]];
+          BOOL incrementalUpdates = [RCTConvert BOOL:queryDict[@"incrementalUpdates"]];
+          [self sendRequest:request
+                    responseType:responseType
+              incrementalUpdates:incrementalUpdates
+                  responseSender:responseSender
+               devToolsRequestId:devToolsRequestId];
+        }
+        failureBlock:^(NSURLRequest *request, NSError *error) {
+          [self failRequest:request error:error responseSender:responseSender devToolsRequestId:devToolsRequestId];
+        }];
   });
 }
 
