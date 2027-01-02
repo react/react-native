@@ -186,6 +186,20 @@ void YogaLayoutableShadowNode::enableMeasurement() {
       &yogaNode_, YogaLayoutableShadowNode::yogaNodeMeasureCallbackConnector);
 }
 
+void YogaLayoutableShadowNode::enableBaseline() {
+  ensureUnsealed();
+
+  if (YGNodeHasBaselineFunc(&yogaNode_)) {
+    return;
+  }
+
+  YGNodeSetBaselineFunc(
+      &yogaNode_, YogaLayoutableShadowNode::yogaNodeBaselineCallbackConnector);
+  // A clone copies its source's Yoga node, which is clean once the source was
+  // laid out without the function.
+  yogaNode_.setDirty(true);
+}
+
 void YogaLayoutableShadowNode::appendYogaChild(
     const YogaLayoutableShadowNode::Shared& childNode) {
   // The caller must check this before calling this method.
