@@ -581,7 +581,7 @@ RCTColorStopsDiffer(const std::vector<ColorStop> &colorStops, UITraitCollection 
   // `opacity`
   if (oldViewProps.opacity != newViewProps.opacity &&
       ![_propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN containsObject:@"opacity"]) {
-    self.layer.opacity = (float)newViewProps.opacity;
+    self.alpha = newViewProps.opacity;
     // `invalidateLayer` only reads the opacity to combine it with `filter`.
     if (!newViewProps.filter.empty()) {
       needsInvalidateLayer = YES;
@@ -1100,7 +1100,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
     self.layer.transform = RCTCATransform3DFromTransformMatrix(props.transform);
   }
   if ([_propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN containsObject:@"opacity"]) {
-    self.layer.opacity = (float)props.opacity;
+    self.alpha = props.opacity;
   }
 
   // Clean up box shadow layers to prevent cross-component contamination
@@ -1761,7 +1761,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
     [_swiftUIWrapper beginFilterUpdates];
     [_swiftUIWrapper resetStyles];
   }
-  self.layer.opacity = (float)_props->opacity;
+  self.alpha = _props->opacity;
   if (!_props->filter.empty()) {
     float multiplicativeBrightness = 1;
     bool hasBrightnessFilter = false;
@@ -1780,7 +1780,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
           multiplicativeBrightness *= std::get<Float>(primitive.parameters);
           hasBrightnessFilter = true;
         } else if (primitive.type == FilterType::Opacity) {
-          self.layer.opacity *= std::get<Float>(primitive.parameters);
+          self.alpha *= std::get<Float>(primitive.parameters);
         } else if (primitive.type == FilterType::Blur) {
           if (_swiftUIWrapper != nullptr) {
             Float blurRadius = std::get<Float>(primitive.parameters);

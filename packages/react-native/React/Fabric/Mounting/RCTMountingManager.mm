@@ -331,7 +331,7 @@ static void RCTPerformMountInstructions(
     }
   }
   if (updatesOpacity && componentView.layer.opacity != (float)newViewProps.opacity) {
-    componentView.layer.opacity = newViewProps.opacity;
+    componentView.alpha = newViewProps.opacity;
   }
 
   [componentView finalizeUpdates:RNComponentViewUpdateMaskProps];
