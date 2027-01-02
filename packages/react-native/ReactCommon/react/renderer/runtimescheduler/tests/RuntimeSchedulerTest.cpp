@@ -721,8 +721,12 @@ TEST_P(RuntimeSchedulerTest, normalTaskYieldsToSynchronousAccess) {
   // that will request sync access
   stubQueue_->tick();
 
+  // `executeNowOnTheSameThread` requests yielding before it queues its task.
+  auto hasTask = stubQueue_->waitForTask();
+
   // The normal task yielded to the synchronous access, which is now waiting
   // to execute
+  EXPECT_TRUE(hasTask);
   EXPECT_EQ(normalTaskExecutionCount, 1);
   EXPECT_EQ(syncTaskExecutionCount, 0);
   EXPECT_TRUE(runtimeScheduler_->getShouldYield());
@@ -852,8 +856,12 @@ TEST_P(RuntimeSchedulerTest, immediateTaskYieldsToSynchronousAccess) {
   // that will request sync access
   stubQueue_->tick();
 
+  // `executeNowOnTheSameThread` requests yielding before it queues its task.
+  auto hasTask = stubQueue_->waitForTask();
+
   // The normal task yielded to the synchronous access, which is now waiting
   // to execute
+  EXPECT_TRUE(hasTask);
   EXPECT_EQ(normalTaskExecutionCount, 1);
   EXPECT_EQ(syncTaskExecutionCount, 0);
   EXPECT_TRUE(runtimeScheduler_->getShouldYield());
@@ -1233,54 +1241,38 @@ TEST_P(RuntimeSchedulerTest, modernTwoThreadsRequestAccessToTheRuntime) {
   }
 
   std::binary_semaphore signalTask1ToScheduleTask2{0};
-  std::binary_semaphore signalTask2ToResumeTask1{0};
 
   bool didRunSynchronousTask1 = false;
   bool didRunSynchronousTask2 = false;
 
-  std::thread t1([this,
-                  &didRunSynchronousTask1,
-                  &signalTask1ToScheduleTask2,
-                  &signalTask2ToResumeTask1]() {
-    runtimeScheduler_->executeNowOnTheSameThread(
-        [&didRunSynchronousTask1,
-         &signalTask1ToScheduleTask2,
-         &signalTask2ToResumeTask1](jsi::Runtime& /*runtime*/) {
-          // Notify that the second task can be scheduled.
-          signalTask1ToScheduleTask2.release();
+  std::thread t1(
+      [this, &didRunSynchronousTask1, &signalTask1ToScheduleTask2]() {
+        runtimeScheduler_->executeNowOnTheSameThread(
+            [this, &didRunSynchronousTask1, &signalTask1ToScheduleTask2](
+                jsi::Runtime& /*runtime*/) {
+              // Notify that the second task can be scheduled.
+              signalTask1ToScheduleTask2.release();
 
-          // Wait for the second task to be scheduled before finishing this
-          // task
-          signalTask2ToResumeTask1.acquire();
+              // Wait for the second task to be scheduled before finishing this
+              // task
+              auto hasTask = stubQueue_->waitForTask();
+              EXPECT_TRUE(hasTask);
 
-          didRunSynchronousTask1 = true;
-        });
-  });
+              didRunSynchronousTask1 = true;
+            });
+      });
 
-  std::thread t2([this,
-                  &didRunSynchronousTask2,
-                  &signalTask1ToScheduleTask2,
-                  &signalTask2ToResumeTask1]() {
-    // Wait for the first task to start executing before scheduling this one.
-    signalTask1ToScheduleTask2.acquire();
+  std::thread t2(
+      [this, &didRunSynchronousTask2, &signalTask1ToScheduleTask2]() {
+        // Wait for the first task to start executing before scheduling this
+        // one.
+        signalTask1ToScheduleTask2.acquire();
 
-    // Notify the first task that it can resume execution.
-    // As we can't do this after the task this from thread has been scheduled
-    // (because it's synchronous), we can just do a short wait instead in a
-    // new thread.
-    std::thread t3([&signalTask2ToResumeTask1]() {
-      std::chrono::duration<int, std::milli> timespan(50);
-      std::this_thread::sleep_for(timespan);
-      signalTask2ToResumeTask1.release();
-    });
-
-    runtimeScheduler_->executeNowOnTheSameThread(
-        [&didRunSynchronousTask2](jsi::Runtime& /*runtime*/) {
-          didRunSynchronousTask2 = true;
-        });
-
-    t3.join();
-  });
+        runtimeScheduler_->executeNowOnTheSameThread(
+            [&didRunSynchronousTask2](jsi::Runtime& /*runtime*/) {
+              didRunSynchronousTask2 = true;
+            });
+      });
 
   auto hasTask = stubQueue_->waitForTasks(1);
 
