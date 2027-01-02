@@ -207,9 +207,16 @@ class SPMTests < Test::Unit::TestCase
     assert_loadable_project(project.path)
   end
 
-  def test_module_map_references_use_the_module_name_of_pods_built_into_the_shared_products_dir
+  def test_swift_compatibility_headers_and_module_maps_stay_in_each_pods_directory
     project = build_project(0)
     project.new_target(:static_library, "rnmapbox-maps", :ios)
+    pods = { POD_NAME => POD_NAME, "rnmapbox-maps" => "rnmapbox_maps" }
+    pods.each_key do |name|
+      target = project.targets.find { |t| t.name == name }
+      phase = target.new_shell_script_build_phase("Copy generated compatibility header")
+      phase.output_paths = ['${BUILT_PRODUCTS_DIR}/${PRODUCT_MODULE_NAME}.modulemap']
+      phase.shell_script = 'echo "${BUILT_PRODUCTS_DIR}/${PRODUCT_MODULE_NAME}.modulemap"'
+    end
     project.save
     manager = SPMManager.new
     [POD_NAME, "rnmapbox-maps"].each do |pod_name|
@@ -230,7 +237,18 @@ class SPMTests < Test::Unit::TestCase
 
     manager.apply_on_post_install(InstallerStub.new(project, [aggregate_target]))
 
-    expected = flags % ["#{POD_NAME}.modulemap", "rnmapbox_maps.modulemap"]
+    pods.each do |name, mod|
+      target = project.targets.find { |t| t.name == name }
+      phase = target.shell_script_build_phases.find { |p| p.name == "Copy generated compatibility header" }
+      env = {
+        'BUILT_PRODUCTS_DIR' => TMP_DIR, 'PODS_CONFIGURATION_BUILD_DIR' => TMP_DIR,
+        'PRODUCT_MODULE_NAME' => mod, 'TARGET_NAME' => name,
+      }
+      expected_path = "#{TMP_DIR}/#{name}/#{mod}.modulemap"
+      assert_equal(expected_path, IO.popen(env, ['sh', '-c', phase.shell_script], &:read).strip)
+      assert_equal(expected_path, phase.output_paths.first.gsub(/\$\{(\w+)\}/) { env.fetch($1) })
+    end
+    expected = flags % ["#{POD_NAME}/#{POD_NAME}.modulemap", "rnmapbox-maps/rnmapbox_maps.modulemap"]
     assert_equal(expected, config.attributes["OTHER_CFLAGS"])
     assert_equal(expected, config.attributes["OTHER_SWIFT_FLAGS"])
   end

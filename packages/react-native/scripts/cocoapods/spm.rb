@@ -78,9 +78,8 @@ class SPMManager
           end
         end
       end
+      keep_compatibility_headers_in_pod_dir(target) if flattened_pod_names.include?(pod_name)
     end
-
-    rewrite_aggregate_modulemap_references(installer, flattened_pod_names) unless flattened_pod_names.empty?
 
     unless @dependencies_by_pod.empty?
       log 'Embedding dynamic frameworks of Swift packages'
@@ -141,34 +140,15 @@ class SPMManager
     end
   end
 
-  # Flattening a pod's build dir moves its generated modulemap from
-  # "<Pod>/<Module>.modulemap" to "<Module>.modulemap"; the aggregate xcconfigs
-  # reference the old path via -fmodule-map-file. The module name differs from
-  # the pod name when the pod name isn't a C identifier (e.g. "rnmapbox-maps").
-  # Must mutate the in-memory Config attributes — later post_install steps
-  # (NewArchitectureHelper) re-save the same Config objects and would clobber a
-  # plain file edit.
-  def rewrite_aggregate_modulemap_references(installer, pod_names)
-    installer.aggregate_targets.each do |aggregate_target|
-      pod_targets = aggregate_target.pod_targets.select { |pod_target| pod_names.include?(pod_target.name) }
-      aggregate_target.xcconfigs.each do |config_name, config_file|
-        %w[OTHER_CFLAGS OTHER_SWIFT_FLAGS].each do |key|
-          value = config_file.attributes[key]
-          next unless value
+  # Swift package products share a build directory, but CocoaPods consumers expect
+  # each pod's module map and its umbrella header together in a per-pod directory.
+  def keep_compatibility_headers_in_pod_dir(target)
+    phase = target.shell_script_build_phases.find { |p| p.name == 'Copy generated compatibility header' }
+    return unless phase
 
-          updated_value = pod_targets.reduce(value) do |acc, pod_target|
-            module_name = pod_target.product_module_name
-            acc.gsub(
-              "${PODS_CONFIGURATION_BUILD_DIR}/#{pod_target.name}/#{module_name}.modulemap",
-              "${PODS_CONFIGURATION_BUILD_DIR}/#{module_name}.modulemap"
-            )
-          end
-          config_file.attributes[key] = updated_value if updated_value != value
-        end
-
-        config_file.save_as(aggregate_target.xcconfig_path(config_name))
-      end
-    end
+    pod_dir = '${PODS_CONFIGURATION_BUILD_DIR}/${TARGET_NAME}'
+    phase.shell_script = phase.shell_script.gsub('${BUILT_PRODUCTS_DIR}', pod_dir)
+    phase.output_paths = phase.output_paths.map { |path| path.gsub('${BUILT_PRODUCTS_DIR}', pod_dir) }
   end
 
   # Creates a new object in the project with a UUID guaranteed not to collide
