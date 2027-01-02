@@ -224,16 +224,26 @@ public class ReactImageView(
             }
 
             override fun onFailure(id: String, throwable: Throwable) {
-              if (eventDispatcher == null || !shouldDispatchLoadEvent(ImageLoadEvent.ON_ERROR)) {
+              if (eventDispatcher == null) {
                 return
               }
-              eventDispatcher.dispatchEvent(
-                  createErrorEvent(
-                      UIManagerHelper.getSurfaceId(this@ReactImageView),
-                      getId(),
-                      throwable,
-                  ),
-              )
+              if (shouldDispatchLoadEvent(ImageLoadEvent.ON_ERROR)) {
+                eventDispatcher.dispatchEvent(
+                    createErrorEvent(
+                        UIManagerHelper.getSurfaceId(this@ReactImageView),
+                        getId(),
+                        throwable,
+                    ),
+                )
+              }
+              if (shouldDispatchLoadEvent(ImageLoadEvent.ON_LOAD_END)) {
+                eventDispatcher.dispatchEvent(
+                    createLoadEndEvent(
+                        UIManagerHelper.getSurfaceId(this@ReactImageView),
+                        getId(),
+                    ),
+                )
+              }
             }
           }
     }
