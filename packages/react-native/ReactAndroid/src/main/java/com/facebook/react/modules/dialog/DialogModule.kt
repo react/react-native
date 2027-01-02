@@ -27,17 +27,16 @@ public class DialogModule(reactContext: ReactApplicationContext?) :
     NativeDialogManagerAndroidSpec(reactContext), LifecycleEventListener {
 
   private var isInForeground = false
+  private var pendingAlert: AlertFragment? = null
 
   private inner class FragmentManagerHelper(private val fragmentManager: FragmentManager) {
-    private var fragmentToShow: AlertFragment? = null
-
     fun showPendingAlert() {
       UiThreadUtil.assertOnUiThread()
       SoftAssertions.assertCondition(isInForeground, "showPendingAlert() called in background")
-      val fragmentToShow = fragmentToShow ?: return
+      val fragmentToShow = pendingAlert ?: return
       dismissExisting()
       fragmentToShow.show(fragmentManager, FRAGMENT_TAG)
-      this.fragmentToShow = null
+      pendingAlert = null
     }
 
     fun dismissExisting() {
@@ -59,13 +58,13 @@ public class DialogModule(reactContext: ReactApplicationContext?) :
           if (actionCallback != null) AlertFragmentListener(actionCallback) else null
 
       val alertFragment = AlertFragment(actionListener, arguments)
+      if (arguments.containsKey(KEY_CANCELABLE)) {
+        alertFragment.isCancelable = arguments.getBoolean(KEY_CANCELABLE)
+      }
       if (isInForeground && !fragmentManager.isStateSaved) {
-        if (arguments.containsKey(KEY_CANCELABLE)) {
-          alertFragment.isCancelable = arguments.getBoolean(KEY_CANCELABLE)
-        }
         alertFragment.show(fragmentManager, FRAGMENT_TAG)
       } else {
-        fragmentToShow = alertFragment
+        pendingAlert = alertFragment
       }
     }
   }
@@ -104,7 +103,9 @@ public class DialogModule(reactContext: ReactApplicationContext?) :
     isInForeground = false
   }
 
-  override fun onHostDestroy(): Unit = Unit
+  override fun onHostDestroy() {
+    pendingAlert = null
+  }
 
   override fun onHostResume() {
     isInForeground = true

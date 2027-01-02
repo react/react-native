@@ -82,6 +82,50 @@ class DialogModuleTest {
   }
 
   @Test
+  fun testAlertShownOnceAfterResume() {
+    val options =
+        JavaOnlyMap().apply {
+          putString("buttonPositive", "OK")
+          putBoolean("cancelable", false)
+        }
+    val actionCallback = SimpleCallback()
+    dialogModule.onHostPause()
+    dialogModule.showAlert(options, SimpleCallback(), actionCallback)
+    shadowOf(getMainLooper()).idle()
+    assertThat(activity.supportFragmentManager.findFragmentByTag(DialogModule.FRAGMENT_TAG))
+        .isNull()
+
+    dialogModule.onHostResume()
+    shadowOf(getMainLooper()).idle()
+    val fragment = getFragment()
+    assertThat(fragment.isCancelable).isFalse()
+    val dialog = fragment.dialog as AlertDialog
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+    shadowOf(getMainLooper()).idle()
+    assertThat(actionCallback.calls).isEqualTo(1)
+    assertThat(actionCallback.args?.get(0)).isEqualTo(DialogModule.ACTION_BUTTON_CLICKED)
+
+    dialogModule.onHostPause()
+    dialogModule.onHostResume()
+    shadowOf(getMainLooper()).idle()
+    assertThat(activity.supportFragmentManager.findFragmentByTag(DialogModule.FRAGMENT_TAG))
+        .isNull()
+  }
+
+  @Test
+  fun testPendingAlertIsClearedWhenHostIsDestroyed() {
+    dialogModule.onHostPause()
+    dialogModule.showAlert(JavaOnlyMap(), SimpleCallback(), SimpleCallback())
+    shadowOf(getMainLooper()).idle()
+    dialogModule.onHostDestroy()
+    dialogModule.onHostResume()
+    shadowOf(getMainLooper()).idle()
+
+    assertThat(activity.supportFragmentManager.findFragmentByTag(DialogModule.FRAGMENT_TAG))
+        .isNull()
+  }
+
+  @Test
   fun testCallbackPositive() {
     val options = JavaOnlyMap().apply { putString("buttonPositive", "OK") }
 
