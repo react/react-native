@@ -35,8 +35,11 @@ static constexpr NSUInteger kMaxCallCount = 40;
 {
   _requestsNextFrame = NO;
   [_timing deleteTimer:1];
+  [_timing deleteTimer:2];
   [_timing invalidate];
   _timing = nil;
+  // Undo the notification that `runInactiveApp` posts, for other observers in this process.
+  [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
   [super tearDown];
 }
 
@@ -72,6 +75,19 @@ static constexpr NSUInteger kMaxCallCount = 40;
 - (void)testAnimationFrameLoopRunsAtMostOncePerFrame
 {
   _requestsNextFrame = YES;
+  [_timing createTimerForNextFrame:@1 duration:0 jsSchedulingTime:nil repeats:NO];
+
+  [self runInactiveApp];
+
+  XCTAssertGreaterThan(_callCount, 1u);
+  XCTAssertLessThanOrEqual(_callCount, kMaxCallCount);
+}
+
+- (void)testLaterTimerDoesNotDelayAnimationFrameLoop
+{
+  _requestsNextFrame = YES;
+  // While this timer waits, each animation frame moves the sleep timer to an earlier time.
+  [_timing createTimerForNextFrame:@2 duration:60 jsSchedulingTime:nil repeats:NO];
   [_timing createTimerForNextFrame:@1 duration:0 jsSchedulingTime:nil repeats:NO];
 
   [self runInactiveApp];

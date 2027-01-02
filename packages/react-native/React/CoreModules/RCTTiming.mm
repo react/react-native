@@ -317,8 +317,9 @@ static NSTimeInterval RCTMonotonicTime()
 - (void)scheduleSleepTimer:(NSTimeInterval)sleepTarget
 {
   @synchronized(self) {
-    // While the app is inactive this timer replaces the display link, so keep it to one call per frame.
-    // Otherwise a timer that is always due (`requestAnimationFrame`, a short `setInterval`) never lets it wait.
+    // While the app is inactive or in the background, this timer replaces the display link, so keep it to one call
+    // per frame. Otherwise a timer that is always due (`requestAnimationFrame`, a short `setInterval`) never lets it
+    // wait.
     sleepTarget = MAX(sleepTarget, _lastCallTime + kFrameDuration);
     NSTimeInterval delay = MAX(sleepTarget - RCTMonotonicTime(), 0);
     if ((_sleepTimer == nil) || !_sleepTimer.valid) {
