@@ -394,9 +394,15 @@ constructor(private val fpsListener: FpsListener? = null) :
     }
   }
 
+  @Deprecated("Override updateState(view, stateWrapper) instead.")
   override fun updateState(
       view: ReactScrollView,
       props: ReactStylesDiffMap,
+      stateWrapper: StateWrapper,
+  ): Any? = updateState(view, stateWrapper)
+
+  override fun updateState(
+      view: ReactScrollView,
       stateWrapper: StateWrapper,
   ): Any? {
     view.stateWrapper = stateWrapper

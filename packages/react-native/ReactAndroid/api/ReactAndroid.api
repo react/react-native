@@ -4405,6 +4405,7 @@ public abstract class com/facebook/react/uimanager/ViewManager : com/facebook/re
 	public abstract fun updateExtraData (Landroid/view/View;Ljava/lang/Object;)V
 	public fun updateProperties (Landroid/view/View;Lcom/facebook/react/uimanager/ReactStylesDiffMap;)V
 	public fun updateState (Landroid/view/View;Lcom/facebook/react/uimanager/ReactStylesDiffMap;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
+	public fun updateState (Landroid/view/View;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
 }
 
 public abstract interface class com/facebook/react/uimanager/ViewManagerDelegate {
@@ -5641,7 +5642,9 @@ public class com/facebook/react/views/scroll/ReactHorizontalScrollViewManager : 
 	public final fun setSnapToOffsets (Lcom/facebook/react/views/scroll/ReactHorizontalScrollView;Lcom/facebook/react/bridge/ReadableArray;)V
 	public final fun setSnapToStart (Lcom/facebook/react/views/scroll/ReactHorizontalScrollView;Z)V
 	public synthetic fun updateState (Landroid/view/View;Lcom/facebook/react/uimanager/ReactStylesDiffMap;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
+	public synthetic fun updateState (Landroid/view/View;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
 	public fun updateState (Lcom/facebook/react/views/scroll/ReactHorizontalScrollView;Lcom/facebook/react/uimanager/ReactStylesDiffMap;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
+	public fun updateState (Lcom/facebook/react/views/scroll/ReactHorizontalScrollView;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
 }
 
 public final class com/facebook/react/views/scroll/ReactHorizontalScrollViewManager$Companion {
@@ -5944,7 +5947,9 @@ public class com/facebook/react/views/scroll/ReactScrollViewManager : com/facebo
 	public final fun setSnapToOffsets (Lcom/facebook/react/views/scroll/ReactScrollView;Lcom/facebook/react/bridge/ReadableArray;)V
 	public final fun setSnapToStart (Lcom/facebook/react/views/scroll/ReactScrollView;Z)V
 	public synthetic fun updateState (Landroid/view/View;Lcom/facebook/react/uimanager/ReactStylesDiffMap;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
+	public synthetic fun updateState (Landroid/view/View;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
 	public fun updateState (Lcom/facebook/react/views/scroll/ReactScrollView;Lcom/facebook/react/uimanager/ReactStylesDiffMap;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
+	public fun updateState (Lcom/facebook/react/views/scroll/ReactScrollView;Lcom/facebook/react/uimanager/StateWrapper;)Ljava/lang/Object;
 }
 
 public final class com/facebook/react/views/scroll/ReactScrollViewManager$Companion {

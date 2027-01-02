@@ -9,7 +9,6 @@ package com.facebook.react.views.safeareaview
 
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.PointerEvents
-import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.ViewGroupManager
@@ -48,7 +47,6 @@ internal class ReactSafeAreaViewManager :
 
   override fun updateState(
       view: ReactSafeAreaView,
-      props: ReactStylesDiffMap,
       stateWrapper: StateWrapper,
   ): Any? {
     view.stateWrapper = stateWrapper

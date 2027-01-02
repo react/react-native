@@ -79,9 +79,15 @@ constructor(private val fpsListener: FpsListener? = null) :
   public override fun createViewInstance(context: ThemedReactContext): ReactHorizontalScrollView =
       ReactHorizontalScrollView(context, fpsListener)
 
+  @Deprecated("Override updateState(view, stateWrapper) instead.")
   override fun updateState(
       view: ReactHorizontalScrollView,
       props: ReactStylesDiffMap,
+      stateWrapper: StateWrapper,
+  ): Any? = updateState(view, stateWrapper)
+
+  override fun updateState(
+      view: ReactHorizontalScrollView,
       stateWrapper: StateWrapper,
   ): Any? {
     view.stateWrapper = stateWrapper

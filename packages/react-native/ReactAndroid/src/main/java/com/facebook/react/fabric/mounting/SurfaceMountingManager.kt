@@ -1047,6 +1047,7 @@ internal constructor(
         checkNotNull(viewState.viewManager) { "Unable to find ViewManager for tag: $reactTag" }
     val view = checkNotNull(viewState.view)
 
+    @Suppress("DEPRECATION")
     val extraData = viewManager.updateState(view, viewState.currentProps, stateWrapper)
     if (extraData != null) {
       viewManager.updateExtraData(view, extraData)

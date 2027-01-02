@@ -117,6 +117,7 @@ public constructor(
 
   override fun needsCustomLayoutForChildren(): Boolean = true
 
+  @Suppress("OVERRIDE_DEPRECATION")
   override fun updateState(
       view: ReactTextView,
       props: ReactStylesDiffMap,

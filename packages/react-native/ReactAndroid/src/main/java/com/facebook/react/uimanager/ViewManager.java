@@ -439,10 +439,27 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
   /**
    * Subclasses can implement this method to receive state updates shared between all instances of
    * this component type.
+   *
+   * @return extra data passed to {@link #updateExtraData}, or null
    */
+  public @Nullable Object updateState(@NonNull T view, @NonNull StateWrapper stateWrapper) {
+    return null;
+  }
+
+  /**
+   * @deprecated Override {@link #updateState(View, StateWrapper)} instead. With {@code
+   *     enableAccumulatedUpdatesInRawPropsAndroid} or {@code
+   *     enablePropsUpdateReconciliationAndroid}, {@code props} holds only the latest props diff,
+   *     not all props of the view. Keep props needed during state updates in view fields set by
+   *     prop setters.
+   */
+  @Deprecated
   public @Nullable Object updateState(
       @NonNull T view, ReactStylesDiffMap props, StateWrapper stateWrapper) {
-    return null;
+    if (stateWrapper == null) {
+      return null;
+    }
+    return updateState(view, stateWrapper);
   }
 
   /**

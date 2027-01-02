@@ -21,7 +21,6 @@ import com.facebook.react.uimanager.IViewGroupManager
 import com.facebook.react.uimanager.LayoutShadowNode
 import com.facebook.react.uimanager.LengthPercentage
 import com.facebook.react.uimanager.PointerEvents
-import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.ReferenceStateWrapper
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.uimanager.ThemedReactContext
@@ -84,7 +83,6 @@ internal class PreparedLayoutTextViewManager :
 
   override fun updateState(
       view: PreparedLayoutTextView,
-      props: ReactStylesDiffMap,
       stateWrapper: StateWrapper,
   ): Any? = (stateWrapper as? ReferenceStateWrapper)?.stateDataReference
 
