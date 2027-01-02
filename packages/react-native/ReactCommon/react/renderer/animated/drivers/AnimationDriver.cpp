@@ -77,7 +77,7 @@ void AnimationDriver::runAnimationStep(double renderingTime) {
   const auto isComplete = update(timeDeltaMs, restarting);
 
   if (isComplete) {
-    if (iterations_ == -1 || ++currentIteration_ < iterations_) {
+    if (iterations_ == -1 || ++currentIteration_ <= iterations_) {
       startFrameTimeMs_ = -1;
     } else {
       isComplete_ = true;
