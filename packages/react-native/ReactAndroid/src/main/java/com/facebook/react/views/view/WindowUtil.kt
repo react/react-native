@@ -133,9 +133,15 @@ private fun Window.statusBarHide() {
     }
   } else {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      // Ensure the content extends into the cutout area
+      // Ensure the content extends into the cutout area. On API 35+ with edge-to-edge
+      // enforcement, only LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS is supported; the other modes
+      // are deprecated.
       attributes.layoutInDisplayCutoutMode =
-          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+          if (AndroidVersion.isAtLeastTargetSdk35(context)) {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+          } else {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+          }
       setDecorFitsSystemWindows(false)
     }
     addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -154,7 +160,11 @@ private fun Window.statusBarShow() {
   } else {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       attributes.layoutInDisplayCutoutMode =
-          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+          if (AndroidVersion.isAtLeastTargetSdk35(context)) {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+          } else {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+          }
       setDecorFitsSystemWindows(true)
     }
     addFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN)
@@ -168,11 +178,16 @@ internal fun Window.enableEdgeToEdge() {
 
   val insetsController = WindowInsetsControllerCompat(this, decorView)
   val isDarkMode = UiModeUtils.isDarkMode(context)
+  val isEdgeToEdgeEnforced = AndroidVersion.isAtLeastTargetSdk35(context)
 
-  statusBarColor = Color.TRANSPARENT
+  if (!isEdgeToEdgeEnforced) {
+    statusBarColor = Color.TRANSPARENT
+  }
 
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-    navigationBarColor = Color.TRANSPARENT
+    if (!isEdgeToEdgeEnforced) {
+      navigationBarColor = Color.TRANSPARENT
+    }
 
     val attributes = intArrayOf(android.R.attr.enforceNavigationBarContrast)
     val typedArray = context.theme.obtainStyledAttributes(attributes)
@@ -184,7 +199,9 @@ internal fun Window.enableEdgeToEdge() {
           typedArray.recycle()
         }
 
-    isStatusBarContrastEnforced = false
+    if (!isEdgeToEdgeEnforced) {
+      isStatusBarContrastEnforced = false
+    }
     isNavigationBarContrastEnforced = enforceNavigationBarContrast
 
     if (enforceNavigationBarContrast) {
