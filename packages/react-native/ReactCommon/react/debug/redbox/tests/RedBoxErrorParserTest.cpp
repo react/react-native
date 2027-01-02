@@ -105,3 +105,16 @@ TEST(RedBoxErrorParserTest, HandlesEmptyMessage) {
   EXPECT_EQ(result.message, "");
   EXPECT_FALSE(result.codeFrame.has_value());
 }
+
+TEST(RedBoxErrorParserTest, HandlesLongMessageWithoutCodeFrame) {
+  std::string message = "Request failed: [";
+  for (int i = 0; i < 200; i++) {
+    message += R"({"url": "https://example.com/a/b/c", "status": 500}, )";
+  }
+
+  auto result = parseErrorMessage(message);
+
+  EXPECT_EQ(result.title, "Uncaught Error");
+  EXPECT_EQ(result.message, message);
+  EXPECT_FALSE(result.codeFrame.has_value());
+}
