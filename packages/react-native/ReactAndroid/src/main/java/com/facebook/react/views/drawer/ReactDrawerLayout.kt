@@ -38,6 +38,9 @@ public class ReactDrawerLayout(reactContext: ReactContext) :
   override var hasChildPressedStateDelay: Boolean? = null
 
   init {
+    // DrawerLayout starts with a shadow, but an elevation of 0 may not be sent on mount.
+    drawerElevation = 0f
+
     ViewCompat.setAccessibilityDelegate(
         this,
         object : AccessibilityDelegateCompat() {
