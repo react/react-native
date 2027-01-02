@@ -75,6 +75,46 @@ function results() {
   return report?.testResults ?? [];
 }
 
+it('reports function names as suite and test titles', () => {
+  const {registerTest} = require('../setup');
+  function ExampleSuite() {}
+  function exampleTest() {}
+  function skippedTest() {}
+
+  registerTest(
+    () => {
+      describe(ExampleSuite, () => {
+        it(exampleTest, () => {});
+        // eslint-disable-next-line jest/no-disabled-tests -- Verify Fantom's skipped test report.
+        test.skip(skippedTest, () => {});
+        it('string title', () => {});
+      });
+    },
+    {data: {}, updateSnapshot: 'none'},
+  );
+
+  jestExpect(results()).toMatchObject([
+    {
+      title: 'exampleTest',
+      ancestorTitles: ['ExampleSuite'],
+      fullName: 'ExampleSuite exampleTest',
+      status: 'passed',
+    },
+    {
+      title: 'skippedTest',
+      ancestorTitles: ['ExampleSuite'],
+      fullName: 'ExampleSuite skippedTest',
+      status: 'pending',
+    },
+    {
+      title: 'string title',
+      ancestorTitles: ['ExampleSuite'],
+      fullName: 'ExampleSuite string title',
+      status: 'passed',
+    },
+  ]);
+});
+
 it('runs teardown after a failed test before running the next test', () => {
   const {registerTest} = require('../setup');
   const events = [];
