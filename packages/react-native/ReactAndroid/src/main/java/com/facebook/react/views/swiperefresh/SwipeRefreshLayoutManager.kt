@@ -48,7 +48,7 @@ internal open class SwipeRefreshLayoutManager :
 
   @ReactProp(name = "colors", customType = "ColorArray")
   override fun setColors(view: ReactSwipeRefreshLayout, value: ReadableArray?) {
-    if (value != null) {
+    if (value != null && value.size() > 0) {
       val colorValues = IntArray(value.size())
       for (i in 0..<value.size()) {
         if (value.getType(i) == ReadableType.Map) {
@@ -59,7 +59,8 @@ internal open class SwipeRefreshLayoutManager :
       }
       view.setColorSchemeColors(*colorValues)
     } else {
-      view.setColorSchemeColors()
+      // SwipeRefreshLayout reads the first color, and starts out black.
+      view.setColorSchemeColors(Color.BLACK)
     }
   }
 
