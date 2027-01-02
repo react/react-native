@@ -44,6 +44,7 @@ import type EventTarget from './EventTarget';
 import type {EventCallback} from './EventTarget';
 
 type EventHandler = Readonly<{
+  callback: EventCallback,
   handleEvent: EventCallback,
 }>;
 type EventHandlerAttributeMap = Map<string, EventHandler | null>;
@@ -78,7 +79,7 @@ export function getEventHandlerAttribute(
   type: string,
 ): EventCallback | null {
   const listener = getEventHandlerAttributeMap(target)?.get(type);
-  return listener != null ? listener.handleEvent : null;
+  return listener != null ? listener.callback : null;
 }
 
 /**
@@ -107,8 +108,13 @@ export function setEventHandlerAttribute(
   ) {
     // Register the listener as a different object in the target so it
     // occupies its own slot and cannot be removed via `removeEventListener`.
-    const listener = {
-      handleEvent: callback,
+    const listener: EventHandler = {
+      callback,
+      handleEvent(event) {
+        if (typeof callback === 'function') {
+          callback.call(target, event);
+        }
+      },
     };
 
     try {
