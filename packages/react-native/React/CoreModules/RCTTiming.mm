@@ -100,6 +100,8 @@ static NSTimeInterval RCTMonotonicTime()
   NSMutableDictionary<NSNumber *, _RCTTimer *> *_timers;
   NSTimer *_sleepTimer;
   NSTimeInterval _sleepTimerTarget;
+  // When timers were last called. Guarded by `@synchronized(self)`, like the sleep timer.
+  NSTimeInterval _lastCallTime;
   BOOL _sendIdleEvents;
   BOOL _inBackground;
   id<RCTTimingDelegate> _timingDelegate;
@@ -258,6 +260,9 @@ static NSTimeInterval RCTMonotonicTime()
       }
       return NSOrderedSame;
     }] valueForKey:@"callbackID"];
+    @synchronized(self) {
+      _lastCallTime = now;
+    }
     [_timingDelegate callTimers:sortedTimers];
   }
 
@@ -312,6 +317,10 @@ static NSTimeInterval RCTMonotonicTime()
 - (void)scheduleSleepTimer:(NSTimeInterval)sleepTarget
 {
   @synchronized(self) {
+    // While the app is inactive or in the background, this timer replaces the display link, so keep it to one call
+    // per frame. Otherwise a timer that is always due (`requestAnimationFrame`, a short `setInterval`) never lets it
+    // wait.
+    sleepTarget = MAX(sleepTarget, _lastCallTime + kFrameDuration);
     NSTimeInterval delay = MAX(sleepTarget - RCTMonotonicTime(), 0);
     if ((_sleepTimer == nil) || !_sleepTimer.valid) {
       _sleepTimer = [NSTimer timerWithTimeInterval:delay
