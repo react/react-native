@@ -14,7 +14,11 @@ jobs:
       contents: write # for cirrus-actions/rebase to push code to rebase
       pull-requests: read # for cirrus-actions/rebase to get info about PR
     runs-on: ubuntu-latest
-    if: github.event.issue.pull_request != '' && contains(github.event.comment.body, '/rebase')
+    if: >-
+      github.repository == 'react/react-native' &&
+      github.event.issue.pull_request != '' &&
+      startsWith(github.event.comment.body, '/rebase') &&
+      contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     steps:
       - name: Checkout the latest code
         uses: actions/checkout@v6
