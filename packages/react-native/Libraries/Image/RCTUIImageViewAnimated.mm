@@ -51,6 +51,8 @@ static NSUInteger RCTDeviceFreeMemory(void)
 @property (nonatomic, strong) NSOperationQueue *fetchQueue;
 @property (nonatomic, strong) dispatch_semaphore_t lock;
 @property (nonatomic, strong) CADisplayLink *displayLink;
+// Whether the animation is paused only because the view left the window, to resume when it comes back.
+@property (nonatomic, assign) BOOL pausedOffWindow;
 
 @end
 
@@ -79,6 +81,7 @@ static NSUInteger RCTDeviceFreeMemory(void)
   self.currentTime = 0;
   self.bufferMiss = NO;
   self.maxBufferCount = 0;
+  self.pausedOffWindow = NO;
   [_fetchQueue cancelAllOperations];
   _fetchQueue = nil;
   dispatch_semaphore_wait(self.lock, DISPATCH_TIME_FOREVER);
@@ -122,7 +125,12 @@ static NSUInteger RCTDeviceFreeMemory(void)
 
     [self prefetchNextFrame:nil fetchFrameIndex:1];
 
-    if ([self paused]) {
+    if (self.window == nil) {
+      // Off screen, for example in a detached or clipped subtree: start when the view is shown. The display
+      // link starts unpaused when it is created, so pause it explicitly.
+      self.pausedOffWindow = YES;
+      [self stop];
+    } else if ([self paused]) {
       [self start];
     }
   }
@@ -196,6 +204,25 @@ static NSUInteger RCTDeviceFreeMemory(void)
 - (BOOL)paused
 {
   return self.displayLink.isPaused;
+}
+
+- (void)didMoveToWindow
+{
+  [super didMoveToWindow];
+  if (self.animatedImage == nil) {
+    return;
+  }
+  // A view outside the window, for example one removed by removeClippedSubviews or in a hidden screen, would
+  // otherwise keep its display link firing every frame and keep decoding frames.
+  if (self.window == nil) {
+    if (![self paused]) {
+      self.pausedOffWindow = YES;
+      [self stop];
+    }
+  } else if (self.pausedOffWindow) {
+    self.pausedOffWindow = NO;
+    [self start];
+  }
 }
 
 - (void)displayDidRefresh:(CADisplayLink *)displayLink
