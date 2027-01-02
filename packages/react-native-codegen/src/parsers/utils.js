@@ -113,8 +113,10 @@ function visit(
   },
 ) {
   const queue = [astNode];
-  while (queue.length !== 0) {
-    let item = queue.shift();
+  // Advance an index instead of calling queue.shift(), which copies the whole
+  // queue on large ASTs and makes the traversal quadratic.
+  for (let i = 0; i < queue.length; i++) {
+    const item = queue[i];
 
     if (!(typeof item === 'object' && item != null)) {
       continue;
