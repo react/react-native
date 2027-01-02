@@ -18,10 +18,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.window.layout.WindowMetrics
 import androidx.window.layout.WindowMetricsCalculator
 import androidx.window.layout.WindowMetricsCalculatorDecorator
-import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReactTestHelper.createTestReactApplicationContext
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.DisplayMetricsHolder
@@ -65,21 +65,14 @@ import org.robolectric.annotation.Config
 class DeviceInfoModuleTest {
 
   private lateinit var deviceInfoModule: DeviceInfoModule
-  private lateinit var fakePortraitDisplayMetrics: WritableMap
-  private lateinit var fakeLandscapeDisplayMetrics: WritableMap
+  private val portrait = 100 to 200
+  private val landscape = 200 to 100
   private lateinit var reactContext: ReactApplicationContext
   private lateinit var displayMetricsHolder: MockedStatic<DisplayMetricsHolder>
 
   @Before
   fun setUp() {
     ReactNativeFeatureFlagsForTests.setUp()
-    fakePortraitDisplayMetrics = JavaOnlyMap()
-    fakePortraitDisplayMetrics.putInt("width", 100)
-    fakePortraitDisplayMetrics.putInt("height", 200)
-    fakeLandscapeDisplayMetrics = JavaOnlyMap()
-    fakeLandscapeDisplayMetrics.putInt("width", 200)
-    fakeLandscapeDisplayMetrics.putInt("height", 100)
-
     displayMetricsHolder = mockStatic(DisplayMetricsHolder::class.java)
     reactContext = spy(createTestReactApplicationContext())
     doReturn(true).whenever(reactContext).hasActiveReactInstance()
@@ -97,7 +90,7 @@ class DeviceInfoModuleTest {
 
   @Test
   fun test_itDoesNotEmitAnEvent_whenDisplayMetricsNotChanged() {
-    givenDisplayMetricsHolderContains(fakePortraitDisplayMetrics)
+    givenWindowSize(portrait)
     deviceInfoModule.typedExportedConstants
     deviceInfoModule.emitUpdateDimensionsEvent()
     verify(reactContext, times(0))
@@ -106,61 +99,95 @@ class DeviceInfoModuleTest {
 
   @Test
   fun test_itEmitsOneEvent_whenDisplayMetricsChangedOnce() {
-    givenDisplayMetricsHolderContains(fakePortraitDisplayMetrics)
+    givenWindowSize(portrait)
     deviceInfoModule.typedExportedConstants
-    givenDisplayMetricsHolderContains(fakeLandscapeDisplayMetrics)
+    givenWindowSize(landscape)
     deviceInfoModule.emitUpdateDimensionsEvent()
-    verifyUpdateDimensionsEventsEmitted(reactContext, fakeLandscapeDisplayMetrics)
+    verifyUpdateDimensionsEventsEmitted(reactContext, landscape)
   }
 
   @Test
   fun test_itEmitsJustOneEvent_whenUpdateRequestedMultipleTimes() {
-    givenDisplayMetricsHolderContains(fakePortraitDisplayMetrics)
+    givenWindowSize(portrait)
     deviceInfoModule.typedExportedConstants
-    givenDisplayMetricsHolderContains(fakeLandscapeDisplayMetrics)
+    givenWindowSize(landscape)
     deviceInfoModule.emitUpdateDimensionsEvent()
     deviceInfoModule.emitUpdateDimensionsEvent()
-    verifyUpdateDimensionsEventsEmitted(reactContext, fakeLandscapeDisplayMetrics)
+    verifyUpdateDimensionsEventsEmitted(reactContext, landscape)
   }
 
   @Test
   fun test_itEmitsMultipleEvents_whenDisplayMetricsChangedBetweenUpdates() {
-    givenDisplayMetricsHolderContains(fakePortraitDisplayMetrics)
+    givenWindowSize(portrait)
     deviceInfoModule.typedExportedConstants
     deviceInfoModule.emitUpdateDimensionsEvent()
-    givenDisplayMetricsHolderContains(fakeLandscapeDisplayMetrics)
+    givenWindowSize(landscape)
     deviceInfoModule.emitUpdateDimensionsEvent()
-    givenDisplayMetricsHolderContains(fakePortraitDisplayMetrics)
+    givenWindowSize(portrait)
     deviceInfoModule.emitUpdateDimensionsEvent()
-    givenDisplayMetricsHolderContains(fakeLandscapeDisplayMetrics)
+    givenWindowSize(landscape)
     deviceInfoModule.emitUpdateDimensionsEvent()
     verifyUpdateDimensionsEventsEmitted(
         reactContext,
-        fakeLandscapeDisplayMetrics,
-        fakePortraitDisplayMetrics,
-        fakeLandscapeDisplayMetrics,
+        landscape,
+        portrait,
+        landscape,
     )
   }
 
   @Test
-  fun getDisplayMetricsWritableMap_returnsCorrectMap() {
+  fun typedExportedConstants_containTheDimensions() {
+    givenWindowSize(portrait)
+
+    @Suppress("UNCHECKED_CAST")
+    val dimensions = deviceInfoModule.typedExportedConstants["Dimensions"] as Map<String, Any?>
+    val windowMap = asMap(dimensions["windowPhysicalPixels"])
+    val screenMap = asMap(dimensions["screenPhysicalPixels"])
+    assertThat(windowMap.keys)
+        .containsExactlyInAnyOrder("width", "height", "scale", "fontScale", "densityDpi")
+    assertThat(screenMap.keys)
+        .containsExactlyInAnyOrder("width", "height", "scale", "fontScale", "densityDpi")
+    assertThat((windowMap["width"] as Number).toInt()).isEqualTo(portrait.first)
+    assertThat((windowMap["height"] as Number).toInt()).isEqualTo(portrait.second)
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun asMap(value: Any?): Map<String, Any?> =
+      when (value) {
+        is ReadableMap -> value.toHashMap()
+        else -> checkNotNull(value as Map<String, Any?>?)
+      }
+
+  @Test
+  fun test_itEmitsOnlyChanges_whenNoConstantsWereRead() {
+    givenWindowSize(portrait)
+    deviceInfoModule.emitUpdateDimensionsEvent()
+    deviceInfoModule.emitUpdateDimensionsEvent()
+    givenWindowSize(landscape)
+    deviceInfoModule.emitUpdateDimensionsEvent()
+    verifyUpdateDimensionsEventsEmitted(reactContext, landscape)
+  }
+
+  @Test
+  fun test_itEmitsAnEvent_whenOnlyTheScreenChanged() {
+    givenWindowSize(portrait)
+    deviceInfoModule.typedExportedConstants
+    val screenDisplayMetrics =
+        DisplayMetrics().apply {
+          setTo(reactContext.resources.displayMetrics)
+          widthPixels += 1
+        }
     displayMetricsHolder
         .`when`<DisplayMetrics> { DisplayMetricsHolder.getScreenDisplayMetrics() }
-        .thenAnswer { reactContext.resources.displayMetrics }
+        .thenReturn(screenDisplayMetrics)
 
-    // Use the official initialization method to ensure both metrics are set
-    val map: WritableMap = deviceInfoModule.getDisplayMetricsWritableMap()
-    assertThat(map.hasKey("windowPhysicalPixels")).isTrue()
-    assertThat(map.hasKey("screenPhysicalPixels")).isTrue()
-    val windowMap = map.getMap("windowPhysicalPixels")
-    val screenMap = map.getMap("screenPhysicalPixels")
-    checkNotNull(windowMap)
-    checkNotNull(screenMap)
-    assertThat(windowMap.hasKey("width")).isTrue()
-    assertThat(windowMap.hasKey("height")).isTrue()
-    assertThat(windowMap.hasKey("scale")).isTrue()
-    assertThat(windowMap.hasKey("fontScale")).isTrue()
-    assertThat(windowMap.hasKey("densityDpi")).isTrue()
+    deviceInfoModule.emitUpdateDimensionsEvent()
+
+    val captor = ArgumentCaptor.forClass(WritableMap::class.java)
+    verify(reactContext, times(1))
+        .emitDeviceEvent(ArgumentMatchers.eq("didUpdateDimensions"), captor.capture())
+    val screenMap = checkNotNull(captor.value.getMap("screenPhysicalPixels"))
+    assertThat(screenMap.getInt("width")).isEqualTo(screenDisplayMetrics.widthPixels)
   }
 
   @Test
@@ -260,8 +287,15 @@ class DeviceInfoModuleTest {
     }
   }
 
-  private fun givenDisplayMetricsHolderContains(fakeDisplayMetrics: WritableMap?) {
-    doReturn(fakeDisplayMetrics).whenever(deviceInfoModule).getDisplayMetricsWritableMap()
+  private fun givenWindowSize(size: Pair<Int, Int>) {
+    givenScreenDisplayMetricsFromResources()
+    val windowDisplayMetrics =
+        DisplayMetrics().apply {
+          setTo(reactContext.resources.displayMetrics)
+          widthPixels = size.first
+          heightPixels = size.second
+        }
+    doReturn(windowDisplayMetrics).whenever(deviceInfoModule).getWindowDisplayMetrics()
   }
 
   private fun givenScreenDisplayMetricsFromResources() {
@@ -306,14 +340,17 @@ class DeviceInfoModuleTest {
   companion object {
     private fun verifyUpdateDimensionsEventsEmitted(
         context: ReactContext?,
-        vararg expectedEvents: WritableMap,
+        vararg expectedWindowSizes: Pair<Int, Int>,
     ) {
-      val expectedEventList = listOf(*expectedEvents)
       val captor = ArgumentCaptor.forClass(WritableMap::class.java)
-      verify(context, times(expectedEventList.size))
+      verify(context, times(expectedWindowSizes.size))
           ?.emitDeviceEvent(ArgumentMatchers.eq("didUpdateDimensions"), captor.capture())
-      val actualEvents = captor.allValues
-      assertThat(actualEvents).isEqualTo(expectedEventList)
+      val actualWindowSizes =
+          captor.allValues.map {
+            val window = checkNotNull(it.getMap("windowPhysicalPixels"))
+            window.getInt("width") to window.getInt("height")
+          }
+      assertThat(actualWindowSizes).isEqualTo(expectedWindowSizes.toList())
     }
   }
 }
