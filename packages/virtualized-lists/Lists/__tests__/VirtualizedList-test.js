@@ -811,6 +811,79 @@ describe('VirtualizedList', () => {
     expect(onStartReached).toHaveBeenCalled();
   });
 
+  it.each([
+    ['unset', undefined, 200],
+    ['two', 2, 200],
+    ['half', 0.5, 50],
+    ['zero', 0, 0],
+  ])(
+    'uses the %s edge threshold in visible lengths',
+    async (_, threshold, distance) => {
+      const layout = {width: 100, height: 100};
+      const data = Array.from({length: 10}, (_, index) => ({
+        key: `key-${index}`,
+      }));
+      const onStartReached = jest.fn();
+      const onEndReached = jest.fn();
+      let component;
+      await act(() => {
+        component = create(
+          <VirtualizedList
+            data={data}
+            getItem={(items, index) => items[index]}
+            getItemCount={items => items.length}
+            getItemLayout={(items, index) => ({
+              length: 100,
+              offset: index * 100,
+              index,
+            })}
+            initialNumToRender={10}
+            onStartReached={onStartReached}
+            onStartReachedThreshold={threshold}
+            onEndReached={onEndReached}
+            onEndReachedThreshold={threshold}
+            renderItem={({item}) => <item value={item.key} />}
+          />,
+        );
+      });
+      const instance = component.getInstance();
+      await act(() => {
+        instance._onLayout({nativeEvent: {layout, zoomScale: 1}});
+        instance._onContentSizeChange(100, 1000);
+        performAllBatches();
+      });
+      const scrollTo = async offset => {
+        await act(() => {
+          instance._onScroll({
+            timeStamp: 1000,
+            nativeEvent: {
+              contentOffset: {y: offset, x: 0},
+              layoutMeasurement: layout,
+              contentSize: {width: 100, height: 1000},
+              zoomScale: 1,
+              contentInset: {right: 0, top: 0, left: 0, bottom: 0},
+            },
+          });
+          performAllBatches();
+        });
+      };
+
+      await scrollTo(distance + 1);
+      onStartReached.mockClear();
+      await scrollTo(distance);
+      expect(onStartReached).toHaveBeenCalledTimes(1);
+      expect(onStartReached).toHaveBeenCalledWith({
+        distanceFromStart: distance,
+      });
+
+      await scrollTo(900 - distance - 1);
+      expect(onEndReached).not.toHaveBeenCalled();
+      await scrollTo(900 - distance);
+      expect(onEndReached).toHaveBeenCalledTimes(1);
+      expect(onEndReached).toHaveBeenCalledWith({distanceFromEnd: distance});
+    },
+  );
+
   it('calls onEndReached when near the end', async () => {
     const ITEM_HEIGHT = 40;
     const layout = {width: 300, height: 600};
