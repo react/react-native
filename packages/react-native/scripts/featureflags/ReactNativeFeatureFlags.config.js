@@ -181,6 +181,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableAnimatedEventEndOnIdleFrame: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-29',
+        description:
+          'When enabled, C++ Animated with the shared animation backend treats an event-driven animation (such as a native-driver Animated.event on scroll) as finished only on a frame with no new event since the previous frame, instead of on every frame of the scroll. This avoids re-running all event drivers and a full props sync on every scroll frame.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableAnimatedTransformsInLayoutQueries: {
       defaultValue: false,
       metadata: {

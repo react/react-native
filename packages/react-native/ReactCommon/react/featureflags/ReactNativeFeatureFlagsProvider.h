@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<d8c687b7e866c21574516a30a0e6aa4a>>
+ * @generated SignedSource<<a266e01053556584bc9477ec909260ab>>
  */
 
 /**
@@ -39,6 +39,7 @@ class ReactNativeFeatureFlagsProvider {
   virtual bool enableAccessibilityOrder() = 0;
   virtual bool enableAccumulatedUpdatesInRawPropsAndroid() = 0;
   virtual bool enableAliasedTextRoleInheritance() = 0;
+  virtual bool enableAnimatedEventEndOnIdleFrame() = 0;
   virtual bool enableAnimatedTransformsInLayoutQueries() = 0;
   virtual bool enableAsyncDiskCacheCheckInMultiSourceImageAndroid() = 0;
   virtual bool enableBridgelessArchitecture() = 0;

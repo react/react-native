@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fd39b3f2b27bed3b2053d38b67b8a4b7>>
+ * @generated SignedSource<<a3a0e6c3fde234dc6f1512136f136c5f>>
  */
 
 /**
@@ -108,6 +108,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableAliasedTextRoleInheritance() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAliasedTextRoleInheritance");
+    return method(javaProvider_);
+  }
+
+  bool enableAnimatedEventEndOnIdleFrame() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableAnimatedEventEndOnIdleFrame");
     return method(javaProvider_);
   }
 
@@ -781,6 +787,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance(
   return ReactNativeFeatureFlags::enableAliasedTextRoleInheritance();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableAnimatedEventEndOnIdleFrame(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableAnimatedEventEndOnIdleFrame();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries();
@@ -1353,6 +1364,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableAliasedTextRoleInheritance",
         JReactNativeFeatureFlagsCxxInterop::enableAliasedTextRoleInheritance),
+      makeNativeMethod(
+        "enableAnimatedEventEndOnIdleFrame",
+        JReactNativeFeatureFlagsCxxInterop::enableAnimatedEventEndOnIdleFrame),
       makeNativeMethod(
         "enableAnimatedTransformsInLayoutQueries",
         JReactNativeFeatureFlagsCxxInterop::enableAnimatedTransformsInLayoutQueries),

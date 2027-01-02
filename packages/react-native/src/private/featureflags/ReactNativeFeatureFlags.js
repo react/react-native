@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6330dae534931434acebd9b946c5dc5f>>
+ * @generated SignedSource<<f474c358706db7400aeeb1f58951522e>>
  * @flow strict
  * @noformat
  */
@@ -62,6 +62,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAliasedTextRoleInheritance: Getter<boolean>,
+  enableAnimatedEventEndOnIdleFrame: Getter<boolean>,
   enableAnimatedTransformsInLayoutQueries: Getter<boolean>,
   enableAsyncDiskCacheCheckInMultiSourceImageAndroid: Getter<boolean>,
   enableBridgelessArchitecture: Getter<boolean>,
@@ -291,6 +292,10 @@ export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = create
  * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
  */
 export const enableAliasedTextRoleInheritance: Getter<boolean> = createNativeFlagGetter('enableAliasedTextRoleInheritance', false);
+/**
+ * When enabled, C++ Animated with the shared animation backend treats an event-driven animation (such as a native-driver Animated.event on scroll) as finished only on a frame with no new event since the previous frame, instead of on every frame of the scroll. This avoids re-running all event drivers and a full props sync on every scroll frame.
+ */
+export const enableAnimatedEventEndOnIdleFrame: Getter<boolean> = createNativeFlagGetter('enableAnimatedEventEndOnIdleFrame', false);
 /**
  * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.
  */

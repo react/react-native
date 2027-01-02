@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<a782f866af72d0d314ce2c539695eef4>>
+ * @generated SignedSource<<7d0bdc56429d637bac293a64b81addf9>>
  */
 
 /**
@@ -61,6 +61,8 @@ class NativeReactNativeFeatureFlags
   bool enableAccumulatedUpdatesInRawPropsAndroid(jsi::Runtime& runtime);
 
   bool enableAliasedTextRoleInheritance(jsi::Runtime& runtime);
+
+  bool enableAnimatedEventEndOnIdleFrame(jsi::Runtime& runtime);
 
   bool enableAnimatedTransformsInLayoutQueries(jsi::Runtime& runtime);
 

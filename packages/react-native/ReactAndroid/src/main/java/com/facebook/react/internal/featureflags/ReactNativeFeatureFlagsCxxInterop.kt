@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<acbe0655ea4f2516469ef331dc271018>>
+ * @generated SignedSource<<13d38613649581e1dcc579ede1759f56>>
  */
 
 /**
@@ -51,6 +51,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableAliasedTextRoleInheritance(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enableAnimatedEventEndOnIdleFrame(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableAnimatedTransformsInLayoutQueries(): Boolean
 

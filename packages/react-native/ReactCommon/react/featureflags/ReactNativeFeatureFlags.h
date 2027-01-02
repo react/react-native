@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4342c4d8f398c5bc3f2be07f866f9359>>
+ * @generated SignedSource<<b59de489293e0d6ba29c015962b11092>>
  */
 
 /**
@@ -100,6 +100,11 @@ class ReactNativeFeatureFlags {
    * When enabled, a text fragment that sets either `role` or `accessibilityRole` (the two are aliases) inherits neither.
    */
   RN_EXPORT static bool enableAliasedTextRoleInheritance();
+
+  /**
+   * When enabled, C++ Animated with the shared animation backend treats an event-driven animation (such as a native-driver Animated.event on scroll) as finished only on a frame with no new event since the previous frame, instead of on every frame of the scroll. This avoids re-running all event drivers and a full props sync on every scroll frame.
+   */
+  RN_EXPORT static bool enableAnimatedEventEndOnIdleFrame();
 
   /**
    * When enabled, layout queries (measure, measureInWindow, getBoundingClientRect, findNodeAtPoint) take into account the transforms that the Animation Backend applied to the mounted views without a ShadowTree commit, so that they match the mounted views.

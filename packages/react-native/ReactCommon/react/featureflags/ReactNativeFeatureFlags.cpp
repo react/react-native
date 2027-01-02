@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7fdf5485cbf4b9c2d5ea8fc4f75631cc>>
+ * @generated SignedSource<<95718fb740206f4797aa88046ae64191>>
  */
 
 /**
@@ -72,6 +72,10 @@ bool ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid() {
 
 bool ReactNativeFeatureFlags::enableAliasedTextRoleInheritance() {
   return getAccessor().enableAliasedTextRoleInheritance();
+}
+
+bool ReactNativeFeatureFlags::enableAnimatedEventEndOnIdleFrame() {
+  return getAccessor().enableAnimatedEventEndOnIdleFrame();
 }
 
 bool ReactNativeFeatureFlags::enableAnimatedTransformsInLayoutQueries() {
