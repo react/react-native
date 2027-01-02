@@ -65,6 +65,31 @@ TEST_F(BridgingTest, boolTest) {
   EXPECT_FALSE(bridging::toJs(rt, false));
 }
 
+TEST_F(BridgingTest, stringEncodingTest) {
+  const auto ascii = std::u16string(100, u'a');
+  const std::u16string inputs[] = {
+      u"",
+      ascii,
+      u"\u00e9",
+      ascii + u"\u07ff\u0800\uffff" + ascii,
+      std::u16string(15, u'a') + u"\U0001f600" + ascii,
+      std::u16string(5000, u'\u6771'),
+      std::u16string(1, char16_t{0xD800}),
+      ascii + char16_t{0xDC00} + ascii,
+      ascii + char16_t{0xD83D},
+  };
+  for (const auto& input : inputs) {
+    auto string = jsi::String::createFromUtf16(rt, input);
+    EXPECT_EQ(
+        string.utf8(rt), bridging::fromJs<std::string>(rt, string, invoker));
+  }
+
+  // The runtime stores this ASCII result as UTF-16.
+  auto joined = eval("Array(20000).fill('abcdefgh').join(',')").asString(rt);
+  EXPECT_EQ(
+      joined.utf8(rt), bridging::fromJs<std::string>(rt, joined, invoker));
+}
+
 TEST_F(BridgingTest, numberTest) {
   EXPECT_EQ(1, bridging::fromJs<int>(rt, jsi::Value(1), invoker));
   EXPECT_FLOAT_EQ(1.2f, bridging::fromJs<float>(rt, jsi::Value(1.2), invoker));

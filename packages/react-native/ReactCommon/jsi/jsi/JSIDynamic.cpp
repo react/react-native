@@ -12,6 +12,8 @@
 #include <folly/dynamic.h>
 #include <jsi/jsi.h>
 
+#include "StringEncoding.h"
+
 using namespace facebook::jsi;
 
 namespace facebook {
@@ -161,7 +163,7 @@ void dynamicFromValueShallow(
   } else if (value.isNumber()) {
     output = value.getNumber();
   } else if (value.isString()) {
-    output = value.getString(runtime).utf8(runtime);
+    output = utf8FromString(runtime, value.getString(runtime));
   } else if (value.isObject()) {
     Object obj = value.getObject(runtime);
     if (obj.isArray(runtime)) {
