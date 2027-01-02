@@ -13,6 +13,7 @@ import CellRenderer from '../VirtualizedListCellRenderer';
 import {format} from 'node:util';
 import * as React from 'react';
 import {createElement, createRef} from 'react';
+import {I18nManager} from 'react-native';
 import {act, create} from 'react-test-renderer';
 
 jest.useFakeTimers();
@@ -374,6 +375,131 @@ describe('VirtualizedList', () => {
       );
     });
     expect(component).toMatchSnapshot();
+  });
+
+  describe('nested lists in a horizontal RTL list', () => {
+    const ITEM_WIDTH = 10;
+    const LIST_WIDTH = 1000;
+    const VIEWPORT = {width: 100, height: 50};
+
+    let isRTL;
+    beforeEach(() => {
+      isRTL = jest.replaceProperty(I18nManager, 'isRTL', true);
+    });
+    afterEach(() => {
+      isRTL.restore();
+    });
+
+    // Renders two nested lists of 100 items next to each other
+    async function renderNestedLists() {
+      const nestedRefs = [createRef(), createRef()];
+      const nestedItems = generateItems(100);
+      let component;
+      await act(() => {
+        component = create(
+          <VirtualizedList
+            horizontal
+            data={[{key: 0}, {key: 1}]}
+            renderItem={({item}) => (
+              <VirtualizedList
+                ref={nestedRefs[item.key]}
+                horizontal
+                data={nestedItems}
+                initialNumToRender={1}
+                maxToRenderPerBatch={100}
+                windowSize={1}
+                renderItem={() => <item />}
+                getItem={(data, index) => data[index]}
+                getItemCount={data => data.length}
+                getItemLayout={(_, index) => ({
+                  index,
+                  length: ITEM_WIDTH,
+                  offset: ITEM_WIDTH * index,
+                })}
+              />
+            )}
+            getItem={(data, index) => data[index]}
+            getItemCount={data => data.length}
+          />,
+        );
+      });
+
+      return {
+        component,
+        // Places the first list at the right edge, and the second to its left
+        layoutNestedLists(contentWidth) {
+          nestedRefs.forEach((ref, index) => {
+            const layout = {
+              x: contentWidth - LIST_WIDTH * (index + 1),
+              y: 0,
+              width: LIST_WIDTH,
+              height: VIEWPORT.height,
+            };
+            // The default mock is shared by all of the scroll views
+            ref.current.getScrollRef().measureLayout = jest.fn((_, onSuccess) =>
+              onSuccess(layout.x, layout.y, layout.width, layout.height),
+            );
+            ref.current._onLayout({nativeEvent: {layout}});
+          });
+        },
+        getRenderedWindows: () =>
+          nestedRefs.map(ref => ref.current.state.cellsAroundViewport),
+      };
+    }
+
+    it('renders the items of the nested list which are in the viewport', async () => {
+      const {component, layoutNestedLists, getRenderedWindows} =
+        await renderNestedLists();
+
+      await act(() => {
+        simulateLayout(component, {
+          viewport: VIEWPORT,
+          content: {width: 2 * LIST_WIDTH, height: VIEWPORT.height},
+        });
+        layoutNestedLists(2 * LIST_WIDTH);
+        performAllBatches();
+      });
+
+      // 500 from the right edge, in the middle of the first nested list
+      await act(() => {
+        simulateScroll(component, {x: 1400, y: 0});
+        performAllBatches();
+      });
+      expect(getRenderedWindows()[0]).toEqual({first: 49, last: 59});
+
+      // 1500 from the right edge, in the middle of the second nested list
+      await act(() => {
+        simulateScroll(component, {x: 400, y: 0});
+        performAllBatches();
+      });
+      expect(getRenderedWindows()[1]).toEqual({first: 49, last: 59});
+    });
+
+    it('updates the position of the nested list when the content is resized', async () => {
+      const {component, layoutNestedLists, getRenderedWindows} =
+        await renderNestedLists();
+
+      // The nested lists are laid out before the content size is updated
+      await act(() => {
+        simulateLayout(component, {
+          viewport: VIEWPORT,
+          content: {width: 2 * LIST_WIDTH, height: VIEWPORT.height},
+        });
+        layoutNestedLists(2 * LIST_WIDTH + 300);
+        simulateContentLayout(component, {
+          width: 2 * LIST_WIDTH + 300,
+          height: VIEWPORT.height,
+        });
+        performAllBatches();
+      });
+
+      // 500 from the right edge, in the middle of the first nested list
+      await act(() => {
+        simulateScroll(component, {x: 1700, y: 0});
+        performAllBatches();
+      });
+      expect(getRenderedWindows()[0]).toEqual({first: 49, last: 59});
+    });
   });
 
   it('handles nested list in ListEmptyComponent', async () => {

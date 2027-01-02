@@ -19,6 +19,7 @@ import type {
 } from './VirtualizedListProps';
 import type {
   LayoutChangeEvent,
+  LayoutRectangle,
   ScrollEvent,
   ScrollResponderType,
   StyleProp,
@@ -1634,7 +1635,8 @@ class VirtualizedList extends StateSafePureComponent<
       this._scrollRef.measureLayout(
         this.context.getOutermostParentListRef().getScrollRef(),
         (x, y, width, height) => {
-          this._offsetFromParentVirtualizedList = this._selectOffset({x, y});
+          this._offsetFromParentVirtualizedList =
+            this._offsetFromMeasuredLayout({x, y, width, height});
           const crossAxisLength = this._selectCrossAxisLength({width, height});
           this._listMetrics.notifyListContentLayout({
             layout: {width, height},
@@ -1676,6 +1678,20 @@ class VirtualizedList extends StateSafePureComponent<
         error.stack,
       );
     }
+  }
+
+  /**
+   * Distance from the start of the outermost containing list to this list. In
+   * horizontal RTL lists it is measured from the right edge of the content,
+   * like the scroll offset it is subtracted from.
+   */
+  _offsetFromMeasuredLayout(layout: LayoutRectangle): number {
+    const parentListMetrics =
+      this.context.getOutermostParentListRef()._listMetrics;
+
+    return this._isHorizontalRTL() && parentListMetrics.hasContentLength()
+      ? parentListMetrics.flowRelativeOffset(layout)
+      : this._selectOffset(layout);
   }
 
   _onLayout = (e: LayoutChangeEvent) => {
@@ -1907,6 +1923,14 @@ class VirtualizedList extends StateSafePureComponent<
       layout: {width, height},
       orientation: this._orientation(),
     });
+
+    if (this._isHorizontalRTL()) {
+      // Nested lists are positioned relative to the right edge of the content,
+      // which moves when the content is resized.
+      this._nestedChildLists.forEach(childList => {
+        childList.measureLayoutRelativeToContainingList();
+      });
+    }
 
     this._maybeScrollToInitialScrollIndex(width, height);
 
