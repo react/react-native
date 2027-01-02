@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.R
 import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.events.FabricEventDispatcher
 import com.facebook.react.uimanager.events.SafeAreaInsetsChangeEvent
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -125,6 +126,8 @@ internal class SafeAreaInsetsObserver private constructor(private val view: View
             insetLeft = insets[LEFT],
         ),
     )
+    // This frame's event callback has already run. Without this, the frame draws the old insets.
+    (eventDispatcher as? FabricEventDispatcher)?.processEvents()
   }
 
   private fun within(a: FloatArray, b: FloatArray, tolerance: Float): Boolean =

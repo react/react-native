@@ -8,6 +8,7 @@
 package com.facebook.react.uimanager.events
 
 import android.view.Choreographer
+import androidx.annotation.UiThread
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactSoftExceptionLogger
@@ -37,6 +38,7 @@ internal class FabricEventDispatcher(
   private val listeners = CopyOnWriteArrayList<EventDispatcherListener>()
   private val postEventDispatchListeners = CopyOnWriteArrayList<BatchEventDispatchedListener>()
   private val currentFrameCallback = ScheduleDispatchFrameCallback()
+  private var isProcessingEvents = false
 
   init {
     reactContext.addLifecycleEventListener(this)
@@ -94,6 +96,29 @@ internal class FabricEventDispatcher(
 
   private fun scheduleDispatchOfBatchedEvents() {
     currentFrameCallback.maybeScheduleDispatchOfBatchedEvents()
+  }
+
+  /**
+   * Processes the dispatched events now instead of in the next frame callback. For synchronous
+   * events, this also mounts the resulting update, so it must not be called during a draw.
+   */
+  @UiThread
+  fun processEvents() {
+    // Processing events can mount views and re-enter here, but EventBeatManager holds a
+    // non-recursive lock while it ticks. Events dispatched meanwhile wait for the next frame.
+    if (isProcessingEvents) {
+      return
+    }
+    isProcessingEvents = true
+    Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
+    try {
+      for (listener in postEventDispatchListeners) {
+        listener.onBatchEventDispatched()
+      }
+    } finally {
+      Systrace.endSection(Systrace.TRACE_TAG_REACT)
+      isProcessingEvents = false
+    }
   }
 
   /** Add a listener to this EventDispatcher. */
@@ -162,14 +187,7 @@ internal class FabricEventDispatcher(
         isFrameCallbackDispatchScheduled = false
       }
 
-      Systrace.beginSection(Systrace.TRACE_TAG_REACT, "BatchEventDispatchedListeners")
-      try {
-        for (listener in postEventDispatchListeners) {
-          listener.onBatchEventDispatched()
-        }
-      } finally {
-        Systrace.endSection(Systrace.TRACE_TAG_REACT)
-      }
+      processEvents()
     }
 
     fun stop() {
