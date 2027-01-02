@@ -19,7 +19,18 @@ const MAX_COMMENTS = 20;
 const MAX_REPLACEMENT_LINES = 100;
 
 function readBoundedFile(file) {
-  return fs.readFileSync(file, 'utf8').slice(0, MAX_ARTIFACT_BYTES);
+  const stats = fs.lstatSync(file);
+  if (!stats.isFile()) {
+    throw new Error(`Expected regular file at ${file}`);
+  }
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buffer = Buffer.alloc(MAX_ARTIFACT_BYTES);
+    const bytesRead = fs.readSync(fd, buffer, 0, MAX_ARTIFACT_BYTES, 0);
+    return buffer.subarray(0, bytesRead).toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 function safePatchPath(candidate) {
@@ -203,7 +214,8 @@ module.exports = async function reportFormattingErrors({
   if (
     metadata.EVENT_NAME !== 'pull_request' ||
     !Number.isSafeInteger(pullNumber) ||
-    !/^[0-9a-f]{40}$/.test(headSha)
+    !/^[0-9a-f]{40}$/.test(headSha) ||
+    headSha !== run.head_sha
   ) {
     throw new Error('Formatting artifact metadata does not match this run.');
   }
@@ -222,7 +234,15 @@ module.exports = async function reportFormattingErrors({
     repo,
     pull_number: pullNumber,
   });
-  if (pullRequest.head.sha !== headSha) {
+  if (
+    run.head_repository?.full_name != null &&
+    pullRequest.head.repo?.full_name !== run.head_repository.full_name
+  ) {
+    throw new Error(
+      'Formatting artifact repository does not match the pull request.',
+    );
+  }
+  if (pullRequest.head.sha !== headSha || pullRequest.head.sha !== run.head_sha) {
     core.info(
       'Ignoring a stale formatting result for an older pull request revision.',
     );
