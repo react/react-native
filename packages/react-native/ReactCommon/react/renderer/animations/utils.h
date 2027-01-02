@@ -28,13 +28,13 @@ static inline bool shouldFirstComeBeforeSecondRemovesOnly(
 static inline void handleShouldFirstComeBeforeSecondRemovesOnly(ShadowViewMutation::List &list) noexcept
 {
   std::unordered_map<std::string, std::vector<ShadowViewMutation>> removeMutationsByTag;
-  ShadowViewMutation::List finalList;
+  ShadowViewMutation::List otherMutations;
   for (auto &mutation : list) {
     if (mutation.type == ShadowViewMutation::Type::Remove) {
       auto key = std::to_string(mutation.parentTag);
       removeMutationsByTag[key].push_back(mutation);
     } else {
-      finalList.push_back(mutation);
+      otherMutations.push_back(mutation);
     }
   }
 
@@ -42,15 +42,22 @@ static inline void handleShouldFirstComeBeforeSecondRemovesOnly(ShadowViewMutati
     return;
   }
 
+  std::vector<std::vector<ShadowViewMutation> *> removeMutationGroups;
+  removeMutationGroups.reserve(removeMutationsByTag.size());
   for (auto &mutationsPair : removeMutationsByTag) {
     if (mutationsPair.second.size() > 1) {
       std::stable_sort(
           mutationsPair.second.begin(), mutationsPair.second.end(), &shouldFirstComeBeforeSecondRemovesOnly);
     }
-    finalList.insert(finalList.begin(), mutationsPair.second.begin(), mutationsPair.second.end());
+    removeMutationGroups.push_back(&mutationsPair.second);
   }
 
-  list = finalList;
+  list.clear();
+  for (auto it = removeMutationGroups.rbegin(); it != removeMutationGroups.rend(); it++) {
+    list.insert(list.end(), std::make_move_iterator((*it)->begin()), std::make_move_iterator((*it)->end()));
+  }
+  list.insert(
+      list.end(), std::make_move_iterator(otherMutations.begin()), std::make_move_iterator(otherMutations.end()));
 }
 
 static inline bool shouldFirstComeBeforeSecondMutation(

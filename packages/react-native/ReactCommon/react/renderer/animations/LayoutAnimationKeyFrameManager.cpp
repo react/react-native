@@ -8,7 +8,9 @@
 #include "LayoutAnimationKeyFrameManager.h"
 
 #include <algorithm>
+#include <iterator>
 #include <sstream>
+#include <unordered_map>
 #include <utility>
 
 #include <react/debug/flags.h>
@@ -77,6 +79,68 @@ interpolateFloats(Float coefficient, Float oldValue, Float newValue) {
 }
 
 #pragma mark -
+
+/*
+ * The delayed `Remove` mutations of the animations in flight on a surface, by
+ * parent tag. Each list goes from the newest animation to the oldest one. The
+ * mutations live in the keyframes, so it must not outlive a change to the
+ * keyframe lists.
+ */
+class LayoutAnimationKeyFrameManager::DelayedRemoves {
+ public:
+  struct Entry {
+    ShadowViewMutation* mutation;
+    bool isFromLastAnimation;
+  };
+
+  DelayedRemoves(
+      std::vector<LayoutAnimation>& inflightAnimations,
+      SurfaceId surfaceId) {
+    for (auto animationIt = inflightAnimations.rbegin();
+         animationIt != inflightAnimations.rend();
+         animationIt++) {
+      if (animationIt->surfaceId != surfaceId || animationIt->completed) {
+        continue;
+      }
+      for (auto& keyFrame : animationIt->keyFrames) {
+        if (keyFrame.invalidated) {
+          continue;
+        }
+        for (auto& mutation : keyFrame.finalMutationsForKeyFrame) {
+          if (mutation.type == ShadowViewMutation::Type::Remove &&
+              !mutation.mutatedViewIsVirtual()) {
+            entriesByParentTag_[keyFrame.parentTag].push_back(
+                {.mutation = &mutation,
+                 .isFromLastAnimation =
+                     animationIt == inflightAnimations.rbegin()});
+          }
+        }
+      }
+    }
+  }
+
+  // The delayed removes that can affect the index of a mutation of `tag`.
+  std::vector<ShadowViewMutation*>
+  getCandidates(Tag parentTag, Tag tag, bool skipLastAnimation) const {
+    std::vector<ShadowViewMutation*> candidates;
+    auto entriesIt = entriesByParentTag_.find(parentTag);
+    if (entriesIt == entriesByParentTag_.end()) {
+      return candidates;
+    }
+    candidates.reserve(entriesIt->second.size());
+    for (const auto& entry : entriesIt->second) {
+      if ((skipLastAnimation && entry.isFromLastAnimation) ||
+          entry.mutation->oldChildShadowView.tag == tag) {
+        continue;
+      }
+      candidates.push_back(entry.mutation);
+    }
+    return candidates;
+  }
+
+ private:
+  std::unordered_map<Tag, std::vector<Entry>> entriesByParentTag_;
+};
 
 LayoutAnimationKeyFrameManager::LayoutAnimationKeyFrameManager(
     RuntimeExecutor runtimeExecutor,
@@ -257,7 +321,7 @@ LayoutAnimationKeyFrameManager::pullTransaction(
       // TODO: to prevent this step we could tag Remove/Insert mutations as
       // being moves on the Differ level, since we know that there?
       std::unordered_set<Tag> insertedTags;
-      std::unordered_set<Tag> deletedTags;
+      std::unordered_map<Tag, const ShadowViewMutation*> deletesByTag;
       std::unordered_set<Tag>
           reparentedTags; // tags that are deleted and recreated
       std::unordered_map<Tag, ShadowViewMutation> movedTags;
@@ -266,11 +330,10 @@ LayoutAnimationKeyFrameManager::pullTransaction(
           insertedTags.insert(mutation.newChildShadowView.tag);
         }
         if (mutation.type == ShadowViewMutation::Type::Delete) {
-          deletedTags.insert(mutation.oldChildShadowView.tag);
+          deletesByTag.insert({mutation.oldChildShadowView.tag, &mutation});
         }
         if (mutation.type == ShadowViewMutation::Type::Create) {
-          if (deletedTags.find(mutation.newChildShadowView.tag) !=
-              deletedTags.end()) {
+          if (deletesByTag.contains(mutation.newChildShadowView.tag)) {
             reparentedTags.insert(mutation.newChildShadowView.tag);
           }
         }
@@ -287,6 +350,23 @@ LayoutAnimationKeyFrameManager::pullTransaction(
       // "immediate mutations". The corresponding "insert" will also be executed
       // immediately and animated as an update.
       std::vector<AnimationKeyFrame> keyFramesToAnimate;
+      std::unordered_map<Tag, std::vector<size_t>> keyFrameIndicesByTag;
+      const auto addKeyFrameToAnimate = [&](AnimationKeyFrame&& keyFrame) {
+        keyFrameIndicesByTag[keyFrame.tag].push_back(keyFramesToAnimate.size());
+        keyFramesToAnimate.push_back(std::move(keyFrame));
+      };
+      const auto getKeyFrameIndices =
+          [&](Tag tag) -> const std::vector<size_t>& {
+        static const std::vector<size_t> empty{};
+        const auto it = keyFrameIndicesByTag.find(tag);
+        return it != keyFrameIndicesByTag.end() ? it->second : empty;
+      };
+
+      std::unordered_map<Tag, AnimationKeyFrame*> conflictingKeyFramesByTag;
+      for (auto& keyFrame : conflictingAnimations) {
+        conflictingKeyFramesByTag.insert({keyFrame.viewStart.tag, &keyFrame});
+      }
+
       const auto layoutAnimationConfig = animation.layoutAnimationConfig;
       for (const auto& mutation : mutations) {
         ShadowView baselineShadowView =
@@ -372,59 +452,54 @@ LayoutAnimationKeyFrameManager::pullTransaction(
           // any UPDATE animations already queued up for this tag, we adjust the
           // "previous" ShadowView.
           if (mutation.type == ShadowViewMutation::Type::Insert) {
-            for (auto& keyframe : keyFramesToAnimate) {
-              if (keyframe.tag == baselineShadowView.tag) {
-                // If there's already an animation queued up, followed by this
-                // Insert, it *must* be an Update mutation animation. Other
-                // sequences should not be possible.
+            for (auto index : getKeyFrameIndices(baselineShadowView.tag)) {
+              auto& keyframe = keyFramesToAnimate[index];
+              // If there's already an animation queued up, followed by this
+              // Insert, it *must* be an Update mutation animation. Other
+              // sequences should not be possible.
+              react_native_assert(
+                  keyframe.type == AnimationConfigurationType::Update);
+
+              // The mutation is an "insert", so it must have a
+              // "newChildShadowView"
+              react_native_assert(mutation.newChildShadowView.tag > 0);
+
+              // Those asserts don't run in prod. If there's some edge-case
+              // that we haven't caught yet, we'd crash in debug; make sure we
+              // don't mutate the prevView in prod.
+              if (keyframe.type == AnimationConfigurationType::Update &&
+                  mutation.newChildShadowView.tag > 0) {
+                keyframe.viewPrev = mutation.newChildShadowView;
+                keyframe.parentTag = mutation.parentTag;
                 react_native_assert(
-                    keyframe.type == AnimationConfigurationType::Update);
-
-                // The mutation is an "insert", so it must have a
-                // "newChildShadowView"
-                react_native_assert(mutation.newChildShadowView.tag > 0);
-
-                // Those asserts don't run in prod. If there's some edge-case
-                // that we haven't caught yet, we'd crash in debug; make sure we
-                // don't mutate the prevView in prod.
-                if (keyframe.type == AnimationConfigurationType::Update &&
-                    mutation.newChildShadowView.tag > 0) {
-                  keyframe.viewPrev = mutation.newChildShadowView;
-                  keyframe.parentTag = mutation.parentTag;
-                  react_native_assert(
-                      keyframe.finalMutationsForKeyFrame.size() == 1);
-                  keyframe.finalMutationsForKeyFrame[0].parentTag =
-                      mutation.parentTag;
-                }
+                    keyframe.finalMutationsForKeyFrame.size() == 1);
+                keyframe.finalMutationsForKeyFrame[0].parentTag =
+                    mutation.parentTag;
               }
             }
           } else if (mutation.type == ShadowViewMutation::Type::Remove) {
-            for (auto& keyframe : keyFramesToAnimate) {
-              if (keyframe.tag == baselineShadowView.tag) {
-                // If there's already an animation queued up, followed by this
-                // Insert, it *must* be an Update mutation animation. Other
-                // sequences should not be possible.
-                react_native_assert(
-                    keyframe.type == AnimationConfigurationType::Update);
+            for (auto index : getKeyFrameIndices(baselineShadowView.tag)) {
+              auto& keyframe = keyFramesToAnimate[index];
+              // If there's already an animation queued up, followed by this
+              // Insert, it *must* be an Update mutation animation. Other
+              // sequences should not be possible.
+              react_native_assert(
+                  keyframe.type == AnimationConfigurationType::Update);
 
-                // The mutation is a "remove", so it must have a
-                // "oldChildShadowView"
-                react_native_assert(mutation.oldChildShadowView.tag > 0);
+              // The mutation is a "remove", so it must have a
+              // "oldChildShadowView"
+              react_native_assert(mutation.oldChildShadowView.tag > 0);
 
-                // Those asserts don't run in prod. If there's some edge-case
-                // that we haven't caught yet, we'd crash in debug; make sure we
-                // don't mutate the prevView in prod.
-                // Since normally the UPDATE would have been executed first and
-                // now it's deferred, we need to change the `oldChildShadowView`
-                // that is being referenced by the REMOVE mutation.
-                if (keyframe.type == AnimationConfigurationType::Update &&
-                    mutation.oldChildShadowView.tag > 0) {
-                  executeMutationImmediately =
-                      ShadowViewMutation::RemoveMutation(
-                          mutation.parentTag,
-                          keyframe.viewPrev,
-                          mutation.index);
-                }
+              // Those asserts don't run in prod. If there's some edge-case
+              // that we haven't caught yet, we'd crash in debug; make sure we
+              // don't mutate the prevView in prod.
+              // Since normally the UPDATE would have been executed first and
+              // now it's deferred, we need to change the `oldChildShadowView`
+              // that is being referenced by the REMOVE mutation.
+              if (keyframe.type == AnimationConfigurationType::Update &&
+                  mutation.oldChildShadowView.tag > 0) {
+                executeMutationImmediately = ShadowViewMutation::RemoveMutation(
+                    mutation.parentTag, keyframe.viewPrev, mutation.index);
               }
             }
           }
@@ -555,26 +630,13 @@ LayoutAnimationKeyFrameManager::pullTransaction(
                 mutation.type == ShadowViewMutation::Type::Remove);
 
             Tag removeTag = mutation.oldChildShadowView.tag;
-            auto correspondingInsertIt = std::find_if(
-                mutations.begin(),
-                mutations.end(),
-                [&removeTag](auto& mutation) {
-                  return mutation.type == ShadowViewMutation::Type::Insert &&
-                      mutation.newChildShadowView.tag == removeTag;
-                });
-            if (correspondingInsertIt == mutations.end()) {
+            if (!insertedTags.contains(removeTag)) {
               // This is a REMOVE not paired with an INSERT (move), so it must
               // be paired with a DELETE.
-              auto correspondingDeleteIt = std::find_if(
-                  mutations.begin(),
-                  mutations.end(),
-                  [&removeTag](auto& mutation) {
-                    return mutation.type == ShadowViewMutation::Type::Delete &&
-                        mutation.oldChildShadowView.tag == removeTag;
-                  });
-              react_native_assert(correspondingDeleteIt != mutations.end());
+              auto correspondingDeleteIt = deletesByTag.find(removeTag);
+              react_native_assert(correspondingDeleteIt != deletesByTag.end());
 
-              auto deleteMutation = *correspondingDeleteIt;
+              auto deleteMutation = *correspondingDeleteIt->second;
 
               if (mutationConfig.animationProperty ==
                       AnimationProperty::Opacity &&
@@ -644,19 +706,13 @@ LayoutAnimationKeyFrameManager::pullTransaction(
           }
 
           // Handle conflicting animations
-          for (auto& conflictingKeyFrame : conflictingAnimations) {
-            const auto& conflictingMutationBaselineShadowView =
-                conflictingKeyFrame.viewStart;
+          if (auto conflictingIt = conflictingKeyFramesByTag.find(tag);
+              conflictingIt != conflictingKeyFramesByTag.end()) {
+            auto& conflictingKeyFrame = *conflictingIt->second;
+            conflictingKeyFrame.generateFinalSyntheticMutations = false;
 
-            // We've found a conflict.
-            if (conflictingMutationBaselineShadowView.tag == tag) {
-              conflictingKeyFrame.generateFinalSyntheticMutations = false;
-
-              // Do NOT update viewStart for a CREATE animation.
-              if (keyFrame.type == AnimationConfigurationType::Create) {
-                break;
-              }
-
+            // Do NOT update viewStart for a CREATE animation.
+            if (keyFrame.type != AnimationConfigurationType::Create) {
 #ifdef LAYOUT_ANIMATION_VERBOSE_LOGGING
               LOG(ERROR)
                   << "Due to conflict, replacing 'viewStart' of animated keyframe: ["
@@ -671,12 +727,6 @@ LayoutAnimationKeyFrameManager::pullTransaction(
               keyFrame.viewStart = conflictingKeyFrame.viewPrev;
               react_native_assert(keyFrame.viewStart.tag > 0);
               keyFrame.initialProgress = 0;
-
-              // We're guaranteed that a tag only has one animation associated
-              // with it, so we can break here. If we support multiple
-              // animations and animation curves over the same tag in the
-              // future, this will need to be modified to support that.
-              break;
             }
           }
 
@@ -689,7 +739,7 @@ LayoutAnimationKeyFrameManager::pullTransaction(
           react_native_assert(keyFrame.viewStart.tag > 0);
           react_native_assert(keyFrame.viewEnd.tag > 0);
           react_native_assert(keyFrame.viewPrev.tag > 0);
-          keyFramesToAnimate.push_back(keyFrame);
+          addKeyFrameToAnimate(std::move(keyFrame));
         }
 
         if (executeMutationImmediately.has_value()) {
@@ -728,6 +778,17 @@ LayoutAnimationKeyFrameManager::pullTransaction(
 #endif
 #endif
 
+      std::unordered_map<Tag, const ShadowView*> immediatelyInsertedViewsByTag;
+      if (!conflictingAnimations.empty() && !movedTags.empty()) {
+        for (const auto& mutation : immediateMutations) {
+          if (mutation.type == ShadowViewMutation::Insert ||
+              mutation.type == ShadowViewMutation::Create) {
+            immediatelyInsertedViewsByTag[mutation.newChildShadowView.tag] =
+                &mutation.newChildShadowView;
+          }
+        }
+      }
+
       auto finalConflictingMutations = ShadowViewMutationList{};
       for (auto& keyFrame : conflictingAnimations) {
         // Special-case: if we have some (1) ongoing UPDATE animation,
@@ -737,15 +798,15 @@ LayoutAnimationKeyFrameManager::pullTransaction(
         if (keyFrame.type == AnimationConfigurationType::Update) {
           auto movedIt = movedTags.find(keyFrame.tag);
           if (movedIt != movedTags.end()) {
-            auto newKeyFrameForUpdate = std::find_if(
-                keyFramesToAnimate.begin(),
-                keyFramesToAnimate.end(),
-                [&](const auto& newKeyFrame) {
-                  return newKeyFrame.type ==
-                      AnimationConfigurationType::Update &&
-                      newKeyFrame.tag == keyFrame.tag;
+            const auto& newKeyFrameIndices = getKeyFrameIndices(keyFrame.tag);
+            const auto hasNewUpdate = std::any_of(
+                newKeyFrameIndices.begin(),
+                newKeyFrameIndices.end(),
+                [&](auto index) {
+                  return keyFramesToAnimate[index].type ==
+                      AnimationConfigurationType::Update;
                 });
-            if (newKeyFrameForUpdate == keyFramesToAnimate.end()) {
+            if (!hasNewUpdate) {
               keyFrame.invalidated = false;
 
               // The animation will continue from the current position - we
@@ -753,15 +814,13 @@ LayoutAnimationKeyFrameManager::pullTransaction(
               keyFrame.viewStart = keyFrame.viewPrev;
 
               // Find the insert mutation that conflicted with this update
-              for (auto& mutation : immediateMutations) {
-                if (mutation.newChildShadowView.tag == keyFrame.tag &&
-                    (mutation.type == ShadowViewMutation::Insert ||
-                     mutation.type == ShadowViewMutation::Create)) {
-                  keyFrame.viewPrev = mutation.newChildShadowView;
-                  keyFrame.viewEnd = mutation.newChildShadowView;
-                }
+              if (auto insertedIt =
+                      immediatelyInsertedViewsByTag.find(keyFrame.tag);
+                  insertedIt != immediatelyInsertedViewsByTag.end()) {
+                keyFrame.viewPrev = *insertedIt->second;
+                keyFrame.viewEnd = *insertedIt->second;
               }
-              keyFramesToAnimate.push_back(keyFrame);
+              addKeyFrameToAnimate(std::move(keyFrame));
               continue;
             }
           }
@@ -798,8 +857,9 @@ LayoutAnimationKeyFrameManager::pullTransaction(
 
       handleShouldFirstComeBeforeSecondRemovesOnly(immediateMutations);
 
-      animation.keyFrames = keyFramesToAnimate;
+      animation.keyFrames = std::move(keyFramesToAnimate);
       inflightAnimations_.push_back(std::move(animation));
+      const DelayedRemoves delayedRemoves{inflightAnimations_, surfaceId};
 
       // At this point, we have the following information and knowledge graph:
       // Knowledge Graph:
@@ -824,7 +884,8 @@ LayoutAnimationKeyFrameManager::pullTransaction(
       for (auto& mutation : finalConflictingMutations) {
         if (mutation.type == ShadowViewMutation::Type::Insert ||
             mutation.type == ShadowViewMutation::Type::Remove) {
-          adjustDelayedMutationIndicesForMutation(surfaceId, mutation, true);
+          adjustDelayedMutationIndicesForMutation(
+              delayedRemoves, mutation, true);
         }
       }
 
@@ -847,7 +908,7 @@ LayoutAnimationKeyFrameManager::pullTransaction(
             // all `mutation`s here come from the last animation, so we can't
             // adjust a batch against itself.
             adjustImmediateMutationIndicesForDelayedMutations(
-                surfaceId, finalMutation, true);
+                delayedRemoves, finalMutation, true);
           }
         }
       }
@@ -887,13 +948,13 @@ LayoutAnimationKeyFrameManager::pullTransaction(
         if (mutation.type == ShadowViewMutation::Type::Insert ||
             mutation.type == ShadowViewMutation::Type::Remove) {
           adjustImmediateMutationIndicesForDelayedMutations(
-              surfaceId,
+              delayedRemoves,
               mutation,
               mutation.type == ShadowViewMutation::Type::Remove);
           // Here we need to adjust both Delayed and FrameDelayed mutations.
           // Delayed Removes can be impacted by non-delayed Inserts from the
           // same frame.
-          adjustDelayedMutationIndicesForMutation(surfaceId, mutation);
+          adjustDelayedMutationIndicesForMutation(delayedRemoves, mutation);
         }
       }
 
@@ -940,10 +1001,11 @@ LayoutAnimationKeyFrameManager::pullTransaction(
       LOG(ERROR)
           << "No Animation: Adjust delayed mutations based on all finalMutationsForConflictingAnimations";
 #endif
+      const DelayedRemoves delayedRemoves{inflightAnimations_, surfaceId};
       for (const auto& mutation : finalMutationsForConflictingAnimations) {
         if (mutation.type == ShadowViewMutation::Type::Remove ||
             mutation.type == ShadowViewMutation::Type::Insert) {
-          adjustDelayedMutationIndicesForMutation(surfaceId, mutation);
+          adjustDelayedMutationIndicesForMutation(delayedRemoves, mutation);
         }
       }
 
@@ -959,8 +1021,8 @@ LayoutAnimationKeyFrameManager::pullTransaction(
         if (mutation.type == ShadowViewMutation::Type::Remove ||
             mutation.type == ShadowViewMutation::Type::Insert) {
           adjustImmediateMutationIndicesForDelayedMutations(
-              surfaceId, mutation);
-          adjustDelayedMutationIndicesForMutation(surfaceId, mutation);
+              delayedRemoves, mutation);
+          adjustDelayedMutationIndicesForMutation(delayedRemoves, mutation);
         }
       }
 
@@ -988,9 +1050,13 @@ LayoutAnimationKeyFrameManager::pullTransaction(
   LOG(ERROR)
       << "Adjust all delayed mutations based on final mutations generated by animation driver";
 #endif
+  std::optional<DelayedRemoves> delayedRemoves;
   for (const auto& mutation : mutationsForAnimation) {
     if (mutation.type == ShadowViewMutation::Type::Remove) {
-      adjustDelayedMutationIndicesForMutation(surfaceId, mutation);
+      if (!delayedRemoves) {
+        delayedRemoves.emplace(inflightAnimations_, surfaceId);
+      }
+      adjustDelayedMutationIndicesForMutation(*delayedRemoves, mutation);
     }
   }
 
@@ -1259,10 +1325,9 @@ void LayoutAnimationKeyFrameManager::queueFinalMutationsForCompletedKeyFrame(
 
 void LayoutAnimationKeyFrameManager::
     adjustImmediateMutationIndicesForDelayedMutations(
-        SurfaceId surfaceId,
+        const DelayedRemoves& delayedRemoves,
         ShadowViewMutation& mutation,
-        bool skipLastAnimation,
-        bool lastAnimationOnly) const {
+        bool skipLastAnimation) const {
   bool isRemoveMutation = mutation.type == ShadowViewMutation::Type::Remove;
   react_native_assert(
       isRemoveMutation || mutation.type == ShadowViewMutation::Type::Insert);
@@ -1281,57 +1346,11 @@ void LayoutAnimationKeyFrameManager::
 
   // First, collect all final mutations that could impact this immediate
   // mutation.
-  std::vector<const ShadowViewMutation*> candidateMutations{};
-
-  for (auto inflightAnimationIt =
-           inflightAnimations_.rbegin() + (skipLastAnimation ? 1 : 0);
-       inflightAnimationIt != inflightAnimations_.rend();
-       inflightAnimationIt++) {
-    auto& inflightAnimation = *inflightAnimationIt;
-    if (inflightAnimation.surfaceId != surfaceId) {
-      continue;
-    }
-    if (inflightAnimation.completed) {
-      continue;
-    }
-
-    for (const auto& animatedKeyFrame : inflightAnimation.keyFrames) {
-      if (animatedKeyFrame.invalidated) {
-        continue;
-      }
-
-      // Detect if they're in the same view hierarchy, but not equivalent
-      // We've already detected direct conflicts and removed them.
-      if (animatedKeyFrame.parentTag != mutation.parentTag) {
-        continue;
-      }
-
-      for (const auto& delayedMutation :
-           animatedKeyFrame.finalMutationsForKeyFrame) {
-        if (delayedMutation.type != ShadowViewMutation::Type::Remove) {
-          continue;
-        }
-        if (delayedMutation.mutatedViewIsVirtual()) {
-          continue;
-        }
-        if (delayedMutation.oldChildShadowView.tag ==
-            (isRemoveMutation ? mutation.oldChildShadowView.tag
-                              : mutation.newChildShadowView.tag)) {
-          continue;
-        }
-
-        PrintMutationInstructionRelative(
-            "[IndexAdjustment] adjustImmediateMutationIndicesForDelayedMutations CANDIDATE for:",
-            mutation,
-            delayedMutation);
-        candidateMutations.push_back(&delayedMutation);
-      }
-    }
-
-    if (lastAnimationOnly) {
-      break;
-    }
-  }
+  auto candidateMutations = delayedRemoves.getCandidates(
+      mutation.parentTag,
+      isRemoveMutation ? mutation.oldChildShadowView.tag
+                       : mutation.newChildShadowView.tag,
+      skipLastAnimation);
 
   // While the mutation keeps being affected, keep checking. We use the vector
   // so we only perform one adjustment per delayed mutation. See comments at
@@ -1367,7 +1386,7 @@ void LayoutAnimationKeyFrameManager::
 }
 
 void LayoutAnimationKeyFrameManager::adjustDelayedMutationIndicesForMutation(
-    SurfaceId surfaceId,
+    const DelayedRemoves& delayedRemoves,
     const ShadowViewMutation& mutation,
     bool skipLastAnimation) const {
   bool isRemoveMutation = mutation.type == ShadowViewMutation::Type::Remove;
@@ -1385,53 +1404,8 @@ void LayoutAnimationKeyFrameManager::adjustDelayedMutationIndicesForMutation(
 
   // First, collect all final mutations that could impact this immediate
   // mutation.
-  std::vector<ShadowViewMutation*> candidateMutations{};
-
-  for (auto inflightAnimationIt =
-           inflightAnimations_.rbegin() + (skipLastAnimation ? 1 : 0);
-       inflightAnimationIt != inflightAnimations_.rend();
-       inflightAnimationIt++) {
-    auto& inflightAnimation = *inflightAnimationIt;
-
-    if (inflightAnimation.surfaceId != surfaceId) {
-      continue;
-    }
-    if (inflightAnimation.completed) {
-      continue;
-    }
-
-    for (auto& animatedKeyFrame : inflightAnimation.keyFrames) {
-      if (animatedKeyFrame.invalidated) {
-        continue;
-      }
-
-      // Detect if they're in the same view hierarchy, but not equivalent
-      // (We've already detected direct conflicts and handled them above)
-      if (animatedKeyFrame.parentTag != mutation.parentTag) {
-        continue;
-      }
-
-      for (auto& finalAnimationMutation :
-           animatedKeyFrame.finalMutationsForKeyFrame) {
-        if (finalAnimationMutation.oldChildShadowView.tag == tag) {
-          continue;
-        }
-
-        if (finalAnimationMutation.type != ShadowViewMutation::Type::Remove) {
-          continue;
-        }
-        if (finalAnimationMutation.mutatedViewIsVirtual()) {
-          continue;
-        }
-
-        PrintMutationInstructionRelative(
-            "[IndexAdjustment] adjustDelayedMutationIndicesForMutation: CANDIDATE:",
-            mutation,
-            finalAnimationMutation);
-        candidateMutations.push_back(&finalAnimationMutation);
-      }
-    }
-  }
+  auto candidateMutations =
+      delayedRemoves.getCandidates(mutation.parentTag, tag, skipLastAnimation);
 
   // Because the finalAnimations are not sorted in any way, it is possible to
   // have some sequence like:
@@ -1483,96 +1457,125 @@ void LayoutAnimationKeyFrameManager::getAndEraseConflictingAnimations(
     SurfaceId surfaceId,
     const ShadowViewMutationList& mutations,
     std::vector<AnimationKeyFrame>& conflictingAnimations) const {
-  ShadowViewMutationList localConflictingMutations{};
-  for (const auto& mutation : mutations) {
-    bool mutationIsCreateOrDelete =
-        mutation.type == ShadowViewMutation::Type::Create ||
-        mutation.type == ShadowViewMutation::Type::Delete;
-    const auto& baselineShadowView =
-        (mutation.type == ShadowViewMutation::Type::Insert ||
-         mutation.type == ShadowViewMutation::Type::Create)
-        ? mutation.newChildShadowView
-        : mutation.oldChildShadowView;
-    auto baselineTag = baselineShadowView.tag;
+  std::vector<AnimationKeyFrame*> keyFrames;
+  for (auto& inflightAnimation : inflightAnimations_) {
+    if (inflightAnimation.surfaceId != surfaceId ||
+        inflightAnimation.completed) {
+      continue;
+    }
+    for (auto& keyFrame : inflightAnimation.keyFrames) {
+      keyFrames.push_back(&keyFrame);
+    }
+  }
+  if (keyFrames.empty()) {
+    return;
+  }
 
-    for (auto& inflightAnimation : inflightAnimations_) {
-      if (inflightAnimation.surfaceId != surfaceId) {
-        continue;
-      }
-      if (inflightAnimation.completed) {
-        continue;
-      }
-
-      for (auto it = inflightAnimation.keyFrames.begin();
-           it != inflightAnimation.keyFrames.end();) {
-        auto& animatedKeyFrame = *it;
-
-        if (animatedKeyFrame.invalidated) {
-          continue;
-        }
-
-        // A conflict is when either: the animated node itself is mutated
-        // directly; or, the parent of the node is created or deleted. In cases
-        // of reparenting - say, the parent is deleted but the node was moved to
-        // a different parent first - the reparenting (remove/insert) conflict
-        // will be detected before we process the parent DELETE.
-        // Parent deletion is important because deleting a parent recursively
-        // deletes all children. If we previously deferred deletion of a child,
-        // we need to force deletion/removal to happen immediately.
-        bool conflicting = animatedKeyFrame.tag == baselineTag ||
-            (mutationIsCreateOrDelete &&
-             animatedKeyFrame.parentTag == baselineTag &&
-             animatedKeyFrame.parentTag != 0);
-
-        // Conflicting animation detected: if we're mutating a tag under
-        // animation, or deleting the parent of a tag under animation, or
-        // reparenting.
-        if (conflicting) {
-          animatedKeyFrame.invalidated = true;
-
-          // We construct a list of all conflicting animations, whether or not
-          // they have a "final mutation" to execute. This is important with,
-          // for example, "insert" mutations where the final update needs to set
-          // opacity to "1", even if there's no final ShadowNode update.
-          // TODO: don't animate virtual views in the first place?
-          bool isVirtual = false;
-          for (const auto& finalMutationForKeyFrame :
-               animatedKeyFrame.finalMutationsForKeyFrame) {
-            isVirtual =
-                isVirtual || finalMutationForKeyFrame.mutatedViewIsVirtual();
-
-#ifdef LAYOUT_ANIMATION_VERBOSE_LOGGING
-            PrintMutationInstructionRelative(
-                "Found mutation that conflicts with existing in-flight animation:",
-                mutation,
-                finalMutationForKeyFrame);
-#endif
-          }
-
-          conflictingAnimations.push_back(animatedKeyFrame);
-          for (const auto& finalMutationForKeyFrame :
-               animatedKeyFrame.finalMutationsForKeyFrame) {
-            if (!isVirtual ||
-                finalMutationForKeyFrame.type ==
-                    ShadowViewMutation::Type::Delete) {
-              localConflictingMutations.push_back(finalMutationForKeyFrame);
-            }
-          }
-
-          // Delete from existing animation
-          it = inflightAnimation.keyFrames.erase(it);
-        } else {
-          it++;
-        }
-      }
+  // Ascending indices into `keyFrames`.
+  std::unordered_map<Tag, std::vector<size_t>> indicesByTag;
+  std::unordered_map<Tag, std::vector<size_t>> indicesByParentTag;
+  for (size_t index = 0; index < keyFrames.size(); index++) {
+    indicesByTag[keyFrames[index]->tag].push_back(index);
+    if (keyFrames[index]->parentTag != 0) {
+      indicesByParentTag[keyFrames[index]->parentTag].push_back(index);
     }
   }
 
-  // Recurse, in case conflicting mutations conflict with other existing
-  // animations
-  if (!localConflictingMutations.empty()) {
-    getAndEraseConflictingAnimations(
-        surfaceId, localConflictingMutations, conflictingAnimations);
+  const auto collectConflicts = [&](const ShadowViewMutationList& mutations) {
+    ShadowViewMutationList conflictingMutations{};
+    std::vector<size_t> conflictingIndices;
+    for (const auto& mutation : mutations) {
+      bool mutationIsCreateOrDelete =
+          mutation.type == ShadowViewMutation::Type::Create ||
+          mutation.type == ShadowViewMutation::Type::Delete;
+      const auto& baselineShadowView =
+          (mutation.type == ShadowViewMutation::Type::Insert ||
+           mutation.type == ShadowViewMutation::Type::Create)
+          ? mutation.newChildShadowView
+          : mutation.oldChildShadowView;
+      auto baselineTag = baselineShadowView.tag;
+
+      // A conflict is when either: the animated node itself is mutated
+      // directly; or, the parent of the node is created or deleted. In cases
+      // of reparenting - say, the parent is deleted but the node was moved to
+      // a different parent first - the reparenting (remove/insert) conflict
+      // will be detected before we process the parent DELETE.
+      // Parent deletion is important because deleting a parent recursively
+      // deletes all children. If we previously deferred deletion of a child,
+      // we need to force deletion/removal to happen immediately.
+      conflictingIndices.clear();
+      if (auto it = indicesByTag.find(baselineTag); it != indicesByTag.end()) {
+        conflictingIndices = it->second;
+      }
+      if (mutationIsCreateOrDelete) {
+        if (auto it = indicesByParentTag.find(baselineTag);
+            it != indicesByParentTag.end()) {
+          std::vector<size_t> merged;
+          std::set_union(
+              conflictingIndices.begin(),
+              conflictingIndices.end(),
+              it->second.begin(),
+              it->second.end(),
+              std::back_inserter(merged));
+          conflictingIndices = std::move(merged);
+        }
+      }
+
+      // Conflicting animation detected: if we're mutating a tag under
+      // animation, or deleting the parent of a tag under animation, or
+      // reparenting.
+      for (auto index : conflictingIndices) {
+        auto& animatedKeyFrame = *keyFrames[index];
+        if (animatedKeyFrame.invalidated) {
+          continue;
+        }
+        animatedKeyFrame.invalidated = true;
+
+        // We construct a list of all conflicting animations, whether or not
+        // they have a "final mutation" to execute. This is important with,
+        // for example, "insert" mutations where the final update needs to set
+        // opacity to "1", even if there's no final ShadowNode update.
+        // TODO: don't animate virtual views in the first place?
+        bool isVirtual = false;
+        for (const auto& finalMutationForKeyFrame :
+             animatedKeyFrame.finalMutationsForKeyFrame) {
+          isVirtual =
+              isVirtual || finalMutationForKeyFrame.mutatedViewIsVirtual();
+
+#ifdef LAYOUT_ANIMATION_VERBOSE_LOGGING
+          PrintMutationInstructionRelative(
+              "Found mutation that conflicts with existing in-flight animation:",
+              mutation,
+              finalMutationForKeyFrame);
+#endif
+        }
+
+        for (const auto& finalMutationForKeyFrame :
+             animatedKeyFrame.finalMutationsForKeyFrame) {
+          if (!isVirtual ||
+              finalMutationForKeyFrame.type ==
+                  ShadowViewMutation::Type::Delete) {
+            conflictingMutations.push_back(finalMutationForKeyFrame);
+          }
+        }
+        conflictingAnimations.push_back(animatedKeyFrame);
+      }
+    }
+    return conflictingMutations;
+  };
+
+  // Conflicting mutations can conflict with other existing animations.
+  auto conflictingMutations = collectConflicts(mutations);
+  while (!conflictingMutations.empty()) {
+    conflictingMutations = collectConflicts(conflictingMutations);
+  }
+
+  if (!conflictingAnimations.empty()) {
+    for (auto& inflightAnimation : inflightAnimations_) {
+      std::erase_if(inflightAnimation.keyFrames, [](const auto& keyFrame) {
+        return keyFrame.invalidated;
+      });
+    }
   }
 }
 
