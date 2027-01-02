@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<93edd33ef32fe73cd02a2265952fea95>>
+ * @generated SignedSource<<d259c7699f95a7b83e611cce01663b4c>>
  */
 
 /**
@@ -593,6 +593,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun skipActivityIdentityAssertionOnHostPause(): Boolean = accessor.skipActivityIdentityAssertionOnHostPause()
+
+  /**
+   * When a state update gives an Android TextInput the text and styles it already shows (as for a controlled input after each keystroke), do not replace its text. This avoids a full re-layout and a second frame per keystroke.
+   */
+  @JvmStatic
+  public fun skipIdenticalTextInputStateUpdatesAndroid(): Boolean = accessor.skipIdenticalTextInputStateUpdatesAndroid()
 
   /**
    * Skip native prop metadata generation on Android for view managers with custom delegates. Requires their components to use static view configs.

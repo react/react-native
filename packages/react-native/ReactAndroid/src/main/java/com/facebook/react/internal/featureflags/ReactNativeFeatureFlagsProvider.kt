@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<115a6704da69389812dfd2ca9714f99c>>
+ * @generated SignedSource<<de8d6bd32eea924a014d855c72cd6117>>
  */
 
 /**
@@ -210,6 +210,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun shouldTriggerResponderTransferOnScrollAndroid(): Boolean
 
   @DoNotStrip public fun skipActivityIdentityAssertionOnHostPause(): Boolean
+
+  @DoNotStrip public fun skipIdenticalTextInputStateUpdatesAndroid(): Boolean
 
   @DoNotStrip public fun skipNativePropsForViewManagerWithDelegateAndroid(): Boolean
 

@@ -18,4 +18,7 @@ internal class ReactAbsoluteSizeSpan(val size: Int) : MetricAffectingSpan(), Rea
   override fun updateMeasureState(textPaint: TextPaint) {
     textPaint.textSize = size.toFloat()
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is ReactAbsoluteSizeSpan && other.size == size
 }

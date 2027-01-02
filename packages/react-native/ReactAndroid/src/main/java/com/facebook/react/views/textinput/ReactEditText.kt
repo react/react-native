@@ -832,6 +832,25 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     // used instead (this is also used by the keyboard implementation underneath the covers).
     val spannableStringBuilder = SpannableStringBuilder(reactTextUpdate.text)
 
+    if (
+        isSettingTextFromState &&
+            ReactNativeFeatureFlags.skipIdenticalTextInputStateUpdatesAndroid() &&
+            breakStrategy == reactTextUpdate.textBreakStrategy &&
+            reactTextUpdate.text.isNotEmpty() &&
+            TextUtils.equals(text, reactTextUpdate.text)
+    ) {
+      // Stripping only removes spans from the update. The strip below runs again after
+      // manageSpans, so the replace path stays exactly as before.
+      stripStyleEquivalentSpans(spannableStringBuilder)
+      if (hasSameTextAndStyles(spannableStringBuilder)) {
+        // The view already shows this text with these styles, as after every keystroke in a
+        // controlled input. Replacing it would re-layout the whole text and draw another frame.
+        // Keep the measurement cache as the replace path would leave it.
+        updateCachedSpannable()
+        return
+      }
+    }
+
     manageSpans(spannableStringBuilder)
     stripStyleEquivalentSpans(spannableStringBuilder)
 
@@ -858,6 +877,54 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
 
     // Update cached spans (in Fabric only).
     updateCachedSpannable()
+  }
+
+  /**
+   * Whether the current text equals [update] in content and in its [ReactSpan]s: the same kind,
+   * range, flags and [ReactSpan.hasSameStyle]. [update] must already have its style-equivalent
+   * spans stripped. Spans that are not [ReactSpan]s on the current text (composing text,
+   * suggestions, emoji) are kept by both paths and are ignored. Returns false when [update] has a
+   * span that can't be compared, so such updates are applied.
+   */
+  private fun hasSameTextAndStyles(update: Spanned): Boolean {
+    val current = text ?: return false
+    // Empty text is always applied: that path sets the text to null to clear composing text left
+    // by some keyboards.
+    if (update.isEmpty() || !TextUtils.equals(current, update)) {
+      return false
+    }
+    val updateSpans = update.getSpans(0, update.length, Any::class.java)
+    val currentSpans = current.getSpans(0, current.length, ReactSpan::class.java)
+    if (updateSpans.size != currentSpans.size) {
+      return false
+    }
+    val currentStarts = IntArray(currentSpans.size) { current.getSpanStart(currentSpans[it]) }
+    val currentEnds = IntArray(currentSpans.size) { current.getSpanEnd(currentSpans[it]) }
+    val currentFlags = IntArray(currentSpans.size) { current.getSpanFlags(currentSpans[it]) }
+    val matched = BooleanArray(currentSpans.size)
+    // Spans of the same kind with the same range and flags can match in either order, as the
+    // order between them doesn't change how the text is drawn.
+    for ((position, updateSpan) in updateSpans.withIndex()) {
+      if (updateSpan !is ReactSpan) {
+        return false
+      }
+      val start = update.getSpanStart(updateSpan)
+      val end = update.getSpanEnd(updateSpan)
+      val flags = update.getSpanFlags(updateSpan)
+      fun matches(it: Int) =
+          !matched[it] &&
+              currentStarts[it] == start &&
+              currentEnds[it] == end &&
+              currentFlags[it] == flags &&
+              currentSpans[it].hasSameStyle(updateSpan)
+      // Both texts are usually built the same way, so try the span in the same position first.
+      val index =
+          (if (position < currentSpans.size && matches(position)) position else null)
+              ?: currentSpans.indices.firstOrNull(::matches)
+              ?: return false
+      matched[index] = true
+    }
+    return true
   }
 
   /**

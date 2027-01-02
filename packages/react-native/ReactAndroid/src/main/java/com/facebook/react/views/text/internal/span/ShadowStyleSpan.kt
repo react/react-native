@@ -19,4 +19,11 @@ internal class ShadowStyleSpan(
   override fun updateDrawState(textPaint: TextPaint) {
     textPaint.setShadowLayer(radius, dx, dy, color)
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is ShadowStyleSpan &&
+          other.dx.compareTo(dx) == 0 &&
+          other.dy.compareTo(dy) == 0 &&
+          other.radius.compareTo(radius) == 0 &&
+          other.color == color
 }

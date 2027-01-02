@@ -102,4 +102,14 @@ internal class CustomStyleSpan(
       }
     }
   }
+
+  override fun hasSameStyle(other: ReactSpan): Boolean =
+      other is CustomStyleSpan &&
+          other.privateStyle == privateStyle &&
+          other.privateWeight == privateWeight &&
+          other.fontFeatureSettings == fontFeatureSettings &&
+          other.fontVariationSettings == fontVariationSettings &&
+          other.fontFamily == fontFamily &&
+          other.assetManager === assetManager &&
+          other.fontWeightAdjustment == fontWeightAdjustment
 }
