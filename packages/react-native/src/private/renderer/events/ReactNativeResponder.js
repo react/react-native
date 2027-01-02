@@ -60,12 +60,6 @@ function asEventTarget(node: ReadOnlyElement): ReadOnlyNodeWithEventTarget {
 // The currently active responder (tracked as a public instance)
 let responderNode: ReadOnlyElement | null = null;
 
-/**
- * Count of current touches. A textInput should become responder iff the
- * selection changes while there is a touch on the screen.
- */
-let trackedTouchCount = 0;
-
 function isStartish(topLevelType: string): boolean {
   return topLevelType === 'topTouchStart';
 }
@@ -420,7 +414,10 @@ function canTriggerTransfer(
     target != null &&
     ((topLevelType === 'topScroll' &&
       nativeEvent.responderIgnoreScroll !== true) ||
-      (trackedTouchCount > 0 && topLevelType === 'topSelectionChange') ||
+      // A TextInput should become responder iff the selection changes while
+      // there is a touch on the screen.
+      (topLevelType === 'topSelectionChange' &&
+        ResponderTouchHistoryStore.touchHistory.numberActiveTouches > 0) ||
       isStartish(topLevelType) ||
       isMoveish(topLevelType))
   );
@@ -595,26 +592,9 @@ export function processResponderEvent(
   // Fast path: if this event isn't one the responder system cares about and
   // there is no active responder, exit immediately. This is the dominant case
   // for non-touch events (pointer*, layout, etc.) on apps without an active
-  // gesture, and saves the touch counting + ResponderTouchHistoryStore +
-  // canTriggerTransfer work.
+  // gesture, and saves the ResponderTouchHistoryStore + canTriggerTransfer work.
   if (responderNode == null && !isResponderRelevantTopLevelType(topLevelType)) {
     return;
-  }
-
-  // Track touch count
-  if (isStartish(topLevelType)) {
-    trackedTouchCount += 1;
-  } else if (isEndish(topLevelType)) {
-    if (trackedTouchCount >= 0) {
-      trackedTouchCount -= 1;
-    } else {
-      if (__DEV__) {
-        console.warn(
-          'Ended a touch event which was not counted in `trackedTouchCount`.',
-        );
-      }
-      return;
-    }
   }
 
   if (

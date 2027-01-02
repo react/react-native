@@ -45,6 +45,11 @@ function touchEnd(
   };
 }
 
+// Set by TextInput on its native component, but not part of the View props
+const claimOnSelectionChange: $FlowFixMe = {
+  onSelectionChangeShouldSetResponder: () => true,
+};
+
 describe('Responder System', () => {
   // --- Basic Grant / Release ---
 
@@ -217,6 +222,109 @@ describe('Responder System', () => {
     expect(onSecondResponderGrant).toHaveBeenCalledTimes(1);
 
     Fantom.dispatchNativeEvent(secondRef, 'onTouchEnd', touchEnd(), {
+      category: Fantom.NativeEventCategory.Discrete,
+    });
+  });
+
+  // Native dispatches one event per target view, so two fingers that go down
+  // separately on a view can be lifted or cancelled in a single event.
+  ['onTouchEnd', 'onTouchCancel'].forEach(endEventName => {
+    it(`does not negotiate on selection change after one ${endEventName} ends several touches`, () => {
+      const root = Fantom.createRoot();
+      const touchedRef = React.createRef<React.ElementRef<typeof View>>();
+      const inputRef = React.createRef<React.ElementRef<typeof View>>();
+      const buttonRef = React.createRef<React.ElementRef<typeof View>>();
+      const onInputResponderGrant = jest.fn();
+      const onButtonResponderGrant = jest.fn();
+
+      Fantom.runTask(() => {
+        root.render(
+          <>
+            <View ref={touchedRef} />
+            <View
+              ref={inputRef}
+              {...claimOnSelectionChange}
+              onResponderGrant={onInputResponderGrant}
+            />
+            <View
+              ref={buttonRef}
+              onStartShouldSetResponder={() => true}
+              onResponderGrant={onButtonResponderGrant}
+            />
+          </>,
+        );
+      });
+
+      const first = {identifier: 0, pageX: 0, pageY: 0, timestamp: 0};
+      const second = {identifier: 1, pageX: 10, pageY: 10, timestamp: 0};
+
+      Fantom.dispatchNativeEvent(
+        touchedRef,
+        'onTouchStart',
+        {touches: [first], changedTouches: [first]},
+        {category: Fantom.NativeEventCategory.Discrete},
+      );
+      Fantom.dispatchNativeEvent(
+        touchedRef,
+        'onTouchStart',
+        {touches: [first, second], changedTouches: [second]},
+        {category: Fantom.NativeEventCategory.Discrete},
+      );
+      Fantom.dispatchNativeEvent(
+        touchedRef,
+        endEventName,
+        {touches: [], changedTouches: [first, second]},
+        {category: Fantom.NativeEventCategory.Discrete},
+      );
+
+      // Typing changes the selection with no finger on the screen
+      Fantom.dispatchNativeEvent(inputRef, 'onSelectionChange', {
+        selection: {start: 1, end: 1},
+      });
+
+      expect(onInputResponderGrant).toHaveBeenCalledTimes(0);
+
+      // The next tap reaches the touched view
+      Fantom.dispatchNativeEvent(buttonRef, 'onTouchStart', touchStart(), {
+        category: Fantom.NativeEventCategory.Discrete,
+      });
+
+      expect(onButtonResponderGrant).toHaveBeenCalledTimes(1);
+
+      Fantom.dispatchNativeEvent(buttonRef, 'onTouchEnd', touchEnd(), {
+        category: Fantom.NativeEventCategory.Discrete,
+      });
+    });
+  });
+
+  it('grants responder on selection change while a touch is active', () => {
+    const root = Fantom.createRoot();
+    const ref = React.createRef<React.ElementRef<typeof View>>();
+    const onResponderGrant = jest.fn();
+
+    Fantom.runTask(() => {
+      root.render(
+        <View
+          ref={ref}
+          {...claimOnSelectionChange}
+          onResponderGrant={onResponderGrant}
+        />,
+      );
+    });
+
+    Fantom.dispatchNativeEvent(ref, 'onTouchStart', touchStart(), {
+      category: Fantom.NativeEventCategory.Discrete,
+    });
+
+    expect(onResponderGrant).toHaveBeenCalledTimes(0);
+
+    Fantom.dispatchNativeEvent(ref, 'onSelectionChange', {
+      selection: {start: 0, end: 1},
+    });
+
+    expect(onResponderGrant).toHaveBeenCalledTimes(1);
+
+    Fantom.dispatchNativeEvent(ref, 'onTouchEnd', touchEnd(), {
       category: Fantom.NativeEventCategory.Discrete,
     });
   });
