@@ -19,8 +19,18 @@ void ScrollViewShadowNode::updateStateIfNeeded() {
   ensureUnsealed();
 
   auto contentBoundingRect = Rect{};
+  const bool isRTL =
+      getLayoutMetrics().layoutDirection == LayoutDirection::RightToLeft;
   for (const auto& childNode : getLayoutableChildNodes()) {
-    contentBoundingRect.unionInPlace(childNode->getLayoutMetrics().frame);
+    const auto layoutMetrics = childNode->getLayoutMetrics();
+    const auto overflowInset = layoutMetrics.overflowInset;
+    contentBoundingRect.unionInPlace(insetBy(
+        layoutMetrics.frame,
+        EdgeInsets{
+            .left = isRTL ? overflowInset.left : 0,
+            .top = 0,
+            .right = isRTL ? 0 : overflowInset.right,
+            .bottom = overflowInset.bottom}));
   }
 
   auto state = getStateData();
