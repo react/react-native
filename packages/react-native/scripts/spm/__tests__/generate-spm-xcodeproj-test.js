@@ -781,6 +781,12 @@ describe('embed framework phase script', () => {
     expect(script).toContain('CODE_SIGNING_ALLOWED:-YES');
   });
 
+  it('leaves headers and modules out of the embedded framework', () => {
+    expect(script).toContain(
+      '--delete-excluded --exclude Headers --exclude PrivateHeaders --exclude Modules "$source/"',
+    );
+  });
+
   it('reports configuration, framework, SDK, and selected source on failure', () => {
     expect(script).toContain("framework '$name' is unavailable");
     expect(script).toContain("configuration '$CONFIGURATION'");
