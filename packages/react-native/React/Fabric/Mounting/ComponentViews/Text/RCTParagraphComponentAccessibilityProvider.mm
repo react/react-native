@@ -114,6 +114,34 @@ using namespace facebook::react;
                                      [elements addObject:element];
                                    }];
 
+  // Data that `dataDetectorType` found. Each element opens its URL itself, so it doesn't depend on where a tap lands.
+  if (_dataDetectorTypes != RCTTextDataDetectorTypeNone) {
+    // The rects are relative to the text, which starts after the padding.
+    const CGPoint textOrigin = _frame.origin;
+    [_layoutManager
+        enumerateDetectedURLsWithAttributedString:_attributedString
+                              paragraphAttributes:_paragraphAttributes
+                                dataDetectorTypes:_dataDetectorTypes
+                                            frame:_frame
+                                       usingBlock:^(CGRect rect, NSString *_Nonnull text, NSURL *_Nonnull url) {
+                                         if ([text isEqualToString:firstElement.accessibilityLabel]) {
+                                           // The whole text is one link.
+                                           firstElement.accessibilityTraits |= UIAccessibilityTraitLink;
+                                           firstElement.activationURL = url;
+                                           return;
+                                         }
+                                         RCTAccessibilityElement *element = [[RCTAccessibilityElement alloc]
+                                             initWithAccessibilityContainer:self->_view];
+                                         element.isAccessibilityElement = YES;
+                                         element.accessibilityTraits = UIAccessibilityTraitLink;
+                                         element.accessibilityLabel = text;
+                                         element.activationURL = url;
+                                         element.frameInContainerSpace = CGRectOffset(rect, textOrigin.x, textOrigin.y);
+                                         [elements addObject:element];
+                                         numberOfLinks++;
+                                       }];
+  }
+
   if (numberOfLinks > 0 || numberOfButtons > 0) {
     __block NSInteger indexOfLink = 1;
     __block NSInteger indexOfButton = 1;

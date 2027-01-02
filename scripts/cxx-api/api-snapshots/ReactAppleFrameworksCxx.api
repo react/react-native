@@ -544,6 +544,7 @@ interface NativeWebSocketModuleSpecBase : public NSObject {
 
 interface RCTAccessibilityElement : public UIAccessibilityElement {
   public @property (assign) CGRect frameInContainerSpace;
+  public @property (copy) NSURL* activationURL;
 }
 
 interface RCTAccessibilityManager : public NSObject <RCTBridgeModule> {
@@ -1514,6 +1515,7 @@ interface RCTObjectAnimatedNode : public RCTAnimatedNode {
 }
 
 interface RCTParagraphComponentAccessibilityProvider : public NSObject {
+  public @property (assign) RCTTextDataDetectorTypes dataDetectorTypes;
   public virtual BOOL isUpToDate:(facebook::react::AttributedString currentAttributedString);
   public virtual NSArray<UIAccessibilityElement*>* accessibilityElements();
   public virtual instancetype initWithString:layoutManager:paragraphAttributes:frame:view:(facebook::react::AttributedString attributedString, RCTTextLayoutManager* layoutManager, facebook::react::ParagraphAttributes paragraphAttributes, CGRect frame, UIView* view);
@@ -1930,11 +1932,14 @@ interface RCTTextInputComponentView : public RCTViewComponentView {
 }
 
 interface RCTTextLayoutManager : public NSObject {
+  public virtual _Nullable NSURL* detectedURLWithAttributedString:paragraphAttributes:dataDetectorTypes:frame:atPoint:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, RCTTextDataDetectorTypes dataDetectorTypes, CGRect frame, CGPoint point);
   public virtual facebook::react::LinesMeasurements getLinesForAttributedString:paragraphAttributes:size:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, CGSize size);
   public virtual facebook::react::TextMeasurement measureAttributedString:paragraphAttributes:layoutContext:layoutConstraints:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, facebook::react::TextLayoutContext layoutContext, facebook::react::LayoutConstraints layoutConstraints);
   public virtual facebook::react::TextMeasurement measureNSAttributedString:paragraphAttributes:layoutContext:layoutConstraints:(NSAttributedString* attributedString, facebook::react::ParagraphAttributes paragraphAttributes, facebook::react::TextLayoutContext layoutContext, facebook::react::LayoutConstraints layoutConstraints);
   public virtual std::shared_ptr<const facebook::react::EventEmitter> getEventEmitterWithAttributeString:paragraphAttributes:frame:atPoint:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, CGRect frame, CGPoint point);
+  public virtual void drawAttributedString:paragraphAttributes:dataDetectorTypes:linkColor:frame:drawHighlightPath:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, RCTTextDataDetectorTypes dataDetectorTypes, _Nullable UIColor* linkColor, CGRect frame, void(^)(UIBezierPath* highlightPath) block);
   public virtual void drawAttributedString:paragraphAttributes:frame:drawHighlightPath:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, CGRect frame, void(^)(UIBezierPath* highlightPath) block);
+  public virtual void enumerateDetectedURLsWithAttributedString:paragraphAttributes:dataDetectorTypes:frame:usingBlock:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, RCTTextDataDetectorTypes dataDetectorTypes, CGRect frame, RCTTextDetectedURLEnumerationBlock block);
   public virtual void getRectWithAttributedString:paragraphAttributes:enumerateAttribute:frame:usingBlock:(const facebook::react::AttributedString& attributedString, facebook::react::ParagraphAttributes paragraphAttributes, NSString* enumerateAttribute, CGRect frame, RCTTextLayoutFragmentEnumerationBlock block);
 }
 
@@ -3565,6 +3570,7 @@ std::string facebook::react::toString(const double& value);
 std::string facebook::react::toString(const facebook::react::AccessibilityRole& accessibilityRole);
 std::string facebook::react::toString(const facebook::react::AttributedString::Range& range);
 std::string facebook::react::toString(const facebook::react::BlendMode& blendMode);
+std::string facebook::react::toString(const facebook::react::DataDetectorType& value);
 std::string facebook::react::toString(const facebook::react::DisplayType& displayType);
 std::string facebook::react::toString(const facebook::react::DynamicTypeRamp& dynamicTypeRamp);
 std::string facebook::react::toString(const facebook::react::EllipsizeMode& ellipsisMode);
@@ -3715,6 +3721,7 @@ void facebook::react::fromRawValue(const facebook::react::PropsParserContext& co
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::AccessibilityValue& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::BlendMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::CornerInsets& result);
+void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::DataDetectorType& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::EdgeInsets& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::ImageResizeMode& result);
 void facebook::react::fromRawValue(const facebook::react::PropsParserContext&, const facebook::react::RawValue& value, facebook::react::ImageSource& result);
@@ -5370,6 +5377,7 @@ class facebook::react::ParagraphAttributes : public facebook::react::DebugString
   public facebook::react::TextWidthMode textWidthMode;
   public facebook::react::WordBreak wordBreak;
   public int maximumNumberOfLines;
+  public std::optional<facebook::react::DataDetectorType> dataDetectorType;
   public std::optional<facebook::react::TextAlignmentVertical> textAlignVertical;
 }
 
@@ -7167,6 +7175,14 @@ enum facebook::react::Cursor : uint8_t {
   Wait,
   ZoomIn,
   ZoomOut,
+}
+
+enum facebook::react::DataDetectorType {
+  All,
+  Email,
+  Link,
+  None,
+  PhoneNumber,
 }
 
 enum facebook::react::DisplayMode {

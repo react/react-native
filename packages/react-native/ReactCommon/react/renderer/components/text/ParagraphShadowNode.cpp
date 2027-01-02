@@ -269,6 +269,7 @@ void ParagraphShadowNode::updateStateIfNeeded(const Content& content) {
 #else
   auto layoutSize = getLayoutMetrics().getContentFrame().size;
   if (state.attributedString == content.attributedString &&
+      state.paragraphAttributes == content.paragraphAttributes &&
       state.layoutSize == layoutSize) {
     return;
   }
